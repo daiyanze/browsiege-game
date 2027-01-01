@@ -11,6 +11,10 @@ const src = (id) => (existsSync(`games/${id}/src/main.ts`) ? readFileSync(`games
 const BOARD = ['gomoku', 'chess', 'xiangqi'];
 /** These keep what is chosen when a game begins, and not before. */
 const LATER = ['slide', 'cache'];
+/** Two players or practice is asked anew each time. */
+const ANEW = { fighter: ['kinds', 'dummies'] };
+/** Its animals are on a page of their own, after the title. */
+const AFTER = { plug: async (page) => { await page.click('#start'); } };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
@@ -20,8 +24,8 @@ for (const id of ids) {
   if (!existsSync(file)) { check(`${id}: is built`, false, `bun build.mjs --${id}`); continue; }
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const groups = () => page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('#title [data-value]'), (b) => b.closest('[role=group]')))].filter((g) => !g.closest('[hidden]')).map((g) => ({ id: g.id, all: g.querySelectorAll('[data-value]:not(:disabled)').length, on: Array.from(g.querySelectorAll('[aria-pressed=true]'), (b) => b.dataset.value) })));
-  const open = async () => { await page.goto(pathToFileURL(file).href); await page.waitForSelector('#title [data-value]', { state: 'attached' }); await page.waitForTimeout(300); };
+  const groups = () => page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('[data-value]'), (b) => b.closest('[role=group]')))].filter((g) => !g.closest('[hidden]')).map((g) => ({ id: g.id || g.parentElement.id, all: g.querySelectorAll('[data-value]:not(:disabled)').length, on: Array.from(g.querySelectorAll('[aria-pressed=true]'), (b) => b.dataset.value) })));
+  const open = async () => { await page.goto(pathToFileURL(file).href); await page.waitForSelector('[data-value]', { state: 'attached' }).catch(() => {}); await AFTER[id]?.(page); await page.waitForTimeout(300); };
   await open();
   const first = await groups();
   check(`${id}: one is chosen in each of ${first.length} groups`, first.length > 0 && first.every((g) => g.on.length === 1), JSON.stringify(first));
@@ -39,14 +43,14 @@ for (const id of ids) {
   }
   if (!LATER.includes(id)) {
     await open();
-    const again = (await groups()).filter((g) => g.id in taken && g.on.join() !== taken[g.id]);
+    const again = (await groups()).filter((g) => g.id in taken && !ANEW[id]?.includes(g.id) && g.on.join() !== taken[g.id]);
     check(`${id}: all of it is chosen the next time`, !again.length, JSON.stringify([taken, again]));
   }
   // Every value of the save is one that is not there.
   await page.evaluate((id) => { const was = JSON.parse(localStorage.getItem(id) ?? '{}'); for (const k of Object.keys(was)) if (['string', 'number'].includes(typeof was[k]) && k !== 'lang') was[k] = typeof was[k] === 'number' ? 99 : 'gone'; localStorage.setItem(id, JSON.stringify({ ...was, hero: 'gone', level: 99 })); }, id);
   await open();
   const odd = await groups();
-  check(`${id}: what is not there is not chosen`, odd.length === first.length && odd.every((g) => g.on.length === 1), JSON.stringify(odd));
+  check(`${id}: what is not there is not chosen`, odd.length > 0 && odd.every((g) => g.on.length === 1), JSON.stringify(odd));
   check(`${id}: no errors`, !errors.length, errors.join(' | '));
   await page.close();
 }

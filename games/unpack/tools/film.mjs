@@ -31,7 +31,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
   let n = 0;
   for (const [look, map, size, seed, from] of SHOTS) {
     await page.evaluate(([look, map, size, seed, from]) => {
-      for (const b of [`[data-map=${map}]`, `#set-size [data-v="${size}"]`, `#set-side [data-v=${seed % 2 ? 'raid' : 'guard'}]`]) document.querySelector(b).click();
+      for (const b of [`#maps [data-value=${map}]`, `#set-size [data-value="${size}"]`, `#set-side [data-value=${seed % 2 ? 'raid' : 'guard'}]`]) document.querySelector(b).click();
       window.unpack.begin(look, seed);
       window.unpack.film(from - 240);
       for (let i = 0; i < 40; i++) window.unpack.tick(0.1);

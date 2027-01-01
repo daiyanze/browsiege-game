@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:closeall';
 import '../../../shared/content/saving';
-import { FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
+import { Choice, FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines as told } from './guide';
@@ -40,8 +40,6 @@ const pay = new Pay(), drops = new Drops($('stage'), () => { const b = mine(); r
 const place = (x: number, y: number, z: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, BACK + y - z);
 const thumbs = new Thumbs<Exclude<keyof Input, 'x' | 'y'>>($('pad'), $('stick'), () => sound.wake());
 
-let hero: HeroId = 'badger';
-let level = 1;
 let sim: Sim;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
 const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: () => { away(); shell.show('title'); } });
@@ -49,8 +47,10 @@ let live: Live<Sim, Input> | null = null;
 let ME = 0;
 const mine = () => sim.s.bodies[ME];
 const old = kept('closeall');
-hero = HEROES.find((h) => h === old.hero) ?? hero;
-level = [0, 1, 2].find((n) => n === old.level) ?? level;
+/** Who the player is, whose buttons are made when their pictures are there, and how hard it is. */
+let hero: Choice<HeroId>;
+const level = new Choice($('levels'), { of: [0, 1, 2], usual: 1, was: old.level, draw: (n) => T.levels[n], change: () => save() });
+const save = () => keep('closeall', { hero: hero.value, level: level.value });
 
 // ---- keys and thumbs ---------------------------------------------------------------------------
 type Action = 'left' | 'right' | 'up' | 'down' | Exclude<keyof Input, 'x' | 'y'>;
@@ -122,11 +122,11 @@ const loop = new Loop((dt) => {
 }, HZ);
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
-  keep('closeall', { hero, level });
+  save();
   away();
-  if (party) return party.ready(hero, { level });
-  sim = new Sim(seed, [hero, ...HEROES.filter((h) => h !== hero).slice(0, 2)], level);
-  pay.begin(EFFORTS[level]);
+  if (party) return party.ready(hero.value, { level: level.value });
+  sim = new Sim(seed, [hero.value, ...HEROES.filter((h) => h !== hero.value).slice(0, 2)], level.value);
+  pay.begin(EFFORTS[level.value]);
   fresh();
 }
 /** The round with friends is over for this device. */
@@ -154,9 +154,9 @@ function fresh(): void {
   tipFor = -1;
   $('combo').classList.remove('on');
   $('mates').replaceChildren(...sim.s.bodies.filter((b) => b.team === 0 && b.id !== mine().id).map((b) => { const el = document.createElement('div'); el.append(picture(b.kind as HeroId).cloneNode(), document.createElement('i')); return el; }));
-  $('face').dataset.hero = hero;
-  $('face').replaceChildren(picture(hero).cloneNode());
-  $('who').textContent = T.heroes[hero].name;
+  $('face').dataset.hero = hero.value;
+  $('face').replaceChildren(picture(hero.value).cloneNode());
+  $('who').textContent = T.heroes[hero.value].name;
   lines();
   shell.show('play');
 }
@@ -164,7 +164,7 @@ function finish(): void {
   guide.close();
   live = null;
   party?.done();
-  scored({ g: 'closeall', r: sim.s.over === 'won' ? 'won' : 'lost', u: 'time', n: [Math.round(sim.s.tick / HZ)], m: String(sim.s.level), s: sim.s.tick / HZ, h: hero });
+  scored({ g: 'closeall', r: sim.s.over === 'won' ? 'won' : 'lost', u: 'time', n: [Math.round(sim.s.tick / HZ)], m: String(sim.s.level), s: sim.s.tick / HZ, h: hero.value });
   const s = sim.s;
   const { score } = mine();
   const won = s.over === 'won';
@@ -284,11 +284,9 @@ function draw(between: number, dt: number): void {
 }
 
 // ---- picking ----------------------------------------------------------------------------------------------------
-function pick(): void {
-  HEROES.forEach((h, i) => $('heroes').children[i].setAttribute('aria-pressed', `${h === hero}`));
-  [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === level}`));
-  const w = T.heroes[hero];
-  const st = STATS[hero];
+function about(): void {
+  const w = T.heroes[hero.value];
+  const st = STATS[hero.value];
   $('about').textContent = T.about(w.name, w.about);
   $('trick').textContent = [w.forward, w.up, w.down].join(' · ');
   const share: [string, number][] = [[T.meters[0], st.hp / 160], [T.meters[1], st.dmg / 1.45], [T.meters[2], st.walk / 330], [T.meters[3], 0.82 / st.slow]];
@@ -304,7 +302,7 @@ function line$(text: string): HTMLElement {
 }
 /** The keys, and what they do for the hero that was picked. */
 function lines(): void {
-  const { forward, up, down, load } = T.heroes[hero];
+  const { forward, up, down, load } = T.heroes[hero.value];
   for (const el of document.querySelectorAll<HTMLElement>('[data-lines]')) el.replaceChildren(...T[el.dataset.lines as 'keys'].map((l) => { const mine = l.replace(/%f/g, forward).replace(/%u/g, up).replace(/%d/g, down).replace(/%l/g, load); return line$(el.classList.contains('gp') ? forPad(mine) : mine); }));
   io.caps();
 }
@@ -312,7 +310,6 @@ function write(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
   for (const el of document.querySelectorAll<HTMLElement>('[data-label]')) el.setAttribute('aria-label', T[el.dataset.label as 'title']);
   lines();
-  $('levels').replaceChildren(...T.levels.map((name) => { const b = document.createElement('button'); b.textContent = name; return b; }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
@@ -321,28 +318,23 @@ function write(): void {
 }
 
 void load().then(() => {
+  hero = new Choice<HeroId>($('heroes'), {
+    of: HEROES, usual: 'badger', was: old.hero, change() { about(); save(); },
+    draw(h) { const name = document.createElement('b'); name.textContent = T.heroes[h].name; return [picture(h).cloneNode(), name]; },
+  });
   write();
   document.documentElement.style.setProperty('--font', FONT);
   setTouch(touch);
-  $('heroes').append(...HEROES.map((h) => {
-    const b = document.createElement('button');
-    const name = document.createElement('b');
-    name.textContent = T.heroes[h].name;
-    b.append(picture(h).cloneNode(), name);
-    b.onclick = () => { hero = h; pick(); };
-    return b;
-  }));
-  [...$('levels').children].forEach((b, i) => { (b as HTMLElement).onclick = () => { level = i; pick(); }; });
   $('start').onclick = $('again').onclick = () => begin();
   $('on').onclick = () => { sound.wake(); shell.resume(); };
   $('leave').onclick = $('other').onclick = () => { away(); shell.show('title'); };
   $('hold').onclick = () => shell.pause();
   addEventListener('resize', () => { stage.fit(); if (sim) stage.reset(sim); });
   upright.addEventListener('change', turned);
-  pick();
+  about();
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'closeall', samples, mod, party, loop, sound: io.settings, keys: ['closeall', 'closeall-keys', 'closeall-settings'], set: () => ({ closeall: { hero, level } }) });
+  mods({ id: 'closeall', samples, mod, party, loop, sound: io.settings, keys: ['closeall', 'closeall-keys', 'closeall-settings'], set: () => ({ closeall: { hero: hero.value, level: level.value } }) });
   guideButtons(io, '#on');
   loop.start();
   // For the test and the film: look inside, turn the clock by hand, and start a round that is always the same.

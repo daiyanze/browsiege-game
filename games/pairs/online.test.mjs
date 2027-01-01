@@ -2,7 +2,7 @@
 import { Sim } from './src/sim.ts';
 export const opts = { level: 9, hard: 'normal' };
 export const task = ({ level, hard }, seed) => new Sim(seed, level, hard).s;
-export const start = async (g) => { await g.waitForFunction(() => window.pairs, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('[data-level="7"]').click(); document.querySelector('#start').click(); }); };
+export const start = async (g) => { await g.waitForFunction(() => window.pairs, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#levels [data-value="7"]').click(); document.querySelector('#start').click(); }); };
 /** Closes so many pairs, one with each step. */
 const clear = (g, n) => g.evaluate((n) => new Promise((ok) => { pairs.byHand((sim) => { const p = n-- > 0 && sim.pair(); if (!p) { pairs.byHand(null); ok(); return {}; } return { pair: [p[0].id, p[1].id] }; }); }), n);
 export async function play(a, b, check, page) {

@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
 import '../../../shared/content/saving';
-import { Loop, Rng, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -225,7 +225,6 @@ function choose(h: HeroId): void {
   model = new Sim(1, lineup(h, new Rng(1)));
   Object.assign(model.s.players[0], { hero: h, role: HERO_OF[h].role, dribble: 1, hand: 1, face: 0 });
   model.s.phase = 'live'; model.s.ball.held = 0;
-  for (const b of document.querySelectorAll<HTMLElement>('#heroes button')) b.setAttribute('aria-pressed', String(b.dataset.hero === h));
   const { role, stats } = HERO_OF[h], best = [...STATS].sort((a, b) => stats[b] - stats[a]);
   $('name').textContent = nameOf(h);
   $('role').textContent = `${T.roles[role][0]} ${role}`;
@@ -274,10 +273,14 @@ function equip(): void {
   }));
 }
 /** A row of buttons of which one is down. */
-function row<V>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
-  const all = values.map((v) => { const b = el('button', name(v)); b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pick(v); save(); lists(); }); return b; });
-  $(id).replaceChildren(...all);
-  return () => all.forEach((b, i) => b.setAttribute('aria-pressed', String(values[i] === now())));
+function row<V extends string | number>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
+  const all = new Choice<V>($(id), {
+    of: values, was: now(), draw: name,
+    // The one that is down already counts as well: it starts a drill again.
+    press(v) { sound.wake(); sound.play('pick'); if (v === all.value) pick(v); },
+    change(v, hand) { if (hand) { pick(v); save(); lists(); } },
+  });
+  return () => { all.value = now(); };
 }
 const teamName = (n: number): string => (n ? T.teams[n - 1] : T.own);
 function turnTo(t: typeof tab): void {
@@ -538,16 +541,13 @@ void load().then(() => {
     n.append(el('small', r));
     d.append(n, ...HEROES.filter((h) => HERO_OF[h].role === r).map((h) => {
       const b = el('button');
-      b.dataset.hero = h;
-      b.setAttribute('aria-label', nameOf(h));
-      b.title = nameOf(h);
+      b.dataset.value = h;
       b.append(picture(h));
-      b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); save(); });
-      b.addEventListener('dblclick', start);
       return b;
     }));
     return d;
   }));
+  new Choice<HeroId>($('heroes'), { of: HEROES, was: hero, name: nameOf, press() { sound.wake(); sound.play('pick'); }, twice: start, change(h) { choose(h); save(); } });
   rows = [
     row('grounds', GROUNDS, (g) => T.grounds[g], () => ground, (g) => { ground = g; }),
     row('sizes', SIZES, T.size, () => size, (n) => { size = n; }),

@@ -134,7 +134,7 @@ if (part('keys')) {
   check('won: stars, coins and the scoreboard', kept.r.g === 'pairs' && kept.r.r === 'won' && kept.s.stars[1] === 3 && kept.stars === 3 && /\d/.test(kept.coins), JSON.stringify(kept));
   await page.keyboard.press('Enter'); await page.waitForTimeout(80); check('Enter goes to the next level', await page.evaluate(() => pairs.mode === 'play' && pairs.sim.s.level === 2));
   await page.evaluate(() => { pairs.sim.s.rest = 3; }); await over(page); check('lost: no next level', await page.isHidden('#next') && await page.isHidden('#stars') && await page.evaluate(() => JSON.parse(localStorage.scores).rounds.at(-1).r === 'lost'));
-  await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('what is open is kept', await page.locator('#levels button:enabled').count() === 2 && await page.locator('#levels [aria-pressed=true]').getAttribute('data-level') === '2');
+  await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('what is open is kept', await page.locator('#levels button:enabled').count() === 2 && await page.locator('#levels [aria-pressed=true]').getAttribute('data-value') === '2');
   await page.evaluate(() => pairs.play(19)); await page.waitForTimeout(200);
   check('what is new stands there before the clock runs', await page.isVisible('#tell') && await page.evaluate(() => pairs.sim.s.tick === 0)); const first = await page.locator('#rule path').getAttribute('d');
   { const [p, q] = await ends(page); await page.mouse.click(...p); await page.mouse.click(...q); } await page.waitForTimeout(100); check('and goes with the first click; the way changes with each pair', await page.isHidden('#tell') && await page.locator('#rule path').getAttribute('d') !== first);

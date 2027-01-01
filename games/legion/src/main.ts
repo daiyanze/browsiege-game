@@ -5,7 +5,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Notice, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
+import { Choice, Loop, Menu, Notice, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -62,13 +62,10 @@ let chosen = false;
 let hover: [number, number] | null = null;
 let tab = 0;
 const pay = new Pay(), drops = new Drops($('board'), () => view.toScreen(YARD.x + 3.5, sim.f.top(ME) + 3.5));
-let squad: Squad | 'drawn' = 'site', level: Level = 'easy', size = MOST;
-{
-  const was = kept('legion');
-  if (was.squad === 'drawn' || SQUADS.includes(was.squad as Squad)) squad = was.squad as Squad;
-  if ([1, 2, 3, 4].includes(was.size as number)) size = was.size as number;
-  if (LEVELS.includes(was.level as Level)) level = was.level as Level;
-}
+/** The animals one brings, how hard it is and how many there are on a side. Their buttons are made when the pictures are there. */
+let squad: Choice<Squad | 'drawn'>, level: Choice<Level>, size: Choice<number>;
+const setup = () => ({ squad: squad.value, level: level.value, size: size.value });
+const save = () => keep('legion', { ...kept('legion'), ...setup() });
 const mine = () => sim.s.players[ME];
 const petNow = () => mine().pets.find((q) => q.id === picked);
 const atHome = () => 'lane' in place && place.lane === ME;
@@ -487,10 +484,10 @@ function together(deal: Deal<Squad | 'drawn', Opts>): void {
 function away(): void { live = null; party?.done(); view.names.clear(); }
 function start(seed = (Math.random() * 1e9) | 0): void {
   sound.wake();
-  keep('legion', { ...kept('legion'), squad, level, size });
-  if (party) { away(); return party.ready(squad, { level, size, versus: false }); }
-  round(seed, squad, level, size);
-  begin(EFFORTS[LEVELS.indexOf(level)]);
+  save();
+  if (party) { away(); return party.ready(squad.value, { level: level.value, size: size.value, versus: false }); }
+  round(seed, squad.value, level.value, size.value);
+  begin(EFFORTS[LEVELS.indexOf(level.value)]);
 }
 function begin(effort: (typeof EFFORTS)[number]): void {
   pay.begin(effort);
@@ -598,21 +595,19 @@ function bar(): void {
   }));
 }
 function picks(): void {
-  const mark = () => { for (const [id, v] of [['squads', squad], ['levels', level], ['sizes', String(size)]]) for (const b of Array.from($(id).querySelectorAll('button'))) b.setAttribute('aria-pressed', String(b.dataset.v === v)); };
-  const add = (id: string, v: string, [name, about]: [string, string], fn: () => void, faces: Kind[] = []) => {
-    const b = make('button');
-    b.dataset.v = v;
-    if (faces.length) { const f = make('div', '', 'faces'); f.append(...faces.map((k) => view.face(k))); b.append(f); }
-    b.append(make('b', name), make('span', about));
-    b.addEventListener('click', () => { sound.wake(); fn(); mark(); sound.play('pick'); });
-    $(id).lastElementChild!.append(b);
-  };
-  for (const k of SQUADS) add('squads', k, T.squads[k], () => { squad = k; }, SQUAD[k]);
-  for (const k of LEVELS) add('levels', k, T.levels[k], () => { level = k; });
-  add('squads', 'drawn', T.drawn, () => { squad = 'drawn'; });
-  $('squads').querySelector('[data-v=drawn]')!.prepend(make('i', '?', 'lot'));
-  for (let n = 1; n <= MOST; n++) add('sizes', String(n), [`${n}v${n}`, ''], () => { size = n; });
-  mark();
+  const was = kept('legion'), box = (id: string) => $(id).lastElementChild as HTMLElement, picked = { press() { sound.wake(); sound.play('pick'); }, change: save };
+  const words = ([name, about]: [string, string]) => [make('b', name), make('span', about)];
+  squad = new Choice<Squad | 'drawn'>(box('squads'), {
+    of: [...SQUADS, 'drawn'], usual: 'site', was: was.squad, ...picked,
+    draw(k) {
+      if (k === 'drawn') return [make('i', '?', 'lot'), ...words(T.drawn)];
+      const f = make('div', '', 'faces');
+      f.append(...SQUAD[k].map((a) => view.face(a)));
+      return [f, ...words(T.squads[k])];
+    },
+  });
+  level = new Choice<Level>(box('levels'), { of: LEVELS, usual: 'easy', was: was.level, draw: (k) => words(T.levels[k]), ...picked });
+  size = new Choice<number>(box('sizes'), { of: Array.from({ length: MOST }, (_, i) => i + 1), usual: MOST, was: was.size, draw: (n) => words([`${n}v${n}`, '']), ...picked });
 }
 
 const img = new Image();
@@ -639,10 +634,10 @@ img.onload = () => {
   (window as unknown as Record<string, unknown>).__legion = {
     party, get live() { return live; }, put,
     get sim() { return sim; }, get mode() { return shell.now; }, get view() { return view; }, get shop() { return shop; }, get picked() { return picked; }, get place() { return place; }, get tab() { return tab; }, get cell() { return cell; }, get drawer() { return drawer; },
-    get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size = n; }, set squad(k: Squad | 'drawn') { squad = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
+    get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size.value = n; }, set squad(k: Squad | 'drawn') { squad.value = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
   };
   ruled(mod, Sim, RULES);
-  mods({ id: 'legion', samples, mod, party, loop, sound: io.settings, keys: ['legion', 'legion-keys', 'legion-settings'], set: () => ({ legion: { squad, level, size } }) });
+  mods({ id: 'legion', samples, mod, party, loop, sound: io.settings, keys: ['legion', 'legion-keys', 'legion-settings'], set: () => ({ legion: setup() }) });
   guideButtons(io, '#restart');
   fitted('title');
   loop.start();

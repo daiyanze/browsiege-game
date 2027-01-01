@@ -122,11 +122,11 @@ if (part('mouse')) {
   const { page, now, at, rich, shot, done } = await open({ viewport: { width: 1280, height: 720 } });
   await shot('title');
   check('mouse: the title offers four squads and four sizes', await page.locator('#squads button').count() === 4 && await page.locator('#sizes button').count() === 4);
-  await page.click('#squads [data-v=drawn]'); await page.click('#sizes [data-v="1"]'); await page.click('#start'); await page.waitForTimeout(150);
+  await page.click('#squads [data-value=drawn]'); await page.click('#sizes [data-value="1"]'); await page.click('#start'); await page.waitForTimeout(150);
   check('mouse: one against one with a drawn squad', await page.evaluate(() => { const L = __legion, s = L.sim.s; return s.players.length === 2 && L.ME === 0 && s.players[0].squad === 'drawn' && document.querySelectorAll('#shop button').length === 6; }));
   await page.click('#shop button >> nth=0'); await page.mouse.click(...await at(2.5, 2)); check('mouse: and it is played like any other', (await now()).pets[0]?.x === 2.5); await shot('one');
   await page.reload(); await page.waitForFunction('window.__legion');
-  await page.click('#sizes [data-v="4"]'); await page.click('#squads [data-v=night]'); await page.click('#levels [data-v=normal]'); await page.click('#start');
+  await page.click('#sizes [data-value="4"]'); await page.click('#squads [data-value=night]'); await page.click('#levels [data-value=normal]'); await page.click('#start');
   await page.waitForTimeout(250);
   let s = await now();
   check('mouse: a round starts with the squad that was picked', s.mode === 'play' && s.squad === 'night');

@@ -132,7 +132,7 @@ const angles = (page) => s(page, 's.held.slice(0, 2).join()');
 if (part('keys')) {
   const { page, errors } = await open({ viewport: { width: 1000, height: 640 } });
   await page.keyboard.press('ArrowDown'); check('ten tables to choose from, all drawn', await page.evaluate(() => [...document.querySelectorAll('#tables canvas')].filter((c) => { const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; return new Set(Array.from({ length: 300 }, (_, i) => g[i * 4 * Math.floor(g.length / 1200)])).size > 5; }).length) === 10);
-  await page.click('[data-table=servers]'); await page.click('[data-level=hard]'); await page.click('#start');
+  await page.click('#tables [data-value=servers]'); await page.click('#levels [data-value=hard]'); await page.click('#start');
   check('the chosen table and level', await s(page, 's.table + s.level') === 'servershard');
   check('it says how to shoot', /Space/.test(await page.innerText('#help')));
   await page.keyboard.down('Space'); await page.waitForTimeout(700); const pull = await s(page, 's.pull'); await page.keyboard.up('Space'); await page.waitForTimeout(500);
@@ -152,7 +152,7 @@ if (part('keys')) {
 }
 if (part('touch')) for (const [name, device] of [['upright', 'iPhone 13'], ['on its side', 'iPhone SE landscape']]) {
   const { page, errors } = await open({ ...devices[device] });
-  await page.tap('[data-table=router]'); await page.tap('#start'); await page.waitForTimeout(100);
+  await page.tap('#tables [data-value=router]'); await page.tap('#start'); await page.waitForTimeout(100);
   const cdp = await page.context().newCDPSession(page), touch = (type, list) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: list.map(([x, y], id) => ({ x, y, id })) });
   check(`${name}: no words about keys`, !(await page.locator('kbd:visible').count()));
   const { width, height } = page.viewportSize(), y = height * 0.6;
@@ -165,13 +165,13 @@ if (part('touch')) for (const [name, device] of [['upright', 'iPhone 13'], ['on 
   check(`${name}: the buttons are big enough and not over each other`, !small.length, small.join());
   await page.tap('#pause'); check(`${name}: the button pauses`, await page.evaluate(() => pinball.mode === 'paused')); await page.tap('#on');
   await toEnd(page); await page.tap('#again'); await page.waitForTimeout(100); check(`${name}: and again`, await page.evaluate(() => pinball.mode === 'play'));
-  await page.evaluate(() => document.querySelector('#leave').click()); await page.tap('[data-table=scroll]'); await page.tap('#start'); await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('#leave').click()); await page.tap('#tables [data-value=scroll]'); await page.tap('#start'); await page.waitForTimeout(200);
   check(`${name}: the long table begins at its lower end and follows the ball`, await page.evaluate(async () => { const { view, sim } = pinball, low = view.cam + (innerHeight - view.room.top) / view.k; const b = sim.s.balls[0]; Object.assign(b, { x: 46, y: 40, vx: 0, vy: 0 }); await new Promise((r) => setTimeout(r, 900)); return low > 320 && view.cam < 60; }));
   check(`${name}: no errors`, !errors.length, errors.join(' | ')); await page.close();
 }
 if (part('pad')) {
   const { page, errors, pad } = await open({ viewport: { width: 1000, height: 640 } }, URL0, 'playstation');
-  await pad.press('right'); const first = await page.evaluate(() => document.activeElement.id || document.activeElement.dataset.table || document.activeElement.dataset.level); await pad.press('menu'); await page.waitForTimeout(80);
+  await pad.press('right'); const first = await page.evaluate(() => document.activeElement.id || document.activeElement.dataset.value); await pad.press('menu'); await page.waitForTimeout(80);
   check('the menu button starts', await page.evaluate(() => pinball.mode === 'play'), first);
   const said = await page.innerText('#help'); check('the hint has its own names', !/Space|[{}]/.test(said), said);
   await pad.hold('south'); await page.waitForTimeout(700); const pull = await s(page, 's.pull'); await pad.hold('south', false); await page.waitForTimeout(400); check('south shoots', pull > 0.4 && !(await page.evaluate(() => pinball.sim.ready)));
@@ -179,7 +179,7 @@ if (part('pad')) {
   await float(page); await pad.press('west'); await page.waitForTimeout(60); check('west pushes', (await s(page, 's.heat')) > 0.5);
   await pad.press('menu'); check('the menu button pauses', await page.evaluate(() => pinball.mode === 'paused')); await pad.press('south'); await page.waitForTimeout(60); check('the yes button goes on', await page.evaluate(() => pinball.mode === 'play'));
   await toEnd(page); await pad.press('south'); await page.waitForTimeout(100); check('and it starts again', await page.evaluate(() => pinball.mode === 'play'));
-  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'right', 'south'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.table && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
+  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'right', 'south'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.value && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
   await pad.press('menu'); await pad.unplug(); check('pulled out, it waits', await page.evaluate(() => pinball.mode === 'paused'));
   check('no errors', !errors.length, errors.join(' | ')); await page.close();
 }
@@ -193,8 +193,8 @@ if (part('words')) {
       const { page, errors } = await open(opts, pathToFileURL(file).href), look = async (at) => { for (const w of await tight(page)) bad.push(`${kind} ${at}: ${w}`); };
       if (await page.getAttribute('#title a.hall', 'href') !== 'games.html') bad.push('no way back');
       if (kind !== 'pc') await page.tap('#name');
-      for (const id of await page.evaluate(() => [...document.querySelectorAll('[data-table]')].map((e) => e.dataset.table))) {
-        await page.evaluate((id) => { document.querySelector(`[data-table=${id}]`).click(); }, id); await look(`title ${id}`);
+      for (const id of await page.evaluate(() => [...document.querySelectorAll('#tables [data-value]')].map((e) => e.dataset.value))) {
+        await page.evaluate((id) => { document.querySelector(`#tables [data-value=${id}]`).click(); }, id); await look(`title ${id}`);
         if (id === 'chat' && process.env.PICS) await page.screenshot({ path: `${process.env.PICS}/${lang}-${kind}-title.png` });
         await page.evaluate(() => document.querySelector('#start').click()); await page.waitForTimeout(60); await look(`play ${id}`);
         if (id === 'chat' && process.env.PICS) await page.screenshot({ path: `${process.env.PICS}/${lang}-${kind}-play.png` });
