@@ -148,23 +148,25 @@ export class World {
   private gather(c: number, lo: number, hi: number, x: number, z: number, through: boolean | 'thin' = false): number {
     const b = this.base[c], s = this.spans;
     let n = 0;
+    // This is asked for most of all, so it writes straight into its lists: a helper for it left more rubbish than the rest of the rules together.
     if (this.high[c] > 0 && (!through || (through === 'thin' && this.pieces[this.piece[c]]?.kind === 'cover'))) { s[0] = b - 9; s[1] = b + this.high[c]; this.sort[0] = 3; this.layer[0] = 0; n = 1; }
     const h = this.house[c];
     if (h < 0) return n;
-    const add = (from: number, to: number, what: number, l: number): void => { s[n * 2] = from; s[n * 2 + 1] = to; this.sort[n] = what; this.layer[n++] = l; };
     for (let l = Math.max(0, Math.floor((lo - b) / FLOOR) - 1), end = Math.min(LAYERS - 1, Math.floor((hi - b) / FLOOR)); l <= end; l++) {
       const k = this.kind[l][c], y = b + l * FLOOR;
-      if (k === WALL) add(y, y + FLOOR, 1, l);
-      else if (k === WINDOW) { add(y, y + SILL, 1, l); if (l < this.houses[h].floors) add(y + FLOOR - THIN, y + FLOOR, 1, l); }
-      else if (k === DOOR) add(y + FLOOR - 0.4, y + FLOOR, 1, l);
-      else if (k === STAIRS) { const t = y + this.ramp(this.houses[h], x, z); add(t - 0.3, t, 2, l); }
-      if (this.slab[l][c]) add(y + FLOOR - THIN, y + FLOOR, 2, l);
+      if (k === WALL) { s[n * 2] = y; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      else if (k === WINDOW) {
+        s[n * 2] = y; s[n * 2 + 1] = y + SILL; this.sort[n] = 1; this.layer[n++] = l;
+        if (l < this.houses[h].floors) { s[n * 2] = y + FLOOR - THIN; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      } else if (k === DOOR) { s[n * 2] = y + FLOOR - 0.4; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 1; this.layer[n++] = l; }
+      else if (k === STAIRS) { const t = y + this.ramp(this.houses[h], x, z); s[n * 2] = t - 0.3; s[n * 2 + 1] = t; this.sort[n] = 2; this.layer[n++] = l; }
+      if (this.slab[l][c]) { s[n * 2] = y + FLOOR - THIN; s[n * 2 + 1] = y + FLOOR; this.sort[n] = 2; this.layer[n++] = l; }
     }
     return n;
   }
   /** How far up the stairs of a floor a place is. */
   private ramp(h: House, x: number, z: number): number {
-    const [cx, cz] = h.stairs[0], [ux, uz] = h.up, along = (x - (cx + 0.5)) * ux + (z - (cz + 0.5)) * uz + 0.5;
+    const at = h.stairs[0], up = h.up, along = (x - (at[0] + 0.5)) * up[0] + (z - (at[1] + 0.5)) * up[1] + 0.5;
     return (Math.max(0, Math.min(3, along)) / 3) * FLOOR;
   }
 
@@ -198,14 +200,17 @@ export class World {
   push(p: { x: number; z: number }, r: number, feet: number, tall: number, hit?: (cx: number, cz: number) => void): boolean {
     let any = false;
     for (let n = 0; n < 2; n++) for (let cz = Math.floor(p.z - r); cz <= Math.floor(p.z + r); cz++) for (let cx = Math.floor(p.x - r); cx <= Math.floor(p.x + r); cx++) {
+      // Open ground is by far the most of it.
+      const c = this.cell(cx, cz);
+      if (c >= 0 && this.high[c] <= 0 && this.house[c] < 0) continue;
       const nx = Math.max(cx, Math.min(cx + 1, p.x)), nz = Math.max(cz, Math.min(cz + 1, p.z)), dx = p.x - nx, dz = p.z - nz, d = hyp(dx, dz);
       if (d >= r || !this.solid(cx, cz, feet + STEP, feet + tall, nx, nz)) continue;
       any = true;
       hit?.(cx, cz);
       if (d > 0) { p.x = nx + (dx / d) * r; p.z = nz + (dz / d) * r; continue; }
       // In the middle of it, such as after something fell there: out by the nearest side.
-      const sides = [p.x - cx, cx + 1 - p.x, p.z - cz, cz + 1 - p.z], k = sides.indexOf(Math.min(...sides));
-      if (this.solid(cx + [-1, 1, 0, 0][k], cz + [0, 0, -1, 1][k], feet + STEP, feet + tall)) continue;
+      const west = p.x - cx, east = cx + 1 - p.x, north = p.z - cz, least = Math.min(west, east, north, cz + 1 - p.z), k = west === least ? 0 : east === least ? 1 : north === least ? 2 : 3;
+      if (this.solid(cx + (k === 0 ? -1 : k === 1 ? 1 : 0), cz + (k === 2 ? -1 : k === 3 ? 1 : 0), feet + STEP, feet + tall)) continue;
       if (k < 2) p.x = k ? cx + 1 + r : cx - r; else p.z = k === 3 ? cz + 1 + r : cz - r;
     }
     return any;

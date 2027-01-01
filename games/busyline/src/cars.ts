@@ -339,13 +339,16 @@ export class Cars {
     if (c.vy > -7.5 && Math.abs(c.roll) < 0.7 && inMap) { c.y = floor; c.ground = true; } else this.hurt(c, 9999, c.by, 'fall');
   }
 
+  private end = { x: 0, z: 0 };
   /** Runs into walls and what lies around. Heavy ones go through. */
   private crash(c: Car, t: CarType): void {
     const g = this.sim.ground, fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw), r = t.wide / 2, far = Math.max(0, t.long / 2 - r), pace = hyp(c.vx, c.vz);
     let dx = 0, dz = 0;
-    for (const s of far > 0.2 ? [1, -1, 0] : [0]) {
-      const p = { x: c.x + fx * far * s, z: c.z + fz * far * s }, x = p.x, z = p.z;
-      if (!g.push(p, r, c.y, t.tall, (cx, cz) => { if (t.smash && pace > 1.2) g.ram(cx, cz, c.y, t.smash * Math.min(1, pace / 5) * (c.kind === 'tank' ? 1 : 0.6)); })) continue;
+    const p = this.end, ram = t.smash && pace > 1.2 ? (cx: number, cz: number): void => g.ram(cx, cz, c.y, t.smash * Math.min(1, pace / 5) * (c.kind === 'tank' ? 1 : 0.6)) : undefined;
+    // Its front, its rear and its middle, or only that if it is round.
+    for (let n = far > 0.2 ? 0 : 2; n < 3; n++) {
+      const s = n === 0 ? 1 : n === 1 ? -1 : 0, x = (p.x = c.x + fx * far * s), z = (p.z = c.z + fz * far * s);
+      if (!g.push(p, r, c.y, t.tall, ram)) continue;
       dx += p.x - x; dz += p.z - z;
     }
     if (!dx && !dz) return;

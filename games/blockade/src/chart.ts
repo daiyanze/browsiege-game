@@ -49,13 +49,13 @@ export class Chart {
     return true;
   }
 }
-const shore = (i: Isle, a: number): number => { const s = i.seed * 1.7; return i.r * (1 + 0.16 * Math.sin(2 * a + s) + 0.1 * Math.sin(3 * a + s * 2.3) + 0.05 * Math.sin(5 * a + s * 3.1)); };
+const shore = (r: number, seed: number, a: number): number => { const s = seed * 1.7; return r * (1 + 0.16 * Math.sin(2 * a + s) + 0.1 * Math.sin(3 * a + s * 2.3) + 0.05 * Math.sin(5 * a + s * 3.1)); };
 function rise(i: Isle, dx: number, dz: number, d: number): number {
   // The half that is turned round is turned round in its bumps as well.
-  const [x, z] = i.seed < 0 ? [-dx, -dz] : [dx, dz], own = i.seed < 0 ? { ...i, seed: -i.seed } : i;
-  const t = 1 - d / shore(own, Math.atan2(z, x));
+  const x = i.seed < 0 ? -dx : dx, z = i.seed < 0 ? -dz : dz, seed = Math.abs(i.seed);
+  const t = 1 - d / shore(i.r, seed, Math.atan2(z, x));
   if (t <= 0) return t * 24;
-  const k = Math.min(1, t * 1.7), bump = 0.12 * Math.sin(x * 0.19 + own.seed) * Math.cos(z * 0.17 + own.seed * 2) + 0.07 * Math.sin(x * 0.41 + z * 0.33);
+  const k = Math.min(1, t * 1.7), bump = 0.12 * Math.sin(x * 0.19 + seed) * Math.cos(z * 0.17 + seed * 2) + 0.07 * Math.sin(x * 0.41 + z * 0.33);
   return t < 0.09 ? t * 12 : 1.1 + (i.h - 1) * (k * k * (3 - 2 * k)) * (0.85 + bump);
 }
 function make(x: number, z: number, r: number, h: number, n: number, seed: number, turn: number): Isle {

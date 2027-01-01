@@ -7,6 +7,7 @@ import { bow, column, flash, foam, page, planks, puff, runway } from './paint';
 import type { Event, Ship, Sim } from './sim';
 import { wrap } from './sim';
 import { hyp, hyp3 } from '../../../shared/content/hyp';
+import { sift } from '../../../shared/content/sift';
 
 interface Pose { x: number; z: number; yaw: number; y: number; pitch: number; roll: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; w: number; h: number; grow: number; t: number; life: number; fade: number; spot: Spot; /** Falls back again. */ heavy?: boolean }
@@ -303,7 +304,7 @@ export class View {
 
     // What floats on the water and in the air.
     for (const f of this.foams) { f.t += dt; const g = f.t / f.life; if (g < 1) this.water.put({ x: f.x, y: 0.1, z: f.z, w: f.w + f.grow * f.t, h: f.h + f.grow * f.t, turn: f.turn, spot: pics.foam, fade: f.fade * (1 - g) * Math.min(1, f.t / f.rise) }); }
-    this.foams = this.foams.filter((f) => f.t < f.life);
+    sift(this.foams, (f) => f.t < f.life);
     for (const b of this.bits) {
       b.t += dt;
       const g = b.t / b.life;
@@ -311,7 +312,7 @@ export class View {
       b.x += b.vx * dt; b.y += b.vy * dt * (b.heavy ? 1 - g * 2.4 : 1); b.z += b.vz * dt; b.vx *= 1 - dt; b.vz *= 1 - dt;
       this.air.put({ x: b.x, y: b.y, z: b.z, w: b.w + b.grow * b.t, h: b.h + b.grow * b.t, spot: b.spot, fade: b.fade * (1 - g * g) });
     }
-    this.bits = this.bits.filter((b) => b.t < b.life);
+    sift(this.bits, (b) => b.t < b.life);
     for (const p of sim.puffs) {
       const age = SMOKE.secs - p.left / HZ, fade = Math.min(1, age * 0.6, p.left / HZ / 6);
       for (let i = 0; i < 6; i++) { const a = i * 2.4 + p.x, d = i ? SMOKE.radius * 0.62 : 0; this.mist.put({ x: p.x + Math.cos(a) * d, y: 3.5 + (i % 3) * 1.8, z: p.z + Math.sin(a) * d, w: SMOKE.radius * 1.25, h: SMOKE.radius * 0.72, spot: i % 3 ? pics.white : pics.grey, fade: fade * (i % 3 ? 0.6 : 0.8) }); }
@@ -347,9 +348,9 @@ export class View {
    * came, and the faster it goes the longer and flatter the trail is. A ship that lies still has a column straight up.
    */
   private fumes(sim: Sim, dt: number): void {
-    const { smoke, pics } = this, out = (s: Ship, p: Pose, f: { ahead: number; up: number; side?: number }): [number, number, number] => { const n = Math.sin(p.yaw), c = -Math.cos(p.yaw), r = f.side ?? 0; return [p.x + (n * f.ahead - c * r) * BIG, p.y + f.up * BIG, p.z + (c * f.ahead + n * r) * BIG]; };
+    const { smoke, pics } = this;
     // Right over the funnel there is always some, so that the trail never starts with a puff that comes from nowhere.
-    for (const s of sim.ships) if (s.alive && this.shown(sim, s) && !(this.glass && s.id === this.stands)) for (const f of FUNNELS[s.kind]) { const [x, y, z] = out(s, this.poses[s.id], f), w = f.wide * BIG * 1.4, dark = s.bell >= 5 || s.engineOut > 0; if (!this.blinds(x, y, z, 16)) smoke.put({ x, y: y + w * 0.12, z, w, h: w * 0.9, spot: dark ? pics.black : pics.grey, fade: dark ? 0.6 : 0.5 }); }
+    for (const s of sim.ships) if (s.alive && this.shown(sim, s) && !(this.glass && s.id === this.stands)) for (const f of FUNNELS[s.kind]) { const p = this.poses[s.id], n = Math.sin(p.yaw), c = -Math.cos(p.yaw), r = f.side ?? 0, x = p.x + (n * f.ahead - c * r) * BIG, y = p.y + f.up * BIG, z = p.z + (c * f.ahead + n * r) * BIG, w = f.wide * BIG * 1.4, dark = s.bell >= 5 || s.engineOut > 0; if (!this.blinds(x, y, z, 16)) smoke.put({ x, y: y + w * 0.12, z, w, h: w * 0.9, spot: dark ? pics.black : pics.grey, fade: dark ? 0.6 : 0.5 }); }
     for (const s of sim.ships) {
       if (!s.alive || (this.puffIn[s.id] = (this.puffIn[s.id] ?? Math.random() * 0.2) - dt) > 0) continue;
       const p = this.poses[s.id], o = this.focus;
@@ -357,7 +358,7 @@ export class View {
       this.puffIn[s.id] += hyp(p.x - o.x, p.z - o.z) > 500 ? 0.26 : 0.13;
       if (this.puffIn[s.id] < 0) this.puffIn[s.id] = 0;
       const pace = Math.abs(s.speed) / 8.4;
-      for (const f of FUNNELS[s.kind]) { const [x, y, z] = out(s, p, f); this.smokes.push({ id: s.id, x, y, z, w: f.wide * BIG, t: 0, dark: s.bell >= 5 || s.engineOut > 0, pace: Math.min(1.2, pace) }); }
+      for (const f of FUNNELS[s.kind]) { const n = Math.sin(p.yaw), c = -Math.cos(p.yaw), r = f.side ?? 0, x = p.x + (n * f.ahead - c * r) * BIG, y = p.y + f.up * BIG, z = p.z + (c * f.ahead + n * r) * BIG; this.smokes.push({ id: s.id, x, y, z, w: f.wide * BIG, t: 0, dark: s.bell >= 5 || s.engineOut > 0, pace: Math.min(1.2, pace) }); }
     }
     for (const q of this.smokes) {
       q.t += dt;
@@ -368,7 +369,7 @@ export class View {
       const w = q.w * (1.35 + q.t * (1.05 - q.pace * 0.2)), sway = q.id + q.t;
       smoke.put({ x: q.x + Math.sin(sway) * 0.12 * q.t, y: q.y + up, z: q.z + Math.cos(sway * 1.3) * 0.12 * q.t, w, h: w * 0.9, spot: q.dark ? pics.black : pics.grey, fade: (q.dark ? 0.42 : 0.34) * (this.near && q.id === this.stands ? 0.6 : 1) * Math.min(1, q.t / 0.52) * (1 - k) ** 1.2 });
     }
-    this.smokes = this.smokes.filter((q) => q.t < HANGS);
+    sift(this.smokes, (q) => q.t < HANGS);
   }
   private burn(sim: Sim, s: Ship, dt: number): void {
     const n = s.alive ? s.fires.length : s.sunk < HZ * 14 ? 2 : 0, h = HULL[s.kind];

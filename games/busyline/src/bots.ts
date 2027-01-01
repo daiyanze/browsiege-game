@@ -429,15 +429,18 @@ export class Bots {
     if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
     return (g.clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || g.clear(p.x, y, p.z, o.x, o.y + 0.5, o.z)) && !this.sim.smoked(p.x, p.z, o.x, o.z, y, o.y);
   }
+  /** Whoever is in reach, and how far away. */
+  private near: Person[] = [];
+  private away = new Float64Array(256);
   /** Looks for whom to shoot at. This costs most, so everybody does it only every eighth step. */
   private scan(p: Person, m: Mind, k: Skill): void {
-    const { sim, rng } = this, { s } = sim, near: [number, Person][] = [];
+    const { sim, rng } = this, { s } = sim, { near, away } = this; let many = 0;
     if (p.white <= 0.5) for (const o of s.people) {
       if (o.team === p.team || o.hp <= 0) continue;
       const dx = o.x - p.x, dz = o.z - p.z;
       if (dx > this.sight || dx < -this.sight || dz > this.sight || dz < -this.sight) continue;
       const d = hyp(dx, dz);
-      if (d <= (this.low.has(o.id) ? SIGHT.above : this.sight)) near.push([d * (o.id === m.foe ? 0.7 : 1), o]);
+      if (d <= (this.low.has(o.id) ? SIGHT.above : this.sight)) { near[many] = o; away[many++] = d * (o.id === m.foe ? 0.7 : 1); }
     }
     // Cars of the others, for those who can do something about them.
     if ((s.tick + p.id) % 16 === 0) {
@@ -452,8 +455,16 @@ export class Bots {
         if (d < least && (p.car >= 0 || Math.abs(turn(toward(p.x, p.z, c.x, c.z) - p.yaw)) < k.view * 1.3) && sim.ground.clear(p.x, sim.eye(p) + (p.car >= 0 ? 1 : 0), p.z, c.x, c.y + 0.9, c.z)) { least = d; m.prey = c; }
       }
     }
-    near.sort((a, b) => a[0] - b[0]);
-    const best = near.find(([, o]) => this.sees(p, o, hyp(o.x - p.x, o.z - p.z), k.view))?.[1] ?? null;
+    // The nearest of them that can be seen.
+    let best: Person | null = null;
+    while (many > 0 && !best) {
+      let n = 0;
+      for (let j = 1; j < many; j++) if (away[j] < away[n]) n = j;
+      const o = near[n];
+      if (this.sees(p, o, hyp(o.x - p.x, o.z - p.z), k.view)) best = o;
+      many--;
+      for (let j = n; j < many; j++) { near[j] = near[j + 1]; away[j] = away[j + 1]; }
+    }
     if ((best?.id ?? -1) !== m.foe) {
       const next = m.foe >= 0 && m.seen > k.react;
       m.foe = best?.id ?? -1;

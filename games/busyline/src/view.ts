@@ -10,6 +10,7 @@ import { picOfArm } from './pics';
 import { Scenery } from './scenery';
 import { FLOOR, H, House, NAMES, W, MESH } from './world';
 import type { Event, Person, Sim } from './sim';
+import { sift } from '../../../shared/content/sift';
 import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type Look = 'eyes' | 'above';
@@ -417,14 +418,14 @@ export class View {
     for (const q of s.flying) arms.put(q.what, q.x, q.y * up + 0.1, q.z, eyes ? 0.028 : 0.045, q.t * 6, -q.t * 9);
     arms.end();
     bright.begin();
-    this.lines = this.lines.filter((l) => (l.t -= this.gap) > 0);
+    sift(this.lines, (l) => (l.t -= this.gap) > 0);
     for (const l of this.lines) bright.beam(l.from[0], l.from[1] * up, l.from[2], l.to[0], l.to[1] * up, l.to[2], l.thick * (0.35 + (0.65 * l.t) / l.life), l.color);
     for (const q of s.shells) {
       const v = hyp3(q.vx, q.vy, q.vz) || 1, long = q.gun === 'bomb' ? 0.5 : 0.9, w = q.gun === 'missile' ? 0.14 : 0.22;
       bright.beam(q.x, q.y * up, q.z, q.x - (q.vx / v) * long, (q.y - (q.vy / v) * long) * up, q.z - (q.vz / v) * long, w, q.gun === 'bomb' ? '#39435c' : '#ffe9a8');
       if (q.gun !== 'bomb' && Math.random() < this.gap * 60) this.puff(q.x - (q.vx / v) * 1.2, q.y - 0.2, q.z - (q.vz / v) * 1.2, 1, '#dfe5f3', 0.12);
     }
-    this.bits = this.bits.filter((q) => (q.t -= this.gap) > 0);
+    sift(this.bits, (q) => (q.t -= this.gap) > 0);
     for (const q of this.bits) {
       if (!q.float) q.vy -= 9 * this.gap;
       q.x += q.vx * this.gap; q.y += q.vy * this.gap; q.z += q.vz * this.gap;
@@ -442,7 +443,7 @@ export class View {
     }
     bright.end();
     lights.begin();
-    this.balls = this.balls.filter((q) => (q.t -= this.gap) > 0);
+    sift(this.balls, (q) => (q.t -= this.gap) > 0);
     for (const q of this.balls) { const size = q.r * (0.4 + (0.3 - q.t) * 4); lights.put({ x: q.x, y: q.y * up, z: q.z, w: size, h: size, spot: this.spot[q.what], fade: Math.min(1, q.t / 0.3) }); }
     lights.end();
   }
