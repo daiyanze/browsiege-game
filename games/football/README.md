@@ -2,6 +2,7 @@
 
 转播视角的足球，名字暂定。你带蓝队，电脑带红队，一场上下半场，默认各 3 分钟。目前 22 个角色、四种阵型、三档难度、五种语言，电脑用键盘、手机用触屏。
 
+- 和朋友分两队对打时，每个人在准备面板上自己选队，见根目录 README“多人联机”。
 - `bun build.mjs --football` 只生成 `dist/football/`（`index.html` 和 `football.js`），直接打开就能玩。
 - `games/football/src/data.ts` 是全部数值：场地、球、阵型、每个角色擅长什么。`sim.ts` 是规则，`brain.ts` 是不归人操作的球员和守门员，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 文字：全在 `words.ts`，按 `<html lang>` 选，外文名只写在开头的 `TITLE` 一处。官网的页面由官网仓库从 `games/football/page.html` 生成，加上 `<html data-hall="games.html">` 就会出现“全部游戏”的链接。

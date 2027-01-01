@@ -1,6 +1,7 @@
 // The minds of those nobody plays. They see what a player sees, a moment late, and press the same keys.
 import { FLOOR, PLATS, STATS, W, type HeroId } from './data';
 import { bodyOf, type Fighter, type Input, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Mind {
   /** 0 to 1: how fast it sees, how often it does the right thing. */
@@ -20,11 +21,11 @@ const WORTH: Record<HeroId, (dx: number, dy: number, f: Fighter, o: Fighter) => 
   kangaroo: (dx, dy) => dx < 420 && Math.abs(dy) < 110,
   gorilla: (dx, dy, f) => dx < 175 && dy > -40 && (f.on >= 0 ? dy < 40 : dy < 260 && overFloor(f.x)),
   bat: (dx, dy) => dx < 230 && Math.abs(dy) < dx * 0.45 + 15,
-  frog: (dx, dy) => Math.hypot(dx, dy) < 380,
+  frog: (dx, dy) => hyp(dx, dy) < 380,
   shark: (dx, dy) => dx < 360 && dx > 60 && Math.abs(dy) < 60,
   pig: (dx, dy) => dx < 430 && dx > 70 && Math.abs(dy) < 45,
   rabbit: (_dx, _dy, f) => f.past.length > 10 && f.pct - f.past[0][2] > 22,
-  snail: (dx, dy) => dx < 420 && dx > 110 && Math.abs(dy) < 60,
+  armadillo: (dx, dy) => dx < 420 && dx > 110 && Math.abs(dy) < 60,
   elephant: (dx, dy) => dx < 290 && Math.abs(dy) < 80,
   lion: (dx, dy) => dx < 480 && dx > 70 && Math.abs(dy) < 40,
 };
@@ -48,7 +49,7 @@ function pickFoe(sim: Sim, f: Fighter): Fighter | null {
     if (o.safe > 0.6) continue;
     // Five friends on one foe is no fun for anybody, least of all for a person.
     const busy = sim.s.fighters.filter((q) => q !== f && q.team === f.team && !q.out && q.mind.foe === o.id && !q.human).length;
-    const c = Math.hypot(o.x - f.x, (o.y - f.y) * 1.3) + busy * 260 + (busy >= 2 ? 500 : 0) - (o.id === f.mind.foe ? 120 : 0) - o.pct * 0.8 + (overFloor(o.x) ? 0 : 400);
+    const c = hyp(o.x - f.x, (o.y - f.y) * 1.3) + busy * 260 + (busy >= 2 ? 500 : 0) - (o.id === f.mind.foe ? 120 : 0) - o.pct * 0.8 + (overFloor(o.x) ? 0 : 400);
     if (c < least) { least = c; best = o; }
   }
   return best;

@@ -11,6 +11,7 @@ import { BARRED, CELL, COLS, GATE, STEP, TRAM, WALL, type GameMap, type Rect, ty
 import { GUNS, POPUPS, REST, SHOCK, has, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
 import { PREP, isItem } from './shop';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 /** How far a gate is from opening. The one at the start waits for the clock. */
@@ -85,7 +86,7 @@ export class Renderer {
       this.stock();
     }
     const [c, g] = canvas(w / 4, h / 4);
-    const v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 14, w / 8, h / 8, Math.hypot(w, h) / 7.4);
+    const v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 14, w / 8, h / 8, hyp(w, h) / 7.4);
     v.addColorStop(0, '#1a0b2400');
     v.addColorStop(1, '#1a0b24a8');
     g.fillStyle = v;
@@ -154,7 +155,7 @@ export class Renderer {
       } else if (e.t === 'boom') {
         this.rings.push({ x: e.x, y: e.y, r: 0, t: 0.35, max: e.r, color: '#ffb21f' });
         this.spill(e.x, e.y, 26, ['#ffd447', '#ff9a3d', '#e8483f', '#fff3b0'], 230, 9);
-        this.cam.shake(7 * Math.max(0, 1 - Math.hypot(e.x - this.cam.x, e.y - this.cam.y) / 500));
+        this.cam.shake(7 * Math.max(0, 1 - hyp(e.x - this.cam.x, e.y - this.cam.y) / 500));
       } else if (e.t === 'hit') this.spill(e.x, e.y, 2, ['#a8dc3f', '#d4f57a'], 90, 3.5);
       else if (e.t === 'pop') {
         this.spill(e.x, e.y, e.kind === 2 ? 26 : 14, ['#b9e84d', '#587f22', '#ff3d4d', '#fff'], 150, 5.5);
@@ -172,7 +173,7 @@ export class Renderer {
         if (e.hero !== 'octopus' && e.hero !== 'flamingo') this.pose.set(e.id, 0.3);
         if (e.id === this.me && !['octopus', 'flamingo', 'panda', 'owl'].includes(e.hero)) this.cam.shake(4);
       } else if (e.t === 'dart') for (const to of e.to) {
-        const d = Math.hypot(to[0] - e.x, to[1] - e.y);
+        const d = hyp(to[0] - e.x, to[1] - e.y);
         this.darts.push({ x: e.x, y: e.y, to, look: e.look, t: 0, of: Math.max(0.07, d / (e.look === 'trash' ? 900 : 1500)) });
       }
       else if (e.t === 'land') this.spill(e.x, e.y, 4, ['#fff5dc', '#e9dcc8'], 60, 4);
@@ -256,11 +257,11 @@ export class Renderer {
     }
     this.bars(sim, (q, hp) => list.push([(q.r + q.h) * CELL - 1, () => this.bar(q, hp)]));
     for (const b of s.bytes) if (b.y > y0 - 30 && b.y < y1 + 30) list.push([b.y, () => this.byte(b, mix)]);
-    for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && Math.hypot(k.x - me.x, k.y - me.y) < 190)]);
+    for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && hyp(k.x - me.x, k.y - me.y) < 190)]);
     for (const b of s.bolts) if (b.y > y0 - 60 && b.y < y1 + 60) list.push([b.kind === 'pin' ? b.y - 8 : b.y, () => this.bolt(b, mix)]);
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
-    for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'bee' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
-    for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
+    for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'squirrel' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
+    for (const p of s.people) if (p.hero === 'lemur' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
     for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([this.front(sim, p) + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
     for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([this.front(sim, z), () => this.popup(sim, z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
@@ -588,7 +589,7 @@ export class Renderer {
       return;
     }
     const base = sim.level(x, y);
-    const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
+    const moving = hyp(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const dir = Math.abs(Math.cos(a)) > 0.72 ? (Math.cos(a) > 0 ? 1 : 2) : Math.sin(a) > 0 ? 0 : 3;
     const posing = this.pose.has(p.id) && p.human;
@@ -686,7 +687,7 @@ export class Renderer {
     const { g } = this;
     const x = q.ox + (q.x - q.ox) * mix;
     const y = q.oy + (q.y - q.oy) * mix;
-    const small = q.kind === 'bee';
+    const small = q.kind === 'squirrel';
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, small ? 7 : 16, small ? 3 : 7, 0, 0, TAU); g.fill();
     g.save();
     g.translate(x, y);
@@ -695,11 +696,11 @@ export class Renderer {
       if (small) g.translate(0, -14 + Math.sin(this.t * 11 + q.id) * 4);
       if (q.t < 1 && Math.floor(q.t * 14) % 2) g.globalAlpha = 0.45;
       if (q.kind === 'clone') g.globalAlpha *= 0.8;
-      this.body(this.team, CAST.indexOf(small ? 'bee' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' ? 0 : q.face < 0 ? 2 : 1, q.kind === 'clone' && q.cd > 0.25 ? 3 : Math.floor(this.t * 8) % 2, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(this.t * (q.t < 1 ? 40 : 10)) : 1.1);
+      this.body(this.team, CAST.indexOf(small ? 'squirrel' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' || small ? 0 : q.face < 0 ? 2 : 1, small || (q.kind === 'clone' && q.cd > 0.25) ? 3 : Math.floor(this.t * 8) % 2, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(this.t * (q.t < 1 ? 40 : 10)) : 1.1);
     }
     g.restore();
   }
-  /** One part of the snake's body. */
+  /** One part of the lemur's body. */
   private link(p: Person, x: number, y: number, n: number): void {
     const { g } = this;
     const r = 15 - n * 0.7;
@@ -860,7 +861,7 @@ export class Renderer {
       return [x, y];
     }
     const q = sim.s.phase === 'board' ? sim.plan.pad : sim.s.phase === 'hold' ? sim.stage.ring : null;
-    return q && Math.hypot(q.x - me.x, q.y - me.y) > q.r ? [q.x - me.x, q.y - me.y] : null;
+    return q && hyp(q.x - me.x, q.y - me.y) > q.r ? [q.x - me.x, q.y - me.y] : null;
   }
   /** A small arrow next to the player: where to go, or whom to go after. */
   private guide(sim: Sim, me: Person, demo: boolean): void {
@@ -872,7 +873,7 @@ export class Renderer {
     else { const to = this.spotToBe(sim, me); if (!to) return; v = to; }
     const { g } = this;
     const d = 64 + Math.sin(this.t * 6) * 4;
-    const n = Math.hypot(v[0], v[1]);
+    const n = hyp(v[0], v[1]);
     if (!n) return;
     this.turnTo(Math.atan2(v[1], v[0]));
     g.save();

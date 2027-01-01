@@ -12,11 +12,11 @@ const words = (lang: Lang, pieces: string[], w: Omit<BoardWords, 'piece' | 'note
 
 export const WORDS: Record<Lang, BoardWords> = {
   zh: words('zh', ['兵', '马', '象', '车', '后', '王'], {
-    title: '未响应', lead: '国际象棋。让对方的国王无路可走，他就再也不会响应了。', sides: ['白', '黑'],
+    title: '国际象棋', lead: '让对方的国王无路可走，他就再也不会响应了。', sides: ['白', '黑'],
     whys: { mate: '将死，国王未响应', stuck: '逼和：没有被将军，却一步也走不了，和棋', repeat: '同一个局面出现三次，和棋', fifty: '五十回合没有吃子也没有动兵，和棋', bare: '剩下的子不够将死，和棋', hill: '国王走到了正中间', checks: '将军的次数够了' },
     rules: [
       { head: '目标', text: '白方先走，两边轮流走一步。攻击对方的国王叫“将军”，对方必须马上解开。解不开就是“将死”，你赢了。' },
-      { head: '谁是谁', text: '戴大王冠的是国王，就是你选的动物。蜜蜂是后，塔里的犀牛是车，戴尖帽的大象是象，木马是马，小黄鸭是兵。白方是浅色模式，黑方是深色模式。国王已经是其中一种动物时，那个棋子会换一种动物。' },
+      { head: '谁是谁', text: '戴大王冠的是国王，就是你选的动物。松鼠是后，塔里的犀牛是车，戴尖帽的大象是象，木马是马，小黄鸭是兵。白方是浅色模式，黑方是深色模式。国王已经是其中一种动物时，那个棋子会换一种动物。' },
       { head: '车、象、后', text: '车走横线和竖线，象走斜线，后两种都能走。走几格都行，但不能越过别的棋子。' },
       { head: '马', text: '走“日”字：先直走两格，再横走一格。只有马能跳过别的棋子。' },
       { head: '国王', text: '每次走一格，哪个方向都行，但不能走到会被吃掉的格子。' },
@@ -27,11 +27,11 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   en: words('en', ['Pawn', 'Knight', 'Bishop', 'Rook', 'Queen', 'King'], {
-    title: 'Not Responding', lead: 'Chess. Leave the other king nowhere to go, and he will never respond again.', sides: ['White', 'Black'],
+    title: 'Chess', lead: 'Leave the other king nowhere to go, and he will never respond again.', sides: ['White', 'Black'],
     whys: { mate: 'Checkmate: the king is not responding', stuck: 'Stalemate: no check, but no move either. A draw', repeat: 'The same position three times is a draw', fifty: 'Fifty moves without a capture or a pawn move: a draw', bare: 'Too few pieces left to mate: a draw', hill: 'A king reached the middle', checks: 'Enough checks were given' },
     rules: [
       { head: 'The goal', text: 'White moves first, then you take turns. Attacking the king is “check”, and it has to be dealt with at once. If it can’t be, that is checkmate and you win.' },
-      { head: 'Who is who', text: 'The king wears the big crown and is the animal you chose. The bee is the queen, the rhino in its tower the rook, the elephant in a pointed hat the bishop, the wooden horse the knight and the duck a pawn. White is light mode, black is dark mode. If your king already is one of these, another animal stands in.' },
+      { head: 'Who is who', text: 'The king wears the big crown and is the animal you chose. The squirrel is the queen, the rhino in its tower the rook, the elephant in a pointed hat the bishop, the wooden horse the knight and the duck a pawn. White is light mode, black is dark mode. If your king already is one of these, another animal stands in.' },
       { head: 'Rook, bishop, queen', text: 'The rook moves along rows and columns, the bishop along diagonals, the queen both ways. As far as they like, but not over other pieces.' },
       { head: 'Knight', text: 'Two squares straight and one to the side. It is the only piece that jumps over others.' },
       { head: 'King', text: 'One square in any direction, but never to a square where he could be taken.' },
@@ -42,11 +42,11 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   fr: words('fr', ['Pion', 'Cavalier', 'Fou', 'Tour', 'Dame', 'Roi'], {
-    title: 'Ne répond pas', lead: 'Les échecs. Coincez le roi adverse, et il ne répondra plus jamais.', sides: ['Blancs', 'Noirs'],
+    title: 'Échecs', lead: 'Coincez le roi adverse, et il ne répondra plus jamais.', sides: ['Blancs', 'Noirs'],
     whys: { mate: 'Échec et mat : le roi ne répond pas', stuck: 'Pat : pas d’échec, mais aucun coup possible. Nulle', repeat: 'Trois fois la même position : nulle', fifty: 'Cinquante coups sans prise ni coup de pion : nulle', bare: 'Plus assez de pièces pour mater : nulle', hill: 'Un roi a atteint le centre', checks: 'Assez d’échecs ont été donnés' },
     rules: [
       { head: 'Le but', text: 'Les Blancs commencent, puis chacun joue à son tour. Attaquer le roi, c’est « échec » : il faut y répondre aussitôt. Si c’est impossible, c’est mat et vous gagnez.' },
-      { head: 'Qui est qui', text: 'Le roi porte la grande couronne : c’est l’animal que vous avez choisi. L’abeille est la dame, le rhinocéros dans sa tour la tour, l’éléphant au chapeau pointu le fou, le cheval de bois le cavalier et le canard un pion. Les Blancs sont en mode clair, les Noirs en mode sombre. Si votre roi est déjà l’un d’eux, un autre animal le remplace.' },
+      { head: 'Qui est qui', text: 'Le roi porte la grande couronne : c’est l’animal que vous avez choisi. L’écureuil est la dame, le rhinocéros dans sa tour la tour, l’éléphant au chapeau pointu le fou, le cheval de bois le cavalier et le canard un pion. Les Blancs sont en mode clair, les Noirs en mode sombre. Si votre roi est déjà l’un d’eux, un autre animal le remplace.' },
       { head: 'Tour, fou, dame', text: 'La tour va en ligne droite, le fou en diagonale, la dame dans tous les sens. Aussi loin qu’on veut, mais sans sauter une pièce.' },
       { head: 'Cavalier', text: 'Deux cases tout droit, puis une de côté. C’est la seule pièce qui saute par-dessus les autres.' },
       { head: 'Roi', text: 'Une case dans n’importe quel sens, mais jamais là où il pourrait être pris.' },
@@ -57,11 +57,11 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   de: words('de', ['Bauer', 'Springer', 'Läufer', 'Turm', 'Dame', 'König'], {
-    title: 'Keine Rückmeldung', lead: 'Schach. Treib den gegnerischen König in die Enge, dann meldet er sich nie wieder.', sides: ['Weiß', 'Schwarz'],
+    title: 'Schach', lead: 'Treib den gegnerischen König in die Enge, dann meldet er sich nie wieder.', sides: ['Weiß', 'Schwarz'],
     whys: { mate: 'Schachmatt: der König gibt keine Rückmeldung', stuck: 'Patt: kein Schach, aber auch kein Zug. Remis', repeat: 'Dreimal dieselbe Stellung: Remis', fifty: 'Fünfzig Züge ohne Schlagen und ohne Bauernzug: Remis', bare: 'Zu wenige Figuren zum Mattsetzen: Remis', hill: 'Ein König hat die Mitte erreicht', checks: 'Oft genug Schach gegeben' },
     rules: [
       { head: 'Das Ziel', text: 'Weiß beginnt, dann zieht ihr abwechselnd. Wer den König angreift, gibt „Schach“, und das muss sofort abgewehrt werden. Geht das nicht, ist es Matt und du gewinnst.' },
-      { head: 'Wer ist wer', text: 'Der König trägt die große Krone und ist das Tier, das du gewählt hast. Die Biene ist die Dame, das Nashorn im Turm der Turm, der Elefant mit spitzem Hut der Läufer, das Holzpferd der Springer und die Ente ein Bauer. Weiß ist der helle Modus, Schwarz der dunkle. Ist dein König schon eines davon, springt ein anderes Tier ein.' },
+      { head: 'Wer ist wer', text: 'Der König trägt die große Krone und ist das Tier, das du gewählt hast. Das Eichhörnchen ist die Dame, das Nashorn im Turm der Turm, der Elefant mit spitzem Hut der Läufer, das Holzpferd der Springer und die Ente ein Bauer. Weiß ist der helle Modus, Schwarz der dunkle. Ist dein König schon eines davon, springt ein anderes Tier ein.' },
       { head: 'Turm, Läufer, Dame', text: 'Der Turm zieht gerade, der Läufer schräg, die Dame beides. So weit sie wollen, aber nicht über andere Figuren.' },
       { head: 'Springer', text: 'Zwei Felder geradeaus und eins zur Seite. Nur er springt über andere Figuren.' },
       { head: 'König', text: 'Ein Feld in jede Richtung, aber nie dorthin, wo er geschlagen werden könnte.' },
@@ -72,11 +72,11 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   pt: words('pt', ['Peão', 'Cavalo', 'Bispo', 'Torre', 'Dama', 'Rei'], {
-    title: 'Não está respondendo', lead: 'Xadrez. Deixe o rei adversário sem saída, e ele nunca mais vai responder.', sides: ['Brancas', 'Pretas'],
+    title: 'Xadrez', lead: 'Deixe o rei adversário sem saída, e ele nunca mais vai responder.', sides: ['Brancas', 'Pretas'],
     whys: { mate: 'Xeque-mate: o rei não está respondendo', stuck: 'Afogamento: sem xeque, mas sem jogada. Empate', repeat: 'A mesma posição três vezes: empate', fifty: 'Cinquenta lances sem captura nem lance de peão: empate', bare: 'Faltam peças para dar mate: empate', hill: 'Um rei chegou ao centro', checks: 'Xeques suficientes' },
     rules: [
       { head: 'O objetivo', text: 'As brancas começam e depois cada um joga na sua vez. Atacar o rei é dar “xeque”, e é preciso responder na hora. Se não der, é xeque-mate e você vence.' },
-      { head: 'Quem é quem', text: 'O rei usa a coroa grande e é o animal que você escolheu. A abelha é a dama, o rinoceronte na torre é a torre, o elefante de chapéu pontudo é o bispo, o cavalo de madeira é o cavalo e o pato é um peão. As brancas são o modo claro, as pretas o modo escuro. Se o seu rei já for um deles, outro animal entra no lugar.' },
+      { head: 'Quem é quem', text: 'O rei usa a coroa grande e é o animal que você escolheu. O esquilo é a dama, o rinoceronte na torre é a torre, o elefante de chapéu pontudo é o bispo, o cavalo de madeira é o cavalo e o pato é um peão. As brancas são o modo claro, as pretas o modo escuro. Se o seu rei já for um deles, outro animal entra no lugar.' },
       { head: 'Torre, bispo, dama', text: 'A torre anda em linha reta, o bispo na diagonal, a dama dos dois jeitos. Quantas casas quiserem, mas sem pular outras peças.' },
       { head: 'Cavalo', text: 'Duas casas em linha reta e uma para o lado. É a única peça que pula as outras.' },
       { head: 'Rei', text: 'Uma casa em qualquer direção, mas nunca para onde possa ser capturado.' },

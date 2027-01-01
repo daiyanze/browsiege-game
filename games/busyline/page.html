@@ -6,7 +6,7 @@
 <meta name="claude:search" content="占线（Busy Line）是一款网页占点射击游戏。蓝队和红队各 32 人，由你和电脑队员组成，在一张大地图上争夺 A 到 E 五个点。五个兵种各有专长，楼房可以进入也可以炸塌，摩托车、吉普车、装甲车、坦克、直升机和飞机都能开。可以在第一人称 3D 和斜俯视两种视角之间随时切换，像素动物角色，用键盘和鼠标玩，或者在手机上用两个拇指玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
+:root{--set-back:#1b2438;--t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--ink:#0b0f1a;--box:#0b0f1ad6;--line:#2a3554;--us:#6fb4ff;--them:#ff6b6b;--byte:#ffe14d;--dim:#a6b1cc}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#1b2438;-webkit-user-select:none;user-select:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
@@ -83,7 +83,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 .panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:20px;background:#1b2438e6}
 h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
-.panel h2{margin:0;font-size:clamp(30px,6vmin,52px);line-height:1.1;font-weight:900}
+.panel h2,.settings h2{margin:0;font-size:clamp(30px,6vmin,52px);line-height:1.1;font-weight:900}
 .panel p{margin:0;max-width:44em;text-align:center;font-size:16px;text-wrap:balance}
 #looks,.row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
 .go{padding:14px 28px;background:var(--byte);color:var(--ink);font-size:20px;font-weight:900}
@@ -98,9 +98,6 @@ h1{margin:0;font-size:clamp(40px,8vmin,76px);line-height:1;font-weight:900}
 #cast button{padding:2px;background:#2c3a5e}
 #cast canvas{width:100%;display:block;image-rendering:pixelated}
 #who{font-weight:800}
-#hands{flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px}#hands b{color:var(--byte);margin-right:5px}
-#keys{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;margin:0;padding:0;list-style:none;font-size:14px;max-width:980px}
-#keys b{color:var(--byte);margin-right:5px}
 
 #deploy{background:#1b2438d9;padding:84px 20px 16px;gap:12px}
 #deploy .two{display:grid;grid-template-columns:minmax(300px,560px) minmax(420px,620px);gap:20px;align-items:start}
@@ -133,6 +130,7 @@ tr .me{color:var(--byte)}
 @media(max-height:760px){.panel{gap:10px}h1{font-size:44px}.kit button{min-height:48px}.kit{margin-bottom:6px}#deploy{padding-top:76px}#deploy .two{grid-template-columns:minmax(300px,460px) minmax(420px,620px)}}
 
 html:not([lang^=zh]) .kit button{font-size:11px;hyphens:auto;overflow-wrap:anywhere;min-width:0}
+[data-guide]{--guide-round:0;--guide-back:#1b2438;--guide-key:#3b4c78;--guide-on:var(--byte)}
 /* ---- gamepads ---- */
 .gamepad :is(button,a):focus{outline:4px solid #fff!important;outline-offset:3px}.gamepad [data-t=numbers]{display:none}.gamepad.on #stage{cursor:none}
 a.plain{color:inherit;text-decoration:none;display:inline-block}
@@ -233,23 +231,23 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
 }
 /* What there is to read lies last in the page, to be folded first by the engine's Fit; with enough room it is seen under the name. */
 #start>h1{order:-2}#start>#intro{order:-1}#lead{display:none}#start:has(>#intro[data-folded]):not([data-open])>#lead{display:block}
-#animal,#cars{display:grid;gap:8px;justify-items:center;width:100%}.touch #match button{min-width:44px}#how{max-width:980px}
+#animal,#cars{display:grid;gap:8px;justify-items:center;width:100%}.touch #match button{min-width:44px}
 #start[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#start[data-tight] h1{font-size:34px}#start[data-tight] .go{padding:10px 24px;font-size:18px}
 #start[data-open]{gap:14px}#start[data-open] .set{gap:12px 26px}
 [data-unfold]{border-radius:0;background:#2c3a5e}[data-unfold]:not(:has(b:empty)) span{color:var(--dim)}
 [data-fold-close]{border-radius:0;min-width:110px;background:var(--byte);color:#1b2438}
 @media(max-width:480px){#start>#intro[data-unfolded]{font-size:14px;line-height:1.45}}
-[data-unfolded] :is(#hands,#keys){text-align:left}
 @media(max-width:900px){.touch #cast{grid-template-columns:repeat(7,1fr);width:min(420px,100%)}}
 @media(max-height:500px){.touch #cast{grid-template-columns:repeat(12,1fr);width:min(620px,100%)}.touch #garage canvas{height:26px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage" tabindex="0"></canvas>
 <div id="start" class="panel">
   <h1 data-t="title"></h1>
   <p id="lead" data-t="lead"></p>
-  <div id="looks"><button class="go" data-look="eyes"></button><button class="go" data-look="above"></button></div>
+  <div id="looks"><button class="go" data-first data-look="eyes"></button><button class="go" data-look="above"></button></div>
   <div class="set" id="match">
     <div id="set-size"><span data-t="people"></span><button data-v="8"></button><button data-v="16"></button><button data-v="24"></button><button data-v="32"></button></div>
     <div id="set-level"><span data-t="computer"></span><button data-v="easy" data-t="easy"></button><button data-v="normal" data-t="normal"></button><button data-v="hard" data-t="hard"></button></div>
@@ -257,8 +255,8 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
     <div id="set-vehicles"><span data-t="vehicles"></span><button data-v="on" data-t="withCars"></button><button data-v="off" data-t="noCars"></button></div>
   </div>
   <div id="animal"><div id="cast"></div><div id="who"></div></div>
-  <div id="how"><ul id="hands" class="ph"></ul><ul id="keys" class="pc"></ul></div>
   <div id="cars"><h4 id="garage-title" data-t="garage"></h4><div id="garage"></div></div>
+  <div class="row" id="aids"><button class="plain" data-settings-open></button><button class="plain" data-guide-open></button></div>
   <p id="intro"></p>
   <a class="plain hall" data-t="hall" hidden></a>
 </div>
@@ -300,9 +298,9 @@ body:not(.touch) .ph{display:none!important}.touch .pc{display:none!important}.t
   <div data-b="score"></div><div data-b="flip" data-t="view"></div><div data-b="pause" data-t="pause"></div>
   <div id="slots"><div data-b="slot1"></div><div data-b="slot2"></div><div data-b="slot3"></div><div data-b="slot4"></div><div data-b="slot5"></div></div>
 </div>
-<div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit-life" data-t="other"></button><button class="plain" id="quit" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>
-  <div class="set"><div><span data-t="turning"></span><button data-sens="-1" data-t="slower"></button><b id="sens"></b><button data-sens="1" data-t="faster"></button></div><div class="ph"><span data-t="auto"></span><button id="auto"></button></div><div><span data-t="sound"></span><button id="mute"></button></div></div><div class="rates"></div></div>
-<div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again" data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div></div>
+<div id="paused" class="panel" hidden><h2 data-t="paused"></h2><div class="row"><button class="go" id="resume" data-first data-t="resume"></button><button class="plain" id="flip"></button><button class="plain" id="quit-life" data-t="other"></button><button class="plain" data-settings-open></button><button class="plain" data-guide-open></button><button class="plain" id="quit" data-t="restart"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="set"><div><span data-t="turning"></span><button data-sens="-1" data-t="slower"></button><b id="sens"></b><button data-sens="1" data-t="faster"></button></div><div class="ph"><span data-t="auto"></span><button id="auto"></button></div></div><div class="rates"></div></div>
+<div id="done" class="panel" hidden><h2></h2><p></p><div id="table"></div><div class="rates"></div><div class="row"><button class="go" id="again" data-first data-t="again"></button><a class="plain hall" data-t="hall" hidden></a></div></div>
 <div id="broken" class="panel" hidden><h2 data-t="broken"></h2><p data-t="brokenWhy"></p></div>
 <script src="busyline.js"></script>
 </body>

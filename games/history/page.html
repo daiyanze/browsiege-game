@@ -6,7 +6,8 @@
 <meta name="claude:search" content="清除历史记录是一款恐龙岛生存小游戏。蜜獾漂到一座岛上，白天砍树、采石、找信号塔零件，晚上靠篝火、木墙和弩塔挡住恐龙，修好信号塔等救援，也能玩无尽模式。电脑用键盘或手柄，手机触摸。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-:root{--ink:#1d1230;--panel:#1d1230e6;--paper:#fff6df;--soft:#c3b6dd;--sun:#ffd35c;--hot:#e8506a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+[data-guide]{--guide-back:#1d1230;--guide-on:var(--sun)}
+:root{--set-back:#1d1230;--ink:#1d1230;--panel:#1d1230e6;--paper:#fff6df;--soft:#c3b6dd;--sun:#ffd35c;--hot:#e8506a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *,::before{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#2f86ad;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -111,6 +112,7 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 /* Where the title does not fit, see shared/content/fit.ts. */
 #show{max-width:100%;overflow:hidden}#title[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:34px}#title[data-tight] #set{gap:8px}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -121,7 +123,7 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 </div>
 <div id="news" role="status"></div><div id="tip" hidden></div>
 <div id="bar"></div>
-<div id="plan"><b id="p-what"></b> · <span class="pc"><kbd data-t="left"></kbd> <kbd data-t="space"></kbd> <i data-t="put"></i> · <kbd data-t="right"></kbd> <kbd>X</kbd> <i data-t="stop"></i></span><span class="ph" data-t="tap"></span><span class="gp"><kbd data-cap="rstick"></kbd> <kbd data-cap="south"></kbd> <i data-t="put"></i> · <kbd data-cap="east"></kbd> <i data-t="stop"></i></span></div>
+<div id="plan"><b id="p-what"></b> · <span class="pc"><kbd data-t="left"></kbd> <kbd data-key="Space"></kbd> <i data-t="put"></i> · <kbd data-t="right"></kbd> <kbd data-key="X">X</kbd> <i data-t="stop"></i></span><span class="ph" data-t="tap"></span><span class="gp"><kbd data-cap="rstick"></kbd> <kbd data-cap="south"></kbd> <i data-t="put"></i> · <kbd data-cap="east"></kbd> <i data-t="stop"></i></span></div>
 <div id="pad"><div id="stick"><i></i></div><div id="b-hit" data-b="hit" data-i="tool"><span id="l-hit"></span></div><div id="b-shoot" data-b="shoot" data-i="bow"></div><div id="b-eat" data-b="eat" data-i="food"><span id="l-eat"></span></div><div id="b-raise" data-b="raise">↑</div><div id="b-build" data-b="build" data-t="build"></div></div>
 <button id="pause" data-l="pause"></button>
 <main id="title" class="panel">
@@ -135,7 +137,7 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
     <p id="best"></p>
     <div class="row"><button id="start" class="big" data-t="start" data-first></button><a class="hall plain" data-t="hall" hidden></a></div>
   </div>
-  <p class="keys"><span class="pc"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-t="space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd>E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd>B</kbd> <i data-t="build"></i></span><span class="pc"><kbd>F</kbd> <i data-t="raise"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
+  <p class="keys"><span class="pc"><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd data-key="E">E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd data-key="B">B</kbd> <i data-t="build"></i></span><span class="pc"><kbd data-key="F">F</kbd> <i data-t="raise"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
 </main>
 <section id="shop" class="panel" hidden>
   <h2 data-t="shop"></h2>
@@ -146,7 +148,7 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 </section>
 <section id="paused" class="panel" hidden>
   <h2 data-t="pause"></h2>
-  <p class="keys"><span class="pc"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-t="space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd>K</kbd> <i data-t="shoot"></i></span><span class="pc"><kbd>E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd>B</kbd> <kbd>0</kbd>–<kbd>9</kbd> <i data-t="build"></i></span><span class="pc"><kbd>F</kbd> <i data-t="raise"></i></span><span class="pc"><kbd>M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="r2"></kbd> <i data-t="shoot"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
+  <p class="keys"><span class="pc"><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd data-key="K">K</kbd> <i data-t="shoot"></i></span><span class="pc"><kbd data-key="E">E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd data-key="B">B</kbd> <kbd data-key="0">0</kbd>–<kbd data-key="9">9</kbd> <i data-t="build"></i></span><span class="pc"><kbd data-key="F">F</kbd> <i data-t="raise"></i></span><span class="pc"><kbd data-key="M">M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="r2"></kbd> <i data-t="shoot"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
   <div class="row"><button id="on" class="big" data-t="resume" data-first></button><button id="anew" class="plain" data-t="anew"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
 </section>
 <section id="done" class="panel" hidden>

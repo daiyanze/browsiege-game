@@ -3,12 +3,13 @@
 // everything that makes something of the game's numbers.
 import { enter, textIn, type ModKind, type ModOf } from '../engine/mods';
 
+import { seatIn, type SeatGiven, type SeatSaid, type SeatTold } from './friends';
 import { lineOf } from './rules';
 
 /** What the page gives to the game in the frame. */
-export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number } }
+export interface Given { store: Record<string, string>; muted: boolean; picture?: { fps?: number; sharp?: number }; /** With others at a table. */ seat?: SeatGiven }
 /** What the game in the frame says. A mod could say it too, so nothing of it is taken on trust. */
-export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string };
+export type Said = { do: 'up'; name: string } | { do: 'bad' } | { do: 'leave' } | { do: 'playing'; on: boolean } | { do: 'keep'; key: string; text: string } | { do: 'need'; what: string } | SeatSaid;
 
 export const door = typeof document === 'undefined' ? null : enter<Given>();
 export const say = (m: Said): void => door?.say(m);
@@ -26,13 +27,18 @@ if (door) {
   } });
 }
 
+const seated = door?.data.seat && seatIn(door.data.seat, say);
+
 const seen = (id: string): boolean => { const e = document.getElementById(id); return !!e && !e.hidden && e.getClientRects().length > 0; };
 /** As lobby/src/inside.ts finds it out. */
 const playing = (): boolean => (document.body.classList.contains('playing') || document.body.classList.contains('on')) && !seen('paused') && !seen('done') && !document.querySelector('section#pause:not([hidden])');
 export const held = (): HTMLElement | null => document.getElementById('hold') ?? document.querySelector<HTMLElement>('#pause:not(section)');
 
+/** What `modOf` was given: with it a mod can be handed to the others at a table. */
+export let kindHere: ModKind<any> | null = null;
 /** The mod that is on, once it is found good and has changed the game. Undefined without one. */
 export function modOf<K extends ModKind<any>>(kind: K, apply: (mod: ModOf<K>, say: (t: import('../engine/mods').Texts) => string) => void): ModOf<K> | undefined {
+  kindHere = kind;
   if (!door) return undefined;
   const mod = door.load(kind)[0] as ModOf<K> | undefined, lang = document.documentElement.lang;
   // The page has been told by now what is wrong with it.
@@ -43,6 +49,7 @@ export function modOf<K extends ModKind<any>>(kind: K, apply: (mod: ModOf<K>, sa
   new MutationObserver(() => { const on = playing(); if (on !== was) say({ do: 'playing', on: (was = on) }); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   door.onTell = (m) => {
     const w = m as { do?: string; what?: string; got?: unknown } | null;
+    if (w?.do === 'seat') return seated?.(m as SeatTold);
     if (w?.do === 'got') { waiting.get(w.what!)?.(w.got); waiting.delete(w.what!); return; }
     if ((m as { do?: string } | null)?.do !== 'pause' || !playing()) return;
     const b = held();

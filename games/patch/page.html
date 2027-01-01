@@ -6,6 +6,7 @@
 <meta name="claude:search" content="加载更多是一款回合制策略游戏。带着弹窗怪，在一张还没加载完的网页上探路、占矿、建城、招兵，在六角格战场上打仗，攻下对面的城。每七天一次补丁日，各处长出新兵。这是小样，电脑和手机都能玩，支持手柄，像素画风。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:#1d3a32;--guide-on:#ffcf33}
 :root{--ink:#12241f;--deep:#1d3a32;--mid:#2f5a4d;--cream:#fff8e6;--sun:#ffcf33;--me:#2f7bff;--hot:#ff4757;--soft:#a9d0c1;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -48,7 +49,7 @@ canvas.px,.face{image-rendering:pixelated}
 #title{background:linear-gradient(#12241fd9,#12241fa6 55%,#12241ff2)}#title h1{font-size:clamp(58px,15vmin,132px);color:var(--sun);line-height:1.05;text-shadow:0 .05em 0 var(--ink)}#title>p{font-size:17px;font-weight:600;color:#fff}
 #pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px;width:min(980px,100%)}.pick{display:grid;justify-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:var(--ink);font-weight:800;line-height:1.25;align-content:start}.pick .face{width:68px;height:68px}.pick small{color:var(--soft);font-size:12.5px;font-weight:600}.pick.on{background:var(--mid);box-shadow:0 0 0 4px var(--sun)}
 .seg{display:flex;background:var(--ink);border-radius:11px;padding:4px}.seg button{min-height:42px;padding:4px 18px;border-radius:8px;font-weight:800}.seg .on{background:var(--sun);color:var(--ink)}#hardnote{color:var(--soft);font-size:14px;min-width:12em}
-#langs{position:absolute;top:calc(10px + var(--t));right:calc(10px + var(--r))}#langs button{padding:4px 11px;font-size:14px;min-width:44px}
+#langs{position:absolute;top:calc(10px + var(--t));left:calc(10px + var(--l))}#langs button{padding:4px 11px;font-size:14px;min-width:44px}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px 30px;width:min(1000px,100%);text-align:left}.rules h3{color:var(--sun);font-size:18px;margin-bottom:3px}.rules p{color:#dcefe7}
 .cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.card{display:grid;gap:3px;align-content:center;min-height:84px;width:min(290px,100%);padding:12px 18px;border-radius:12px;background:var(--cream);color:var(--ink);text-align:left}.card b{font-size:19px;line-height:1.25}.card span{color:#43584f;font-size:15px}.card.wide{justify-items:center;text-align:center}
 .loss{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.loss>b{min-width:5em;color:var(--soft)}
@@ -93,7 +94,10 @@ canvas.px,.face{image-rendering:pixelated}
 #title[data-tight]{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b));align-content:safe center}#title[data-tight] h1{font-size:40px}#title[data-tight]>p{font-size:14px}#title[data-tight] #hardnote{display:none}
 @media(orientation:portrait){#title[data-tight] h1{margin-top:44px}#title[data-tight] .pick .face{width:46px;height:46px}}
 #title[data-open] #pick{width:min(720px,100%)}[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}
+@media(max-height:480px){#paused .list{grid-template-columns:1fr 1fr;width:min(560px,100%)}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--deep)}.settings h2{font-size:32px}</style>
 </head>
 <body>
 <canvas id="board"></canvas>

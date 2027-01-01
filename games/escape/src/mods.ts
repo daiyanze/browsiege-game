@@ -9,6 +9,7 @@ import { MAP_IDS, STAGES } from './map';
 import { WAY_COUNT, mapOf } from './maps';
 import { BYTE, DROPS, PRICES, isItem, tune as shop, type Goods } from './shop';
 import { POPUPS, tune, type GameEvent, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 /** What goes too fast goes through walls. */
 const pace = (k: string) => (k === 'r' || k === 'zone' || k === 'post' || k === 'gate' || k === 'vents' || k === 'crash' || k === 'ring' || k === 'bridge' || k === 'rooms' || k === 'bars' || k === 'say' || k === 'rest' || k === 'look' ? null : k === 'speed' ? num(20, 420) : k === 'cap' ? num(1, 45, true) : k === 'rate' ? num(0.1, 12) : undefined);
@@ -58,7 +59,7 @@ export const RULES: Ruling<Sim, GameEvent, object> = {
       /** Everybody who is after the people stands still. */
       freeze(secs: number) { if (up()) for (const z of sim.zombies()) z.ice = Math.max(z.ice, amount(secs, 0, 10)); },
       /** Everybody who is after the people and near the player is hurt. */
-      hurt(n: number, r = 200) { if (up()) for (const z of sim.zombies()) if (Math.hypot(z.x - me().x, z.y - me().y) < amount(r, 0, 2000)) sim.hurt(z, amount(n, 0, 1e4), 0, 0, me()); },
+      hurt(n: number, r = 200) { if (up()) for (const z of sim.zombies()) if (hyp(z.x - me().x, z.y - me().y) < amount(r, 0, 2000)) sim.hurt(z, amount(n, 0, 1e4), 0, 0, me()); },
       send(n = 1) { if (up() && !sim.s.prep) for (let i = Math.round(amount(n, 0, 20)); i > 0 && sim.s.popups.length < 60; i--) sim.popup(...sim.vent()); },
     };
   },

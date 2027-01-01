@@ -26,7 +26,7 @@ export interface Words {
   swap: string; swapSub(all: number, six: number): string; pick: string; team(n: number, of: number, air: boolean): string; full: string; ready: string; fight: string; flies: string; cost(n: number): string;
   won: string; lost: string; wonStory(lives: number, killed: number, fell: number): string; lostStory(wave: number, killed: number, fell: number): string;
   best(s: string): string; bestWon(lives: number): string; bestLost(wave: number): string;
-  next: string; retry: string; list: string; hall: string; paused: string; resume: string; restart: string; soundOn: string; soundOff: string;
+  next: string; retry: string; list: string; hall: string; paused: string; resume: string; restart: string;
   /** For screen readers. */
   lives: string; bytes: string; speed: string; map: string;
 }
@@ -42,7 +42,7 @@ const zh: Words = {
     kangaroo: ['袋鼠', '朝前面一格出拳，把弹窗推开'],
     fox: ['狐狸', '把同一行或同一列的弹窗钓回来'],
     flamingo: ['火烈鸟', '打得远，也能打飞着的通知'],
-    snail: ['蜗牛', '周围的路变黏，走得慢还掉血'],
+    armadillo: ['犰狳', '周围的路沾上胶水，走得慢还掉血'],
     puffer: ['河豚', '向四周射刺，也能打飞着的通知'],
     croc: ['鳄鱼', '一口咬住血最多的一个，专治大块头'],
     raccoon: ['浣熊', '往弹窗堆里扔垃圾袋，打掉的多给字节'],
@@ -60,7 +60,7 @@ const zh: Words = {
     chameleon: ['变色龙', '舌头很长，满血的第一下特别疼'],
     crab: ['螃蟹', '同时剪左右两边，可以转向'],
     shark: ['鲨鱼', '挑最挤的一排冲过去，全都咬到'],
-    bee: ['蜜蜂', '叮一口疼好几秒，换着人叮'],
+    squirrel: ['松鼠', '咬一口疼好几秒，换着人咬'],
     gorilla: ['大猩猩', '砸回车键，把一小片砸晕'],
     panda: ['熊猫', '浅色时连拍四下，深色时一掌拍一圈'],
     rabbit: ['兔子', '按下刷新，把一个弹窗送回入口'],
@@ -68,8 +68,8 @@ const zh: Words = {
     frog: ['青蛙', '踩着弹窗连跳，一下比一下重'],
     owl: ['猫头鹰', '用放大镜盯住最壮的，大家打它更疼'],
     peacock: ['孔雀', '开屏射出一扇羽毛，飞的也打得到'],
-    spider: ['蜘蛛', '在路上结网，踩到的走不动'],
-    snake: ['贪吃蛇', '每打掉一个就更疼，越养越强'],
+    otter: ['水獭', '在路上撒网，踩到的走不动'],
+    lemur: ['狐猴', '每打掉一个就更疼，越养越强'],
     duck: ['小黄鸭', '在路上放一只假鸭子，过一会儿炸开'],
     llama: ['羊驼', '每一口都不一样：重击、炸开、变慢、定住'],
     pig: ['小猪', '手里存的字节越多，打得越疼'],
@@ -91,7 +91,7 @@ const zh: Words = {
     shop: [
       '点一只动物放到地图上，或拖动图片和卡片，让弹窗多绕路',
       '让袋鼠隔着一格路对着 404 坑，弹窗经过就会被打下去',
-      '倒计时跑得快。蜗牛能拖慢它，狐狸能把它钓回来',
+      '倒计时跑得快。犰狳能拖慢它，狐狸能把它钓回来',
       'Cookie 太重推不动。先打残，血条变黄就能推下坑',
       '通知会飞，不走迷宫。火烈鸟和河豚打得到',
       '点一下放好的动物，可以升级、转向或卖掉',
@@ -119,7 +119,7 @@ const zh: Words = {
   won: '首页守住了', lost: '首页沦陷',
   wonStory: (lives, killed, fell) => `首页还剩 ${lives} 点生命。打掉 ${killed} 个，推下坑 ${fell} 个。`, lostStory: (wave, killed, fell) => `倒在第 ${wave} 波。打掉 ${killed} 个，推下坑 ${fell} 个。`,
   best: (s) => `最好成绩：${s}`, bestWon: (lives) => `守住，剩 ${lives} 点生命`, bestLost: (wave) => `打到第 ${wave} 波`,
-  next: '下一关', retry: '再来一局', list: '换一关', hall: '全部游戏', paused: '暂停', resume: '继续', restart: '重新开始', soundOn: '打开声音', soundOff: '关掉声音',
+  next: '下一关', retry: '再来一局', list: '换一关', hall: '全部游戏', paused: '暂停', resume: '继续', restart: '重新开始',
   lives: '首页的生命', bytes: '字节', speed: '速度', map: '地图',
 };
 
@@ -134,7 +134,7 @@ const en: Words = {
     kangaroo: ['Kangaroo', 'Punches the square ahead and knocks popups back'],
     fox: ['Fox', 'Reels in popups from its own row or column'],
     flamingo: ['Flamingo', 'Shoots far, and hits flying notifications'],
-    snail: ['Snail', 'Makes the road sticky: slow going, and it hurts'],
+    armadillo: ['Armadillo', 'Makes the road sticky: slow going, and it hurts'],
     puffer: ['Puffer fish', 'Shoots spikes all round, at flyers too'],
     croc: ['Crocodile', 'Bites the healthiest one. Made for the big ones'],
     raccoon: ['Raccoon', 'Throws trash bags into the crowd and earns extra bytes'],
@@ -152,7 +152,7 @@ const en: Words = {
     chameleon: ['Chameleon', 'Long tongue. Hurts most on someone unharmed'],
     crab: ['Crab', 'Snips on both sides at once, and can be turned'],
     shark: ['Shark', 'Charges along the fullest row and bites them all'],
-    bee: ['Bee', 'Its sting hurts for seconds. Then it picks another'],
+    squirrel: ['Squirrel', 'Its bite hurts for seconds. Then it picks another'],
     gorilla: ['Gorilla', 'Slams the enter key and stuns a small crowd'],
     panda: ['Panda', 'Light mode: four quick pats. Dark mode: one big blow'],
     rabbit: ['Rabbit', 'Hits refresh and sends one popup back to the start'],
@@ -160,8 +160,8 @@ const en: Words = {
     frog: ['Frog', 'Hops from popup to popup, harder every time'],
     owl: ['Owl', 'Puts the toughest under its glass, so all hit it harder'],
     peacock: ['Peacock', 'Fires a fan of feathers, at flyers too'],
-    spider: ['Spider', 'Spins webs on the road that slow popups to a crawl'],
-    snake: ['Snake', 'Hits harder with every popup it finishes'],
+    otter: ['Otter', 'Casts nets on the road that slow popups to a crawl'],
+    lemur: ['Lemur', 'Hits harder with every popup it finishes'],
     duck: ['Rubber duck', 'Leaves a decoy on the road that soon blows up'],
     llama: ['Alpaca', 'Never the same spit twice: hard, bursting, slowing or stunning'],
     pig: ['Piggy', 'The more bytes you save, the harder it hits'],
@@ -183,7 +183,7 @@ const en: Words = {
     shop: [
       'Put an animal on the map, or drag pictures and cards about to make the road longer',
       'Aim a kangaroo at a 404 pit with one square of road between them. Popups passing by get knocked in',
-      'Countdowns are fast. A snail slows them, a fox reels them back',
+      'Countdowns are fast. An armadillo slows them, a fox reels them back',
       'Cookies are too heavy to shove. Hurt them first: once the bar is yellow, in they go',
       'Notifications fly over the maze. Flamingos and puffer fish can hit them',
       'Click an animal on the map to upgrade, turn or sell it',
@@ -211,7 +211,7 @@ const en: Words = {
   won: 'Homepage held', lost: 'Homepage lost',
   wonStory: (lives, killed, fell) => `Lives left: ${lives}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`, lostStory: (wave, killed, fell) => `It was over in wave ${wave}. Popups beaten: ${killed}. Shoved into pits: ${fell}.`,
   best: (s) => `Best so far: ${s}`, bestWon: (lives) => `won, lives left: ${lives}`, bestLost: (wave) => `reached wave ${wave}`,
-  next: 'Next level', retry: 'Play again', list: 'Levels', hall: 'All games', paused: 'Paused', resume: 'Resume', restart: 'Restart', soundOn: 'Sound on', soundOff: 'Sound off',
+  next: 'Next level', retry: 'Play again', list: 'Levels', hall: 'All games', paused: 'Paused', resume: 'Resume', restart: 'Restart',
   lives: 'Lives of the homepage', bytes: 'Bytes', speed: 'Speed', map: 'Map',
 };
 
@@ -226,7 +226,7 @@ const fr: Words = {
     kangaroo: ['Kangourou', 'Frappe la case devant lui et repousse les pop-\u2060ups'],
     fox: ['Renard', 'Ramène les pop-\u2060ups de sa rangée ou de sa colonne'],
     flamingo: ['Flamant', 'Tire loin et touche les notifications en vol'],
-    snail: ['Escargot', 'Rend la route collante : on ralentit et on souffre'],
+    armadillo: ['Tatou', 'Rend la route collante : on ralentit et on souffre'],
     puffer: ['Poisson-globe', 'Tire des piquants tout autour, même en l’air'],
     croc: ['Crocodile', 'Mord celui qui a le plus de vie. Parfait contre les gros'],
     raccoon: ['Raton laveur', 'Jette des sacs-poubelle dans la foule et rapporte plus d’octets'],
@@ -244,7 +244,7 @@ const fr: Words = {
     chameleon: ['Caméléon', 'Longue langue. Fait très mal à qui n’a encore rien pris'],
     crab: ['Crabe', 'Pince des deux côtés à la fois, et peut tourner'],
     shark: ['Requin', 'Fonce dans la rangée la plus pleine et mord tout le monde'],
-    bee: ['Abeille', 'Sa piqûre fait mal plusieurs secondes, puis elle en choisit un autre'],
+    squirrel: ['Écureuil', 'Sa morsure fait mal plusieurs secondes, puis il en choisit un autre'],
     gorilla: ['Gorille', 'Abat la touche Entrée et assomme un petit groupe'],
     panda: ['Panda', 'Mode clair : quatre tapes rapides. Mode sombre : un grand coup'],
     rabbit: ['Lapin', 'Actualise et renvoie un pop-up au départ'],
@@ -252,8 +252,8 @@ const fr: Words = {
     frog: ['Grenouille', 'Saute de pop-up en pop-up, de plus en plus fort'],
     owl: ['Hibou', 'Met le plus costaud sous sa loupe : tous lui font plus mal'],
     peacock: ['Paon', 'Tire un éventail de plumes, même en l’air'],
-    spider: ['Araignée', 'Tisse sur la route des toiles où l’on se traîne'],
-    snake: ['Serpent', 'Frappe plus fort à chaque pop-up achevé'],
+    otter: ['Loutre', 'Jette sur la route des filets où l’on se traîne'],
+    lemur: ['Lémurien', 'Frappe plus fort à chaque pop-up achevé'],
     duck: ['Canard', 'Pose sur la route un leurre qui explose peu après'],
     llama: ['Alpaga', 'Jamais le même crachat : fort, explosif, ralentissant ou assommant'],
     pig: ['Cochon', 'Plus vous gardez d’octets, plus il frappe fort'],
@@ -275,7 +275,7 @@ const fr: Words = {
     shop: [
       'Posez un animal sur la carte, ou déplacez images et fiches pour rallonger la route',
       'Placez un kangourou face à un trou 404, avec une case de route entre les deux : les pop-\u2060ups y tombent en passant',
-      'Les comptes à rebours vont vite. L’escargot les ralentit, le renard les ramène',
+      'Les comptes à rebours vont vite. Le tatou les ralentit, le renard les ramène',
       'Les cookies sont trop lourds à pousser. Blessez-les : barre jaune, et hop, dans le trou',
       'Les notifications volent au-dessus du labyrinthe. Le flamant et le poisson-globe les touchent',
       'Cliquez sur un animal posé pour l’améliorer, le tourner ou le vendre',
@@ -303,7 +303,7 @@ const fr: Words = {
   won: 'Accueil sauvé', lost: 'Accueil perdu',
   wonStory: (lives, killed, fell) => `Vies restantes : ${lives}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`, lostStory: (wave, killed, fell) => `Fin à la vague ${wave}. Pop-\u2060ups vaincus : ${killed}. Tombés dans un trou : ${fell}.`,
   best: (s) => `Meilleur résultat : ${s}`, bestWon: (lives) => `gagné, vies restantes : ${lives}`, bestLost: (wave) => `vague ${wave} atteinte`,
-  next: 'Niveau suivant', retry: 'Rejouer', list: 'Niveaux', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer', soundOn: 'Activer le son', soundOff: 'Couper le son',
+  next: 'Niveau suivant', retry: 'Rejouer', list: 'Niveaux', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer',
   lives: 'Vies de l’accueil', bytes: 'Octets', speed: 'Vitesse', map: 'Carte',
 };
 
@@ -318,7 +318,7 @@ const de: Words = {
     kangaroo: ['Känguru', 'Boxt ins Feld vor sich und stößt Pop-\u2060ups zurück'],
     fox: ['Fuchs', 'Angelt Pop-\u2060ups aus seiner Reihe oder Spalte zurück'],
     flamingo: ['Flamingo', 'Schießt weit und trifft fliegende Mitteilungen'],
-    snail: ['Schnecke', 'Macht den Weg klebrig: bremst und tut weh'],
+    armadillo: ['Gürteltier', 'Macht den Weg klebrig: bremst und tut weh'],
     puffer: ['Kugelfisch', 'Schießt Stacheln ringsum, auch auf Fliegendes'],
     croc: ['Krokodil', 'Beißt den mit den meisten Leben. Gut gegen Brocken'],
     raccoon: ['Waschbär', 'Wirft Müllsäcke ins Gedränge und bringt extra Bytes'],
@@ -336,7 +336,7 @@ const de: Words = {
     chameleon: ['Chamäleon', 'Lange Zunge. Trifft Unverletzte besonders hart'],
     crab: ['Krabbe', 'Schneidet nach beiden Seiten zugleich und lässt sich drehen'],
     shark: ['Hai', 'Rast durch die vollste Reihe und beißt alle'],
-    bee: ['Biene', 'Ihr Stich schmerzt sekundenlang, dann sucht sie den Nächsten'],
+    squirrel: ['Eichhörnchen', 'Sein Biss schmerzt sekundenlang, dann sucht es den Nächsten'],
     gorilla: ['Gorilla', 'Haut auf die Eingabetaste und betäubt eine kleine Gruppe'],
     panda: ['Panda', 'Heller Modus: vier schnelle Hiebe. Dunkler Modus: ein Rundumschlag'],
     rabbit: ['Hase', 'Lädt neu und schickt ein Pop-up zurück zum Eingang'],
@@ -344,8 +344,8 @@ const de: Words = {
     frog: ['Frosch', 'Hüpft von Pop-up zu Pop-up, jedes Mal härter'],
     owl: ['Eule', 'Nimmt den Stärksten unter die Lupe: Alle treffen ihn härter'],
     peacock: ['Pfau', 'Schießt einen Fächer aus Federn, auch auf Fliegendes'],
-    spider: ['Spinne', 'Spinnt Netze auf den Weg, in denen man nur kriecht'],
-    snake: ['Schlange', 'Schlägt mit jedem erledigten Pop-up härter zu'],
+    otter: ['Otter', 'Wirft Netze auf den Weg, in denen man nur kriecht'],
+    lemur: ['Lemur', 'Schlägt mit jedem erledigten Pop-up härter zu'],
     duck: ['Quietscheente', 'Stellt einen Köder auf den Weg, der bald explodiert'],
     llama: ['Alpaka', 'Spuckt jedes Mal anders: hart, explosiv, bremsend oder betäubend'],
     pig: ['Schweinchen', 'Je mehr Bytes du sparst, desto härter schlägt es zu'],
@@ -367,7 +367,7 @@ const de: Words = {
     shop: [
       'Setz ein Tier auf die Karte oder verschieb Bilder und Karten, damit der Weg länger wird',
       'Stell ein Känguru gegenüber einer 404-Grube auf, mit einem Feld Weg dazwischen: Pop-\u2060ups fallen im Vorbeigehen hinein',
-      'Countdowns sind schnell. Die Schnecke bremst sie, der Fuchs holt sie zurück',
+      'Countdowns sind schnell. Das Gürteltier bremst sie, der Fuchs holt sie zurück',
       'Cookies sind zu schwer zum Schubsen. Erst verletzen: Ist der Balken gelb, ab in die Grube',
       'Mitteilungen fliegen über das Labyrinth. Flamingo und Kugelfisch treffen sie',
       'Klick ein Tier auf der Karte an, um es zu verbessern, zu drehen oder zu verkaufen',
@@ -395,7 +395,7 @@ const de: Words = {
   won: 'Startseite gerettet', lost: 'Startseite verloren',
   wonStory: (lives, killed, fell) => `Leben übrig: ${lives}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`, lostStory: (wave, killed, fell) => `Schluss in Welle ${wave}. Besiegte Pop-\u2060ups: ${killed}. In Gruben gestoßen: ${fell}.`,
   best: (s) => `Bestes Ergebnis: ${s}`, bestWon: (lives) => `gewonnen, Leben übrig: ${lives}`, bestLost: (wave) => `bis Welle ${wave}`,
-  next: 'Nächstes Level', retry: 'Noch einmal', list: 'Levels', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', restart: 'Neu starten', soundOn: 'Ton an', soundOff: 'Ton aus',
+  next: 'Nächstes Level', retry: 'Noch einmal', list: 'Levels', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', restart: 'Neu starten',
   lives: 'Leben der Startseite', bytes: 'Bytes', speed: 'Tempo', map: 'Karte',
 };
 
@@ -410,7 +410,7 @@ const pt: Words = {
     kangaroo: ['Canguru', 'Soca a casa da frente e empurra os pop-\u2060ups'],
     fox: ['Raposa', 'Pesca de volta os pop-\u2060ups da sua linha ou coluna'],
     flamingo: ['Flamingo', 'Atira longe e acerta notificações voando'],
-    snail: ['Caracol', 'Deixa o caminho grudento: atrasa e machuca'],
+    armadillo: ['Tatu', 'Deixa o caminho grudento: atrasa e machuca'],
     puffer: ['Baiacu', 'Atira espinhos em volta, até no que voa'],
     croc: ['Crocodilo', 'Morde quem tem mais vida. Ótimo contra os grandes'],
     raccoon: ['Guaxinim', 'Joga sacos de lixo na multidão e rende mais bytes'],
@@ -428,7 +428,7 @@ const pt: Words = {
     chameleon: ['Camaleão', 'Língua comprida. Dói mais em quem está inteiro'],
     crab: ['Caranguejo', 'Corta dos dois lados ao mesmo tempo e pode ser virado'],
     shark: ['Tubarão', 'Avança pela fila mais cheia e morde todos'],
-    bee: ['Abelha', 'A picada dói por segundos, depois ela escolhe outro'],
+    squirrel: ['Esquilo', 'A mordida dói por segundos, depois ele escolhe outro'],
     gorilla: ['Gorila', 'Esmurra a tecla Enter e atordoa um grupinho'],
     panda: ['Panda', 'Modo claro: quatro tapas rápidos. Modo escuro: um golpe em volta'],
     rabbit: ['Coelho', 'Atualiza a página e manda um pop-up de volta à entrada'],
@@ -436,8 +436,8 @@ const pt: Words = {
     frog: ['Sapo', 'Pula de pop-up em pop-up, cada vez mais forte'],
     owl: ['Coruja', 'Põe o mais forte sob a lupa: todos batem mais nele'],
     peacock: ['Pavão', 'Dispara um leque de penas, até no que voa'],
-    spider: ['Aranha', 'Tece teias no caminho em que mal dá para andar'],
-    snake: ['Cobra', 'Bate mais forte a cada pop-up que derruba'],
+    otter: ['Lontra', 'Joga redes no caminho em que mal dá para andar'],
+    lemur: ['Lêmure', 'Bate mais forte a cada pop-up que derruba'],
     duck: ['Patinho', 'Deixa no caminho uma isca que logo explode'],
     llama: ['Alpaca', 'Cada cuspe é diferente: forte, explosivo, lento ou atordoante'],
     pig: ['Porquinho', 'Quanto mais bytes você guarda, mais forte ele bate'],
@@ -459,7 +459,7 @@ const pt: Words = {
     shop: [
       'Ponha um bicho no mapa ou arraste imagens e cartões para deixar o caminho mais longo',
       'Aponte um canguru para um buraco 404 com uma casa de caminho no meio: quem passa cai',
-      'As contagens correm. O caracol atrasa, a raposa pesca de volta',
+      'As contagens correm. O tatu atrasa, a raposa pesca de volta',
       'Cookies são pesados demais para empurrar. Machuque antes: barra amarela, buraco neles',
       'Notificações voam por cima do labirinto. O flamingo e o baiacu alcançam',
       'Clique num bicho no mapa para melhorar, virar ou vender',
@@ -487,7 +487,7 @@ const pt: Words = {
   won: 'Página salva', lost: 'Página perdida',
   wonStory: (lives, killed, fell) => `Vidas restantes: ${lives}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`, lostStory: (wave, killed, fell) => `Acabou na onda ${wave}. Pop-\u2060ups derrotados: ${killed}. Empurrados para buracos: ${fell}.`,
   best: (s) => `Melhor resultado: ${s}`, bestWon: (lives) => `venceu, vidas restantes: ${lives}`, bestLost: (wave) => `chegou à onda ${wave}`,
-  next: 'Próxima fase', retry: 'Jogar de novo', list: 'Fases', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', restart: 'Recomeçar', soundOn: 'Ligar som', soundOff: 'Desligar som',
+  next: 'Próxima fase', retry: 'Jogar de novo', list: 'Fases', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', restart: 'Recomeçar',
   lives: 'Vidas da página inicial', bytes: 'Bytes', speed: 'Velocidade', map: 'Mapa',
 };
 

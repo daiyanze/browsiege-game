@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>管理员：一个打两个的三人扑克</title>
-<meta name="claude:search" content="管理员是一款三人扑克小游戏，玩法是斗地主：一个人抢到管理员权限，另外两个人联手把他拉下来。一个人对两个电脑，有三档难度，电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
+<title>斗地主：抢管理员的三人扑克</title>
+<meta name="claude:search" content="斗地主是一款三人扑克小游戏：一个人抢到管理员权限，另外两个人联手把他拉下来。一个人对两个电脑，有三档难度，电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 /* ---- jokers, and cards that lie face down ---- */
 .card.joker>b{writing-mode:vertical-rl;text-orientation:upright;font-size:calc(var(--c,var(--w))*.185);letter-spacing:-.06em;line-height:1;left:6%;top:6%}
 .card.joker>img{width:80%;right:-4%}.card.joker.grey>img{filter:grayscale(1) brightness(.8)}
@@ -58,6 +59,8 @@
 @media(orientation:portrait) and (max-width:350px){#bar>b{font-size:14px}#times,#role{padding:1px 7px;font-size:14px}#bar:has(#role:not(:empty))>b{display:none}#role{margin-right:auto}.shield{width:22px;height:24px}#acts.bids button{font-size:14px;padding-inline:2px}}
 @media(orientation:landscape) and (max-height:500px) and (max-width:640px){#s1 .did,#s2 .did{top:calc(100% + 2px);bottom:auto;left:26px;right:auto;justify-items:start}#s1 .did{left:auto;right:26px;justify-items:end}.did .fan{--c:30px}#pile .many{--c:min(var(--w)*1.12,15cqh,48cqw/(1 + (var(--n) - 1)*.36))}#ends .end{grid-template-columns:5.5em minmax(0,1fr) auto auto}#ends .end .fan{--c:22px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--ink)}</style>
 </head>
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
@@ -70,7 +73,7 @@
 <div id="line"><p id="say" role="status"></p><div id="acts"></div></div>
 </section>
 <section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again2"></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
-<section id="paused" class="page" hidden><h2 data-t="paused"></h2><button id="back" class="big" data-t="back" data-first></button><div class="row"><button id="m-rules" class="plain" data-t="rules"></button><button id="m-look" class="plain" data-t="style"></button><button id="m-mute" class="plain"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
+<section id="paused" class="page" hidden><h2 data-t="paused"></h2><button id="back" class="big" data-t="back" data-first></button><div class="row"><button id="m-rules" class="plain" data-t="rules"></button><button id="m-look" class="plain" data-t="style"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
 <section id="look" class="page" hidden><h2 data-t="style"></h2><canvas id="sample"></canvas><div id="kinds"><h3 data-t="view"></h3><div id="views"></div><h3 data-t="cloth"></h3><div id="cloths"></div><h3 data-t="frame"></h3><div id="woods"></div></div><div class="row"><button id="l-close" class="big" data-t="close" data-first></button></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close"></button></div></section>
 <script src="admin.js"></script>

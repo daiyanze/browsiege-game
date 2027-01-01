@@ -9,12 +9,12 @@ type Why = Extract<News, { n: 'frame' }>['why'];
 type Who = string | null;
 
 const zh = {
-  title: '清空回收站', intro: '球袋就是回收站，把桌面清空。', hall: '返回列表', none: '这个浏览器不支持 3D 画面，打不开这个游戏。',
+  title: '台球', intro: '球袋就是回收站，把桌面清空。', hall: '返回列表', none: '这个浏览器不支持 3D 画面，打不开这个游戏。',
   rules: '玩法', kinds: { nine: '美式 9 球', eight: '中式八球', snooker: '斯诺克' } as Record<Kind, string>,
   about: { nine: '每杆先碰号码最小的，打进 9 号就赢', eight: '清完自己那组，再打进 8 号', snooker: '红球、彩球轮流打，分高的赢' } as Record<Kind, string>,
   foe: '对手', bot: '电脑', two: '两人同屏', level: '电脑难度', levels: ['轻松', '普通', '困难'], race: '先赢几局', races: (n: number) => (n === 1 ? '1 局' : `${n} 局`), reds: '红球', reds15: '15 颗', reds6: '6 颗，快局',
   guide: '辅助线', guides: ['关', '短', '长'], hero: '你的角色', swap: '换角色', start: '开球',
-  pause: '暂停', resume: '继续', concede: '这局认输', settings: '改设置', again: '再来一场', mute: '静音', loud: '开声音',
+  pause: '暂停', resume: '继续', concede: '这局认输', settings: '换一场', again: '再来一场',
   top: '俯视', deep: '3D', push: '推杆', pushOn: '这杆推杆', spin: '打点', white: '拖动白球，放好再打',
   power: '力度', fingers: '拖动桌面瞄准，拖得越慢转得越细。点两个弯箭头，每次只转一点点，按住就一直转。按住右边的力度条往下拉，松手就打。3D 里球在滚时，拖动画面能转镜头。点右边的小球杆，再把杆尾往上拖，就能抬高球杆。同时打白球的左边或右边，白球会走弧线。',
   keys: [[['鼠标'], '瞄准'], [['按住左键往后拉'], '力度，松手击球'], [['Shift'], '细调'], [['V'], '换视角'], [['滚轮'], '3D 远近'], [['Q', 'E'], '抬高、放低杆尾'], [['W', 'A', 'S', 'D'], '打点']] as [string[], string][],
@@ -41,15 +41,14 @@ const zh = {
 };
 type Words = typeof zh;
 /** The name outside of Chinese. It stands here only. */
-const NAME = 'Empty Trash';
 
 const en: Words = {
-  title: NAME, intro: 'The pockets are the trash. Clear the table.', hall: 'All games', none: 'This browser cannot show 3D pictures, so the game does not run here.',
+  title: 'Billiards', intro: 'The pockets are the trash. Clear the table.', hall: 'All games', none: 'This browser cannot show 3D pictures, so the game does not run here.',
   rules: 'Game', kinds: { nine: '9-ball', eight: 'Chinese 8-ball', snooker: 'Snooker' },
   about: { nine: 'Hit the lowest number first. Pot the 9 to win', eight: 'Clear your own group, then pot the 8', snooker: 'Reds and colours in turn. More points win' },
   foe: 'Opponent', bot: 'Computer', two: '2 players', level: 'Computer level', levels: ['Easy', 'Normal', 'Hard'], race: 'Frames to win', races: (n) => `${n}`, reds: 'Red balls', reds15: '15', reds6: '6, quick',
   guide: 'Aiming line', guides: ['Off', 'Short', 'Long'], hero: 'Your character', swap: 'Change', start: 'Break',
-  pause: 'Pause', resume: 'Resume', concede: 'Give up frame', settings: 'Settings', again: 'Play again', mute: 'Sound off', loud: 'Sound on',
+  pause: 'Pause', resume: 'Resume', concede: 'Give up frame', settings: 'Other game', again: 'Play again',
   top: 'Top', deep: '3D', push: 'Push', pushOn: 'Push on', spin: 'Spin', white: 'Drag the white ball, then shoot',
   power: 'Power', fingers: 'Drag on the table to aim, slowly for small turns. Tap the curved arrows to turn by a hair, hold them to go on. Pull the bar on the right down and let go to shoot. In 3D, drag while the balls roll to look around. Tap the small cue on the right and drag its back up to raise it. Hit the white ball left or right of its middle as well, and it runs in a curve.',
   keys: [[['Mouse'], 'aim'], [['Hold and pull back'], 'power, let go to shoot'], [['Shift'], 'fine aim'], [['V'], 'view'], [['Wheel'], '3D distance'], [['Q', 'E'], 'raise or lower the cue'], [['W', 'A', 'S', 'D'], 'spin']],
@@ -75,12 +74,12 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME, intro: 'Les poches sont la corbeille. Videz la table.', hall: 'Tous les jeux', none: 'Ce navigateur n’affiche pas la 3D, le jeu ne peut pas démarrer.',
+  title: 'Billard', intro: 'Les poches sont la corbeille. Videz la table.', hall: 'Tous les jeux', none: 'Ce navigateur n’affiche pas la 3D, le jeu ne peut pas démarrer.',
   rules: 'Jeu', kinds: { nine: 'Jeu de la 9', eight: 'Jeu de la 8 chinois', snooker: 'Snooker' },
   about: { nine: 'Touchez d’abord le plus petit numéro. La 9 fait gagner', eight: 'Videz votre groupe, puis rentrez la 8', snooker: 'Rouges et couleurs en alternance, aux points' },
   foe: 'Adversaire', bot: 'Ordinateur', two: 'À deux', level: 'Niveau de l’ordinateur', levels: ['Facile', 'Normal', 'Difficile'], race: 'Manches à gagner', races: (n) => `${n}`, reds: 'Billes rouges', reds15: '15', reds6: '6, rapide',
   guide: 'Ligne de visée', guides: ['Non', 'Courte', 'Longue'], hero: 'Votre personnage', swap: 'Changer', start: 'Casser',
-  pause: 'Pause', resume: 'Reprendre', concede: 'Céder la manche', settings: 'Réglages', again: 'Rejouer', mute: 'Couper le son', loud: 'Activer le son',
+  pause: 'Pause', resume: 'Reprendre', concede: 'Céder la manche', settings: 'Autre partie', again: 'Rejouer',
   top: 'Dessus', deep: '3D', push: 'Push', pushOn: 'Push actif', spin: 'Effet', white: 'Placez la blanche, puis tirez',
   power: 'Force', fingers: 'Glissez sur la table pour viser, lentement pour affiner. Touchez les flèches courbes pour tourner d’un rien, maintenez-les pour continuer. Tirez la barre de droite vers le bas et lâchez pour jouer. En 3D, glissez pendant que les billes roulent pour regarder autour. Touchez la petite queue à droite et tirez son talon vers le haut pour la relever. Avec de l’effet à gauche ou à droite, la blanche part en courbe.',
   keys: [[['Souris'], 'viser'], [['Maintenir et reculer'], 'force, lâcher pour tirer'], [['Shift'], 'affiner'], [['V'], 'vue'], [['Molette'], 'distance 3D'], [['Q', 'E'], 'relever ou baisser la queue'], [['W', 'A', 'S', 'D'], 'effet']],
@@ -106,12 +105,12 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME, intro: 'Die Taschen sind der Papierkorb. Räum den Tisch leer.', hall: 'Alle Spiele', none: 'Dieser Browser zeigt keine 3D-Bilder, das Spiel läuft hier nicht.',
+  title: 'Billard', intro: 'Die Taschen sind der Papierkorb. Räum den Tisch leer.', hall: 'Alle Spiele', none: 'Dieser Browser zeigt keine 3D-Bilder, das Spiel läuft hier nicht.',
   rules: 'Spiel', kinds: { nine: '9-Ball', eight: 'China-8-Ball', snooker: 'Snooker' },
   about: { nine: 'Triff zuerst die kleinste Zahl. Die 9 gewinnt', eight: 'Erst die eigene Gruppe, dann die 8', snooker: 'Rot und Farbe im Wechsel, nach Punkten' },
   foe: 'Gegner', bot: 'Computer', two: 'Zu zweit', level: 'Computer-Stufe', levels: ['Leicht', 'Normal', 'Schwer'], race: 'Spiele zum Sieg', races: (n) => `${n}`, reds: 'Rote Kugeln', reds15: '15', reds6: '6, kurz',
   guide: 'Ziellinie', guides: ['Aus', 'Kurz', 'Lang'], hero: 'Deine Figur', swap: 'Wechseln', start: 'Anstoßen',
-  pause: 'Pause', resume: 'Weiter', concede: 'Spiel aufgeben', settings: 'Einstellungen', again: 'Noch mal', mute: 'Ton aus', loud: 'Ton an',
+  pause: 'Pause', resume: 'Weiter', concede: 'Spiel aufgeben', settings: 'Neues Spiel', again: 'Noch mal',
   top: 'Oben', deep: '3D', push: 'Push', pushOn: 'Push an', spin: 'Effet', white: 'Weiße hinlegen, dann stoßen',
   power: 'Kraft', fingers: 'Zieh über den Tisch, um zu zielen, langsam für kleine Schritte. Tipp auf die gebogenen Pfeile für winzige Schritte, halte sie zum Weiterdrehen. Zieh den Balken rechts nach unten und lass los, um zu stoßen. In 3D siehst du dich durch Ziehen um, während die Kugeln rollen. Tipp rechts auf den kleinen Queue und zieh sein Ende nach oben, um ihn anzuheben. Mit Effet links oder rechts läuft die Weiße dann im Bogen.',
   keys: [[['Maus'], 'zielen'], [['Halten und zurückziehen'], 'Kraft, loslassen zum Stoß'], [['Shift'], 'fein'], [['V'], 'Ansicht'], [['Mausrad'], '3D-Abstand'], [['Q', 'E'], 'Queue heben oder senken'], [['W', 'A', 'S', 'D'], 'Effet']],
@@ -137,12 +136,12 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME, intro: 'As caçapas são a lixeira. Limpe a mesa.', hall: 'Todos os jogos', none: 'Este navegador não mostra imagens 3D, então o jogo não abre aqui.',
+  title: 'Sinuca', intro: 'As caçapas são a lixeira. Limpe a mesa.', hall: 'Todos os jogos', none: 'Este navegador não mostra imagens 3D, então o jogo não abre aqui.',
   rules: 'Jogo', kinds: { nine: 'Bola 9', eight: 'Bola 8 chinesa', snooker: 'Snooker' },
   about: { nine: 'Acerte primeiro o menor número. A 9 dá a vitória', eight: 'Limpe o seu grupo e depois mate a 8', snooker: 'Vermelhas e coloridas, vence quem fizer mais pontos' },
   foe: 'Adversário', bot: 'Computador', two: 'A dois', level: 'Nível do computador', levels: ['Fácil', 'Normal', 'Difícil'], race: 'Partidas para vencer', races: (n) => `${n}`, reds: 'Bolas vermelhas', reds15: '15', reds6: '6, rápido',
   guide: 'Linha de mira', guides: ['Não', 'Curta', 'Longa'], hero: 'Seu personagem', swap: 'Trocar', start: 'Dar a saída',
-  pause: 'Pausa', resume: 'Continuar', concede: 'Desistir da partida', settings: 'Ajustes', again: 'Jogar de novo', mute: 'Desligar som', loud: 'Ligar som',
+  pause: 'Pausa', resume: 'Continuar', concede: 'Desistir da partida', settings: 'Outra partida', again: 'Jogar de novo',
   top: 'Topo', deep: '3D', push: 'Push', pushOn: 'Push ativo', spin: 'Efeito', white: 'Posicione a branca e jogue',
   power: 'Força', fingers: 'Arraste na mesa para mirar, devagar para ajustes finos. Toque nas setas curvas para girar um tiquinho, segure para continuar. Puxe a barra da direita para baixo e solte para jogar. Em 3D, arraste enquanto as bolas rolam para olhar em volta. Toque no taco pequeno à direita e arraste a ponta de trás para cima para erguê-lo. Com efeito à esquerda ou à direita, a branca faz uma curva.',
   keys: [[['Mouse'], 'mirar'], [['Segurar e puxar para trás'], 'força, soltar para jogar'], [['Shift'], 'ajuste fino'], [['V'], 'visão'], [['Rodinha'], 'distância 3D'], [['Q', 'E'], 'erguer ou baixar o taco'], [['W', 'A', 'S', 'D'], 'efeito']],

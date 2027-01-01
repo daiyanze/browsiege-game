@@ -13,9 +13,9 @@ const suited = (k: Kind, suits: string[], honors: string[], join: (n: number, s:
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '碎片整理', lead: '桌面上全是碎片。凑成四组加一对，就能胡牌。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '麻将', lead: '凑成四组加一对，就能胡牌。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   suits: ['万', '筒', '条'], tile: (k: Kind) => suited(k, ['万', '筒', '条'], ['东风', '南风', '西风', '北风', '红中', '发财', '白板', '花牌'], (n, s) => '一二三四五六七八九'[n - 1] + s),
-  start: '开局', resume: '接着打', levels: ['轻松', '普通', '难'], level: '电脑水平', rule: '打法', kinds: { gb: '国标', sc: '四川' }, length: '打几盘', hands: (n: number) => `${n} 盘`, swaps: '换三张', rules: '规则', quit: '回到首页', mute: '静音', unmute: '开声音', close: '知道了',
+  start: '开局', resume: '接着打', levels: ['轻松', '普通', '难'], level: '电脑水平', rule: '打法', kinds: { gb: '国标', sc: '四川' }, length: '打几盘', hands: (n: number) => `${n} 盘`, swaps: '换三张', rules: '规则', quit: '回到首页', close: '知道了',
   pad: '{lstick} 选牌，{yes} 拿起或确定，{west} 提示，{north} 打出，{menu} 规则、声音和首页',
   you: '你', winds: ['东', '南', '西', '北'], windsFull: ['东风', '南风', '西风', '北风'], round: (n: number, all: number) => `${n}/${all} 盘`, roundWind: (w: string) => `${w}圈`, dealer: '庄', dealerFull: '庄家', left: '剩余', without: (s: string) => `缺${s}`, total: '总分',
   drop: '打出', hint: '提示', swap: '换出', pass: '过', back: '返回', calls: { chow: '吃', pung: '碰', kong: '杠', win: '胡' } as Record<Call, string>, flower: '补花',
@@ -39,9 +39,9 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Defrag', lead: 'Fragments everywhere. Sort them into four sets and a pair to win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Mahjong', lead: 'Sort your tiles into four sets and a pair to win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   suits: ['characters', 'dots', 'bamboo'], tile: (k) => suited(k, ['characters', 'dots', 'bamboo'], ['East', 'South', 'West', 'North', 'Red dragon', 'Green dragon', 'White dragon', 'Flower'], (n, s) => `${n} ${s}`),
-  start: 'Deal', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rule: 'Rules', kinds: { gb: 'Official', sc: 'Sichuan' }, length: 'Hands in a game', hands: (n) => `${n} hands`, swaps: 'Swap three', rules: 'Rules', quit: 'Front page', mute: 'Mute', unmute: 'Sound on', close: 'Got it',
+  start: 'Deal', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rule: 'Rules', kinds: { gb: 'Official', sc: 'Sichuan' }, length: 'Hands in a game', hands: (n) => `${n} hands`, swaps: 'Swap three', rules: 'Rules', quit: 'Front page', close: 'Got it',
   pad: '{lstick} chooses a tile, {yes} picks it up or confirms, {west} hint, {north} discard, {menu} rules, sound and front page',
   you: 'You', winds: ['E', 'S', 'W', 'N'], windsFull: ['East', 'South', 'West', 'North'], round: (n, all) => `Hand ${n}/${all}`, roundWind: (w) => `${w} round`, dealer: 'D', dealerFull: 'Dealer', left: 'Left', without: (s) => `Without ${s}`, total: 'Total',
   drop: 'Discard', hint: 'Hint', swap: 'Swap', pass: 'Pass', back: 'Back', calls: { chow: 'Chow', pung: 'Pung', kong: 'Kong', win: 'Win' }, flower: 'Flower',
@@ -64,9 +64,9 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Defrag', lead: 'Des fragments partout. Formez quatre groupes et une paire pour gagner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Mahjong', lead: 'Formez quatre groupes et une paire pour gagner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   suits: ['caractères', 'cercles', 'bambous'], tile: (k) => suited(k, ['caractères', 'cercles', 'bambous'], ['Est', 'Sud', 'Ouest', 'Nord', 'Dragon rouge', 'Dragon vert', 'Dragon blanc', 'Fleur'], (n, s) => `${n} ${s}`),
-  start: 'Distribuer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rule: 'Règles', kinds: { gb: 'Officielles', sc: 'Sichuan' }, length: 'Mains par partie', hands: (n) => `${n} mains`, swaps: 'Échange de trois', rules: 'Règles', quit: 'Accueil', mute: 'Couper le son', unmute: 'Activer le son', close: 'Compris',
+  start: 'Distribuer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rule: 'Règles', kinds: { gb: 'Officielles', sc: 'Sichuan' }, length: 'Mains par partie', hands: (n) => `${n} mains`, swaps: 'Échange de trois', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   pad: '{lstick} pour choisir une tuile, {yes} pour la prendre ou valider, {west} aide, {north} rejeter, {menu} règles, son et accueil',
   you: 'Vous', winds: ['E', 'S', 'O', 'N'], windsFull: ['Est', 'Sud', 'Ouest', 'Nord'], round: (n, all) => `Main ${n}/${all}`, roundWind: (w) => `Tour ${w}`, dealer: 'D', dealerFull: 'Donneur', left: 'Reste', without: (s) => `Sans ${s}`, total: 'Total',
   drop: 'Rejeter', hint: 'Aide', swap: 'Échanger', pass: 'Passer', back: 'Retour', calls: { chow: 'Chow', pung: 'Pung', kong: 'Kong', win: 'Gagner' }, flower: 'Fleur',
@@ -89,9 +89,9 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Defrag', lead: 'Überall Fragmente. Ordne sie zu vier Sätzen und einem Paar, dann gewinnst du.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Mahjong', lead: 'Bilde vier Sätze und ein Paar, dann gewinnst du.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   suits: ['Zeichen', 'Kreise', 'Bambus'], tile: (k) => suited(k, ['Zeichen', 'Kreise', 'Bambus'], ['Ost', 'Süd', 'West', 'Nord', 'Roter Drache', 'Grüner Drache', 'Weißer Drache', 'Blume'], (n, s) => `${s} ${n}`),
-  start: 'Geben', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rule: 'Regeln', kinds: { gb: 'Offiziell', sc: 'Sichuan' }, length: 'Runden pro Spiel', hands: (n) => `${n} Runden`, swaps: 'Drei tauschen', rules: 'Regeln', quit: 'Startseite', mute: 'Ton aus', unmute: 'Ton an', close: 'Verstanden',
+  start: 'Geben', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rule: 'Regeln', kinds: { gb: 'Offiziell', sc: 'Sichuan' }, length: 'Runden pro Spiel', hands: (n) => `${n} Runden`, swaps: 'Drei tauschen', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   pad: '{lstick} wählt einen Stein, {yes} nimmt ihn auf oder bestätigt, {west} Tipp, {north} abwerfen, {menu} Regeln, Ton und Startseite',
   you: 'Du', winds: ['O', 'S', 'W', 'N'], windsFull: ['Ost', 'Süd', 'West', 'Nord'], round: (n, all) => `Runde ${n}/${all}`, roundWind: (w) => `${w}runde`, dealer: 'G', dealerFull: 'Geber', left: 'Übrig', without: (s) => `Ohne ${s}`, total: 'Gesamt',
   drop: 'Abwerfen', hint: 'Tipp', swap: 'Tauschen', pass: 'Passen', back: 'Zurück', calls: { chow: 'Chow', pung: 'Pung', kong: 'Kong', win: 'Gewinn' }, flower: 'Blume',
@@ -114,9 +114,9 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Defrag', lead: 'Fragmentos por toda parte. Forme quatro grupos e um par para vencer.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Mahjong', lead: 'Forme quatro grupos e um par para vencer.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   suits: ['caracteres', 'círculos', 'bambus'], tile: (k) => suited(k, ['caracteres', 'círculos', 'bambus'], ['Leste', 'Sul', 'Oeste', 'Norte', 'Dragão vermelho', 'Dragão verde', 'Dragão branco', 'Flor'], (n, s) => `${n} ${s}`),
-  start: 'Distribuir', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rule: 'Regras', kinds: { gb: 'Oficiais', sc: 'Sichuan' }, length: 'Mãos por partida', hands: (n) => `${n} mãos`, swaps: 'Trocar três', rules: 'Regras', quit: 'Início', mute: 'Sem som', unmute: 'Com som', close: 'Entendi',
+  start: 'Distribuir', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rule: 'Regras', kinds: { gb: 'Oficiais', sc: 'Sichuan' }, length: 'Mãos por partida', hands: (n) => `${n} mãos`, swaps: 'Trocar três', rules: 'Regras', quit: 'Início', close: 'Entendi',
   pad: '{lstick} escolhe uma peça, {yes} pega ou confirma, {west} dica, {north} descartar, {menu} regras, som e início',
   you: 'Você', winds: ['L', 'S', 'O', 'N'], windsFull: ['Leste', 'Sul', 'Oeste', 'Norte'], round: (n, all) => `Mão ${n}/${all}`, roundWind: (w) => `Rod. ${w}`, dealer: 'D', dealerFull: 'Quem deu as peças', left: 'Restam', without: (s) => `Sem ${s}`, total: 'Total',
   drop: 'Descartar', hint: 'Dica', swap: 'Trocar', pass: 'Passar', back: 'Voltar', calls: { chow: 'Chow', pung: 'Pung', kong: 'Kong', win: 'Vencer' }, flower: 'Flor',

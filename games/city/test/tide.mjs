@@ -80,6 +80,18 @@ try {
   await sleep(500);
   d = await dbg();
   check('pause stops the clock', d.dialog === '弹窗潮' && a.tide.left === d.tide.left);
+  await page.keyboard.press('KeyO'); await sleep(200); const on = (await dbg()).dialog;
+  await page.keyboard.press('KeyE'); await sleep(100); await page.keyboard.press('KeyI'); await sleep(200);
+  await page.keyboard.press('KeyO'); await sleep(200); const then = (await dbg()).dialog, lead = await page.evaluate(() => window.__browsiege.dialogState.spec.lines[0]);
+  check('O opens the page with the keys from the pause, and leads back', on === '操作' && then === '弹窗潮', `${on} ${then}`);
+  check('the pause names the new key', lead.startsWith('I A S D'), lead);
+  await page.keyboard.press('KeyE'); await sleep(100);
+  const y0 = (await dbg()).player.y; await page.keyboard.down('KeyI'); await sleep(300); await page.keyboard.up('KeyI');
+  check('which walks', (await dbg()).player.y < y0 - 20);
+  await page.keyboard.press('KeyO'); await sleep(200); const open = (await dbg()).dialog;
+  await page.keyboard.press('ArrowUp'); await sleep(60); await page.keyboard.press('KeyE'); await sleep(60); await page.keyboard.press('KeyO'); await sleep(200);
+  check('in the middle of a wave too', open === '操作' && (await dbg()).dialog === null && (await page.evaluate(() => window.__browsiege.binds.keys.up)) === 'KeyW');
+  await page.keyboard.press('Escape'); await sleep(100);
   await page.setViewportSize({ width: 1200, height: 760 });
   await page.keyboard.press('KeyE');
   await sleep(200);

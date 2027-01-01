@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>取消点赞：谁都不想要赞的红心大战</title>
-<meta name="claude:search" content="取消点赞是一款红心大战小游戏。每张红心是一个赞，黑桃 Q 顶 13 个赞，赞最少的人赢，收齐 26 个赞就爆红反杀。一个人对三个电脑，有三档难度，电脑和手机都能玩，中文、英文、法文、德文和葡萄牙文。">
+<title>红心大战：谁都不想要的赞</title>
+<meta name="claude:search" content="红心大战小游戏。每张红心是一个赞，黑桃 Q 顶 13 个赞，赞最少的人赢，收齐 26 个赞就爆红反杀。一个人对三个电脑，有三档难度，电脑和手机都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 /* ---- this game ---- */
 #info{display:flex;align-items:center;gap:8px;margin:0 auto}#info>span{padding:3px 12px;border-radius:9px;background:var(--deep);font-size:14px;font-weight:800;white-space:nowrap}
 #mine{display:none}#bar .heart{display:block;width:13px;height:13px;stroke:none;fill:#8f9be8}#bar .like.some .heart{fill:var(--hot)}#mine .who{display:flex;gap:8px;padding:2px 9px;box-shadow:none}#mine .who.now{box-shadow:0 0 0 2px var(--sun)}
@@ -56,6 +57,8 @@
 @media(max-width:350px),(orientation:landscape) and (max-height:500px) and (max-width:640px){#until{display:none}.score{gap:2px 7px;padding-left:6px;padding-right:9px}.score b{font-size:14px}.plus{font-size:14px;gap:3px}.score,.score.me{grid-template-columns:32px minmax(0,1fr) auto 2.5em}.all{font-size:20px}.score img{width:30px;height:35px}}
 @media(orientation:portrait) and (max-width:350px){.seat .nums{font-size:11px}.mid{gap:2px;max-width:52cqw}.mid b{font-size:16px}.mid span:not(.card){font-size:13px}.mid .fan{--c:36px;margin-top:2px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--ink)}</style>
 </head>
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
@@ -64,7 +67,7 @@
 <p id="how" class="lead gp"></p>
 <div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="game" hidden>
-<div id="bar"><b data-t="title"></b><div id="info"><span id="round"></span><span id="until"></span><div id="mine"></div></div><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
+<div id="bar"><b data-t="title"></b><div id="info"><span id="round"></span><span id="until"></span><div id="mine"></div></div><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-settings" data-settings-open><svg viewBox="0 0 24 24"><path d="M3.500 7.500h8M17.500 7.500h3M3.500 16.500h3M12.500 16.500h8"/><circle cx="14.500" cy="7.500" r="3"/><circle cx="9.500" cy="16.500" r="3"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
 <div id="table"><canvas id="under"></canvas><div id="felt"></div><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="seat" id="s1"></div><div id="pile"></div><div id="me"><div id="my"></div><div id="hand"></div></div><canvas id="over"></canvas></div>
 <div id="line"><p id="say" role="status"></p><div id="acts"></div></div>
 </section>

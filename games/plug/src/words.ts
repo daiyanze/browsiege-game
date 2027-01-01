@@ -4,7 +4,7 @@ import type { Change, HeroId, PluginId, Role } from './data';
 
 type Skills = [passive: string, one: [string, string], two: [string, string], ult: [string, string]];
 export interface Words {
-  title: string; intro: string; start: string; hall: string; soundOff: string; soundOn: string; paused: string; resume: string; anew: string; change: string; again: string; pause: string;
+  title: string; intro: string; start: string; hall: string; paused: string; resume: string; anew: string; change: string; again: string; pause: string;
   pick: string; pickSub: string; level: string; levels: [string, string, string]; go: string; roles: Record<Role, string>; always: string; from: string;
   /** What the keys do, each after its key. */
   move: string; hit: string; skill: string; ult: string; shop: string; home: string; call: string; aim: string; touch: string;
@@ -25,7 +25,7 @@ const NAME = 'Pull the Plug';
 const names = (l: keyof typeof HERO_WORDS) => Object.fromEntries(Object.entries(HERO_WORDS[l]).map(([k, v]) => [k, v[0]])) as Record<HeroId, string>;
 
 const zh: Words = {
-  title: '拔网线', intro: '五对五。带着小弹窗推倒防火墙，拔掉对面主机的电源。', start: '开始', hall: '返回列表', soundOff: '关声音', soundOn: '开声音', paused: '暂停', resume: '继续', anew: '重新开始', change: '换角色', again: '再来一局', pause: '暂停',
+  title: '拔网线', intro: '五对五。带着小弹窗推倒防火墙，拔掉对面主机的电源。', start: '开始', hall: '返回列表', paused: '暂停', resume: '继续', anew: '重新开始', change: '换角色', again: '再来一局', pause: '暂停',
   pick: '选一个角色', pickSub: '其余九个由电脑玩：四个帮你，五个对付你。', level: '对手', levels: ['轻松', '普通', '困难'], go: '出发', roles: { front: '前排', fight: '战士', shoot: '射手', mage: '法师', help: '辅助' }, always: '一直有效', from: '5 级学会',
   move: '走', hit: '攻击', skill: '技能', ult: '大招', shop: '商店', home: '回家', call: '喊队友', aim: '瞄准', touch: '左手拖动走路，右手按攻击和技能。轻点技能自动瞄准，按住拖动自己瞄准。',
   how: ['跟着蓝色小弹窗走，防火墙先打它们。', '一路的防火墙全拆掉，站到插头旁 3 秒，把它拔掉。', '拔掉一个插头就能打主机。打到蓝屏，再站到旁边拔总电源。', '打赢赚字节，在商店买插件，回家装上。'],
@@ -47,7 +47,7 @@ const zh: Words = {
     flamingo: ['一直打同一个目标，越打越快。', ['摆拍', '站着不动时射得更快更远，一走就停。'], ['跳开', '跳出一段，下一次攻击更疼。'], ['闪光灯', '停下来蓄力，射出一道很长的光。']],
     octopus: ['放完技能，下一次攻击同时打三个目标。', ['墨水', '泼一滩墨水，站在里面会掉血、变慢。'], ['八只手', '连续抽打附近的敌人八下。'], ['漩涡', '把一片敌人往中间拉。']],
     fox: ['技能打中对手，会偷到字节。', ['钓鱼邮件', '放一封邮件，敌人踩上就炸，还会晕。最多三封。'], ['替身', '留下一个假的自己，真的隐身溜走。'], ['群发垃圾', '往一片地方连着扔 16 封邮件。']],
-    bee: ['附近的队友走得更快。', ['送蜜', '飞到队友身边，两个人都得到护盾。'], ['蜂蜜', '泼一滩蜂蜜，敌人变慢、掉血。'], ['蜂群', '一群蜜蜂围着队友转，蜇靠近的敌人。']],
+    squirrel: ['附近的队友走得更快。', ['送松果', '滑翔到队友身边，两个人都得到护盾。'], ['松脂', '泼一滩松脂，敌人变慢、掉血。'], ['鼠群', '一群小飞鼠围着队友转，咬靠近的敌人。']],
     capybara: ['被晕、被减速的时间更短。', ['加载中', '加载圈转满后，给周围的队友回血。'], ['泡泡', '推开身边的敌人，让他们变慢。'], ['温泉', '挖一池温泉，队友泡在里面一直回血。']],
   },
   plugins: {
@@ -56,7 +56,7 @@ const zh: Words = {
   },
 };
 const en: Words = {
-  title: NAME, intro: 'Five against five. Push with your popups, break the firewalls and pull the plug on the other computer.', start: 'Play', hall: 'All games', soundOff: 'Sound off', soundOn: 'Sound on', paused: 'Paused', resume: 'Continue', anew: 'Start over', change: 'Other animal', again: 'Play again', pause: 'Pause',
+  title: NAME, intro: 'Five against five. Push with your popups, break the firewalls and pull the plug on the other computer.', start: 'Play', hall: 'All games', paused: 'Paused', resume: 'Continue', anew: 'Start over', change: 'Other animal', again: 'Play again', pause: 'Pause',
   pick: 'Pick an animal', pickSub: 'The computer plays the other nine: four with you, five against you.', level: 'Opponents', levels: ['Easy', 'Normal', 'Hard'], go: 'Go', roles: { front: 'Tank', fight: 'Fighter', shoot: 'Shooter', mage: 'Mage', help: 'Support' }, always: 'Always on', from: 'From level 5',
   move: 'Walk', hit: 'Attack', skill: 'Skills', ult: 'Big skill', shop: 'Shop', home: 'Go home', call: 'Call the team', aim: 'Aim', touch: 'Drag on the left to walk, attack and use skills on the right. Tap a skill to aim by itself, hold and drag to aim it yourself.',
   how: ['Walk with the blue popups. Firewalls shoot at them first.', 'Once a lane has no firewalls, stand by the plug for 3 seconds to pull it.', 'One plug out, and the computer can be hurt. At the blue screen, stand by it and pull the main plug.', 'Earn bytes, buy plug-ins in the shop and go home to install them.'],
@@ -78,7 +78,7 @@ const en: Words = {
     flamingo: ['Attacks faster and faster on the same target.', ['Pose', 'Shoots faster and further while standing still.'], ['Hop', 'Hops away. The next attack hurts more.'], ['Flash', 'Stops, charges and fires a very long beam.']],
     octopus: ['After a skill, the next attack hits three targets.', ['Ink', 'A puddle that slows and hurts whoever stands in it.'], ['Eight arms', 'Eight quick hits on enemies nearby.'], ['Whirlpool', 'Pulls everyone in an area to its middle.']],
     fox: ['Skills that hit opponents steal bytes.', ['Phishing mail', 'A mail that blows up and stuns when stepped on. Up to three.'], ['Double', 'Leaves a false fox behind and slips away unseen.'], ['Spam', 'Throws 16 mails at one area.']],
-    bee: ['Friends nearby walk faster.', ['Delivery', 'Flies to a friend. Both get a shield.'], ['Honey', 'A puddle of honey that slows and hurts enemies.'], ['Swarm', 'Bees circle a friend and sting whoever comes close.']],
+    squirrel: ['Friends nearby walk faster.', ['Delivery', 'Glides to a friend. Both get a shield.'], ['Resin', 'A puddle of sticky resin that slows and hurts enemies.'], ['Swarm', 'Small squirrels circle a friend and bite whoever comes close.']],
     capybara: ['Stuns and slows wear off sooner.', ['Loading', 'Heals friends around once the circle is full.'], ['Bubble', 'Pushes enemies away and slows them.'], ['Hot spring', 'A pool that keeps healing friends in it.']],
   },
   plugins: {
@@ -87,7 +87,7 @@ const en: Words = {
   },
 };
 const fr: Words = {
-  title: NAME, intro: 'Cinq contre cinq. Avancez avec vos pop-up, détruisez les pare-feu et débranchez l’ordinateur adverse.', start: 'Jouer', hall: 'Tous les jeux', soundOff: 'Couper le son', soundOn: 'Mettre le son', paused: 'Pause', resume: 'Continuer', anew: 'Recommencer', change: 'Autre animal', again: 'Rejouer', pause: 'Pause',
+  title: NAME, intro: 'Cinq contre cinq. Avancez avec vos pop-up, détruisez les pare-feu et débranchez l’ordinateur adverse.', start: 'Jouer', hall: 'Tous les jeux', paused: 'Pause', resume: 'Continuer', anew: 'Recommencer', change: 'Autre animal', again: 'Rejouer', pause: 'Pause',
   pick: 'Choisissez un animal', pickSub: 'L’ordinateur joue les neuf autres : quatre avec vous, cinq contre vous.', level: 'Adversaires', levels: ['Facile', 'Normal', 'Difficile'], go: 'C’est parti', roles: { front: 'Rempart', fight: 'Combattant', shoot: 'Tireur', mage: 'Mage', help: 'Soutien' }, always: 'Toujours actif', from: 'Dès le niveau 5',
   move: 'Marcher', hit: 'Attaquer', skill: 'Techniques', ult: 'Grande technique', shop: 'Boutique', home: 'Rentrer', call: 'Appeler l’équipe', aim: 'Viser', touch: 'Glissez à gauche pour marcher, attaquez à droite. Touchez une technique pour viser tout seul, maintenez et glissez pour viser vous-même.',
   how: ['Avancez avec les pop-up bleus : les pare-feu les visent d’abord.', 'Quand une voie n’a plus de pare-feu, restez 3 secondes près de la prise pour la débrancher.', 'Une prise en moins, et l’ordinateur devient vulnérable. À l’écran bleu, débranchez la prise principale.', 'Gagnez des octets, achetez des extensions et rentrez les installer.'],
@@ -109,7 +109,7 @@ const fr: Words = {
     flamingo: ['Tire de plus en plus vite sur la même cible.', ['Pose', 'À l’arrêt, tire plus vite et plus loin.'], ['Saut', 'Saute plus loin. L’attaque suivante fait plus mal.'], ['Flash', 'S’arrête, charge et tire un très long rayon.']],
     octopus: ['Après une technique, l’attaque suivante touche trois cibles.', ['Encre', 'Une flaque qui ralentit et blesse.'], ['Huit bras', 'Huit coups rapides sur les ennemis proches.'], ['Tourbillon', 'Attire tout le monde vers le centre.']],
     fox: ['Ses techniques volent des octets aux adversaires.', ['Mail piégé', 'Explose et étourdit quand on marche dessus. Trois au plus.'], ['Double', 'Laisse un faux renard et s’éclipse, invisible.'], ['Spam', 'Lance 16 mails sur une zone.']],
-    bee: ['Les amis proches marchent plus vite.', ['Livraison', 'Vole vers un ami. Un bouclier pour les deux.'], ['Miel', 'Une flaque de miel qui ralentit et blesse.'], ['Essaim', 'Des abeilles tournent autour d’un ami et piquent.']],
+    squirrel: ['Les amis proches marchent plus vite.', ['Livraison', 'Plane vers un ami. Un bouclier pour les deux.'], ['Résine', 'Une flaque de résine qui ralentit et blesse.'], ['Nuée', 'De petits écureuils tournent autour d’un ami et mordent.']],
     capybara: ['Étourdi et ralenti moins longtemps.', ['Chargement', 'Soigne les amis autour quand l’anneau est plein.'], ['Bulle', 'Repousse et ralentit les ennemis.'], ['Source chaude', 'Un bassin qui soigne les amis.']],
   },
   plugins: {
@@ -118,7 +118,7 @@ const fr: Words = {
   },
 };
 const de: Words = {
-  title: NAME, intro: 'Fünf gegen fünf. Rück mit deinen Pop-ups vor, brich die Firewalls und zieh dem anderen Rechner den Stecker.', start: 'Spielen', hall: 'Alle Spiele', soundOff: 'Ton aus', soundOn: 'Ton an', paused: 'Pause', resume: 'Weiter', anew: 'Neu starten', change: 'Anderes Tier', again: 'Noch einmal', pause: 'Pause',
+  title: NAME, intro: 'Fünf gegen fünf. Rück mit deinen Pop-ups vor, brich die Firewalls und zieh dem anderen Rechner den Stecker.', start: 'Spielen', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', anew: 'Neu starten', change: 'Anderes Tier', again: 'Noch einmal', pause: 'Pause',
   pick: 'Wähl ein Tier', pickSub: 'Die anderen neun spielt der Computer: vier mit dir, fünf gegen dich.', level: 'Gegner', levels: ['Leicht', 'Normal', 'Schwer'], go: 'Los', roles: { front: 'Tank', fight: 'Kämpfer', shoot: 'Schütze', mage: 'Magier', help: 'Helfer' }, always: 'Immer aktiv', from: 'Ab Stufe 5',
   move: 'Laufen', hit: 'Angreifen', skill: 'Fähigkeiten', ult: 'Große Fähigkeit', shop: 'Laden', home: 'Nach Hause', call: 'Team rufen', aim: 'Zielen', touch: 'Links ziehen zum Laufen, rechts angreifen. Fähigkeit antippen zielt von selbst, halten und ziehen zielt genau.',
   how: ['Lauf mit den blauen Pop-ups. Firewalls schießen zuerst auf sie.', 'Hat ein Weg keine Firewall mehr, stell dich 3 Sekunden an den Stecker und zieh ihn.', 'Ist ein Stecker raus, wird der Rechner verwundbar. Beim Bluescreen zieh den Hauptstecker.', 'Verdien Bytes, kauf Plug-ins und geh nach Hause, um sie einzubauen.'],
@@ -140,7 +140,7 @@ const de: Words = {
     flamingo: ['Schießt auf dasselbe Ziel immer schneller.', ['Pose', 'Schießt im Stehen schneller und weiter.'], ['Hüpfer', 'Hüpft weg. Der nächste Angriff tut mehr weh.'], ['Blitzlicht', 'Bleibt stehen, lädt und feuert einen langen Strahl.']],
     octopus: ['Nach einer Fähigkeit trifft der nächste Angriff drei Ziele.', ['Tinte', 'Eine Pfütze, die bremst und schadet.'], ['Acht Arme', 'Acht schnelle Schläge auf Gegner in der Nähe.'], ['Strudel', 'Zieht alle im Umkreis in die Mitte.']],
     fox: ['Treffer mit Fähigkeiten stehlen Bytes.', ['Phishing-Mail', 'Explodiert und betäubt, wer darauf tritt. Bis zu drei.'], ['Doppelgänger', 'Lässt einen falschen Fuchs zurück und schleicht davon.'], ['Spam', 'Wirft 16 Mails auf eine Stelle.']],
-    bee: ['Freunde in der Nähe laufen schneller.', ['Lieferung', 'Fliegt zu einem Freund. Beide bekommen einen Schild.'], ['Honig', 'Eine Honigpfütze, die bremst und schadet.'], ['Schwarm', 'Bienen kreisen um einen Freund und stechen.']],
+    squirrel: ['Freunde in der Nähe laufen schneller.', ['Lieferung', 'Gleitet zu einem Freund. Beide bekommen einen Schild.'], ['Harz', 'Eine klebrige Harzpfütze, die bremst und schadet.'], ['Schwarm', 'Kleine Hörnchen kreisen um einen Freund und beißen.']],
     capybara: ['Betäubt und gebremst wird es kürzer.', ['Lädt noch', 'Heilt Freunde ringsum, sobald der Kreis voll ist.'], ['Blase', 'Stößt Gegner weg und bremst sie.'], ['Heiße Quelle', 'Ein Becken, das Freunde darin heilt.']],
   },
   plugins: {
@@ -149,7 +149,7 @@ const de: Words = {
   },
 };
 const pt: Words = {
-  title: NAME, intro: 'Cinco contra cinco. Avance com seus pop-ups, derrube os firewalls e tire o outro computador da tomada.', start: 'Jogar', hall: 'Todos os jogos', soundOff: 'Desligar som', soundOn: 'Ligar som', paused: 'Pausa', resume: 'Continuar', anew: 'Recomeçar', change: 'Outro animal', again: 'Jogar de novo', pause: 'Pausa',
+  title: NAME, intro: 'Cinco contra cinco. Avance com seus pop-ups, derrube os firewalls e tire o outro computador da tomada.', start: 'Jogar', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', anew: 'Recomeçar', change: 'Outro animal', again: 'Jogar de novo', pause: 'Pausa',
   pick: 'Escolha um animal', pickSub: 'O computador joga com os outros nove: quatro com você, cinco contra.', level: 'Adversários', levels: ['Fácil', 'Normal', 'Difícil'], go: 'Vamos', roles: { front: 'Tanque', fight: 'Lutador', shoot: 'Atirador', mage: 'Mago', help: 'Suporte' }, always: 'Sempre ativo', from: 'A partir do nível 5',
   move: 'Andar', hit: 'Atacar', skill: 'Habilidades', ult: 'Habilidade maior', shop: 'Loja', home: 'Voltar', call: 'Chamar o time', aim: 'Mirar', touch: 'Arraste à esquerda para andar e ataque à direita. Toque numa habilidade para mirar sozinha, segure e arraste para mirar você.',
   how: ['Ande com os pop-ups azuis: os firewalls atiram neles primeiro.', 'Sem firewalls no caminho, fique 3 segundos junto à tomada para desligar.', 'Com uma tomada fora, o computador fica vulnerável. Na tela azul, puxe a tomada principal.', 'Ganhe bytes, compre plug-ins e volte para instalar.'],
@@ -171,7 +171,7 @@ const pt: Words = {
     flamingo: ['Atira cada vez mais rápido no mesmo alvo.', ['Pose', 'Parado, atira mais rápido e mais longe.'], ['Salto', 'Salta. O próximo ataque dói mais.'], ['Flash', 'Para, carrega e dispara um raio bem longo.']],
     octopus: ['Depois de uma habilidade, o próximo ataque atinge três alvos.', ['Tinta', 'Uma poça que deixa lento e fere.'], ['Oito braços', 'Oito golpes rápidos em quem está perto.'], ['Redemoinho', 'Puxa todos para o meio.']],
     fox: ['Habilidades que acertam roubam bytes.', ['E-mail falso', 'Explode e atordoa quem pisa. Até três.'], ['Sósia', 'Deixa uma raposa falsa e foge sem ser vista.'], ['Spam', 'Joga 16 e-mails numa área.']],
-    bee: ['Amigos próximos andam mais rápido.', ['Entrega', 'Voa até um amigo. Os dois ganham escudo.'], ['Mel', 'Uma poça de mel que deixa lento e fere.'], ['Enxame', 'Abelhas giram em volta de um amigo e picam.']],
+    squirrel: ['Amigos próximos andam mais rápido.', ['Entrega', 'Plana até um amigo. Os dois ganham escudo.'], ['Resina', 'Uma poça de resina que deixa lento e fere.'], ['Bando', 'Esquilinhos giram em volta de um amigo e mordem.']],
     capybara: ['Fica atordoada e lenta por menos tempo.', ['Carregando', 'Cura os amigos em volta quando o círculo enche.'], ['Bolha', 'Empurra os inimigos e deixa lentos.'], ['Águas termais', 'Uma piscina que cura os amigos.']],
   },
   plugins: {

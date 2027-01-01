@@ -1,6 +1,6 @@
-# 跳出率（弹珠台）
+# 弹珠台
 
-左右拨片、拉杆发球、推台，一局三球。十张台，每张里面的结构都不一样。名字暂定，只写在 `src/words.ts` 的 `NAME`。
+左右拨片、拉杆发球、推台，一局三球。十张台，每张里面的结构都不一样。名字写在 `src/words.ts` 的 `NAME`。
 
 - `bun build.mjs --pinball` 只生成 `dist/pinball/`，直接打开就能玩。
 - 十张台都在 `src/tables.ts` 的 `MAKE`，一张一段：

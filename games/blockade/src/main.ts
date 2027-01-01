@@ -4,7 +4,10 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Loop, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -21,23 +24,23 @@ import { online, type Opts, type Pick } from './online';
 import { NARROW, SLANT, View, type Flight } from './view';
 import { SIGNS, T, heroName, stars as score, type Said } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
 let ME = 0;
 /** Everybody else at the table, where there are others: what they are called, what they wear, and what has happened since the last picture. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => home() });
+const party = Party.here<Pick, Opts>({ game: online, sides: (o) => (o.mode === 'duel' ? o.size : FEWS[FEWS.length - 1].us), begin: together, back: () => home() });
 let live: Live<Sim, Order> | null = null, told: Event[] = [];
 let names = new Map<number, string>(), coats = new Map<number, Dress>();
 const us = (): 0 | 1 => sim.ships[ME].team;
 const foe = (s: { team: 0 | 1 }): boolean => s.team !== us();
 /** Nobody can hold up the others. */
-const runs = (): boolean => mode === 'play' || (mode === 'pause' && started && !!live && !party!.alone);
+const runs = (): boolean => shell.now === 'play' || (shell.now === 'paused' && started && !!live && !party!.alone);
 const canvas = $<HTMLCanvasElement>('stage'), over = $<HTMLCanvasElement>('marks'), g = over.getContext('2d')!;
 let view: View;
 try { view = new View(canvas); } catch (e) { $('title').innerHTML = `<h1>${T.title}</h1><p>${T.no3d}</p>`; throw e; }
 
-let mode: 'title' | 'dress' | 'play' | 'pause' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
 /** Coins fly to the player's ship, or to the lower middle where one stands on it. */
@@ -46,9 +49,8 @@ const pay = new Pay(), drops = new Drops(canvas, () => { const p = view.poses[ME
 // ---- what is in the player's hands: keys and mouse, a gamepad or two thumbs --------------------------
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 /** The same thing said for whatever is in use just now. */
-const say = ([keys, pads, thumb]: Said): string => (pad.active ? pad.fill(pads) : touch ? thumb : keys);
+const say = ([keys, pads, thumb]: Said): string => (touch && !pad.active ? thumb : io.named(pad.active ? pads : keys));
 function setTouch(on: boolean): void { if (touch === on) return; touch = on; hints(); }
-type Act = 'port' | 'starboard' | 'fast' | 'slow' | 'score';
 type Button = 'fire' | 'home' | 'zoom' | 'eyes' | 'lock' | 'more' | 'less' | 'map' | 'pause' | 'k0' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5';
 const REACH = 46;
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { sound.wake(); setTouch(true); }, REACH, 0.42);
@@ -56,16 +58,65 @@ document.body.addEventListener('touchstart', () => setTouch(true), { passive: tr
 /** A finger that comes and goes at once and not on a button: it picks a ship or a place on the sea. */
 let poked: { x: number; y: number } | null = null, poking: { id: number; x: number; y: number; at: number } | null = null;
 $('pad').addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; poking = (e.target as HTMLElement).closest('[data-b],#stick') ? null : { id: t.identifier, x: t.clientX, y: t.clientY, at: e.timeStamp }; });
-$('pad').addEventListener('touchend', (e) => { const t = e.changedTouches[0], p = poking; if (p && p.id === t.identifier && e.timeStamp - p.at < 280 && Math.hypot(t.clientX - p.x, t.clientY - p.y) < 12) poked = { x: t.clientX, y: t.clientY }; });
-const pad = new Pad<'fire' | 'score' | 'fast' | 'slow'>({ r2: 'fire', l1: 'score', up: 'fast', down: 'slow' }, () => mode === 'play' && !!$('chart').hidden, (lost) => {
-  if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
-  hints();
-  if (lost && mode === 'play') pause();
+$('pad').addEventListener('touchend', (e) => { const t = e.changedTouches[0], p = poking; if (p && p.id === t.identifier && e.timeStamp - p.at < 280 && hyp(t.clientX - p.x, t.clientY - p.y) < 12) poked = { x: t.clientX, y: t.clientY }; });
+/** Whether a command counts now. The gamepad has the chart to itself while that is open. */
+const sails = (byPad: boolean): boolean => playing() && !(byPad && !$('chart').hidden);
+/** Another plane, or shells of both kinds, torpedoes close together and spread out. */
+function other(step: number): void {
+  if (me().kind === 'cv') hand.plane = (hand.plane + step + 3) % 3;
+  else {
+    const n = me().tubes.length ? 4 : 2, at = ((want.torp ? 2 + +want.wide : +(want.ammo === 'ap')) + step + n) % n;
+    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; }
+  }
+  sound.play('pick');
+}
+const helm = (by: number): void => { if (playing()) { want.helm = clamp(want.helm + by, -1, 1); pilot = null; } };
+const tuned = gameSettings('blockade', [sound], () => { sound.wake(); sound.play('pick'); });
+const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' | 'up' | 'down', 'dress'>({
+  id: 'blockade', lines: () => lines,
+  keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Tab: 'score' },
+  pad: { r2: 'fire', l1: 'score', up: 'up', down: 'down' },
+  change: () => {
+    if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
+    hints();
+  },
+  runs: {
+    port: { keys: ['KeyQ'], run: () => helm(-0.5) },
+    starboard: { keys: ['KeyE'], run: () => helm(0.5) },
+    one: { keys: ['Digit1'], run: () => { if (playing()) arm(0); } },
+    two: { keys: ['Digit2'], run: () => { if (playing()) arm(1); } },
+    three: { keys: ['Digit3'], run: () => { if (playing()) arm(2); } },
+    before: { pad: ['left'], run: (byPad) => { if (sails(byPad)) other(-1); } },
+    after: { pad: ['right'], run: (byPad) => { if (sails(byPad)) other(1); } },
+    lock: { keys: ['KeyX'], pad: ['south', 'r1'], run: (byPad) => { if (sails(byPad) && me().kind !== 'cv') locks(); } },
+    refresh: { keys: ['KeyR'], pad: ['west'], run: (byPad) => { if (sails(byPad)) want.control = true; } },
+    first: { keys: ['KeyT'], pad: ['north'], run: (byPad) => { if (sails(byPad)) want.use[0] = true; } },
+    second: { keys: ['KeyY'], pad: ['east'], run: (byPad) => { if (sails(byPad)) { if (byPad && wing()) recall(); else want.use[1] = true; } } },
+    recall: { keys: ['KeyF'], run: () => { if (playing() && me().kind === 'cv') recall(); } },
+    zoom: { keys: ['KeyZ'], pad: ['l2'], run: (byPad) => { if (sails(byPad)) magnify(); } },
+    eyes: { keys: ['KeyV'], pad: ['r3'], run: (byPad) => { if (shell.now === 'play' && !(byPad && !$('chart').hidden)) eyes(); } },
+    chart: { keys: ['KeyM'], pad: ['view'], run: (byPad) => { if (shell.now !== 'play') return; const open = !!$('chart').hidden; if (open && byPad) Object.assign(hand, { x: me().x, z: me().z }); chart(open); } },
+    mute: { keys: ['KeyN'], run: () => { tuned.muted = !tuned.muted; } },
+  },
+  settings: tuned, party,
+  around: {
+    screens: { title: $('title'), dress: $('outfit'), paused: $('paused'), done: $('done') },
+    alone: () => !live || party!.alone,
+    change(now, was) {
+      if (now === 'title' && (was === 'paused' || was === 'done')) greet();
+      if (now === 'paused') $('so-far').innerHTML = table();
+      document.body.classList.toggle('playing', now === 'play'); document.body.classList.toggle('battle', now === 'play' || now === 'paused');
+      if (now !== 'play') { chart(false); mouse.down = false; release(); Object.assign(hand, { head: null, push: 0 }); }
+      view.lit(now === 'play' || now === 'paused'); lit = 0;
+      thumbs.clear();
+      if (now === 'play') { grab(); loop.rest(); }
+    },
+    back: () => { if (shell.now === 'dress') $('dressed').click(); },
+    // First the chart is closed.
+    escape: () => { if ($('chart').hidden) return false; chart(false); return true; },
+  },
 });
-/** The parts of the title that become buttons where there is no room. */
-let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (party?.back() || folds?.close()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
-
+const { controls, keys, pad, guide, shell } = io;
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
 const one = <V>(v: unknown, of: readonly V[], or: V): V => (of.includes(v as V) ? (v as V) : or);
@@ -80,7 +131,7 @@ const save = (): void => keep('blockade', { ...set, best });
 const setup = (seed: number, watch = false): Setup => ({ seed, mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, kind: set.kind, hero: set.flag, level: set.level, watch });
 
 // ---- what the player does ------------------------------------------------------------
-const keys = new Keys<Act>({ KeyA: 'port', ArrowLeft: 'port', KeyD: 'starboard', ArrowRight: 'starboard', KeyW: 'fast', ArrowUp: 'fast', KeyS: 'slow', ArrowDown: 'slow', Tab: 'score' }, () => mode === 'play');
+
 /** Where in the window one points, from -1 to 1 to the right and up. The picture leans that way, so that one sees as far as the guns reach. */
 const cam = { u: 0, v: 0.3, zoom: 1, far: 0, x: 0, z: 0, /** From behind: where one looks, and how much closer. */ yaw: 0, pitch: -0.04, glass: 0, fov: 60 };
 const GLASS = [60, 28, 14, 7];
@@ -90,7 +141,7 @@ const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false
 /** The player's planes, while they are out. Then the view goes with them and the ship keeps its course. */
 /** What the stick, the left thumb and the buttons ask for: which way to go on the map, and faster. */
 const hand = { head: null as number | null, side: 0, push: 0, down: new Set<Button>(), next: 0, plane: 0, x: 0, z: 0 };
-const wing = (): Squad | null => (mode !== 'title' && mode !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
+const wing = (): Squad | null => (shell.now !== 'title' && shell.now !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
 /** After the last ones have let go one still sees what comes of it. */
 let after = { x: 0, z: 0, left: 0 };
 /** They were called back: then there is nothing more to watch. */
@@ -103,11 +154,11 @@ let mouse = { down: false, at: 0, last: -1e9, next: 0, x: 0, y: 0, inside: false
 let aim: { x: number; z: number; y: number; far: number; secs: number; foe: Ship | null; /** Where that one will be when they get there. */ lead: { x: number; z: number } | null; auto: boolean } | null = null;
 
 const me = (): Ship => sim.ships[ME];
-const playing = (): boolean => mode === 'play' && me().alive && !sim.over;
+const playing = (): boolean => shell.now === 'play' && me().alive && !sim.over;
 addEventListener('mousemove', (e) => {
   if (touch) return;
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
-  if (mode === 'play' && $('chart').hidden && behind()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (mode === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
+  if (shell.now === 'play' && $('chart').hidden && behind()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (shell.now === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
 });
 document.documentElement.addEventListener('mouseleave', () => { mouse.inside = false; });
 /** Half of what the picture shows of the sea, to the side and up the map. */
@@ -119,7 +170,7 @@ function point(x: number, z: number, k = 1): void { if (behind()) { const [yaw, 
 /** Turns the view round the ship, slower from closer. */
 function turn(yaw: number, pitch: number): void { const k = cam.fov / 50; cam.yaw = wrap(cam.yaw + yaw * k); cam.pitch = clamp(cam.pitch + pitch * k, -0.6, 0.3); }
 /** Which way to look to have a place on the sea in the middle. The camera goes round the ship, so it is always right behind it, seen from there. */
-const towards = (x: number, z: number): [yaw: number, pitch: number] => { const e = view.eye, o = view.focus; return [Math.atan2(x - o.x, -(z - o.z)), -Math.atan2(e.y, Math.hypot(x - o.x, z - o.z) + Math.hypot(e.x - o.x, e.z - o.z))]; };
+const towards = (x: number, z: number): [yaw: number, pitch: number] => { const e = view.eye, o = view.focus; return [Math.atan2(x - o.x, -(z - o.z)), -Math.atan2(e.y, hyp(x - o.x, z - o.z) + hyp(e.x - o.x, e.z - o.z))]; };
 /** The place on the sea one points at. From behind that is in the middle, and the horizon is as far as it goes. */
 function pointed(): [x: number, z: number] {
   if (!behind()) return view.under(cam.u, cam.v, W / H);
@@ -131,31 +182,31 @@ function eyes(to: Eyes = behind() ? 'high' : 'behind'): void {
   if (to === set.eyes) return;
   const at = aim && { x: aim.x, z: aim.z }, q = wing();
   set.eyes = to; save(); choices(); subject = ''; lit = 0; cam.glass = 0; cam.fov = GLASS[0];
-  if (mode !== 'play' && mode !== 'pause') return;
+  if (shell.now !== 'play' && shell.now !== 'paused') return;
   look(0);
   if (q) { cam.yaw = q.yaw; cam.pitch = -0.16; } else if (at) point(at.x, at.z);
   look(0);
   if (behind()) grab(); else release();
-  if (mode === 'play') { tell(T[to], 1.5); sound.play('pick', 0.6); }
+  if (shell.now === 'play') { tell(T[to], 1.5); sound.play('pick', 0.6); }
 }
 /** From behind the mouse is held, so that one can turn all the way round. */
 let locked = false, freed = false;
 function release(): void { if (document.pointerLockElement === canvas) { freed = true; document.exitPointerLock(); } }
 function grab(): void {
-  if (!behind() || mode !== 'play' || touch || pad.active || !$('chart').hidden) return;
+  if (!behind() || shell.now !== 'play' || touch || pad.active || !$('chart').hidden) return;
   if ((document.pointerLockElement === canvas && !freed) || !canvas.requestPointerLock) return;
   try { (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* Frames may forbid it. Then the edges of the window turn the view. */ }
 }
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === canvas;
   // Escape takes the mouse back without telling us about the key.
-  if (locked && !now && !freed && mode === 'play') pause();
+  if (locked && !now && !freed && shell.now === 'play') shell.pause();
   if (!now) freed = false;
   locked = now;
 });
 canvas.addEventListener('mousedown', (e) => {
   setTouch(false);
-  if (mode !== 'play') return;
+  if (shell.now !== 'play') return;
   grab();
   if (e.button === 2) { if (playing() && me().kind !== 'cv') locks(); return; }
   if (e.button) return;
@@ -191,26 +242,26 @@ function recall(): void { if (wing()) want.home = recalled = true; after.left = 
 function magnify(): void { if (behind()) { if (!wing()) cam.glass = (cam.glass + 1) % GLASS.length; } else cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
 /** The left stick or thumb, the buttons, and what the right one turns. Once for every picture, before the steps. */
 function hands(dt: number): void {
-  pad.read(); menu.read(dt);
-  document.body.classList.toggle('flying', mode === 'play' && !!wing());
-  if (mode !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
+  io.look(dt);
+  document.body.classList.toggle('flying', shell.now === 'play' && !!wing());
+  if (shell.now !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
   const now = thumbs.take(), was = hand.down, hit = (b: Button): boolean => now.has(b) && !was.has(b), flies = !!wing(), look = thumbs.turned(), P = pad;
-  if (P.pressed('menu') || hit('pause')) { hand.down = now; pause(); return; }
+  if (hit('pause')) { hand.down = now; shell.pause(); return; }
   if (!$('chart').hidden) {
     // The cross on the chart goes where the stick pushes it.
     hand.down = now; hand.head = null; hand.push = 0;
     hand.x = clamp(hand.x + P.left.x * dt * 620, -EDGE, EDGE); hand.z = clamp(hand.z + P.left.y * dt * 620, -EDGE, EDGE);
-    if (P.pressed('south')) { course(hand.x, hand.z); chart(false); } else if (P.pressed('east') || P.pressed('view')) chart(false);
+    if (P.pressed('south')) { course(hand.x, hand.z); chart(false); } else if (P.pressed('east')) chart(false);
     return;
   }
   const s = thumbs.pulled, [sx, sy] = s ? [s.dx / REACH, s.dy / REACH] : [P.left.x, P.left.y];
   // Up is up the map, or where one looks.
-  hand.head = Math.hypot(sx, sy) > 0.35 ? wrap(Math.atan2(sx, -sy) + (behind() ? cam.yaw : 0)) : null;
+  hand.head = hyp(sx, sy) > 0.35 ? wrap(Math.atan2(sx, -sy) + (behind() ? cam.yaw : 0)) : null;
   hand.side = Math.abs(sx) > 0.15 ? clamp(sx, -1, 1) : 0;
-  hand.push = flies ? +(now.has('more') || P.down('fast')) - +(now.has('less') || P.down('slow')) : 0;
-  if (look[0] || look[1]) { if (Math.hypot(...look) > 6) lock = -1; push((look[0] / W) * 3, (-look[1] / H) * 3); }
-  if (P.right.x || P.right.y) { const k = 1.7 * dt, n = Math.hypot(P.right.x, P.right.y); if (n > 0.6) lock = -1; push(P.right.x * n * k * Math.min(1, H / W * 1.4), -P.right.y * n * k); }
-  if (hit('map') || P.pressed('view')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
+  hand.push = flies ? +(now.has('more') || P.down('up')) - +(now.has('less') || P.down('down')) : 0;
+  if (look[0] || look[1]) { if (hyp(look[0], look[1]) > 6) lock = -1; push((look[0] / W) * 3, (-look[1] / H) * 3); }
+  if (P.right.x || P.right.y) { const k = 1.7 * dt, n = hyp(P.right.x, P.right.y); if (n > 0.6) lock = -1; push(P.right.x * n * k * Math.min(1, H / W * 1.4), -P.right.y * n * k); }
+  if (hit('map')) { Object.assign(hand, { x: me().x, z: me().z }); chart(true); }
   if (poked && behind()) { const f = tapped(poked.x, poked.y); poked = null; if (!me().alive) next(); else if (f && me().kind !== 'cv') { lock = f.id; sound.play('pick'); } }
   if (poked) {
     const p = poked, [x, z] = view.under((p.x / W) * 2 - 1, 1 - (p.y / H) * 2, W / H);
@@ -221,26 +272,19 @@ function hands(dt: number): void {
   if (hit('fire') || P.hit('fire')) trigger();
   // Held on, it goes on firing.
   else if ((now.has('fire') || P.down('fire')) && playing() && me().kind !== 'cv' && !want.torp) want.fire = 2;
+  const bell = +(hit('more') || P.hit('up')) - +(hit('less') || P.hit('down'));
   P.flush();
   hand.down = now;
   if (!playing()) return;
-  if (!flies) { if (hit('more') || P.pressed('up')) telegraph(1); if (hit('less') || P.pressed('down')) telegraph(-1); }
+  if (!flies && bell) telegraph(bell);
   for (const i of [0, 1, 2]) if (hit(`k${i}` as Button)) arm(i);
-  const step = +P.pressed('right') - +P.pressed('left');
-  if (step && me().kind === 'cv') { hand.plane = (hand.plane + step + 3) % 3; sound.play('pick'); } else if (step) {
-    // Shells of both kinds, torpedoes close together and spread out.
-    const n = me().tubes.length ? 4 : 2, at = ((want.torp ? 2 + +want.wide : +(want.ammo === 'ap')) + step + n) % n;
-    want.torp = at > 1; if (at < 2) want.ammo = at ? 'ap' : 'he'; else { want.wide = at === 3; }
-    sound.play('pick');
-  }
-  if (hit('k3') || P.pressed('west')) want.control = true;
-  if (hit('k4') || P.pressed('north')) want.use[0] = true;
-  if (hit('k5') || (P.pressed('east') && !flies)) want.use[1] = true;
-  if (P.pressed('east') && flies) recall();
+  if (hit('k3')) want.control = true;
+  if (hit('k4')) want.use[0] = true;
+  if (hit('k5')) want.use[1] = true;
   if (hit('home') && flies) recall();
-  if (hit('zoom') || P.pressed('l2')) magnify();
-  if (hit('eyes') || P.pressed('r3')) eyes();
-  if (me().kind !== 'cv' && (hit('lock') || P.pressed('south') || P.pressed('r1'))) locks();
+  if (hit('zoom')) magnify();
+  if (hit('eyes')) eyes();
+  if (me().kind !== 'cv' && hit('lock')) locks();
 }
 /** A sound for a gun that is not ready, so that a click never does nothing. */
 function tryFire(): void {
@@ -249,37 +293,12 @@ function tryFire(): void {
 }
 addEventListener('mouseup', (e) => { if (!e.button) mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY && behind()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
+addEventListener('wheel', (e) => { if (shell.now === 'play' && $('chart').hidden && e.deltaY && behind()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (shell.now === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
 onPress((e) => {
   setTouch(false);
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyN') { sound.mute(!sound.muted); return; }
-  if (mode !== 'play') return;
-  if (e.code === 'KeyM') return chart(!!$('chart').hidden);
-  if (e.code === 'KeyV') return eyes();
-  if (!playing()) return;
-  const q = wing();
-  if (me().kind === 'cv') {
-    if (e.code === 'KeyF') { recall(); return; }
-    // The bells and the rudder of the ship are left alone while one flies.
-    if (q && ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(e.code)) { e.preventDefault(); return; }
-    if (e.code === 'KeyX') return;
-  }
-  switch (e.code) {
-    case 'KeyW': case 'ArrowUp': telegraph(1); break;
-    case 'KeyS': case 'ArrowDown': telegraph(-1); break;
-    case 'KeyQ': want.helm = clamp(want.helm - 0.5, -1, 1); pilot = null; break;
-    case 'KeyE': want.helm = clamp(want.helm + 0.5, -1, 1); pilot = null; break;
-    case 'Digit1': arm(0); break;
-    case 'Digit2': arm(1); break;
-    case 'Digit3': arm(2); break;
-    case 'KeyX': locks(); break;
-    case 'KeyR': want.control = true; break;
-    case 'KeyT': want.use[0] = true; break;
-    case 'KeyY': want.use[1] = true; break;
-    case 'KeyZ': magnify(); break;
-    default: return;
-  }
+  // The bells of the ship are left alone while one flies.
+  if (shell.now !== 'play' || guide.front || !playing() || wing()) return;
+  if (controls.keys('up').includes(e.code)) telegraph(1); else if (controls.keys('down').includes(e.code)) telegraph(-1); else return;
   e.preventDefault();
 });
 function takeOff(what: Plane): void {
@@ -295,7 +314,7 @@ let lit = 0;
 let subject = '', from = { x: 0, z: 0 };
 function stand(id: number, w: Flight | null, dt: number): void {
   const flown = id === ME && (!!w || after.left > 0), name = flown ? 'planes' : `${id}`, k = Math.min(1, dt * 12);
-  if (mode === 'play' && lit !== -1) { lit = -1; view.lit(true, 130, true); }
+  if (shell.now === 'play' && lit !== -1) { lit = -1; view.lit(true, 130, true); }
   if (subject !== name) {
     // Whoever takes off looks where the planes go, and is back behind the ship afterwards.
     if (flown && w) { cam.yaw = w.yaw; cam.pitch = -0.16; cam.glass = 0; } else if (subject === 'planes') cam.pitch = -0.04;
@@ -317,7 +336,7 @@ function stand(id: number, w: Flight | null, dt: number): void {
 /** Where the first plane is, or was when the last ones had let go. */
 let lift = 0, seat = { x: 0, y: 0, z: 0, yaw: 0 };
 /** How far off the middle of the picture a place on the sea is, in radians. Up and down counts less, since there the range finder helps. */
-const off = (x: number, z: number): number => { const [yaw, pitch] = towards(x, z); return Math.hypot(wrap(yaw - cam.yaw), (pitch - cam.pitch) * 0.6); };
+const off = (x: number, z: number): number => { const [yaw, pitch] = towards(x, z); return hyp(wrap(yaw - cam.yaw), (pitch - cam.pitch) * 0.6); };
 /** The foe nearest to the middle of the picture, or whose meeting place is. */
 function ahead(within: number): Ship | null {
   let best: Ship | null = null, least = within;
@@ -331,11 +350,11 @@ function ahead(within: number): Ship | null {
 /** The foe under a finger. */
 function tapped(x: number, y: number): Ship | null {
   let best: Ship | null = null, least = 70;
-  for (const f of sim.ships) { const p = view.poses[f.id], at = foe(f) && f.alive && f.seen ? view.stage.spot(p.x, HULL[f.kind].deck, p.z) : null, d = at ? Math.hypot(at[0] - x, at[1] - y) : 1e9; if (d < least) { least = d; best = f; } }
+  for (const f of sim.ships) { const p = view.poses[f.id], at = foe(f) && f.alive && f.seen ? view.stage.spot(p.x, HULL[f.kind].deck, p.z) : null, d = at ? hyp(at[0] - x, at[1] - y) : 1e9; if (d < least) { least = d; best = f; } }
   return best;
 }
 function look(dt: number): void {
-  const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
+  const id = me().alive || shell.now !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
   if (q && w) after = { x: w.x, z: w.z, left: recalled ? 0 : 2.6 };
   if (behind()) { stand(id, w ?? null, dt); return; }
   view.glass = false;
@@ -346,7 +365,7 @@ function look(dt: number): void {
   // Upright a phone shows little to the sides, so there one looks from higher up.
   const wide = W / H, far = HIGH[me().kind] * ZOOMS[cam.zoom] * (wide < 1.25 ? Math.min(2, 1.25 / wide) : 1) * (H < 500 ? 0.84 : 1), k = Math.min(1, dt * 5);
   // Shadows over all one sees, however far up one is.
-  if (mode === 'play' && lit !== far) view.lit(true, (lit = far) * 0.66);
+  if (shell.now === 'play' && lit !== far) view.lit(true, (lit = far) * 0.66);
   cam.far = cam.far ? cam.far + (far - cam.far) * k : far;
   const [a, b] = shows();
   let x = cam.u * LEAN * a, z = -cam.v * LEAN * b;
@@ -363,7 +382,7 @@ function near(within: number, at = pointed()): Ship | null {
   let best: Ship | null = null, least = within * (cam.far / 540);
   for (const f of sim.ships) {
     if (!foe(f) || !f.alive || !f.seen) continue;
-    const p = view.poses[f.id], to = sim.lead(s, f, pace()), d = Math.min(Math.hypot(p.x - at[0], p.z - at[1]), Math.hypot(to.x - at[0], to.z - at[1]));
+    const p = view.poses[f.id], to = sim.lead(s, f, pace()), d = Math.min(hyp(p.x - at[0], p.z - at[1]), hyp(to.x - at[0], to.z - at[1]));
     if (d < least) { least = d; best = f; }
   }
   return best;
@@ -375,11 +394,11 @@ function range(): void {
   if (lock >= 0 && (!sim.ships[lock].alive || !sim.ships[lock].seen)) lock = -1;
   const prey = lock >= 0 ? sim.ships[lock] : near(48, at), to = prey && sim.lead(s, prey, pace());
   // Close to where shells would meet a foe the guns take exactly that. A thumb and a stick need more of that than a mouse.
-  const auto = !!to && (lock >= 0 || (behind() ? off(to.x, to.z) < (touch || pad.active ? 0.055 : 0.032) * (cam.fov / 50) + 0.005 : Math.hypot(to.x - at[0], to.z - at[1]) < (touch || pad.active ? 20 : 9) * (cam.far / 540)));
-  const [x, z] = auto ? [to!.x, to!.z] : at, far = Math.hypot(x - s.x, z - s.z);
+  const auto = !!to && (lock >= 0 || (behind() ? off(to.x, to.z) < (touch || pad.active ? 0.055 : 0.032) * (cam.fov / 50) + 0.005 : hyp(to.x - at[0], to.z - at[1]) < (touch || pad.active ? 20 : 9) * (cam.far / 540)));
+  const [x, z] = auto ? [to!.x, to!.z] : at, far = hyp(x - s.x, z - s.z);
   // Without a mouse the picture goes along with a ship that is locked.
   if (lock >= 0 && (touch || pad.active)) point(x, z, 0.12);
-  const over = prey && Math.hypot(prey.x - x, prey.z - z) < HULL[prey.kind].long * 0.6;
+  const over = prey && hyp(prey.x - x, prey.z - z) < HULL[prey.kind].long * 0.6;
   aim = { x, z, y: prey && (auto || over) ? mark(prey, want.ammo) : 0, far, secs: far / pace(), foe: prey, lead: to, auto };
 }
 const bearing = (): number => { const s = me(); return aim ? Math.atan2(aim.x - s.x, -(aim.z - s.z)) : s.yaw; };
@@ -388,7 +407,7 @@ function order(): Order {
   const o = idle(), s = me();
   o.bell = want.bell; o.ammo = want.ammo; o.aim = aim && { x: aim.x, z: aim.z, y: aim.y }; o.control = want.control; o.use = want.use;
   if (want.fire) { if (want.torp) o.torp = want.fire ? { yaw: bearing(), wide: want.wide } : null; else o.fire = want.fire; }
-  let a = keys.axis('port', 'starboard');
+  let a = keys.axis('left', 'right');
   const q = wing();
   if (s.kind === 'cv') {
     const f = (o.fly = glide());
@@ -397,12 +416,12 @@ function order(): Order {
     if (q && behind()) {
       // They fly to where one looks. A and D turn that, a stick turns them and the view follows.
       if (touch || pad.active) { f.turn = a || hand.side; cam.yaw = wrap(cam.yaw + wrap(q.yaw - cam.yaw) * 0.2); } else { if (a) cam.yaw = wrap(q.yaw + clamp(wrap(cam.yaw - q.yaw) + a * 0.12, -0.8, 0.8)); f.turn = clamp(wrap(cam.yaw - q.yaw) * 2.6, -1, 1); }
-      f.push = keys.axis('slow', 'fast') || hand.push;
+      f.push = keys.axis('down', 'up') || hand.push;
       a = 0;
     } else if (q) {
       // They fly to where the mouse is or the stick points, and A and D turn them.
-      const at = view.under(cam.u, cam.v, W / H), dx = at[0] - q.x, dz = at[1] - q.z, to = hand.head ?? (touch || pad.active || !mouse.inside || Math.hypot(dx, dz) < 14 ? q.yaw : Math.atan2(dx, -dz));
-      f.turn = a || clamp(wrap(to - q.yaw) * 2.6, -1, 1); f.push = keys.axis('slow', 'fast') || hand.push;
+      const at = view.under(cam.u, cam.v, W / H), dx = at[0] - q.x, dz = at[1] - q.z, to = hand.head ?? (touch || pad.active || !mouse.inside || hyp(dx, dz) < 14 ? q.yaw : Math.atan2(dx, -dz));
+      f.turn = a || clamp(wrap(to - q.yaw) * 2.6, -1, 1); f.push = keys.axis('down', 'up') || hand.push;
       a = 0;
     }
   }
@@ -412,7 +431,7 @@ function order(): Order {
     o.helm = clamp(wrap(hand.head - s.yaw - s.turning * HULL[s.kind].helm * 0.7) * 2.2, -1, 1) * (s.speed < 0 ? -1 : 1);
   } else o.helm = want.helm;
   if (pilot) {
-    if (Math.hypot(pilot.goal[0] - s.x, pilot.goal[1] - s.z) < 32) { pilot = null; want.bell = STOP; } else {
+    if (hyp(pilot.goal[0] - s.x, pilot.goal[1] - s.z) < 32) { pilot = null; want.bell = STOP; } else {
       if (sim.tick % 15 === 0) pilot.way = sim.ways.next(s.x, s.z, ...pilot.goal);
       sail(sim, s, pilot, Math.atan2(pilot.way[0] - s.x, -(pilot.way[1] - s.z)), Math.max(2, want.bell));
       o.helm = pilot.order.helm; o.bell = pilot.order.bell;
@@ -423,18 +442,7 @@ function order(): Order {
 }
 
 // ---- screens -----------------------------------------------------------------------------------------
-function show(next: typeof mode): void {
-  mode = next;
-  for (const [id, of] of [['title', 'title'], ['outfit', 'dress'], ['paused', 'pause'], ['done', 'done']] as const) $(id).hidden = of !== next;
-  document.body.classList.toggle('playing', next === 'play'); document.body.classList.toggle('battle', next === 'play' || (next === 'pause' && started));
-  if (next !== 'play') { chart(false); mouse.down = false; release(); }
-  view.lit(next === 'play' || next === 'pause'); lit = 0;
-  keys.clear(); pad.clear(); thumbs.clear();
-  if (next !== 'play') Object.assign(hand, { head: null, push: 0 });
-}
-function go(): void { if (!started) { show('title'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); grab(); loop.rest(); }
 let started = false;
-function pause(): void { $('p-title').textContent = T.paused; $('on').textContent = T.resume; $('quit').hidden = false; $('so-far').innerHTML = table(); $('so-far').hidden = false; show('pause'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   if (party) { away(); return party.ready({ kind: set.kind, hero: set.flag, paint: set.paint }, { mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, level: set.level, versus: false }); }
@@ -466,7 +474,7 @@ function battle(effort: (typeof EFFORTS)[number]): void {
   // All that takes long is done here and not when the first shell hits.
   view.stage.warm();
   tell(T.begin[sim.set.mode], 5);
-  go();
+  shell.show('play');
 }
 /** A battle by itself behind the title. */
 function demo(): void { ME = view.us = 0; names.clear(); coats.clear(); sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim, suit); loop.reset(); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
@@ -498,6 +506,7 @@ function table(): string {
   return `<table><tr>${T.table.map((h) => `<th>${h}</th>`).join('')}</tr>${all.map((s) => `<tr class="${s.id === ME ? 'mine' : ''} ${s.alive ? '' : 'dead'}"><td class="${foe(s) ? 'them' : 'us'}">${label(s)}</td><td>${T.kinds[s.kind]}</td><td>${Math.round(s.did.damage)}</td><td>${s.did.sunk}</td><td>${s.did.hits}</td><td>${s.did.fires}</td><td>${s.did.floods}</td></tr>`).join('')}</table>`;
 }
 function finish(): void {
+  guide.close();
   const { winner } = sim, own = us(), w = winner === own, st = sim.stars, t = sim.left <= 0;
   live = null; party?.done();
   $('stars').hidden = !sim.few || own > 0; $('stars').textContent = score(st);
@@ -510,7 +519,7 @@ function finish(): void {
   if (sim.few && !party) { const k = `${set.few}-${set.level}`; if (st > (best[k] ?? 0)) { best[k] = st; save(); } }
   sound.play(w ? 'won' : 'lost');
   started = false;
-  show('done'); $('again').focus();
+  shell.show('done');
 }
 
 // ---- the things on the screen ----------------------------------------------------------------------------
@@ -533,9 +542,9 @@ function belt(): void {
 /** Everything on the page that says which key, button or finger does what. */
 function hints(): void {
   document.body.classList.toggle('touch', touch); document.body.classList.toggle('gamepad', pad.active);
-  const on = pad.active ? ['←', '', '→', pad.cap('west'), pad.cap('north'), pad.cap('east')] : ['1', '2', '3', 'R', 'T', 'Y'];
+  const on = pad.active ? [io.button('left'), '', io.button('right'), io.button('west'), io.button('north'), io.button('east')] : ['1', '2', '3', 'R', 'T', 'Y'].map(io.key);
   cells.forEach((c, i) => { c.key.textContent = on[i]; });
-  $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [pad.fill(b), what]) : touch ? T.hands : T.keys).map(([k, what]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = k; d.append(b, what); return d; }));
+  $('keys').replaceChildren(...(pad.active ? T.pad.map(([b, what]) => [io.named(b), what]) : touch ? T.hands : T.keys.map(([k, what]) => [io.spelled(k), what])).map(([k, what]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = k; d.append(b, what); return d; }));
   $('how').textContent = say(T.chart);
 }
 const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25, cv: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="${kind === 'cv' ? 'M0 5H26V7L23 12H4L0 7Z M15 5V1H20V5Z' : 'M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z'}" fill="${c}"/></svg>`;
@@ -559,10 +568,10 @@ let overIn = 0;
 const aside = (x: number, z: number): number => behind() ? Math.sin(Math.atan2(x - view.eye.x, -(z - view.eye.z)) - cam.yaw) : clamp((x - view.focus.x) / 320, -1, 1);
 function hear(name: Sound, x: number, z: number, loud = 1, tune = 1, wait = 0): void {
   const own = wing() ? view.focus : view.poses[ME];
-  across(name, Math.hypot(x - own.x, z - own.z), aside(x, z), loud, tune, wait);
+  across(name, hyp(x - own.x, z - own.z), aside(x, z), loud, tune, wait);
 }
 /** Heard from where one looks, which may be far from the ship when one flies. */
-function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.focus, d = Math.hypot(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, aside(at.x, at.z), loud, tune); }
+function close(name: Sound, at: { x: number; z: number }, loud: number, tune = 1): void { const e = view.focus, d = hyp(at.x - e.x, at.z - e.z); if (d < 500) across(name, d, aside(at.x, at.z), loud, tune); }
 /**
  * What the player does and what happens to them is always heard. All the rest of the battle has to share: of each
  * sort only one in so many seconds, and never more than three in one, so that it stays a battle in the distance.
@@ -578,7 +587,7 @@ function room(sort: string, gap: number, own = false): boolean {
 }
 /** Each gun has its own voice, and the turrets of a salvo do not fire in the same instant. */
 function boom(e: { id: number; turret: number; x: number; z: number }): void {
-  const s = sim.ships[e.id], own = wing() ? view.focus : view.poses[ME], far = Math.hypot(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
+  const s = sim.ships[e.id], own = wing() ? view.focus : view.poses[ME], far = hyp(e.x - own.x, e.z - own.z) / KM, tune = 0.95 + Math.random() * 0.1;
   if (e.id === ME) { hear(s.kind, e.x, e.z, 1, tune, e.turret * 0.055); return; }
   // Of others one hears the salvo and not each turret, and the guns near by rather than those far off.
   if (far < 5 && room('gun', 0.7)) hear(s.kind, e.x, e.z, 0.5, tune);
@@ -591,7 +600,7 @@ function whistles(dt: number): void {
   if (!s.alive || (overIn -= dt) > 0) return;
   for (const b of sim.shells) {
     if (b.team === s.team || b.small || whistled.has(b.id)) continue;
-    const x = s.x - b.x, z = s.z - b.z, d = Math.hypot(x, z), v = Math.hypot(b.vx, b.vz);
+    const x = s.x - b.x, z = s.z - b.z, d = hyp(x, z), v = hyp(b.vx, b.vz);
     if (d > v * 1.1 || (x * b.vx + z * b.vz) / (d * v || 1) < 0.96) continue;
     whistled.add(b.id); overIn = 1.4;
     sound.hear('over', { loud: 0.4, side: behind() ? Math.sin(Math.atan2(-x, z) - cam.yaw) : -x / d, tune: { dd: 1.25, ca: 1, bb: 0.8, cv: 1.1 }[b.kind] + Math.random() * 0.06 });
@@ -603,7 +612,7 @@ function news(all: Event[]): void {
   for (const e of all) switch (e.e) {
     case 'shot': if (!e.small) boom(e); else if (e.id === ME && room('small', 0.8, true)) hear('small', e.x, e.z, 0.3); break;
     // Of a salvo one splash: the player's own, or one close to the ship.
-    case 'splash': if (!e.small && (e.by === ME || Math.hypot(e.x - me().x, e.z - me().z) < 1.6 * KM) && room('splash', 0.6, e.by === ME)) hear('splash', e.x, e.z, { dd: 0.3, ca: 0.45, bb: 0.65, cv: 0.4 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75, cv: 1.1 }[e.kind] + Math.random() * 0.08); break;
+    case 'splash': if (!e.small && (e.by === ME || hyp(e.x - me().x, e.z - me().z) < 1.6 * KM) && room('splash', 0.6, e.by === ME)) hear('splash', e.x, e.z, { dd: 0.3, ca: 0.45, bb: 0.65, cv: 0.4 }[e.kind], { dd: 1.3, ca: 1.05, bb: 0.75, cv: 1.1 }[e.kind] + Math.random() * 0.08); break;
     case 'hit': {
       const own = e.id === ME;
       if (e.small ? own && room('sting', 1, true) : own || e.by === ME ? room(own ? 'hurt' : 'hit', 0.25, true) : view.shown(sim, sim.ships[e.id]) && room('hits', 1.2)) hear(e.how === 'deep' || e.how === 'torp' ? 'deep' : e.how === 'bounce' || e.how === 'stop' ? 'clang' : 'hit', e.x, e.z, own ? (e.small ? 0.4 : 0.9) : e.by === ME ? 0.5 : 0.3, 0.92 + Math.random() * 0.16);
@@ -616,8 +625,8 @@ function news(all: Event[]): void {
     case 'control': case 'use': if (e.id === ME) sound.play('use'); break;
     case 'launch': if (e.id === ME ? room('launch', 0.3, true) : view.shown(sim, sim.ships[e.id]) && room('launches', 2)) hear('launch', e.x, e.z, e.id === ME ? 0.8 : 0.4); break;
     case 'takeoff': if (e.id === ME) hear('whoosh', e.x, e.z, 1); break;
-    case 'drop': if (e.id === ME || (Math.hypot(e.x - me().x, e.z - me().z) < 150 && room('drop', 1.5))) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
-    case 'flak': if (Math.hypot(e.x - view.focus.x, e.z - view.focus.z) < 160 && room('flak', 1.1)) close('flak', e, 0.2, 1.7 + Math.random() * 0.3); break;
+    case 'drop': if (e.id === ME || (hyp(e.x - me().x, e.z - me().z) < 150 && room('drop', 1.5))) close(e.what === 'torp' ? 'launch' : e.what === 'bomb' ? 'over' : 'whoosh', e, 0.8); break;
+    case 'flak': if (hyp(e.x - view.focus.x, e.z - view.focus.z) < 160 && room('flak', 1.1)) close('flak', e, 0.2, 1.7 + Math.random() * 0.3); break;
     case 'down': if (e.id === ME || e.by === ME ? room('tear', 0.25, true) : room('tears', 2)) close('tear', e, e.id === ME || e.by === ME ? 0.6 : 0.3); if (e.by === ME && foe(sim.ships[e.id])) { ribbon('plane'); sound.play('mark', 0.6); } if (e.id === ME && !sim.air.squads.some((q) => q.by === ME && q.planes > 0)) tell(T.fly.lost, 2.5); break;
     case 'spotted': if (e.id === ME) sound.play('seen'); break;
     case 'sunk': {
@@ -668,11 +677,11 @@ function hud(dt: number): void {
   s.skills.forEach((k, n) => { const w = SKILL[h.skills[n][0]]; cd(i++, k.on ? 0 : k.wait, w.wait * HZ, false, k.on > 0, !k.left && !k.on, k.on ? secs(k.on) : k.wait ? secs(k.wait) : `×${k.left}`); });
   $('did').innerHTML = `${T.damage} <b>${Math.round(s.did.damage)}</b>`;
   // Torpedoes that come this way.
-  const near = s.alive && sim.torps.some((q) => q.team !== s.team && q.seen && Math.hypot(q.x - s.x, q.z - s.z) < 110 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > -5);
+  const near = s.alive && sim.torps.some((q) => q.team !== s.team && q.seen && hyp(q.x - s.x, q.z - s.z) < 110 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > -5);
   if (near && (warned -= dt) <= 0) { sound.play('torp'); warned = 1.6; } else if (!near) warned = 0;
   // Planes that come for the player's ship.
-  const raid = s.alive && sim.air.squads.some((q) => q.team !== s.team && q.seen && !q.home && Math.hypot(q.x - s.x, q.z - s.z) < 190 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > Math.hypot(q.x - s.x, q.z - s.z) * 0.9);
-  put('warn', !near && raid ? T.raid : near ? T.torpWarn : !s.alive ? (watching >= 0 ? say(T.watch(names.get(watching) ?? heroName(sim.ships[watching].hero))) : '') : Math.hypot(s.x, s.z) > sim.ring ? T.outside : s.aground && Math.abs(s.speed) < 1 ? T.aground : pilot ? say(T.auto) : '');
+  const raid = s.alive && sim.air.squads.some((q) => q.team !== s.team && q.seen && !q.home && hyp(q.x - s.x, q.z - s.z) < 190 && (s.x - q.x) * Math.sin(q.yaw) - (s.z - q.z) * Math.cos(q.yaw) > hyp(q.x - s.x, q.z - s.z) * 0.9);
+  put('warn', !near && raid ? T.raid : near ? T.torpWarn : !s.alive ? (watching >= 0 ? say(T.watch(names.get(watching) ?? heroName(sim.ships[watching].hero))) : '') : hyp(s.x, s.z) > sim.ring ? T.outside : s.aground && Math.abs(s.speed) < 1 ? T.aground : pilot ? say(T.auto) : '');
   css('warn', 'font-size', near || raid ? '26px' : '17px'); css('warn', 'color', near || raid ? '#ff8f7a' : '#fff');
   const shows = keys.down('score') || pad.down('score'); $('table').hidden = !shows; if (shows) $('table').innerHTML = table();
 }
@@ -693,7 +702,7 @@ function marks(): void {
     for (let n = 0; n < 6 && full.some(([a, b]) => Math.abs(a - x) < 78 && Math.abs(b - y) < 40); n++) y -= 41;
     if (y < 24) continue;
     full.push([x, y]);
-    const c = foe(q) ? '#ff5a5a' : '#5aa0ff', from = view.flights.get(wing()?.id ?? -1) ?? s, d = Math.hypot(p.x - from.x, p.z - from.z), hot = q === aim?.foe, w = hot ? 96 : 58;
+    const c = foe(q) ? '#ff5a5a' : '#5aa0ff', from = view.flights.get(wing()?.id ?? -1) ?? s, d = hyp(p.x - from.x, p.z - from.z), hot = q === aim?.foe, w = hot ? 96 : 58;
     if (foe(q) || d < 9 * KM || hot || names.has(q.id)) text(hot || names.has(q.id) ? `${names.get(q.id) ?? heroName(q.hero)} · ${T.kinds[q.kind]}` : T.kinds[q.kind], x, y - 10, '#fff', hot ? 14 : 12);
     g.fillStyle = '#0b1034c0'; g.fillRect(x - w / 2 - 1, y - 6, w + 2, 7); g.fillStyle = c; g.fillRect(x - w / 2, y - 5, (w * q.hp) / q.max, 5);
     if (foe(q)) text(`${T.km(d / KM)}${hot ? `  ${Math.abs(q.speed / KNOT).toFixed(0)} ${T.knots}` : ''}`, x, y + 15, '#ffd7d7', 12);
@@ -752,7 +761,7 @@ function lens(color: string): void {
   for (const [t, c] of [[5, '#0b103490'], [2.5, '#fff']] as const) { g.lineWidth = t; g.strokeStyle = c; g.beginPath(); for (const a of [-1, 1]) for (const b of [-1, 1]) { g.moveTo(cx + a * w, cy + b * (h - r)); g.lineTo(cx + a * w, cy + b * h); g.lineTo(cx + a * (w - r), cy + b * h); } g.stroke(); }
   text(`${Math.round((Math.tan((GLASS[0] * Math.PI) / 360) / Math.tan((cam.fov * Math.PI) / 360)) * 100)}%`, cx + w - 8, cy - h + 22, '#fff', 13, 'right');
 }
-function mousePoint(x: number, y: number): void { if (!mouse.inside || Math.hypot(mouse.x - x, mouse.y - y) < 4) return; g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.arc(mouse.x, mouse.y, 3.5, 0, 7); g.stroke(); g.fill(); }
+function mousePoint(x: number, y: number): void { if (!mouse.inside || hyp(mouse.x - x, mouse.y - y) < 4) return; g.fillStyle = '#fff'; g.strokeStyle = '#0b1034'; g.lineWidth = 3; g.beginPath(); g.arc(mouse.x, mouse.y, 3.5, 0, 7); g.stroke(); g.fill(); }
 /** A dashed circle on the water. */
 function ring(at: { x: number; z: number }, r: number, color: string): void {
   const n = 120, p = (i: number): [number, number] | null => view.stage.spot(at.x + Math.cos((i / n) * Math.PI * 2) * r, 0, at.z + Math.sin((i / n) * Math.PI * 2) * r);
@@ -770,7 +779,7 @@ function pilots(q: Squad): void {
   const n = q.planes, w = 15;
   for (let i = 0; i < n; i++) { const x = cx + (i - (n - 1) / 2) * w + Math.floor(i / 3) * 5 - 5, Y = y + 38; g.beginPath(); g.moveTo(x, Y - 7); g.lineTo(x + 5.5, Y + 6); g.lineTo(x, Y + 3); g.lineTo(x - 5.5, Y + 6); g.closePath(); g.fillStyle = i < SQUAD.flight ? '#ffd43b' : '#fff'; g.strokeStyle = '#0b1034b0'; g.lineWidth = 3; g.stroke(); g.fill(); }
   g.fillStyle = '#0b1034c0'; g.fillRect(cx - 51, y + 52, 102, 8); g.fillStyle = '#6fb0ff'; g.fillRect(cx - 50, y + 53, q.fuel * 100, 6);
-  text(`${pad.active || touch ? '' : 'W '}${T.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(`${pad.active ? `${pad.cap('east')} ` : touch ? '' : 'F '}${T.home}`, cx + 58, y + 61, '#fff', 12, 'left');
+  text(`${pad.active || touch ? '' : `${io.key('W')} `}${T.fast}`, cx - 58, y + 61, '#fff', 12, 'right'); text(`${pad.active ? `${io.button('east')} ` : touch ? '' : `${io.key('F')} `}${T.home}`, cx + 58, y + 61, '#fff', 12, 'left');
 }
 /** Where it would land just now, and where the one it is meant for will be by then. */
 function dropping(q: Squad): NonNullable<Parameters<View['draw']>[5]> {
@@ -780,7 +789,7 @@ function dropping(q: Squad): NonNullable<Parameters<View['draw']>[5]> {
   const all: NonNullable<Parameters<View['draw']>[5]> = [q.what === 'torp' ? { ...at, wide: w.wide * ((q.run ? q.loose : 1) - 0.25), deep: 0, color, lane: DROP.range, live: DROP.live } : { ...at, wide: w.wide * (q.run ? q.loose : 1) + 1.5, deep: w.deep * (q.run ? q.loose : 1) + 1, color }];
   const at2 = prey(f);
   if (at2) {
-    const p = view.poses[at2.id], d = Math.hypot(p.x - f.x, p.z - f.z), swim = q.what === 'torp' ? Math.min(d, 60) : 0, t = Math.max(0, d - w.reach - swim) / q.speed + (q.what === 'torp' ? swim / DROP.speed : q.what === 'bomb' ? w.reach / 27 : w.reach / 95);
+    const p = view.poses[at2.id], d = hyp(p.x - f.x, p.z - f.z), swim = q.what === 'torp' ? Math.min(d, 60) : 0, t = Math.max(0, d - w.reach - swim) / q.speed + (q.what === 'torp' ? swim / DROP.speed : q.what === 'bomb' ? w.reach / 27 : w.reach / 95);
     all.push({ x: p.x + Math.sin(p.yaw) * at2.speed * t, z: p.z - Math.cos(p.yaw) * at2.speed * t, yaw: p.yaw, wide: 2.2, deep: 2.2, color: '#ffd43b' });
   }
   return all;
@@ -790,7 +799,7 @@ let preyed = -1;
 function prey(f: { x: number; z: number; yaw: number }): Ship | null {
   // The one it was stays it unless another is clearly better, or the mark would leap to and fro.
   let best: Ship | null = null, least = 0.7;
-  for (const s of sim.ships) { if (!foe(s) || !s.alive || !s.seen) continue; const d = Math.hypot(s.x - f.x, s.z - f.z), a = Math.abs(wrap(Math.atan2(s.x - f.x, -(s.z - f.z)) - f.yaw)) + d / 900 - (s.id === preyed ? 0.12 : 0); if (d < 420 && a < least) { least = a; best = s; } }
+  for (const s of sim.ships) { if (!foe(s) || !s.alive || !s.seen) continue; const d = hyp(s.x - f.x, s.z - f.z), a = Math.abs(wrap(Math.atan2(s.x - f.x, -(s.z - f.z)) - f.yaw)) + d / 900 - (s.id === preyed ? 0.12 : 0); if (d < 420 && a < least) { least = a; best = s; } }
   preyed = best?.id ?? -1;
   return best;
 }
@@ -833,14 +842,14 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
 let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
   hands(dt);
-  if (mode === 'pause' && !runs()) return;
-  if (mode === 'title' || mode === 'dress' || mode === 'done') {
-    const runs = mode !== 'done';
+  if (shell.now === 'paused' && !runs()) return;
+  if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {
+    const runs = shell.now !== 'done';
     if (runs) loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
     if (sim.over && runs) { demo(); wear(); }
     view.place(sim, runs ? loop.between : 1, dt);
     // Around the ship that is picked. When one dresses it, it is seen from the side and from near.
-    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = mode === 'dress';
+    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = shell.now === 'dress';
     spin += dt * (near ? 0.16 : 0.09);
     if (s.id !== shownShip) { shownShip = s.id; if (runs) wear(); }
     const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = near ? Math.tan(0.4) * far * Math.min(0.62, (W / H) * 0.34) : 0;
@@ -921,36 +930,33 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick
     pick<Paint>('paints', PAINTS, (p) => (p === 'plain' ? T.plain : heroName(p)), (p) => { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return c; }, () => set.paint, (p) => { set.paint = p; }),
   ];
   for (const m of marks) m();
-  $('dress').onclick = () => { wear(); show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
-  $('dressed').onclick = () => { show('title'); wear(); settings(); $('dress').focus(); };
+  $('dress').onclick = () => { wear(); shell.show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
+  $('dressed').onclick = () => { shell.show('title'); wear(); settings(); $('dress').focus(); };
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) b.onclick = () => { sound.wake(); sound.play('pick'); eyes(b.dataset.eyes as Eyes); };
 $('start').onclick = () => start();
 $('again').onclick = () => start();
-$('help').onclick = () => { $('p-title').textContent = T.controls; $('on').textContent = T.back; $('quit').hidden = $('so-far').hidden = true; show('pause'); $('on').focus(); };
-$('on').onclick = go;
-const home = (): void => { away(); started = false; show('title'); settings(); demo(); wear(); };
+$('on').onclick = () => shell.resume();
+/** What the title shows, however one got there. */
+function greet(): void { away(); started = false; settings(); demo(); wear(); }
+const home = (): void => { if (shell.now === 'title') greet(); shell.show('title'); };
 $('quit').onclick = home;
 $('other').onclick = home;
 { const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
-$('pause').onclick = () => { if (mode === 'play') pause(); };
+$('pause').onclick = () => shell.pause();
 $('shut').onclick = (e) => { e.stopPropagation(); chart(false); };
-const voice = (): void => { $('voice').textContent = `${T.sound} ${sound.muted ? T.off : T.on}`; };
-$('voice').onclick = () => { sound.mute(!sound.muted); voice(); };
-voice();
 addEventListener('resize', fit);
-addEventListener('blur', () => { if (mode === 'play' && (!live || party!.alone)) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!live || party!.alone)) pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { party, look, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
+Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show: (s: 'title' | 'dress' | 'play' | 'paused' | 'done') => shell.show(s), get sim() { return sim; }, get mode() { return shell.now; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings(); hints();
 if (touch) view.stage.sharp = 0.8;
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
 void loadAnimals().catch(() => {}).then(() => {
   // Somebody may have been quicker than the pictures.
-  if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
+  if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); shell.show('title'); }
   ruled(mod, Sim, RULES);
-  mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade'], set: () => ({ blockade: set }) });
-  folds = fitted('title', { match: 'match' });
+  mods({ id: 'blockade', samples, mod, party, loop, sound: tuned, keys: ['blockade', 'blockade-keys', 'blockade-settings'], set: () => ({ blockade: set }) });
+  guideButtons(io, '#on');
+  fitted('title', { match: 'match' });
   loop.start(); Object.assign(globalThis, { ready: true });
 });

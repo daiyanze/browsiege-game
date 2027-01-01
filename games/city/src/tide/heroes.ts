@@ -10,6 +10,7 @@ import { LastActs } from './heroes-last';
 import { MoreActs } from './heroes-more';
 import { NewActs } from './heroes-new';
 import type { Foe, Shot, Tide } from './tide';
+import { hyp } from '../../../../shared/content/hyp';
 
 const INK = '#0b0f1a';
 
@@ -44,7 +45,7 @@ export class HeroAct {
   /** Goat: how long it has walked, where it was, and whom it hit when. */
   private run = 0;
   private from = { x: 0, y: 0 };
-  /** Goat and snail: when each foe may be hit again. */
+  /** Goat and armadillo: when each foe may be hit again. */
   private spared = new Map<number, number>();
   /** Penguin: the button on its way. Without a foe it comes back. */
   private button: { x: number; y: number; foe: Foe | null; left: number; seen: Set<number>; turn: number } | null = null;
@@ -52,7 +53,7 @@ export class HeroAct {
   private cries: { a: number; t: number; r: number }[] = [];
   /** Flamingo: how long it has stood still. */
   private still = 0;
-  /** Snail. */
+  /** Armadillo. */
   private trail: { x: number; y: number; t: number }[] = [];
   /** Kangaroo. */
   clones: Clone[] = [];
@@ -131,7 +132,7 @@ export class HeroAct {
         return this.cry(dt);
       case 'flamingo':
         return this.like(dt);
-      case 'snail':
+      case 'armadillo':
         return this.smear(dt);
       default:
         this.more.step(dt);
@@ -336,7 +337,7 @@ export class HeroAct {
     const p = m.g.player;
     const dx = p.x - this.from.x;
     const dy = p.y - this.from.y;
-    const way = Math.hypot(dx, dy);
+    const way = hyp(dx, dy);
     this.from = { x: p.x, y: p.y };
     // Running against a wall doesn't count.
     if (!p.moving || way < 40 * dt) {
@@ -480,7 +481,7 @@ export class HeroAct {
     m.g.audio.play('shot');
   }
 
-  // ---- snail -----------------------------------------------------------------------------------
+  // ---- armadillo -----------------------------------------------------------------------------------
 
   private smear(dt: number): void {
     const m = this.m;

@@ -5,7 +5,7 @@ export interface Deal<P = unknown, O = unknown> {
   /** Who gave it out. In games by turns that one also runs the rules to the end. */
   lead: number;
   /** Who plays, in the order in which they sat down, with what each has picked, such as a hero. */
-  who: { id: number; name: string; color: string; pick: P }[];
+  who: { id: number; name: string; color: string; pick: P; /** The team that they have picked, 0 or 1, in games where one can. */ team?: number }[];
   /** What the one who gave it out has set, such as the difficulty. */
   opts: O;
 }

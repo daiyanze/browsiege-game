@@ -100,6 +100,15 @@ async function article() {
   await sleep(300);
   d = await dbg(page);
   check('help closes with E', d.dialog === null);
+  await page.keyboard.press('KeyO'); await sleep(200); d = await dbg(page);
+  check('O opens the page with the keys, as in every game', d.dialog === '操作', String(d.dialog));
+  await page.keyboard.press('KeyO'); await sleep(200); d = await dbg(page);
+  check('and closes it', d.dialog === null);
+  await page.keyboard.press('KeyH'); await sleep(200); const helped = (await dbg(page)).dialog;
+  await page.keyboard.press('KeyO'); await sleep(200); const led = (await dbg(page)).dialog;
+  await page.keyboard.press('Escape'); await sleep(200);
+  check('H opens the help, which leads there and back', helped !== null && helped !== '操作' && led === '操作' && (await dbg(page)).dialog === helped);
+  await page.keyboard.press('KeyE'); await sleep(200);
   check('blocks found', d.counts.building >= 5 && d.counts.landmark >= 5 && d.counts.portal >= 20 && d.counts.vault >= 2 && d.counts.ad >= 2, JSON.stringify(d.counts));
   check('missions generated', d.missions.length >= 2);
 
@@ -110,6 +119,30 @@ async function article() {
   d = await dbg(page);
   check('player walks', Math.abs(d.player.x - x0) > 40, `dx=${(d.player.x - x0).toFixed(0)}`);
   await page.screenshot({ path: out + '/02-walk.png', caret: 'initial' });
+
+  // Other keys: L walks to the right, and what was on L, if anything, would go to D.
+  const tap = async (...keys) => { for (const k of keys) { await page.keyboard.press(k); await sleep(90); } };
+  const walks = async (k) => { const a = (await dbg(page)).player.x; await page.keyboard.down(k); await sleep(400); await page.keyboard.up(k); return Math.abs((await dbg(page)).player.x - a); };
+  const keyOf = (act) => page.evaluate((a) => window.__browsiege.binds.keys[a], act);
+  await tap('KeyO', 'ArrowRight', 'ArrowDown', 'KeyE');
+  await page.screenshot({ path: out + '/02-keys.png', caret: 'initial' });
+  await tap('KeyO');
+  check('a key that opens pages cannot be taken', (await keyOf('right')) === 'KeyD' && (await dbg(page)).dialog === '操作');
+  await tap('KeyL');
+  const waits = await page.evaluate(() => !!window.__browsiege.grab);
+  await tap('Escape');
+  const [withL, withD, withArrow] = [await walks('KeyL'), await walks('KeyD'), await walks('ArrowLeft')];
+  check('another key walks now, the old one does not, and the arrows still do', !waits && withL > 20 && withD < 2 && withArrow > 20, [withL, withD, withArrow].map(Math.round).join());
+  await tap('KeyH');
+  check('the help names it', (await page.evaluate(() => window.__browsiege.dialogState.spec.lines[0])).startsWith('W A S L'));
+  await tap('KeyE', 'KeyO', 'ArrowDown', 'KeyE', 'KeyE', 'Escape');
+  check('two actions change places when one takes the key of the other', (await keyOf('left')) === 'KeyE' && (await keyOf('use')) === 'KeyA');
+  check('hints name it', (await page.evaluate(() => window.__browsiege.cap('use'))) === 'A');
+  await tap('KeyO', 'ArrowUp');
+  check('from the top one comes to the last line', (await page.evaluate(() => window.__browsiege.dialogState.spec.extra.lastChild.className)).includes('on'));
+  await tap('KeyE', 'Escape');
+  check('and that brings the usual keys back', (await keyOf('left')) === 'KeyA' && (await keyOf('use')) === 'KeyE' && (await keyOf('right')) === 'KeyD');
+  check('nothing of it is kept in the storage of the page', await page.evaluate(() => !Object.keys(localStorage).some((k) => k.startsWith('pt_'))));
 
   // Shoot the infobox image.
   const target = await page.evaluate(() => {

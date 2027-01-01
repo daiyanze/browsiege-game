@@ -13,7 +13,7 @@ export default {
   productName: 'Browsiege',
   extraMetadata: { version },
   directories: { output: '../dist/desktop' },
-  files: ['main.js', 'preload.cjs', 'wires.js', 'package.json', { from: '../dist/site', to: 'site' }, { from: '../dist/hall', to: 'site/lobby' }],
+  files: ['main.js', 'preload.cjs', 'wires.js', 'house.js', 'icon.png', 'package.json', { from: '../dist/server', to: '.' }, { from: '../dist/site', to: 'site' }, { from: '../dist/hall', to: 'site/lobby' }],
   electronLanguages: ['en', 'en-US', 'zh_CN', 'zh-CN', 'fr', 'de', 'pt_BR', 'pt-BR'],
   npmRebuild: false,
   publish: null,

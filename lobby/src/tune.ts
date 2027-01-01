@@ -1,9 +1,10 @@
 // How the player has set things in the lobby, for a game that knows nothing of it. This runs before everything else in
 // the frame: how loud it is, whether the device shakes, and which keys walk. The lobby's settings write the values.
-// A game with settings of its own (shared/content/settings.ts) reads the same and says so in `ownTune`: then this does nothing.
+// A game with settings of its own (shared/content/settings.ts) reads the same and says so in `ownTune`: then this leaves how loud it is and the shaking alone.
+// One with a page of controls (shared/content/guide.ts) reads the keys itself and says so in `ownKeys`: then these are left alone.
 export {};
 interface Tuned { games?: unknown; buzz?: unknown; keys?: Record<string, unknown> }
-declare global { interface Window { lobbyTuned?: Tuned; ownTune?: boolean } }
+declare global { interface Window { lobbyTuned?: Tuned; ownTune?: boolean; ownKeys?: boolean } }
 
 let set: Tuned = window.lobbyTuned ?? {};
 if (!window.lobbyTuned) try { set = JSON.parse(localStorage.getItem('lobby') ?? '{}') ?? {}; } catch { /* As it comes. */ }
@@ -40,7 +41,7 @@ if (Object.keys(swap).length) {
   const letter = (code: string): string => (code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code);
   for (const type of ['keydown', 'keyup'] as const) addEventListener(type, (e) => {
     const to = swap[e.code];
-    if (!to || window.ownTune || ours.has(e) || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) return;
+    if (!to || window.ownKeys || ours.has(e) || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select'))) return;
     e.stopImmediatePropagation();
     const other = new KeyboardEvent(type, { code: to, key: letter(to), repeat: e.repeat, shiftKey: e.shiftKey, bubbles: true, cancelable: true, composed: true });
     ours.add(other);

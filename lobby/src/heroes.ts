@@ -28,6 +28,7 @@ const PLACES: Record<string, Place> = {
   chess: named('chess'),
   gomoku: named('gomoku'),
   mahjong: named('mahjong'),
+  cache: named('cache'),
   slots: named('slots'),
   plug: named('plug'),
   patch: named('patchday'),

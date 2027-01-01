@@ -1,4 +1,4 @@
-// One More Tab with friends: up to five against the bank and each other, for cookies that are for nothing. The bank sits opposite of
+// Blackjack with friends: up to five against the bank and each other, for cookies that are for nothing. The bank sits opposite of
 // everybody, and what it holds face down is known to nobody before it is turned over.
 import { Rng } from '../../../shared/engine';
 import { company, type TurnGame } from '../../../shared/online';

@@ -6,6 +6,8 @@ import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { image } from '../../../shared/content/image';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
@@ -15,6 +17,7 @@ import team from 'virtual:team';
 import { best } from './bot';
 import * as value from './coins';
 import { AIMS, ALL, COLOURS, FILE, H, HEROES, HZ, LEVELS, MODES, N, need, POP, ROW, LOCK, W, colour, movable, skillOf, type Mode } from './data';
+import { lines } from './guide';
 import { RULES } from './mods';
 import { idle, online, type Opts, type Pick } from './online';
 import { Sim, beside, swaps, type Input } from './sim';
@@ -58,9 +61,9 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   drop: { keys: ['Backspace', 'KeyX'], pad: ['east'] },
   mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
 }, {
-  save: 'cache-keys',
-  front: () => settings.front ?? party?.sheet ?? null,
-  back: () => { if (settings.front) settings.close(); else if (!fit?.close()) party?.back(); },
+  save: 'cache-keys', names: keyNames(),
+  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else if (!fit?.close()) party?.back(); },
   alone: () => !live || party!.alone,
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
@@ -71,6 +74,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
+const asks = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = asks;
 const fit = fitted('title', { levels: 'level', heroes: 'hero' });
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
@@ -344,7 +348,7 @@ function step(): void {
   happened();
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet && !fit.open;
+  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet && !fit.open;
   shell.read(dt);
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || !sim) return;
@@ -387,10 +391,11 @@ void image(team).then((sheet) => {
   addEventListener('resize', size);
   size();
   // For the tests, which look at the state and cannot wait for a whole game.
-  Object.assign(globalThis, { gems: { words: T, party, settings, controls, sound, view, turn, start, end: finish, act, room, stars, get at() { return at; }, get held() { return held; }, get aims() { return aims; }, get hint() { return hint; }, get me() { return mine; }, get live() { return live; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return shell.now; }, byHand(d: typeof driver) { loop.stop(); driver = d; }, set driver(d: typeof driver) { driver = d; }, swaps: () => swaps(me().cells)[0] } });
+  Object.assign(globalThis, { gems: { guide, words: T, party, settings, controls, sound, view, turn, start, end: finish, act, room, stars, get at() { return at; }, get held() { return held; }, get aims() { return aims; }, get hint() { return hint; }, get me() { return mine; }, get live() { return live; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return shell.now; }, byHand(d: typeof driver) { loop.stop(); driver = d; }, set driver(d: typeof driver) { driver = d; }, swaps: () => swaps(me().cells)[0] } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache'], set: () => ({ cache: { mode, hero, many, effort, level } }), put: next('#start') });
+  guideButtons(asks, '#on');
+  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache', 'cache-keys'], set: () => ({ cache: { mode, hero, many, effort, level } }), put: next('#start') });
   loop.start();
   // Enter is enough to begin. Not before the title has found its size, which takes the focus away.
   setTimeout(() => { if (shell.device === 'keys' && shell.now === 'title' && document.activeElement === document.body) $('start').focus({ preventScroll: true }); }, 60);

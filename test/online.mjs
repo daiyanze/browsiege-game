@@ -6,9 +6,11 @@
 //          how things stand, and it goes on when somebody has left
 //   race   the same task for everybody, all hear how far the others are and agree on who was first
 //   turns  a whole game to its end, nobody can move for others, and nobody is told what they may not know
+//   server all of them with a server that plays nobody: it gives out the round, leads it and goes on when the first one has left
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Live, Moves, PATIENCE, Race, Table, Turns } from '../shared/online/index.ts';
+import { Live, Moves, PATIENCE, Race, SERVER, Table, Turns } from '../shared/online/index.ts';
+import { Keeper } from '../shared/online/keeper.ts';
 
 const asked = process.argv.slice(2);
 let failures = 0;
@@ -44,11 +46,12 @@ export function apart(a, b, near = 0.002, at = '') {
 const strange = (v, at = '') => { if (typeof v === 'number') return Number.isFinite(v) ? '' : at; if (v && typeof v === 'object') for (const k of Object.keys(v)) { const d = strange(v[k], `${at}.${k}`); if (d) return d; } return ''; };
 const RUBBISH = [null, undefined, 0, 'x', [], {}, { x: NaN, y: 1 }, { x: 1e9, y: -1e9 }, { x: '1', y: {} }, { do: 'x' }, { do: null }, { seat: 1 }, { card: -1, cards: [99] }, { __proto__: null }, [[[]]], true];
 
-async function live(id, g, { press = () => null, picks = [null], opts = {}, steps = 900, pair = (a, b, inputs) => { g.step(a, plain(inputs)); g.step(b, plain(inputs)); } }) {
+async function live(id, g, { sides = 0, press = () => null, picks = [null], opts = {}, steps = 900, pair = (a, b, inputs) => { g.step(a, plain(inputs)); g.step(b, plain(inputs)); } }) {
   const n = Math.min(3, g.seats[1]), begin = (seed = 5) => g.start(seed, Array.from({ length: n }, (_, i) => g.pick(picks[i % picks.length])), g.opts(opts)), hands = (seats) => Object.fromEntries(seats.map((s, i) => [s, g.check(press(chance, i))]));
   const a = begin(), b = begin();
   check(`${id}: begins the same everywhere`, JSON.stringify(g.save(a.sim)) === JSON.stringify(g.save(b.sim)) && JSON.stringify(a.seats) === JSON.stringify(b.seats));
   check(`${id}: everybody has a player of their own`, new Set(a.seats).size === n && a.seats.length === n, a.seats.join());
+  if (sides) { const { seats, sim } = g.start(5, [0, 0, 0].map((_, i) => g.pick(picks[i % picks.length])), g.opts(opts), [1, 1, 0]); check(`${id}: people are on the side that they have picked`, (typeof sides === 'function' ? sides(seats, sim) : seats.map((s) => +(s >= sides))).join() === '1,1,0' && new Set(seats).size === 3, seats.join()); }
   const bad = hands(a.seats);
   check(`${id}: takes what its own keys give`, Object.values(bad).every((x) => x !== null), JSON.stringify(bad).slice(0, 200));
 
@@ -191,7 +194,81 @@ async function race(id, g, { opts = {}, task = (o) => o }) {
   more.forEach((r) => r.end());
 }
 
-const missing = [];
+/** The same with a server, which has no player. It keeps its own time, so many games run side by side. */
+async function served(id, g, { press = () => null, picks = [null], opts = {} }) {
+  const n = Math.min(3, g.seats[1]), seats = Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, away: false })), on = { seats: [], said: [] }, ears = new Map();
+  let there = [...seats];
+  const later = (fn) => { setTimeout(fn, 1); }, plainly = (d) => { const t = JSON.stringify(d); return () => JSON.parse(t); };
+  // As between devices: everything as text, a moment later.
+  const room = {
+    get seats() { return there; }, on: (what, fn) => { on[what].push(fn); return () => {}; },
+    say(d, { to } = {}) { const copy = plainly(d); for (const s of there) if (to === undefined || to === s.id) later(() => { if (there.includes(s)) ears.get(s.id)?.heard(SERVER, copy().d); }); },
+  };
+  const keeper = new Keeper(room, { [id]: g }), said = (from, d) => { for (const f of on.said) f(from, d); };
+  const tables = seats.map((me) => new Table({
+    me: me.id, served: true, people: () => there.map((s) => ({ ...s, color: '#fff', sat: s.id + 1 })), listen: (ear) => ears.set(me.id, ear),
+    say(d, to) { const copy = plainly(d); if (to === undefined || to === SERVER) later(() => { if (there.includes(me)) said(me.id, { t: 'table', g: id, d: copy() }); }); for (const s of there) if (s !== me && (to === undefined || to === s.id)) later(() => ears.get(s.id)?.heard(me.id, copy())); },
+  }));
+  const deals = [];
+  tables.forEach((t, i) => t.hear('party', (from, m) => { if (from === SERVER && m.k === 'deal') deals[i] = m.deal; else if (m.k === 'broke') check(`${id}: the server stands`, false); }));
+  const card = (i, ready, round) => tables[i].say('party', { k: 'card', ready, round, pick: null, versus: false, last: round });
+  seats.forEach((s, i) => { said(i, { t: 'me', name: s.name, in: id, sat: i + 1 }); card(i, true, 0); });
+  await pause(20);
+  const ask = { round: 1, seed: 0, lead: 0, who: seats.map((s, i) => ({ id: i, name: s.name, team: i ? 1 : 0, color: '#fff', pick: g.pick(picks[i % picks.length]) })), opts: g.opts(opts) };
+  tables[n - 1].say('party', { k: 'go', deal: ask }, SERVER);
+  await pause(20);
+  const early = deals.length;
+  tables[0].say('party', { k: 'go', deal: ask }, SERVER); tables[0].say('party', { k: 'go', deal: ask }, SERVER);
+  // The games beside this one may keep the machine busy.
+  for (let i = 0; i < 200 && deals.filter(Boolean).length < n; i++) await pause(10);
+  await pause(20);
+  const mine = 'step' in g || 'turn' in g;
+  if (!check(`${id}: a server begins once, when the first one says so`, !early && deals.length === n && new Set(deals.map((d) => `${d.round} ${d.seed} ${d.lead}`)).size === 1 && deals[0].round === 1 && deals[0].who.every((w) => w.team === (w.id ? 1 : 0)) && deals[0].lead === (mine ? SERVER : 0) && keeper.rounds === (mine ? 1 : 0), JSON.stringify(deals[0] ?? null).slice(0, 200))) return keeper.end();
+  seats.forEach((_, i) => card(i, false, 1));
+  const play = [...keeper.keeps.values()][0].rounds[0]?.play, leave = (i) => { there = there.filter((s) => s.id !== i); for (const f of on.seats) f(); for (const s of there) ears.get(s.id).changed(); };
+  if ('step' in g) {
+    const hz = g.hz ?? 60, now = [], all = tables.map((t, i) => new Live(t, deals[i], g, () => now[i] ?? null, () => {})), text = (l) => JSON.stringify(g.save(l.sim), (_, v) => (typeof v === 'number' ? Math.round(v) : v)).length;
+    const run = async (from, ms) => { const until = performance.now() + ms, first = performance.now(); let k = 0; for (; performance.now() < until; await pause(2)) while (k < (performance.now() - first) * hz / 1000) { if (k++ % 9 === 0) for (let j = from; j < n; j++) now[j] = g.check(press(chance, j)); for (let j = from; j < n; j++) all[j].step(); } for (let j = from; j < n; j++) all[j].see(1); };
+    await run(0, 1500);
+    const near = (l) => { const [x, y] = [text(play), text(l)]; return Math.abs(x - y) < 80 + x * 0.12; };
+    check(`${id}: the server leads, and all see its game`, play.leads && all.every((l) => !l.leads && l.lead === SERVER && !l.waiting && near(l)), `${text(play)} ${all.map((l) => `${text(l)}${l.waiting ? ' waits' : ''}`)}`);
+    const was = plain(g.save(all[n - 1].sim)); leave(0); await run(1, 700);
+    // A busy machine hears of it a little later.
+    for (let i = 0; i < 8 && !all.slice(1).every((l) => !l.waiting && near(l)); i++) await run(1, 250);
+    check(`${id}: it goes on when the first one has left`, keeper.rounds === 1 && all.slice(1).every((l) => l.lead === SERVER && !l.waiting && near(l)) && !!apart(was, plain(g.save(all[n - 1].sim))));
+    all.forEach((l) => l.end());
+  } else if ('turn' in g) {
+    const all = tables.map((t, i) => new Turns(t, deals[i], g, () => {})), real = play.game, last = [];
+    let count = 0;
+    for (const end = performance.now() + 6000; performance.now() < end && count < 60 && !g.over(real); await pause(4)) {
+      all.forEach((t, j) => { for (let d; (d = t.take()); ) { last[j] = d; count++; } });
+      const turn = g.turn(real);
+      all.forEach((t, j) => { const seat = play.seat.get(j); if (turn.includes(seat)) t.act(g.bot(real, seat)); else if (!turn.length) t.next(); });
+    }
+    await pause(30); all.forEach((t, j) => { for (let d; (d = t.take()); ) last[j] = d; });
+    check(`${id}: the server holds the cards, and all play`, count > 15 && all.every((t) => !t.game) && last.length === n && all.every((_, j) => g.turn(real).length === 0 || !apart(last[j].v, plain(g.view(real, play.seat.get(j))))), `${count}`);
+    leave(0); await pause(30);
+    check(`${id}: it goes on when the first one has left`, keeper.rounds === 1 && !all[1].ended);
+    all.forEach((t) => t.end());
+  } else if ('mover' in g) {
+    const all = tables.map((t, i) => new Moves(t, deals[i], g)), state = (m) => JSON.stringify(g.save(m.game));
+    let count = 0;
+    for (const end = performance.now() + 4000; performance.now() < end && count < 30; await pause(4)) for (const m of all) { while (m.take()); if (m.free && !g.over(m.game)) { m.act(g.bot(m.game, g.mover(m.game))); count++; } }
+    await pause(30); for (const m of all) while (m.take());
+    check(`${id}: all have the same game`, count >= 30 && all.every((m) => state(m) === state(all[0])), `${count}`);
+    all.forEach((m) => m.end());
+  } else {
+    const all = tables.map((t, i) => new Race(t, deals[i], g, () => {}));
+    all[1].tell(40); await pause(20);
+    check(`${id}: all hear how far somebody is`, all[0].order[0].id === 1 && all[0].order[0].far === 40);
+    all.forEach((r) => r.end());
+  }
+  for (const s of [...there]) leave(s.id);
+  check(`${id}: the server rests when all have left`, keeper.rounds === 0);
+  keeper.end();
+}
+
+const missing = [], games = [];
 for (const id of readdirSync('games').sort()) {
   if (asked.length && !asked.includes(id)) continue;
   const file = `games/${id}/src/online.ts`;
@@ -199,7 +276,9 @@ for (const id of readdirSync('games').sort()) {
   const { online } = await import(resolve(file)), kit = existsSync(`games/${id}/online.test.mjs`) ? await import(resolve(`games/${id}/online.test.mjs`)) : {};
   check(`${id}: how many can play`, online.seats[0] >= 1 && online.seats[1] >= 2 && online.seats[1] <= 8, online.seats.join(' to '));
   if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await race(id, online, kit);
+  games.push([id, online, kit]);
 }
+while (games.length) await Promise.all(games.splice(0, 5).map((g) => served(...g)));
 if (missing.length) console.log(`not yet together: ${missing.join(' ')}`);
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

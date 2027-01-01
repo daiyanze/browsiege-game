@@ -8,7 +8,7 @@ import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Ask } from './ask';
-import { Company, canMeet, type Self } from './company';
+import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
 import { Talk, idlePads, within } from './talk';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
@@ -22,6 +22,7 @@ import { collect, putOn, stuff, toolOf, useUp, wearOf, FIRST, type Tool } from '
 import { nameOf, say as words } from './goods-words';
 import { choose, gamesOf } from './heroes';
 import { Luck, called } from './luck';
+import { Pack, along, type Goes } from './pack';
 import { Shop } from './shop';
 import { dress as dressed, icon, type Outfit } from './wear/dress';
 import { randomName } from './names';
@@ -33,7 +34,7 @@ import { LANGS, WORDS, type Key } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const root = document.documentElement, all$ = <T extends HTMLElement = HTMLElement>(s: string, from: ParentNode = document) => Array.from(from.querySelectorAll<T>(s));
-const KINDS = ['all', 'versus', 'adventure', 'table'] as const;
+const KINDS = ['all', 'versus', 'adventure', 'table', 'puzzle', 'sport'] as const;
 type Kind = (typeof KINDS)[number];
 /** What opens in the frame: a game, or the popup tide with a mod. */
 interface Game { id: string; page: string; name: string; paint: string; ink: string; cover: string }
@@ -65,7 +66,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'help', 'ask', 'talk', 'facts'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -116,6 +117,8 @@ function lay(what: Over): void {
 }
 function lift(): void {
   if (over.pop() === 'cast') closet.drop();
+  // What was bought in the meantime is there to choose.
+  if (over.at(-1) === 'pack') pack.show();
   glass();
   layers();
   const to = before.pop();
@@ -339,6 +342,15 @@ function boost(): void { if (!hall) return; hall.fast = Math.min(2, (quick > 0 ?
 let sped = 1;
 const shop = new Shop({ say: toast, sing, land, looks() { company?.be(self()); looks(); }, alone: (on, slot) => (slot === 'pal' ? palOf(on.pal) : alone(on, slot === 'back' ? 6 : 0)) });
 $('shopShut').onclick = () => { sing('back'); lift(); };
+/** What one takes along into the game whose card is there. */
+const pack = new Pack({ sing, looks() { company?.be(self()); looks(); }, leads: () => !!company });
+/** The game of this place, if anything from the shop does something in it. */
+const goes = (p: Place | null): Goes | null => { const g = GAMES.find((o) => o.id === p?.of); return g?.boosts ? { id: g.id, name: g.name[prefs.lang], boosts: g.boosts, shared: g.shared === true } : null; };
+function packs(): void { const g = goes(thing); if (!g) return; sing('pick'); lay('pack'); pack.open(g); }
+$('kit').onclick = packs;
+$('packShut').onclick = () => { sing('back'); lift(); };
+$('packShop').onclick = () => { lay('shop'); shop.open('food'); };
+$('eats').onclick = () => { lift(); lay('shop'); shop.open('food'); };
 /** Uses the gadget at hand. */
 function gadget(): void {
   const id = stuff().held, t = toolOf(id);
@@ -414,7 +426,33 @@ function type(c: string): void {
   code();
   if (typed.length === 4) void meetUp(typed);
 }
-$('host').onclick = () => void meetUp('');
+$('host').onclick = () => void meetUp(house?.code ?? '');
+/** The server on this computer. It is there without a window too, so it is asked for when the page opens. */
+const server = window.lobbyServer ?? null;
+let house: House | null = null;
+function housed(): void {
+  $('hostName').textContent = house ? put(t().servedAt, { code: house.code }) : t().host;
+  $('hostLine').textContent = house ? put(t().servedLine, { n: house.people }) : t().hostLine;
+  $('host').textContent = house ? t().goIn : t().hostDo;
+  $('serve').textContent = house ? t().serveStop : t().serve;
+  $('serveLine').textContent = t().serveLine;
+  $('serve').hidden = !server; $('serveLine').hidden = !server || !!house;
+}
+server?.on((now) => { house = now; housed(); });
+void server?.now().then((now) => { house = now; housed(); });
+$('serve').onclick = async () => {
+  if (busy || !server) return;
+  busy = true; sing('tick');
+  try {
+    if (house) { await server.stop(); say(t().serveOff); }
+    else {
+      say(t().serving);
+      const s = await server.start({ room: `Browsiege {code} (${put(t().people, { n: '{n}' })})`, open: t().openHall, stop: t().serveStop, quit: t().quit });
+      if ('no' in s) { say(s.no === 'blocked' ? t().blocked : t().offline); sing('back'); } else { house = s; housed(); say(put(t().serveOn, { code: s.code })); }
+    }
+  } catch { say(t().offline); }
+  busy = false;
+};
 /** Opens a room, or goes into the one with this code. */
 async function meetUp(to: string): Promise<void> {
   if (busy) return;
@@ -429,7 +467,7 @@ async function meetUp(to: string): Promise<void> {
       for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       // Whoever takes over opens the door at another address.
-      if (room && company.code !== room) toast(put(t().newCode, { code: company.code }));
+      if (room && company.code !== room) toast(put(company.served ? t().movedCode : t().newCode, { code: company.code }));
       room = company.code;
       looks(); talk.mates();
       table?.changed();
@@ -700,7 +738,7 @@ function fill(): void {
 let full = (): void => {};
 function run(g: Game): void {
   fill();
-  table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id) : null;
+  table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id, (team) => talk.hush(team)) : null;
   const f = frame = document.createElement('iframe');
   f.title = g.name;
   f.allow = 'autoplay; gamepad; fullscreen';
@@ -729,7 +767,7 @@ function run(g: Game): void {
   $('stage').append(f);
 }
 function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
-function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; wake(); }
+function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; talk.hush(''); wake(); }
 function close(): void {
   const was = game;
   if (over.includes('talk')) { over = []; before.length = 0; quiets = []; }
@@ -785,8 +823,8 @@ function show(): void {
   if (!IN_APP) (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under); if (over.includes('facts')) facts();
-  looks(); bank.show(); talk.show(); if (over.includes('ask')) ask.show();
-  $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
+  housed(); looks(); bank.show(); talk.show(); if (over.includes('ask')) ask.show();
+  $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); pack.show(); $('eats').lastElementChild!.textContent = words('eats'); luck.show(); glass();
   hint();
   sign(true);
 }
@@ -915,7 +953,7 @@ const step = (time: number): void => {
   if (way && document.activeElement === $('amount') && way[0]) bank.slide(way[0]); else if (way) move(way);
 };
 /** Through these one sees the hall, so it goes on. */
-const THIN: Over[] = ['bank', 'drinks', 'shop', 'help', 'talk'];
+const THIN: Over[] = ['bank', 'drinks', 'shop', 'pack', 'help', 'talk'];
 /** The hall behind the title. With less motion it hardly needs a picture. */
 let rest = 0;
 function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
@@ -964,7 +1002,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { board: boardPicture(), signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } }, zones: { adventure: w.adventure, versus: w.versus } };
+  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -1016,6 +1054,8 @@ function sign(anew = false): void {
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
+  const takes = goes(p); $('kit').hidden = !takes;
+  if (takes) { $('kitSay').textContent = words('pack'); along($('kitPics'), takes); }
 }
 /** Does what the card says. `by` is where one has pointed. */
 function play(by?: [number, number]): void {
@@ -1094,7 +1134,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
@@ -1108,6 +1148,7 @@ function stroll(dt: number): void {
   if (says && canMeet) return company ? chat() : meet('hallway');
   if (mic && company) void talk.mic();
   if (who) return dress();
+  if (takes && goes(thing)) return packs();
   if (plan) return large();
   if (all) { came = 'hallway'; return list('games'); }
   if (act) return play();

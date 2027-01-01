@@ -1,17 +1,19 @@
 // Lets the computer play the game many times: bun games/slide/tools/balance.mjs [rounds] [level or `ways`, `ups`, `walls`, `arms`]
 import { build } from 'esbuild';
 import { mkdirSync, rmSync } from 'node:fs';
-import { from, purse, tell } from '../../../tools/auto/tell.mjs';
+import { from, kitOf, purse, tell } from '../../../tools/auto/tell.mjs';
 const out = `dist/out/slide-sim-${process.pid}.mjs`;
 mkdirSync('dist/out', { recursive: true });
-await build({ stdin: { contents: "export * from './games/slide/src/coins';export * from './games/slide/src/sim';export * from './games/slide/src/bot';export * from './games/slide/src/data';", resolveDir: '.' }, bundle: true, format: 'esm', outfile: out });
-const { made, prize, Sim, Bot, AVERAGE, GOOD, STILL, PLAYED, UPS, ARMS } = await import(new URL('../../../' + out, import.meta.url));
+await build({ stdin: { contents: "export * from './games/slide/src/coins';export * from './games/slide/src/sim';export * from './games/slide/src/bot';export * from './games/slide/src/data';export { boosts } from './games/slide/src/boosts';export { GOODS } from './shared/content/kit';", resolveDir: '.' }, bundle: true, format: 'esm', outfile: out });
+const { made, prize, Sim, Bot, AVERAGE, GOOD, STILL, PLAYED, UPS, ARMS, boosts, GOODS } = await import(new URL('../../../' + out, import.meta.url));
 rmSync(out);
+// Things brought along from the lobby: see kitOf. `WHO=average` leaves out the good player.
+const kit = kitOf(boosts, GOODS);
 const runs = +(process.argv[2] ?? 20), only = process.argv[3];
 const pay = purse(), cells = {}, heroes = {}, ups = {}, guns = {}, arms = {};
 let stuck = 0;
 function play(level, skill, seed, likes = [], gun = null) {
-  const hero = PLAYED[seed % PLAYED.length], sim = new Sim(seed, hero, level), bot = new Bot(skill, seed + 7, likes);
+  const hero = PLAYED[seed % PLAYED.length], sim = new Sim(seed, hero, level, { ...kit }), bot = new Bot(skill, seed + 7, likes);
   const by = {};
   let most = 0, finds = 0;
   for (let n = 0; n < 60 * 60 * 9 && sim.s.phase !== 'won' && sim.s.phase !== 'lost'; n++) { if (gun) sim.s.arms = [{ gun, lv: Math.min(8, 1 + sim.s.walls), cd: sim.s.arms[0].cd, n: sim.s.arms[0].n }]; sim.step(bot.think(sim)); most = Math.max(most, sim.s.foes.length); for (const e of sim.events) if (e.e === 'find') finds++; else if (e.e === 'hurt') by[e.by] = (by[e.by] ?? 0) + 1; }
@@ -28,7 +30,7 @@ function cell(name, level, skill, likes) {
   console.log(name.padEnd(16), `won ${c.won}/${runs}, at the boss ${c.boss}, secs ${mean('secs')}, team ${mean('team')}, opened ${mean('opened')}, gun level ${mean('guns')}, hero level ${mean('lead')}, finds ${mean('finds')}, kills ${mean('kills')}, coins ${mean('coins')}, most foes ${Math.max(...all.map((a) => a.most))}, lost in part ${[0, 1, 2, 3, 4, 5].map((p) => all.filter((a) => !a.won && a.part === p).length).join(' ')}, hurt by ${Object.entries(by).map(([k, v]) => `${k} ${(v / runs).toFixed(1)}`).join(', ')}`);
   return all;
 }
-if (!only || ['easy', 'normal', 'hard'].includes(only)) for (const level of ['easy', 'normal', 'hard'].filter((l) => !only || l === only)) for (const [w, skill] of [['average', AVERAGE], ['good', GOOD]]) {
+if (!only || ['easy', 'normal', 'hard'].includes(only)) for (const level of ['easy', 'normal', 'hard'].filter((l) => !only || l === only)) for (const [w, skill] of [['average', AVERAGE], ['good', GOOD]].filter(([w]) => !process.env.WHO || process.env.WHO === w)) {
   for (const a of cell(`${level} ${w}`, level, skill)) {
     if (level !== 'normal') continue;
     if (w === 'average') pay.add(a.won ? 'won' : 'lost', a.coins, a.secs);

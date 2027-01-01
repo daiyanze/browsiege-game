@@ -1,9 +1,12 @@
 // The rules. They know nothing of the page: a step is 1/60 s, chance comes from the seed alone, and `s` is plain data.
 import { Rng } from '../../../shared/engine';
+import { chance, times, use, type Boosts } from '../../../shared/boosts';
+import { PLASTER } from '../../../shared/content/kit';
 import {
   AGAIN, AHEAD, BANG, BAR, BIG, BITE, BOSS, BURN, CARD, CLASSES, COPY, CRIT, DUCK, FILM, FIND, FINDS, FOES, ARMS, GATE, GIFT, GROW, GUNS, GUN_TOP, GUN_UP, HALF, HARD, HEALTH, HEROES, HOOK, HZ, ICE, LANES,
   LEVEL, MATE, OWN, PART, PARTS, PIN, QUICK, RANGE, SHARE, SHARP, SIDE, SLOTS, STRONG, TEAM, TOUGH, UPS, WALK, WALL, need, type FindId, type FoeKind, type GunId, type Hero, type Level, type UpId,
 } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input { /** Which way, -1 to 1. */ mx: number; /** Or a place on the road to go to. */ to: number | null; /** For the page of upgrades: which of the three, or 3 for three others. */ pick: number }
 export const idle = (): Input => ({ mx: 0, to: null, pick: -1 });
@@ -33,7 +36,7 @@ export interface Boss { x: number; ox: number; slot: number; hp: number; max: nu
 export type Ev =
   | { e: 'shot'; gun: GunId } | { e: 'up'; up: UpId; x: number; y: number } | { e: 'find'; kind: FindId; x: number; y: number } | { e: 'level'; hero: Hero; lv: number; x: number; y: number } | { e: 'armed'; gun: GunId; lv: number; x: number; y: number } | { e: 'dead'; x: number; y: number; kind: FoeKind } | { e: 'hit' | 'bang' | 'bite' | 'hook' | 'quack' | 'ice'; x: number; y: number; r?: number }
   | { e: 'coin'; x: number; y: number; n: number } | { e: 'joined'; hero: Hero; x: number; y: number } | { e: 'fell'; hero: Hero; x: number; y: number } | { e: 'gun'; gun: GunId; lv: number; x: number; y: number }
-  | { e: 'hurt'; by: string } | { e: 'block' | 'dodge' | 'saved' } | { e: 'strike'; lanes: number[] } | { e: 'warn' | 'boss' | 'pick' | 'picked' | 'won' | 'lost' | 'full' };
+  | { e: 'hurt'; by: string } | { e: 'block' | 'dodge' | 'saved' } | { e: 'used'; what: 'heal' | 'again' | 'reroll' } | { e: 'strike'; lanes: number[] } | { e: 'warn' | 'boss' | 'pick' | 'picked' | 'won' | 'lost' | 'full' };
 export interface State {
   seed: number; rng: number; tick: number; level: Level; phase: 'run' | 'pick' | 'boss' | 'won' | 'lost'; part: number;
   /** How far along the road the team is, and where across. */
@@ -41,6 +44,7 @@ export interface State {
   hp: number; safe: number; shield: number; team: Mate[]; arms: Arm[]; /** Walls opened. */ walls: number; xp: number; beams: Beam[]; finds: Find[]; coffee: number; copy: number; saved: boolean; ups: Partial<Record<UpId, number>>;
   offer: UpId[]; redraws: number; things: Thing[]; foes: Baddie[]; shots: Shot[]; balls: Ball[]; boss: Boss | null;
   ids: number; kills: number; coins: number; lost: Hero[]; opened: number;
+  /** What was brought along from the lobby. */ boosts?: Boosts;
 }
 
 /** Where the others walk, seen from the first. */
@@ -53,12 +57,13 @@ export class Sim {
   events: Ev[] = [];
   private rng: Rng;
 
-  constructor(seed: number, hero: Hero = 'croc', level: Level = 'normal') {
+  constructor(seed: number, hero: Hero = 'croc', level: Level = 'normal', boosts: Boosts = {}) {
     this.rng = new Rng(seed);
     this.s = {
       seed, rng: 0, tick: 0, level, phase: 'run', part: 0, at: 0, was: 0, x: 0, hp: HEALTH, safe: 0, shield: 0, team: [], arms: [{ gun: OWN[hero], lv: 1, cd: 0, n: 0 }], walls: 0, xp: 0, beams: [], finds: [], coffee: 0, copy: 0, saved: false, ups: {},
-      offer: [], redraws: 0, things: [], foes: [], shots: [], balls: [], boss: null, ids: 1, kills: 0, coins: 0, lost: [], opened: 0,
+      offer: [], redraws: 0, things: [], foes: [], shots: [], balls: [], boss: null, ids: 1, kills: 0, coins: 0, lost: [], opened: 0, boosts,
     };
+    this.s.hp = this.health;
     this.join(hero);
     this.plan();
     this.deal(0);
@@ -104,8 +109,10 @@ export class Sim {
   }
   private kind(): FindId {
     const all = Object.entries(FINDS) as [FindId, { of: number }][];
-    let n = this.rng.next() * all.reduce((a, [, f]) => a + f.of, 0);
-    return (all.find(([, f]) => (n -= f.of) < 0) ?? all[0])[0];
+    // The best ones are those that there is least of.
+    const of = (f: { of: number }): number => (f.of < 3 ? f.of * times(this.s.boosts, 'rare') : f.of);
+    let n = this.rng.next() * all.reduce((a, [, f]) => a + of(f), 0);
+    return (all.find(([, f]) => (n -= of(f)) < 0) ?? all[0])[0];
   }
   /** Everything but one lane, and at times only a single lane. */
   private bars(y: number, free: number): void {
@@ -136,11 +143,11 @@ export class Sim {
   mate(h: Hero): Mate | undefined { return this.s.team.find((m) => m.hero === h); }
   /** What somebody's gift that is always on adds: more with every level. */
   private rule(h: Hero, by: number): number { const m = this.mate(h); return m ? by * (1 + (m.lv - 1) * LEVEL.rule) : 0; }
-  get health(): number { return HEALTH + this.up('maxHp'); }
+  get health(): number { return Math.round((HEALTH + this.up('maxHp')) * times(this.s.boosts, 'health')); }
   get slots(): number { return SLOTS + this.up('dockStation'); }
   private common(): number { const { s } = this; return (1 + this.up('damage') + (s.ups.fanCount ? Math.min(0.3, Math.floor(s.kills / 25) * UPS.fanCount.by) : 0)) * (1 + this.rule('lion', STRONG)) * (1 + (s.team[0].lv - 1) * LEVEL.lead); }
   /** Damage of one shot of a gun the player carries. */
-  power(a: Arm): number { return GUNS[a.gun].dmg * (1 + (a.lv - 1) * GUN_UP) * SHARE[this.s.arms.length] * this.common(); }
+  power(a: Arm): number { return GUNS[a.gun].dmg * (1 + (a.lv - 1) * GUN_UP) * SHARE[this.s.arms.length] * this.common() * times(this.s.boosts, 'damage'); }
   /** What the player does in a second to one foe, about. */
   get dps(): number { return this.s.arms.reduce((n, a) => n + this.power(a) * GUNS[a.gun].rate * (GUNS[a.gun].n > 2 ? 3 : GUNS[a.gun].n), 0) * (1 + this.up('haste')); }
   /** Friends go by the walls opened too, or they would fall behind. */
@@ -160,8 +167,8 @@ export class Sim {
     s.hp -= n * HARD[s.level].hurt * (1 - this.rule('panda', TOUGH)) * (1 - this.up('passLock'));
     s.safe = 0.28;
     this.events.push({ e: 'hurt', by });
-    if (s.ups.muteKey) { for (const f of s.foes) if (Math.hypot(f.x - s.x, f.y - s.at) < UPS.muteKey.by + 1) f.y += 2.5; this.bang(s.x, s.at, UPS.muteKey.by, 4 * GROW[s.part]); s.balls = []; }
-    if (s.hp > 0) return;
+    if (s.ups.muteKey) { for (const f of s.foes) if (hyp(f.x - s.x, f.y - s.at) < UPS.muteKey.by + 1) f.y += 2.5; this.bang(s.x, s.at, UPS.muteKey.by, 4 * GROW[s.part]); s.balls = []; }
+    if (s.hp > 0) { if (s.hp < this.health * PLASTER.below && use(s.boosts, 'heal')) { this.heal(this.health * PLASTER.back); this.events.push({ e: 'used', what: 'heal' }); } return; }
     if (s.ups.backupDisk && !s.saved) { s.saved = true; s.hp = this.health * UPS.backupDisk.by; s.safe = 1.5; this.events.push({ e: 'saved' }); return; }
     // The last one who joined falls first. The player is the last of all.
     const m = s.team.length > 1 ? s.team.pop()! : null;
@@ -184,7 +191,7 @@ export class Sim {
     s.kills++;
     this.events.push({ e: 'dead', ...at, kind: f.kind });
     if (this.rng.next() < k.odds) { const n = Math.round(k.coin * (1 + this.up('cashBack'))); s.coins += n; this.events.push({ e: 'coin', ...at, n }); }
-    if (this.rng.next() < FIND.odds * (f.kind === 'popup' || f.kind === 'crumb' ? 1 : 5)) s.finds.push({ id: s.ids++, kind: this.kind(), ...at });
+    if (this.rng.next() < chance(s.boosts, 'drop', FIND.odds * (f.kind === 'popup' || f.kind === 'crumb' ? 1 : 5))) s.finds.push({ id: s.ids++, kind: this.kind(), ...at });
     if (this.rng.next() < this.up('recycleBin')) this.heal(1);
     const m = s.team[0];
     if (m.lv < LEVEL.top) { s.xp += k.xp * (1 + this.up('forYou')); if (s.xp >= need(m.lv)) { s.xp -= need(m.lv); this.rise(m); } }
@@ -194,7 +201,7 @@ export class Sim {
   }
   private bang(x: number, y: number, r: number, dmg: number): void {
     this.events.push({ e: 'bang', x, y, r });
-    for (const f of this.s.foes) if (f.hp > 0 && Math.hypot(f.x - x, f.y - y) < r + FOES[f.kind].r) this.wound(f, dmg);
+    for (const f of this.s.foes) if (f.hp > 0 && hyp(f.x - x, f.y - y) < r + FOES[f.kind].r) this.wound(f, dmg);
     const b = this.s.boss;
     if (b && near(b.x, x, BOSS.w / 2 + r) && near(this.s.at + BOSS.off, y, r + 1)) this.boss(x, dmg);
   }
@@ -240,7 +247,7 @@ export class Sim {
     s.rng = this.rng.state;
   }
   private move(i: Input, dt: number): void {
-    const { s } = this, v = SIDE * (1 + this.up('speed')) * dt;
+    const { s } = this, v = SIDE * (1 + this.up('speed')) * times(this.s.boosts, 'speed') * dt;
     const d = i.to === null || !Number.isFinite(i.to) ? Math.max(-1, Math.min(1, i.mx)) * v : Math.max(-v, Math.min(v, i.to - s.x));
     s.x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, s.x + d));
     s.team.forEach((m, n) => {
@@ -301,14 +308,14 @@ export class Sim {
     s.beams.push({ x, y, to, lv, mate, t: 0.1 });
   }
   private gifts(dt: number): void {
-    const { s } = this, fast = 1 + this.up('deskLink');
+    const { s } = this, fast = (1 + this.up('deskLink')) * times(s.boosts, 'cooldown');
     for (const m of s.team) {
       const every = GIFT[m.hero];
       if (!every || (m.gift -= dt * fast * (1 + (m.lv - 1) * LEVEL.gift)) > 0) continue;
       const power = (1 + s.walls * GUN_UP) * GROW[s.part] ** 0.5 * (1 + (m.lv - 1) * LEVEL.dmg), times = m.lv >= LEVEL.twice ? 2 : 1;
       const live = s.foes.filter((f) => f.hp > 0 && f.y > s.at - 1);
       if (m.hero === 'croc') {
-        const some = live.filter((q) => Math.hypot(q.x - m.x, q.y - m.y) < BITE.near + FOES[q.kind].r).slice(0, times);
+        const some = live.filter((q) => hyp(q.x - m.x, q.y - m.y) < BITE.near + FOES[q.kind].r).slice(0, times);
         if (!some.length) continue;
         for (const f of some) { this.events.push({ e: 'bite', x: f.x, y: f.y }); this.wound(f, BITE.dmg * power); this.heal(2); }
       } else if (m.hero === 'fox') {
@@ -319,7 +326,7 @@ export class Sim {
       } else if (m.hero === 'duck') {
         // Where most of them stand together.
         let best: Baddie | null = null, most = 1;
-        for (const f of live) if (f.y < s.at + 18) { const n = live.filter((q) => Math.hypot(q.x - f.x, q.y - f.y) < DUCK.r).length; if (n > most) { most = n; best = f; } }
+        for (const f of live) if (f.y < s.at + 18) { const n = live.filter((q) => hyp(q.x - f.x, q.y - f.y) < DUCK.r).length; if (n > most) { most = n; best = f; } }
         if (!best && !s.boss) continue;
         const [x, y] = best ? [best.x, best.y] : [s.boss!.x + s.boss!.slot, s.at + BOSS.off];
         this.events.push({ e: 'quack', x, y });
@@ -331,6 +338,7 @@ export class Sim {
         this.events.push({ e: 'ice', x: m.x, y: m.y });
       }
       m.gift = every;
+      if (m === s.team[0] && use(s.boosts, 'again')) { m.gift = every / 2; this.events.push({ e: 'used', what: 'again' }); }
     }
   }
   private fly(dt: number): void {
@@ -343,8 +351,8 @@ export class Sim {
       if (g.way === 'home') {
         // The nearest one ahead that it has not just bitten.
         let best: Baddie | null = null, least = 13;
-        for (const f of s.foes) { const d = Math.hypot(f.x - q.x, f.y - q.y); if (f.hp > 0 && d < least && f.y > s.at && !q.hit.includes(f.id)) { least = d; best = f; } }
-        const dx = best ? best.x - q.x : 0, dy = best ? best.y - q.y : 1, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 9);
+        for (const f of s.foes) { const d = hyp(f.x - q.x, f.y - q.y); if (f.hp > 0 && d < least && f.y > s.at && !q.hit.includes(f.id)) { least = d; best = f; } }
+        const dx = best ? best.x - q.x : 0, dy = best ? best.y - q.y : 1, d = hyp(dx, dy) || 1, k = Math.min(1, dt * 9);
         q.vx += ((dx / d) * g.speed - q.vx) * k; q.vy += ((dy / d) * g.speed - q.vy) * k;
       }
       if (q.now === 'home') { q.vx = (s.x - q.x) * 5; if (q.y < s.at + 0.5) { q.left = 0; continue; } }
@@ -403,7 +411,7 @@ export class Sim {
   private lie(q: Shot, dt: number): void {
     q.left -= dt;
     if (q.y < this.s.at - 3) { q.left = 0; return; }
-    if (!this.s.foes.some((f) => f.hp > 0 && Math.hypot(f.x - q.x, f.y - q.y) < PIN.near + FOES[f.kind].r)) return;
+    if (!this.s.foes.some((f) => f.hp > 0 && hyp(f.x - q.x, f.y - q.y) < PIN.near + FOES[f.kind].r)) return;
     q.left = 0;
     this.bang(q.x, q.y, q.blast, q.dmg);
   }
@@ -428,7 +436,7 @@ export class Sim {
     const h = t.hero;
     if (!h) {
       // A download: a better gun, or an item.
-      if (rng.next() < 0.35) { const a = [...s.arms].sort((p, q) => p.lv - q.lv)[0]; if (a.lv < GUN_TOP) { a.lv++; this.events.push({ e: 'armed', gun: a.gun, lv: a.lv, ...at }); return; } }
+      if (rng.next() < chance(s.boosts, 'rare', 0.35)) { const a = [...s.arms].sort((p, q) => p.lv - q.lv)[0]; if (a.lv < GUN_TOP) { a.lv++; this.events.push({ e: 'armed', gun: a.gun, lv: a.lv, ...at }); return; } }
       const all = this.can();
       this.gain(all[rng.int(all.length)]);
       return;
@@ -446,8 +454,8 @@ export class Sim {
     const { s } = this;
     s.finds = s.finds.filter((f) => {
       const d = f.y - s.at;
-      if (s.ups.magnet && d < 12) { const k = Math.hypot(s.x - f.x, d) || 1; f.x += ((s.x - f.x) / k) * 9 * dt; f.y -= (d / k) * 6 * dt; }
-      if (Math.abs(d) < 0.8 && near(f.x, s.x, FIND.r)) { this.take(f); return false; }
+      if (s.ups.magnet && d < 12) { const k = hyp(s.x - f.x, d) || 1; f.x += ((s.x - f.x) / k) * 9 * dt; f.y -= (d / k) * 6 * dt; }
+      if (Math.abs(d) < 0.8 && near(f.x, s.x, FIND.r * times(s.boosts, 'reach'))) { this.take(f); return false; }
       return d > -4;
     });
   }
@@ -496,7 +504,7 @@ export class Sim {
       // From afar they come straight, close by they turn to the team.
       if (d < 15 && d > -0.5) f.x += Math.max(-1, Math.min(1, s.x - f.x)) * v * (d < 7 ? 1.15 : 0.5) * dt;
       if (d > k.r + 0.55 || d < -3) continue;
-      if (near(f.x, s.x, k.r + 0.6) || s.team.some((m) => Math.hypot(m.x - f.x, m.y - f.y) < k.r + 0.4)) {
+      if (near(f.x, s.x, k.r + 0.6) || s.team.some((m) => hyp(m.x - f.x, m.y - f.y) < k.r + 0.4)) {
         // Whoever has just been hurt still knocks them over, or a crowd would walk through the team.
         this.hurt(k.hurt, f.kind);
         if (f.kind === 'timer') this.events.push({ e: 'bang', x: f.x, y: f.y, r: BANG.r });
@@ -511,7 +519,7 @@ export class Sim {
       if (dy > r || dy < -r) continue;
       const dx = q.x - p.x;
       if (dx > r || dx < -r) continue;
-      const d = Math.hypot(dx, dy) || 0.01;
+      const d = hyp(dx, dy) || 0.01;
       if (d >= r) continue;
       const k = ((r - d) / d) * 0.12, m = p.kind === 'unread' ? 0 : 1, n = q.kind === 'unread' ? 0 : 1;
       p.x -= dx * k * m; p.y -= dy * k * m; q.x += dx * k * n; q.y += dy * k * n;
@@ -547,7 +555,9 @@ export class Sim {
   }
   private choose(n: number): void {
     const { s } = this;
-    if (n === 3 && s.redraws > 0) { s.redraws--; s.offer = this.draw(); this.events.push({ e: 'pick' }); return; }
+    const more = n === 3 && s.redraws <= 0 && use(s.boosts, 'reroll');
+    if (more) this.events.push({ e: 'used', what: 'reroll' });
+    if (n === 3 && (more || s.redraws > 0)) { if (!more) s.redraws--; s.offer = this.draw(); this.events.push({ e: 'pick' }); return; }
     const u = s.offer[n];
     if (!u) return;
     this.gain(u);
@@ -591,7 +601,7 @@ export class Sim {
     s.balls = s.balls.filter((q) => {
       q.ox = q.x; q.oy = q.y;
       q.x += q.vx * dt; q.y += q.vy * dt;
-      if (Math.hypot(q.x - s.x, q.y - s.at) < 0.75) { this.hurt(BOSS.ball * (1 - this.up('sandBox')), 'ball'); return false; }
+      if (hyp(q.x - s.x, q.y - s.at) < 0.75) { this.hurt(BOSS.ball * (1 - this.up('sandBox')), 'ball'); return false; }
       return q.y > s.at - 5;
     });
   }

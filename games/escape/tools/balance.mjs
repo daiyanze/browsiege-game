@@ -1,21 +1,23 @@
 // Plays the escape many times over with nobody but bots, and says how the rounds end.
 // bun games/escape/tools/balance.mjs [rounds] [map] [hero of the good one, or - for any] [tide, or -] [level 0 to 2]
 import { build } from 'esbuild';
-import { from, tell } from '../../../tools/auto/tell.mjs';
-const res = await build({ entryPoints: ['games/escape/src/sim.ts'], bundle: true, format: 'esm', write: false });
-const { Sim, HZ } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+import { from, kitOf, tell } from '../../../tools/auto/tell.mjs';
+const res = await build({ stdin: { contents: "export * from './games/escape/src/sim';export { boosts } from './games/escape/src/boosts';export { GOODS } from './shared/content/kit'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, HZ, boosts, GOODS } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
 const N = +process.argv[2] || 40;
 const map = process.argv[3] || 'page';
 const given = (n) => (process.argv[n] && process.argv[n] !== '-' ? process.argv[n] : undefined);
 const hero = given(4);
 const tide = +given(5) || undefined;
 const level = +(given(6) ?? 1);
+// What the good one has brought along from the lobby: see kitOf.
+const kit = kitOf(boosts, GOODS);
 const began = performance.now();
 let stuck = 0, won = 0, mine = 0, out = 0, secs = 0, ticks = 0, worst = 0;
 let again = 0;
 const fell = [], left = [], how = {}, ways = {};
 for (let seed = 1; seed <= N; seed++) {
-  const sim = new Sim((seed + from) * 7919, [], hero ? { 0: hero } : {}, tide, undefined, undefined, map, undefined, level);
+  const sim = new Sim((seed + from) * 7919, [], hero ? { 0: hero } : {}, tide, undefined, undefined, map, undefined, level, { 0: kit });
   const stages = sim.plan.stages.length;
   while (fell.length < stages) fell.push(0), left.push([]);
   // The first one stands for a good player.

@@ -4,12 +4,17 @@ import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:bubbles';
 import '../../../shared/content/saving';
 import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
+import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { CAST, COOL, FIRST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill, type Trick } from './data';
 import { C, Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -17,6 +22,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which one the player is: the first, but for a round with friends. */
@@ -31,7 +37,7 @@ let tip = 0;
 let tipIn = 0;
 let bigIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => shell.show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: (o, n) => (o.sides === 'solo' && o.mode === 'clear' ? 0 : o.sides === 'two' && n < 5 ? 2 : 4), begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
 let names = new Map<number, string>();
 
@@ -51,16 +57,19 @@ const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.peo
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x * C, y * C);
 const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
 
+const tuned = gameSettings('bubbles', [sound], () => { sound.wake(); sound.play('pick'); });
+
 // ---- what the player does ------------------------------------------------------------------------------
 const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done') }, {
   drop: { keys: ['Space', 'KeyJ'], pad: ['south', 'r1', 'r2'] },
   use: { keys: ['KeyE', 'KeyK', 'ShiftRight'], pad: ['east', 'west'] },
-  mute: { keys: ['KeyM'], run: () => { sound.muted = !sound.muted; } },
+  mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   skip: { keys: ['Enter'], run: skip },
 }, {
   thumbs: new Thumbs($('pad'), $('stick'), () => sound.wake(), 42, 0.5),
-  front: () => party?.sheet ?? null,
-  back: () => { if (!party?.back()) document.body.classList.remove('choosing', 'arming'); },
+  save: 'bubbles-keys', names: keyNames(),
+  front: () => guide.front ?? tuned.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (tuned.front) tuned.close(); else if (!party?.back()) document.body.classList.remove('choosing', 'arming'); },
   // With friends the round goes on while one looks at the pause page.
   alone: () => !live || party!.alone,
   change(now) {
@@ -72,10 +81,12 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines, () => !tuned.front && !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
   if (shell.device === 'pad') sound.wake();
+  controls.caps();
   fit();
 }
 function skip(): void { if (shell.playing && !$('skip').hidden) rush = true; }
@@ -228,7 +239,7 @@ function tell(): void {
   const me = sim.s.people[mine_];
   for (const e of sim.events) {
     const mine = 'id' in e && e.id === mine_, by = 'by' in e && e.by === mine_;
-    const near = 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - me.x, e.y - me.y) / 9) : 0.6;
+    const near = 'x' in e ? Math.max(0.15, 1 - hyp(e.x - me.x, e.y - me.y) / 9) : 0.6;
     switch (e.e) {
       case 'count':
         if (e.n === 3 && sim.s.round > 1) { rush = false; $('skip').hidden = true; }
@@ -313,6 +324,7 @@ function hud(dt: number): void {
 
 function frame(dt: number): void {
   shell.read(dt);
+  music.scene(shell.now === 'title' || shell.now === 'done' || sim.s.phase === 'over' ? null : sim.s.phase === 'play' && sim.s.shut ? 'hurry' : 'hop', shell.now === 'paused' && !shell.going);
   if (shell.device === 'pad' && controls.pad.pressed(controls.pad.yes)) skip();
   if (shell.now === 'title' || shell.now === 'done') return;
   const on = shell.going;
@@ -384,9 +396,11 @@ void image(TEAM).then((img) => {
   device();
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  Object.assign(globalThis, { bubbles: { music, guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  mods({ id: 'bubbles', samples, mod, party, loop, sound: tuned, keys: ['bubbles', 'bubbles-keys', 'bubbles-settings'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  tuned.page(controls, {});
+  guideButtons({ ...help, settings: tuned }, '#on');
   loop.start();
 });

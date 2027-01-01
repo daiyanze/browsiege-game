@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const [to, only] = process.argv.slice(2);
 const FPS = 24;
 // Who plays, what must happen, and how many seconds of the clip come before it.
-const SHOTS = [['kangaroo', 'dunk', 2.4], ['penguin', 'three', 2.7]];
+const SHOTS = [['gorilla', 'dunk', 2.6], ['penguin', 'three', 2.7]];
 const browser = await chromium.launch();
 await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (lang) => {
   const file = resolve(`dist/hoops/film-${lang}.html`);
@@ -35,10 +35,10 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
           sim.step();
           const hit = sim.events.find((e) => e.e === 'score' && e.id === hoops.me && (what === 'three' ? e.pts === 3 : e.kind === what));
           // Long enough after the last whistle that the clip shows a whole attack, with something before it.
-          if (!hit || t - quiet < lead * 60) { if (sim.s.phase !== 'live') quiet = t; continue; }
+          if (!hit || t - quiet < lead * 50) { if (sim.s.phase !== 'live') quiet = t; continue; }
           begin(seed);
-          for (let i = 0; i < t - Math.round(lead * 60) - 30; i++) hoops.sim.step();
-          for (let i = 0; i < 30; i++) hoops.frame(1 / 60);
+          for (let i = 0; i < t - Math.round(lead * 50) - 30; i++) hoops.sim.step();
+          for (let i = 0; i < 30; i++) hoops.frame(1 / 50);
           Math.random = random;
           return `seed ${seed} tick ${t}`;
         }

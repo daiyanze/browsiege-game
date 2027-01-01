@@ -2,11 +2,14 @@
 /**
  * The places of `n` people in two teams of `each`: numbers below `each` are the first team, those from there on the second.
  * Against each other they take turns, else they fill the first team before anybody has to go over.
+ * With `teams` everybody goes where they have asked to, as long as there is a place.
  */
-export function sit(n: number, each: number, versus: boolean): number[] {
+export function sit(n: number, each: number, versus: boolean, teams?: readonly number[]): number[] {
   const taken = [0, 0];
-  return Array.from({ length: n }, (_, i) => { const want = versus ? i % 2 : 0, team = taken[want] < each ? want : 1 - want; return team * each + taken[team]++; });
+  return Array.from({ length: n }, (_, i) => { const want = teams ? teams[i] : versus ? i % 2 : 0, team = taken[want] < each ? want : 1 - want; return team * each + taken[team]++; });
 }
+/** How many places a side needs, so that everybody gets one where they want to be. */
+export const room = (n: number, versus: boolean, teams?: readonly number[]): number => (!versus ? n : teams ? Math.max(1, ...[0, 1].map((t) => teams.filter((x) => x === t).length)) : Math.ceil(n / 2));
 /** Whether there are people on both sides. Then neither side should have the better computer. */
 export const both = (seats: number[], each: number): boolean => seats.some((s) => s < each) && seats.some((s) => s >= each);
 

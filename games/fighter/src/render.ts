@@ -1,5 +1,6 @@
 // The ring on a canvas: a video meeting that watches, two animals and everything that flies between them.
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
+import { around } from '../../../shared/content/paint';
 import { CROWD, FACES } from 'virtual:ring';
 import { FONT, Figures, picture as power, type Pose } from '../../../shared/engine';
 import { door, need } from '../../../shared/mods';
@@ -13,9 +14,9 @@ import { T } from './words';
 type G = CanvasRenderingContext2D;
 const INK = '#14122b';
 export const HUE: Record<HeroId, string> = { badger: '#ffd43b', kangaroo: '#ff7a45', gorilla: '#a98bff', fox: '#ff9d3d', rabbit: '#ff8ec7', penguin: '#4fd8ff',
-  croc: '#7ddc5a', raccoon: '#b9c4e8', goat: '#ffd9a0', puffer: '#ffe08a', octopus: '#b98bff', bat: '#22e0d0', flamingo: '#ff8ac6', snail: '#a5dc3c', beaver: '#e8a25c', opossum: '#ff6b78',
-  capybara: '#ffb060', hamster: '#ffc078', sloth: '#ffe14d', rooster: '#ff5a4d', elephant: '#8fc3ff', chameleon: '#7cf0a0', crab: '#ff6a4a', shark: '#6fd3ff', bee: '#ffcf1f', panda: '#dfe6ff',
-  turtle: '#ff8a3d', frog: '#8be04a', owl: '#ffd27a', peacock: '#28c3e2', spider: '#ff5fc0', snake: '#5ee08a', duck: '#ffe14d', llama: '#8fe3ff', pig: '#ff9db4', lion: '#ffb52e' };
+  croc: '#7ddc5a', raccoon: '#b9c4e8', goat: '#ffd9a0', puffer: '#ffe08a', octopus: '#b98bff', bat: '#22e0d0', flamingo: '#ff8ac6', armadillo: '#a5dc3c', beaver: '#e8a25c', opossum: '#ff6b78',
+  capybara: '#ffb060', hamster: '#ffc078', sloth: '#ffe14d', rooster: '#ff5a4d', elephant: '#8fc3ff', chameleon: '#7cf0a0', crab: '#ff6a4a', shark: '#6fd3ff', squirrel: '#ffab5e', panda: '#dfe6ff',
+  turtle: '#ff8a3d', frog: '#8be04a', owl: '#ffd27a', peacock: '#28c3e2', otter: '#8ff0ff', lemur: '#5ee08a', duck: '#ffe14d', llama: '#8fe3ff', pig: '#ff9db4', lion: '#ffb52e' };
 export const SIDE = ['#3f9bff', '#ff8a3d'];
 /** The pictures of those who are needed now. Each hero is a file of its own, asked for when somebody picks it. */
 const sheets = new Map<HeroId, Figures<HeroId>>();
@@ -184,10 +185,11 @@ export class Stage {
     if (gone) ox += v > 0 ? this.way * this.cam.w * (1 - v) ** 3 : -this.way * this.cam.w * u ** 3;
     g.setTransform(1, 0, 0, 1, 0, 0);
     const tab = TABS[s.tab % TABS.length];
-    g.fillStyle = gone ? INK : tab.wall; g.fillRect(0, 0, this.W, this.H);
     g.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
     this.eye = g.getTransform();
     const x0 = -ox, x1 = x0 + this.cam.w, y0 = -oy, y1 = y0 + this.H / scale;
+    // The floor covers what is below the wall.
+    g.fillStyle = gone ? INK : tab.wall; around(g, -20, -98, RING + 40, y1 + 98 + 4);
     this.room(sim, tab, x0, x1, y0, y1);
     const final = s.bodies.find((b) => b.act.do === 'final'), dim = this.dark(sim);
     if (dim > 0) { g.globalAlpha = dim; g.fillStyle = '#0a0820'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1; }
@@ -229,7 +231,8 @@ export class Stage {
   // ---- the meeting ---------------------------------------------------------------------------------------------
   private room(sim: Sim, tab: (typeof TABS)[number], x0: number, x1: number, y0: number, y1: number): void {
     const { g } = this, TOP = -98;
-    g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0);
+    // Otherwise everything has this colour already.
+    if (sim.s.phase === 'through') { g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0); }
     const shift = this.cam.x * FAR, w = TW + TG, h = TH + TG;
     const c0 = Math.floor((Math.max(x0, -20) - shift) / w), c1 = Math.floor((Math.min(x1, RING + 20) - shift) / w), rows = Math.ceil((TOP - y0) / h);
     const talks = Math.floor(this.clock / 2.3);

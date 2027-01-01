@@ -1,12 +1,17 @@
 // The page around the road: picking a hero, steering with keys, mouse, finger or gamepad, the upgrades and the end.
 import { mod } from './mod';
+import { lines } from './guide';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slide';
 import '../../../shared/content/saving';
 import { Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { Drops, Pay } from '../../../shared/content/pay';
+import { Along } from '../../../shared/content/kit';
 import { scored } from '../../../shared/content/scores';
+import { boosts } from './boosts';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import team from 'virtual:team';
 import { face, gunPic, itemPic, tier } from './art';
@@ -15,6 +20,7 @@ import { HALF, HZ, LEVELS, OWN, PART, PARTS, PLAYED, UPS, type GunId, type Hero,
 import { far, online } from './online';
 import { View } from './render';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { T, cap, heroName, lang, name, readCaps } from './words';
 import { RULES } from './mods';
@@ -47,10 +53,9 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
 }, {
   during: ['pick'],
   save: 'slide-keys',
-  // What is printed there, where only this game knows it.
-  names: { get KeyA() { return cap('A'); }, get KeyD() { return cap('D'); } },
-  front: () => settings.front ?? party?.sheet ?? null,
-  back: () => { if (settings.front) settings.close(); else party?.back(); },
+  names: keyNames(),
+  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -60,6 +65,7 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -126,8 +132,11 @@ function start(): void {
   if (party) { away(); party.ready(hero, { level }); return; }
   begin((Math.random() * 2 ** 31) | 0);
 }
+let along: Along;
 function begin(seed: number): void {
-  sim = new Sim(seed, hero, level);
+  // With friends it is a race, and with a mod other rules count.
+  along = new Along(boosts, { off: !!race || !!mod });
+  sim = new Sim(seed, hero, level, along.boosts);
   pay.begin(level);
   drops.clear(); view.reset(); loop.reset();
   endIn = 0; choice = -1; helpIn = 7;
@@ -136,7 +145,9 @@ function begin(seed: number): void {
   $('mates').replaceChildren(); mates = arms = '';
   shell.show('play');
 }
-function choose(n: number): void { if (shell.now === 'pick' && pickIn <= 0 && (n < 3 || sim.s.redraws > 0)) choice = n; }
+/** So many times one can still have others to choose from. */
+const more = (): number => sim.s.redraws + (sim.s.boosts?.reroll ?? 0);
+function choose(n: number): void { if (shell.now === 'pick' && pickIn <= 0 && (n < 3 || more() > 0)) choice = n; }
 /** The page of upgrades, with what comes next, so that the choice can go by it. */
 function offer(): void {
   const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = shell.now !== 'pick';
@@ -152,7 +163,7 @@ function offer(): void {
     b.addEventListener('click', () => choose(n));
     return b;
   }));
-  ($('redraw') as HTMLButtonElement).disabled = s.redraws <= 0;
+  ($('redraw') as HTMLButtonElement).disabled = more() <= 0;
   if (first) { pickIn = 0.35; shell.show('pick'); }
   if (shell.device !== 'touch') $('ups').querySelector('button')!.focus();
 }
@@ -169,7 +180,7 @@ function bag(el: HTMLElement): void {
 }
 function finish(): void {
   const s = sim.s, won = s.phase === 'won', secs = Math.round(s.tick / HZ), far = Math.min(100, Math.floor((s.at / (PART * PARTS)) * 100));
-  scored({ g: 'slide', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [secs] } : {}), m: level, s: secs, h: hero });
+  scored({ g: 'slide', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [secs] } : {}), m: level, s: secs, h: hero, ...(along.any ? { k: true as const } : {}) });
   $('done').dataset.end = won ? 'won' : 'lost';
   $('result').textContent = won ? T.won : T.lost;
   pay.prize(value.prize(s));
@@ -245,6 +256,7 @@ function step(): void {
     if (e.e === 'won') endIn = 2.4;
     if (e.e === 'lost') endIn = 1.1;
     if (e.e === 'hurt') { const f = $('hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+    if (e.e === 'used') { along.used(e.what); if (e.what !== 'reroll') sound.play('saved'); }
     if (e.e === 'pick') offer();
     if (e.e === 'picked') shell.show('play');
   }
@@ -256,8 +268,9 @@ function step(): void {
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !settings.front && !party?.sheet;
+  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
+  music.scene(shell.now === 'title' || shell.now === 'done' || !sim || endIn > 0 ? null : sim.s.boss ? 'boss' : 'road', shell.now === 'paused');
   if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
   if (shell.now === 'pick' && pickIn > 0) pickIn -= dt;
@@ -303,9 +316,10 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   device();
   addEventListener('resize', () => view.fit());
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { slide: { words: T, party, settings, controls, sound, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
+  Object.assign(globalThis, { slide: { words: T, guide, party, settings, controls, sound, music, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; }, view, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'slide', samples, mod, party, loop, sound, keys: ['slide'], set: () => ({ slide: { hero, level } }) });
+  guideButtons(help, '#on');
   loop.start();
 });

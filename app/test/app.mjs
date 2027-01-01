@@ -8,6 +8,7 @@ const GAMES = JSON.parse(readFileSync('games.json', 'utf8'));
 const [os, pics = 'dist/out'] = process.argv.slice(2);
 const ID = 'io.github.daiyanze.browsiege', PORT = 8123;
 mkdirSync(pics, { recursive: true });
+const waits = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (cmd, ...a) => execFileSync(cmd, a, { maxBuffer: 1 << 26 });
 const phone = {
@@ -77,6 +78,8 @@ createServer(async (q, r) => {
     let body = '';
     try { for await (const c of q) body += c; } catch { return; /* the app was closed over it */ }
     r.end();
+    // The browser says this when something changes size while it tells of sizes, and tells of the rest in the next picture. Once is nothing; on and on is a page that never rests.
+    if (path === 'error' && body.includes('ResizeObserver loop completed')) { const n = waits.get(body) ?? 0; waits.set(body, n + 1); if (n < 5) return; }
     // The broken version is broken on purpose, by exactly this error.
     if (path === 'error') return feed === 'broken' && body.endsWith('Error: 0.1.2') ? undefined : check('no errors on the page', false, body);
     const id = path.split('?')[1];
@@ -258,8 +261,10 @@ try {
   if (phone.wipe) {
     // The gift shop: a wipe slides its pages to the side, and nothing in it goes up or down.
     const TOPS = "[...document.querySelectorAll('#shopList > *')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().top))", AT = "[...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at')";
-    await ev("__hall.stand('gifts')"); await until("__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden"); await ev("document.getElementById('play').click()");
-    await until("!document.getElementById('shop').hidden"); await ev("document.querySelector('#aisles > :nth-child(2)').click()"); await sleep(1500);
+    // The card at the bottom follows with the next picture, which takes a while here; until then it still says, and opens, the game from before.
+    const card = "document.querySelector('#sign b').textContent", before = await ev(`return ${card}`);
+    await ev("__hall.stand('gifts')"); await until(`__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden && ${card} !== ${JSON.stringify(before)}`); await ev("document.getElementById('play').click()");
+    await until("!document.getElementById('shop').hidden"); await ev("document.querySelector('#aisles > :nth-child(5)').click()"); await sleep(1500);
     await ev(`const was = new Set(${TOPS}), odd = window.odd = []; window.spy = setInterval(() => { for (const y of ${TOPS}) if (!was.has(y)) odd.push(y); }, 10)`);
     phone.wipe(0.8, 0.2, 0.45);
     const turned = await until(`${AT} === 1`, 8000).catch(() => false); await sleep(1000); phone.shot('shop');

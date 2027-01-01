@@ -1,10 +1,12 @@
 // Draws the field as seen from above and a little from the side. It only reads the state, and keeps for itself what is for the eye alone.
+import { around } from '../../../shared/content/paint';
 import { Camera, fillWindow, words } from '../../../shared/engine';
 import { CAST as ALL } from '../../../shared/content/cast';
 import { BELT, BOSS, CAMPS, CELL, CORES, FOLD, FOLDS, H, LANES, PLUGS, PULL, RECALL, SIGHT, TOWERS, W, WALLS, type HeroId, type Team } from './data';
-import { BLOCK_H, INK, PAPER, SCREEN, SHEET, SIDE, TILE, blockArt, bossArt, canvas, chance, coreArt, floorArt, mobArt, ruinArt, sign, towerArt, wildArt, type Ctx } from './art';
+import { BLOCK_H, INK, PAPER, SCREEN, SHEET, SIDE, TILE, blockArt, bossArt, canvas, chance, coreArt, floorArt, mobArt, paint, ruinArt, sign, towerArt, wildArt, type Ctx } from './art';
 import { inFold, isHero, isMob, isStone, isWild, type Ev, type Sim, type Unit, type Zone } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; size: number; color: string }
@@ -14,7 +16,7 @@ interface Slash { id: number; a: number; t: number; r: number; color: string }
 /** Where a skill would go while it is being aimed. */
 export interface Aiming { slot: number; ax: number; ay: number }
 /** Colours of what each animal throws and leaves behind. */
-export const TINT: Record<HeroId, string> = { elephant: '#7cc4ff', turtle: '#a8e05a', badger: '#ff5a5f', croc: '#8fd04a', penguin: '#bfe8ff', flamingo: '#ff8fb8', octopus: '#c8a2ff', fox: '#ff9d4a', bee: '#ffd447', capybara: '#ffb27a' };
+export const TINT: Record<HeroId, string> = { elephant: '#7cc4ff', turtle: '#a8e05a', badger: '#ff5a5f', croc: '#8fd04a', penguin: '#bfe8ff', flamingo: '#ff8fb8', octopus: '#c8a2ff', fox: '#ff9d4a', squirrel: '#e08a4a', capybara: '#ffb27a' };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Renderer {
@@ -74,7 +76,7 @@ export class Renderer {
       this.blocks = WALLS.map((_, n) => blockArt(n, res, T.labels));
       this.towers = [towerArt(0, res), towerArt(1, res)]; this.cores = [coreArt(0, res), coreArt(1, res)];
     }
-    const [c, g] = canvas(w / 4, h / 4), v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 12, w / 8, h / 8, Math.hypot(w, h) / 7.4);
+    const [c, g] = canvas(w / 4, h / 4), v = g.createRadialGradient(w / 8, h / 8, Math.min(w, h) / 12, w / 8, h / 8, hyp(w, h) / 7.4);
     v.addColorStop(0, '#1a0b2400'); v.addColorStop(1, '#1a0b2499');
     g.fillStyle = v; g.fillRect(0, 0, w / 4, h / 4);
     this.shade = c;
@@ -104,7 +106,7 @@ export class Renderer {
   private ring(x: number, y: number, r: number, color: string, t = 0.35, fill = false): void { this.rings.push({ x, y, r, t, of: t, color, fill }); }
   private say(x: number, y: number, text: string, color: string, size = 18): void { this.floats.push({ x: x + (Math.random() - 0.5) * 24, y, text, t: 0.9, color, size }); if (this.floats.length > 40) this.floats.shift(); }
   take(sim: Sim, events: Ev[]): void {
-    const near = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - this.cam.x, y - this.cam.y) / 900);
+    const near = (x: number, y: number) => Math.max(0, 1 - hyp(x - this.cam.x, y - this.cam.y) / 900);
     for (const e of events) {
       if (e.e === 'hurt') {
         const u = sim.unit(e.id);
@@ -150,7 +152,7 @@ export class Renderer {
     this.age(dt);
     const at = (u: { x: number; y: number; px: number; py: number }): [number, number] => (Math.abs(u.x - u.px) + Math.abs(u.y - u.py) > 200 ? [u.x, u.y] : [u.px + (u.x - u.px) * mix, u.py + (u.y - u.py) * mix]);
     const [mx, my] = watch ? [watch.x, watch.y] : at(me), hw = this.w / 2 / this.k, hh = this.h / 2 / this.k;
-    if (Math.hypot(mx - this.cam.x, my - this.cam.y) > 1300 && !watch) { this.cam.x = mx; this.cam.y = my; }
+    if (hyp(mx - this.cam.x, my - this.cam.y) > 1300 && !watch) { this.cam.x = mx; this.cam.y = my; }
     this.cam.glide(mx + lead[0], my + lead[1] + this.low / 2 / this.k, dt, watch ? 1.6 : 10);
     // A little of the frame shows at the edges, so that nobody plays under the signs.
     this.cam.x = hw * 2 > W + 240 ? W / 2 : Math.max(hw - 120, Math.min(W + 120 - hw, this.cam.x)); this.cam.y = Math.max(hh - 110, Math.min(H + 110 + this.low / this.k - hh, this.cam.y));
@@ -159,8 +161,8 @@ export class Renderer {
     const [sx, sy] = this.cam.jitter(), x0 = this.cam.x - hw, y0 = this.cam.y - hh, x1 = this.cam.x + hw, y1 = this.cam.y + hh;
     const seen = (x: number, y: number, more = 90) => x > x0 - more && x < x1 + more && y > y0 - more && y < y1 + more;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#241529'; g.fillRect(0, 0, this.el.width, this.el.height);
     g.setTransform(f, 0, 0, f, Math.round((hw - this.cam.x) * f + sx), Math.round((hh - this.cam.y) * f + sy));
+    g.fillStyle = '#241529'; around(g, 0, 0, W, H);
     g.imageSmoothingEnabled = true;
     for (let cy = Math.max(0, Math.floor(y0 / TILE)); cy * TILE < Math.min(H, y1); cy++) for (let cx = Math.max(0, Math.floor(x0 / TILE)); cx * TILE < Math.min(W, x1); cx++) {
       const key = `${cx},${cy}`;
@@ -259,7 +261,7 @@ export class Renderer {
     BOSS.at.forEach(([x, y], i) => { if (!seen(x, y, 140) || i !== s.bossSide) return; g.strokeStyle = '#5fe0d0'; g.globalAlpha = s.boss > 0 ? 0.35 : 0.8; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y, 130, 86, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; if (s.boss > 0) words(g, `${Math.floor(s.boss / 60)}:${String(Math.floor(s.boss % 60)).padStart(2, '0')}`, x, y, 30, '#d6fff8cc'); });
     // How far a firewall reaches, once it matters.
     for (const u of s.units) if (isStone(u) && !u.dead && u.team === 1 - this.us && !me.dead && !(u.kind === 'core' && s.open[1 - this.us])) {
-      const d = Math.hypot(u.x - me.x, u.y - me.y);
+      const d = hyp(u.x - me.x, u.y - me.y);
       if (d > u.range + 170) continue;
       const hot = u.target === me.id, off = s.reboot[1 - this.us] > 0;
       g.strokeStyle = off ? '#fff5' : hot ? '#ff5a5f' : '#ffcf9a'; g.globalAlpha = off ? 0.3 : hot ? 0.9 : Math.min(0.6, (u.range + 170 - d) / 170); g.lineWidth = hot ? 6 : 4; g.setLineDash([22, 14]); g.beginPath(); g.arc(u.x, u.y, u.range, 0, TAU); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -275,7 +277,7 @@ export class Renderer {
     else { g.fillStyle = INK; g.fillRect(x - 15, y - 15, 30, 18); g.fillStyle = '#ffd447'; for (let i = 0; i < 4; i++) g.fillRect(x - 11 + i * 6, y - 13, 3, 7); }
   }
   private zone(z: Zone): void {
-    const { g } = this, u = SIDE[this.side(z.team)], bad = z.team !== this.us, c = this.tint({ ink: 'octopus0', whirl: 'octopus2', ice: 'penguin2', honey: 'bee1', spa: 'capybara2', swarm: 'bee2' }[z.k] ?? z.k), waits = z.wait > 0;
+    const { g } = this, u = SIDE[this.side(z.team)], bad = z.team !== this.us, c = this.tint({ ink: 'octopus0', whirl: 'octopus2', ice: 'penguin2', resin: 'squirrel1', spa: 'capybara2', swarm: 'squirrel2' }[z.k] ?? z.k), waits = z.wait > 0;
     if (z.k === 'mail') { if (!bad) { g.strokeStyle = `${u.main}66`; g.lineWidth = 3; g.setLineDash([8, 8]); g.beginPath(); g.arc(z.x, z.y, 48, 0, TAU); g.stroke(); g.setLineDash([]); } return; }
     if (z.k === 'beam') {
       const a = z.a, w = z.r * (1 - Math.max(0, z.wait) / 0.7);
@@ -292,14 +294,14 @@ export class Renderer {
     // A puddle with an uneven edge.
     g.beginPath();
     for (let i = 0; i <= 26; i++) { const a = (i / 26) * TAU, r = z.r * (0.93 + 0.07 * Math.sin(a * 5 + z.id) + 0.02 * Math.sin(this.t * 3 + a * 7)); if (i) g.lineTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r); else g.moveTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r); }
-    g.fillStyle = `${{ ink: '#4a2a80', whirl: '#3a2a80', ice: '#bfe8ff', honey: '#f0a020', spa: '#5fc4e0' }[z.k] ?? c}${z.k === 'ice' ? '88' : 'aa'}`; g.fill();
+    g.fillStyle = `${{ ink: '#4a2a80', whirl: '#3a2a80', ice: '#bfe8ff', resin: '#d9822b', spa: '#5fc4e0' }[z.k] ?? c}${z.k === 'ice' ? '88' : 'aa'}`; g.fill();
     g.strokeStyle = bad ? '#ff5a5f' : c; g.lineWidth = 5; g.stroke();
     if (z.k === 'whirl') { g.strokeStyle = '#c8a2ffcc'; g.lineWidth = 7; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.beginPath(); for (let i = 0; i < 16; i++) { const r = z.r * 0.92 * (i / 15), a = this.t * 5 + (k / 3) * TAU - i * 0.26; if (i) g.lineTo(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r); else g.moveTo(z.x, z.y); } g.stroke(); } }
     else for (let i = 0; i < 7; i++) {
       const a = chance(z.id, i) * TAU, d = Math.sqrt(chance(z.id, i, 1)) * z.r * 0.85, x = z.x + Math.cos(a) * d, y = z.y + Math.sin(a) * d, q = (this.t * 0.7 + chance(z.id, i, 2)) % 1;
       if (z.k === 'ice') { g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 9, y); g.lineTo(x + 9, y - 6); g.moveTo(x, y + 6); g.lineTo(x + 3, y - 12); g.stroke(); }
       else if (z.k === 'spa') { g.fillStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; g.beginPath(); g.arc(x, y - q * 46, 5 + q * 9, 0, TAU); g.fill(); }
-      else { g.fillStyle = z.k === 'honey' ? '#ffe08a' : '#8a62d0'; g.beginPath(); g.arc(x, y, 3 + 7 * Math.sin(q * Math.PI), 0, TAU); g.fill(); }
+      else { g.fillStyle = z.k === 'resin' ? '#ffd9a0' : '#8a62d0'; g.beginPath(); g.arc(x, y, 3 + 7 * Math.sin(q * Math.PI), 0, TAU); g.fill(); }
     }
     g.restore();
   }
@@ -408,7 +410,16 @@ export class Renderer {
   private post(x: number, y: number, a: number, i: number): void { const { g } = this, h = 56 * a; g.fillStyle = INK; g.fillRect(x - 19, y - h - 4, 38, h + 16); g.fillStyle = i % 2 ? '#7cc4ff' : '#4a9be8'; g.fillRect(x - 16, y - h - 1, 32, 14); g.fillStyle = i % 2 ? '#3f79b8' : '#2f629c'; g.fillRect(x - 16, y - h + 13, 32, h - 4); g.fillStyle = '#fff6'; g.fillRect(x - 12, y - h + 2, 10, 4); }
   /** One's own traps are plain to see, those of the others only when one looks closely. */
   private mail(z: Zone): void { const { g } = this; if (z.team !== this.us && z.wait <= 0) g.globalAlpha = 0.28; this.shadow(z.x, z.y + 6, 18); sign(g, 'fox0', z.x, z.y - 8 - Math.abs(Math.sin(this.t * 3 + z.id)) * 4, 36); g.globalAlpha = 1; }
-  private swarm(z: Zone): void { const { g } = this; for (let i = 0; i < 14; i++) { const a = this.t * (2 + chance(i, 1)) + i * 2.4, r = z.r * (0.25 + 0.7 * chance(i, 2)), x = z.x + Math.cos(a) * r, y = z.y + Math.sin(a) * r * 0.8 - 26; g.fillStyle = INK; g.fillRect(x - 5, y - 4, 11, 8); g.fillStyle = '#ffd447'; g.fillRect(x - 4, y - 3, 3, 6); g.fillRect(x + 1, y - 3, 3, 6); g.fillStyle = '#fffa'; g.fillRect(x - 3, y - 8 + (this.n % 4 < 2 ? 1 : 0), 7, 3); } }
+  /** Small squirrels that glide round whoever they look after, each turned the way it goes. */
+  private swarm(z: Zone): void {
+    const { g } = this;
+    for (let i = 0; i < 12; i++) {
+      const a = this.t * (2 + chance(i, 1)) + i * 2.4, r = z.r * (0.25 + 0.7 * chance(i, 2));
+      g.save(); g.translate(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r * 0.8 - 26); if (Math.sin(a) > 0) g.scale(-1, 1);
+      paint(g, [[INK, -7, -4, 14, 7], [INK, -11, -7, 6, 8], [INK, 3, -7, 7, 7], ['#8a4520', -10, -6, 4, 6], ['#c9733a', -6, -3, 12, 3], ['#fff0d8', -5, 0, 10, 2], ['#c9733a', 4, -6, 5, 5], ['#fff0d8', 7, -3, 2, 2]]);
+      g.restore();
+    }
+  }
   /** Rows of folded text, high as one's chest. */
   private tuft(x: number, y: number, n: number, inside: boolean): void {
     const { g } = this;
@@ -436,7 +447,7 @@ export class Renderer {
       else if (b.k === 'flamingo') { g.rotate(a + Math.PI / 2); g.fillStyle = INK; g.fillRect(-10, -9, 20, 14); g.fillStyle = '#ff8fb8'; g.fillRect(-8, -7, 7, 8); g.fillRect(1, -7, 7, 8); g.fillRect(-6, -2, 12, 6); g.fillRect(-3, 3, 6, 5); }
       else if (b.k === 'fox') { g.rotate(a); sign(g, 'fox0', 0, 0, 22); }
       else if (b.k === 'octopus') { g.rotate(a + Math.PI / 4 + Math.PI / 2); g.fillStyle = INK; g.beginPath(); g.moveTo(-12, -12); g.lineTo(13, -3); g.lineTo(-3, 13); g.fill(); g.fillStyle = '#c8a2ff'; g.beginPath(); g.moveTo(-8, -8); g.lineTo(8, -2); g.lineTo(-2, 8); g.fill(); }
-      else if (b.k === 'bee') { g.fillStyle = INK; g.fillRect(-7, -5, 14, 10); g.fillStyle = '#ffd447'; g.fillRect(-5, -3, 4, 6); g.fillRect(1, -3, 4, 6); }
+      else if (b.k === 'squirrel') { g.rotate(this.t * 12); paint(g, [[INK, -7, -8, 14, 9], [INK, -5, 0, 10, 8], ['#6b3a1a', -5, -6, 10, 5], ['#e0a04a', -4, 0, 8, 4], ['#e0a04a', -2, 4, 4, 2]]); }
       else { g.fillStyle = INK; g.beginPath(); g.arc(0, 0, 9, 0, TAU); g.fill(); g.fillStyle = '#ffa63d'; g.beginPath(); g.arc(0, 0, 7, 0, TAU); g.fill(); g.fillStyle = '#6fae3a'; g.fillRect(-2, -10, 6, 4); }
       g.restore();
     }
@@ -459,7 +470,7 @@ export class Renderer {
     g.drawImage(c, a / 16, b / 16, w / 16, h / 16, a, b, w, h);
   }
   private aim(sim: Sim, me: Unit, [x, y]: [number, number], q: Aiming): void {
-    const { g } = this, k = sim.skill(me.hero!, q.slot), a = Math.atan2(q.ay, q.ax), far = Math.min(1, Math.hypot(q.ax, q.ay)) * k.range;
+    const { g } = this, k = sim.skill(me.hero!, q.slot), a = Math.atan2(q.ay, q.ax), far = Math.min(1, hyp(q.ax, q.ay)) * k.range;
     g.strokeStyle = '#ffffff77'; g.lineWidth = 3; g.setLineDash([14, 10]); g.beginPath(); g.arc(x, y, k.aim === 'way' ? Math.min(k.range + (k.r > 60 ? k.r : 0), 900) : k.range, 0, TAU); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#ffd44744'; g.strokeStyle = '#ffd447'; g.lineWidth = 4;
     if (k.aim === 'way') {

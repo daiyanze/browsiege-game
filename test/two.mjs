@@ -1,5 +1,6 @@
 // Two people play the real page of a game together, side by side in one window: `bun test/two.mjs hoops`, after building it.
 // More games one after the other, `all` for every one that has a src/online.ts. Pictures go to dist/out/two/.
+// `ready(a, b, check, shot)` is for what can be done on the panel.
 //   both sit at one table, get ready, begin at the same moment, see the same game, and the one who stays plays on.
 // A game can say in its online.test.mjs what is different: `start` (what to press to be ready), `keys` (what is held down),
 // `size` of a window, `same(window)` (what has to be equal), `lastly(a, b, check)` (more to try), `ends` (the round ends when the lead goes).
@@ -7,21 +8,13 @@ import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
+import { SEAT } from './seat.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); return ok; };
 const args = process.argv.slice(2), touch = args.includes('--touch'), pad = args.includes('--pad'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const ids = args.includes('all') ? readdirSync('games').sort().filter((id) => existsSync(`games/${id}/src/online.ts`)) : args.filter((a) => !a.startsWith('--'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
-/** The seat around each game: it is the lobby to it. What one says reaches the other a little later, as in a network. */
-const SEAT = `<!DOCTYPE html><body style="margin:0;background:#000"><script>
-const me = +location.hash[1], id = location.hash.slice(3), hub = parent;
-hub.seats ??= []; const people = () => hub.seats.filter(Boolean).map((s) => s.who).filter((p) => !p.gone);
-const mine = hub.seats[me] = { who: { id: me, name: ['Ada', 'Bo'][me], color: ['#ffd257', '#8fd0ff'][me], away: false, sat: me }, ear: null };
-window.lobbyTable = { me, people, say(d, to, fast) { const t = JSON.stringify(d); hub.sent = (hub.sent ?? 0) + t.length; for (const s of hub.seats) if (s && s !== mine && !s.who.gone && (to === undefined || to === s.who.id)) setTimeout(() => s.ear?.heard(me, JSON.parse(t)), 8); }, listen(e) { mine.ear = e; for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); } };
-window.go = () => { mine.who.gone = true; document.querySelector('iframe').remove(); for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); };
-const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:100vw;height:100vh;display:block'; f.allow = 'gamepad'; f.src = '/' + id; document.body.append(f);
-</script>`;
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = decodeURIComponent(new URL(req.url).pathname);
   if (path === '/') return new Response('<!DOCTYPE html><body style="margin:0;display:flex;gap:4px;background:#f0f">', { headers: { 'content-type': 'text/html' } });
@@ -55,12 +48,27 @@ for (const id of ids) {
     await b.waitForFunction(() => window.__party.sheet && document.querySelectorAll('.party li.ready').length === 2, null, { timeout: 10000 });
     await a.waitForFunction(() => document.querySelectorAll('.party li.ready').length === 2 && !document.querySelector('.party .go').disabled, null, { timeout: 10000 });
     check(`${id}: both see each other ready, and only the first can begin`, await b.evaluate(() => document.querySelector('.party .go').disabled));
+    const teams = !kit.ready && await a.evaluate(() => !!window.__party.teams);
+    if (kit.ready) await kit.ready(a, b, check, shot);
+    else if (teams) {
+      // Against each other, and each on the side where the other one was put at first.
+      const at = (want) => Promise.all([a, b].map((g) => g.waitForFunction((want) => [...document.querySelectorAll('.teams ul')].map((u) => [...u.querySelectorAll('li b')].map((n) => n.textContent)).join('|') === want, want, { timeout: 3000 }))).then(() => true, () => false), press = (g, key) => g.evaluate((key) => document.querySelector(`.party [data-key=${key}]`).click(), key);
+      await press(a, 'side');
+      const apart = await at('P1|P2');
+      await press(b, 't0'); const one = await at('P1,P2|');
+      await press(a, 't1');
+      check(`${id}: both pick their team`, apart && one && await at('P2|P1'));
+      // Styles of the page below must not reach the panel.
+      check(`${id}: the own team looks as in every game`, await a.evaluate(() => { const at = (q) => getComputedStyle(document.querySelector(q)); return at('.teams section.yours').backgroundColor === 'rgba(0, 0, 0, 0)' && at('.teams section:not(.yours)').backgroundColor === 'rgba(0, 0, 0, 0)' && at('.teams li').backgroundColor === 'rgb(58, 47, 76)' && at('.teams').display === 'grid'; }));
+      await shot('teams');
+    }
     const fits = await b.evaluate(() => { const r = document.querySelector('.party>div').getBoundingClientRect(), small = [...document.querySelectorAll('.party button')].filter((x) => x.getBoundingClientRect().height < 42 || x.scrollWidth > x.clientWidth + 1).length; return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !small; });
     check(`${id}: the panel fits`, fits);
     await shot('ready');
     await a.evaluate(() => document.querySelector('.party .go').click());
     for (const g of [a, b]) await g.waitForFunction(() => window.__party.deal, null, { timeout: 5000 });
     check(`${id}: the round begins on both`, true);
+    if (teams) check(`${id}: each is on the side that they have picked`, (await Promise.all([a, b].map((g) => g.evaluate(() => window.__party.deal.who.map((w) => w.team).join())))).every((t) => t === '1,0'));
     const keys = kit.keys ?? ['ArrowRight', 'KeyD'];
     await b.evaluate(() => { window.focus(); document.activeElement?.blur?.(); });
     if (kit.play) await kit.play(a, b, check, page); else { await (await sides[1].seat.$('iframe')).focus(); for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(3500); await shot('play'); for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(500); }

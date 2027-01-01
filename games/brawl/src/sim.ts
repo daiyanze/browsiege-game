@@ -4,6 +4,7 @@
 import { Rng } from '../../../shared/engine';
 import { BACK_IN, CHARGE, DODGE, FLIGHT, FLOOR, H, HEROES, HZ, LIVES, MATCH, MOVE, OUT, PLATS, RESCUE, SAFE, SHIELD, SIZES, SPOTS, STATS, SWINGS, TRICKS, W, type Blow, type HeroId, type Swing } from './data';
 import { think, newMind, type Mind } from './bots';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input { x: number; y: number; jump: boolean; hit: boolean; trick: boolean; guard: boolean }
 export const idle = (): Input => ({ x: 0, y: 0, jump: false, hit: false, trick: false, guard: false });
@@ -166,7 +167,7 @@ export class Sim {
     }
     if (f.stun > 0) {
       f.stun -= DT;
-      const v = Math.hypot(f.vx, f.vy);
+      const v = hyp(f.vx, f.vy);
       if (v > 1) { const k = Math.max(0, v - FLIGHT.drag * DT) / v; f.vx *= k; f.vy *= k; }
       // A little say in where one flies.
       f.vx += now.x * 260 * DT;
@@ -188,7 +189,7 @@ export class Sim {
           else this.swing(f, swing, 0);
         } else if (now.guard && f.on >= 0) f.act = { do: 'guard' };
         else if (pressed.guard && !f.dodged) {
-          const d = Math.hypot(now.x, now.y) || 1;
+          const d = hyp(now.x, now.y) || 1;
           f.dodged = true;
           f.act = { do: 'dodge', t: 0, dx: now.x / d, dy: -now.y / d };
           this.events.push({ e: 'dodge', id: f.id, x: f.x, y: f.y });
@@ -231,7 +232,7 @@ export class Sim {
 
     // Walking, and steering in the air.
     if (steer > 0 || (f.on >= 0 && f.act.do !== 'trick' && f.act.do !== 'rescue')) {
-      const lag = f.slow > 0 ? TRICKS.snail.slow : 1;
+      const lag = f.slow > 0 ? TRICKS.armadillo.slow : 1;
       const want = now.x * st.run * steer * lag;
       const hard = f.on >= 0 ? (now.x && steer ? MOVE.ground : MOVE.stop) : now.x ? MOVE.air : MOVE.drift;
       // What is left of a push carries on in the air.
@@ -444,7 +445,7 @@ export class Sim {
       // The nearest edge that is above, or nearly so.
       let best = RESCUE.hook.reach;
       for (const p of PLATS) for (const x of [clamp(f.x, p.x + 34, p.x + p.w - 34)]) {
-        const d = Math.hypot(x - f.x, p.y - f.y);
+        const d = hyp(x - f.x, p.y - f.y);
         if (p.y < f.y + 20 && d < best && !(f.on >= 0 && PLATS[f.on] === p) && (p.solid || p.y < f.y - 40)) { best = d; hx = x; hy = p.y; }
       }
       if (!hx) f.vy = RESCUE.hook.miss;
@@ -479,7 +480,7 @@ export class Sim {
     const tx = below ? (inside ? out + (left ? -4 : 4) : f.x) : a.hx;
     const dx = tx - f.x;
     const dy = (below && inside ? f.y : ty) - f.y;
-    const d = Math.hypot(dx, dy) || 1;
+    const d = hyp(dx, dy) || 1;
     if ((!below && d < 34) || a.t > 45) { f.act = { do: 'free' }; f.vy = Math.min(0, f.vy * 0.2); f.vx *= 0.2; return [1, 1]; }
     f.vx = (dx / d) * RESCUE.hook.speed;
     f.vy = (dy / d) * RESCUE.hook.speed;
@@ -498,7 +499,7 @@ export class Sim {
   nearest(f: Fighter, far: number, not: number[] = []): Fighter | null {
     let best: Fighter | null = null;
     for (const o of this.foes(f.team)) {
-      const d = Math.hypot(o.x - f.x, o.y - f.y);
+      const d = hyp(o.x - f.x, o.y - f.y);
       if (d < far && !not.includes(o.id) && o.safe <= 0) { far = d; best = o; }
     }
     return best;
@@ -580,7 +581,7 @@ export class Sim {
           for (const o of this.foes(f.team)) {
             const dx = (o.x - f.x) * f.face;
             const dy = o.y - f.y;
-            if (dx > -20 && Math.hypot(dx, dy) < m.reach && Math.abs(Math.atan2(dy, Math.max(30, dx))) < m.half) this.strike(f, o, m.blow, f.face, 1, 1, false);
+            if (dx > -20 && hyp(dx, dy) < m.reach && Math.abs(Math.atan2(dy, Math.max(30, dx))) < m.half) this.strike(f, o, m.blow, f.face, 1, 1, false);
           }
         }
         if (t > m.wait + m.rest) done();
@@ -598,7 +599,7 @@ export class Sim {
         }
         const dx = o.x - f.x;
         const dy = o.y - bodyOf(o).h - f.y;
-        const d = Math.hypot(dx, dy) || 1;
+        const d = hyp(dx, dy) || 1;
         if (d < 46 || a.t > 26) {
           a.n++;
           if (d < 46) { a.hit.push(o.id); this.strike(f, o, a.n >= m.hops ? m.last : m.blow, Math.sign(dx) || f.face, 1, 1, false); this.boom('plop', o); }
@@ -649,8 +650,8 @@ export class Sim {
         if (t > 10) done();
         return [0, 0];
       }
-      case 'snail': {
-        const m = TRICKS.snail;
+      case 'armadillo': {
+        const m = TRICKS.armadillo;
         if (t === m.wait) this.add({ kind: 'blob', by: f.id, y: f.y - 50, x: f.x + f.face * 30, vx: f.face * m.speed, vy: m.up, t: 2 });
         if (t > m.wait + m.rest) done();
         return [slide, 1];
@@ -685,7 +686,7 @@ export class Sim {
       for (const o of this.foes(t.team)) {
         if (o.on < 0 || Math.abs(o.y - t.y) > 4 || o.x < t.l || o.x > t.r || o.safe > 0) continue;
         o.slow = Math.max(o.slow, 0.15);
-        if (this.s.tick % (TRICKS.snail.again * HZ) === 0) { o.pct = Math.min(999, o.pct + TRICKS.snail.dmg); by.dealt += TRICKS.snail.dmg; o.lastBy = by.id; o.lastAt = this.s.tick; }
+        if (this.s.tick % (TRICKS.armadillo.again * HZ) === 0) { o.pct = Math.min(999, o.pct + TRICKS.armadillo.dmg); by.dealt += TRICKS.armadillo.dmg; o.lastBy = by.id; o.lastAt = this.s.tick; }
       }
       return;
     }
@@ -699,14 +700,14 @@ export class Sim {
       if (p) {
         t.t = 0;
         this.boom('plop', t);
-        const half = TRICKS.snail.half;
-        this.add({ kind: 'puddle', by: t.by, x: t.x, y: p.y, t: TRICKS.snail.secs, l: Math.max(p.x, t.x - half), r: Math.min(p.x + p.w, t.x + half) });
+        const half = TRICKS.armadillo.half;
+        this.add({ kind: 'puddle', by: t.by, x: t.x, y: p.y, t: TRICKS.armadillo.secs, l: Math.max(p.x, t.x - half), r: Math.min(p.x + p.w, t.x + half) });
       }
       return;
     }
     if (t.kind === 'card' && !t.back && t.t < TRICKS.pig.life - TRICKS.pig.turn) { t.back = true; t.hit = []; }
     if (t.kind === 'card' && t.back) {
-      const d = Math.hypot(by.x - t.x, by.y - 44 - t.y) || 1;
+      const d = hyp(by.x - t.x, by.y - 44 - t.y) || 1;
       if (by.out || d < 40) { t.t = 0; return; }
       t.vx = ((by.x - t.x) / d) * TRICKS.pig.speed;
       t.vy = ((by.y - 44 - t.y) / d) * TRICKS.pig.speed;
@@ -725,7 +726,7 @@ export class Sim {
     t.wait -= DT;
     let near: Fighter | null = null;
     let far = 700;
-    for (const o of this.foes(t.team)) { const d = Math.hypot(o.x - t.x, (o.y - t.y) * 2); if (d < far) { far = d; near = o; } }
+    for (const o of this.foes(t.team)) { const d = hyp(o.x - t.x, (o.y - t.y) * 2); if (d < far) { far = d; near = o; } }
     if (near) {
       const dx = near.x - t.x;
       if (Math.abs(dx) > 12) t.face = Math.sign(dx);

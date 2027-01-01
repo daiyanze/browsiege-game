@@ -5,6 +5,7 @@ import { moveBody, stepPlatforms, topAt, under, type Body } from './platforms';
 import { fire, stepShots, sweep, sweepGround, type Shot } from './shots';
 import { BODY, BOMBS, BOSS, CAR, FOES, GUNS, HERO, HOLD, HZ, LEVELS, LIVES, MOVE, SAFE, SCORE, SLAP, TIMER, type FoeId, type GunId, type HeroId, type Level } from './data';
 import { LEVEL, type Gift, type Piece } from './level';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input {
   /** -1, 0 or 1. Up is -1. */
@@ -467,7 +468,7 @@ export class Sim {
       if (p.car) { this.leave(p); p.safe = SAFE.hurt; }
       c.there = false;
       this.say({ e: 'blast', x: c.x, y: c.y - 60, r: 190, good: true });
-      for (const f of s.foes) if (Math.hypot(f.x - c.x, f.y - 50 - c.y + 60) < 210) this.wound(f, 90);
+      for (const f of s.foes) if (hyp(f.x - c.x, f.y - 50 - c.y + 60) < 210) this.wound(f, 90);
     }
     if (c.x < s.cam - 260) c.there = false;
   }
@@ -682,14 +683,14 @@ export class Sim {
   // ---- what flies ------------------------------------------------------------------------------------------------------
   private flown(q: Shot, x0: number, y0: number): void {
     const s = this.s;
-    if (q.kind === 'rocket') { const v = Math.hypot(q.vx, q.vy); const k = Math.min(GUNS.rocket.top, v + GUNS.rocket.more * DT) / v; q.vx *= k; q.vy *= k; }
+    if (q.kind === 'rocket') { const v = hyp(q.vx, q.vy); const k = Math.min(GUNS.rocket.top, v + GUNS.rocket.more * DT) / v; q.vx *= k; q.vy *= k; }
     if (q.kind === 'plane' && q.t > 3.4) {
       // Paper planes lean towards the player for a while.
       const t = this.target(this.prey(q.x));
       const a = Math.atan2(t.y + t.h / 2 - q.y, t.x + t.w / 2 - q.x);
       const at = Math.atan2(q.vy, q.vx);
       const d = Math.atan2(Math.sin(a - at), Math.cos(a - at));
-      const v = Math.hypot(q.vx, q.vy);
+      const v = hyp(q.vx, q.vy);
       const b = at + clamp(d, -1.1 * DT, 1.1 * DT);
       q.vx = Math.cos(b) * v;
       q.vy = Math.sin(b) * v;
@@ -735,10 +736,10 @@ export class Sim {
   private blast(x: number, y: number, r: number, dmg: number, good: boolean): void {
     const s = this.s;
     this.say({ e: 'blast', x, y, r, good });
-    for (const f of s.foes) if (f.hp > 0 && Math.hypot(Math.max(0, Math.abs(f.x - x) - f.w / 2), Math.max(0, Math.abs(f.y - f.h / 2 - y) - f.h / 2)) < r) this.wound(f, dmg);
-    for (const t of s.things) if (Math.hypot(t.x - x, t.y - 40 - y) < r + 20) this.smash(t, dmg);
+    for (const f of s.foes) if (f.hp > 0 && hyp(Math.max(0, Math.abs(f.x - x) - f.w / 2), Math.max(0, Math.abs(f.y - f.h / 2 - y) - f.h / 2)) < r) this.wound(f, dmg);
+    for (const t of s.things) if (hyp(t.x - x, t.y - 40 - y) < r + 20) this.smash(t, dmg);
     if (good) return;
-    for (const p of this.up) { const t = this.target(p); if (Math.hypot(Math.max(t.x - x, 0, x - t.x - t.w), Math.max(t.y - y, 0, y - t.y - t.h)) < r * 0.9) this.strike(p); }
+    for (const p of this.up) { const t = this.target(p); if (hyp(Math.max(t.x - x, 0, x - t.x - t.w), Math.max(t.y - y, 0, y - t.y - t.h)) < r * 0.9) this.strike(p); }
   }
 
   // ---- what stands about, and what is in it ---------------------------------------------------------------------------------

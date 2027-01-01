@@ -1,6 +1,7 @@
 // Art packs: what one looks like once it is stored, how it is checked, and where it is kept.
 // A pack holds pictures and text only. It cannot change rules, speeds or the player's
 // collision radius, so looks never affect play. Reading the zip file is in packzip.ts.
+import { heroNow } from '../../../shared/content/renamed';
 import { PLAYER_ART } from './generated/player-art';
 
 export type Facing = 'down' | 'right' | 'left' | 'up';
@@ -106,7 +107,7 @@ export async function setActive(id: string | null): Promise<void> {
 export async function savedHero(): Promise<string | null> {
   try {
     const v = (await chrome.storage.local.get(HERO_KEY))[HERO_KEY];
-    return typeof v === 'string' ? v : null;
+    return typeof v === 'string' ? heroNow(v) : null;
   } catch {
     return null;
   }

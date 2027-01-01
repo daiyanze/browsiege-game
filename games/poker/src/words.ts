@@ -11,10 +11,10 @@ const r = (n: number) => RANKS[n];
 const top = (m: Made) => m.ranks[0] === 12;
 
 const zh = {
-  title: '全选', lead: '六个人，一桌 Cookie，最后全归一个人。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '德州扑克', lead: '六个人，一桌 Cookie，最后全归一个人。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (sign: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${sign}`,
   start: '开始', resume: '继续上一局', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
-  menu: '菜单', paused: '菜单', back: '回到牌桌', sound: '声音', helper: '牌型和赢面提示', on: '开', off: '关', notes: '对手笔记', notesHead: ['', '入局', '翻牌前加注', '翻牌后弃牌'], notesHint: '数字是这一局里看到的，手数越多越准。', gone: (n: number) => `第 ${n} 名`,
+  menu: '菜单', paused: '菜单', back: '回到牌桌', helper: '牌型和赢面提示', on: '开', off: '关', notes: '对手笔记', notesHead: ['', '入局', '翻牌前加注', '翻牌后弃牌'], notesHint: '数字是这一局里看到的，手数越多越准。', gone: (n: number) => `第 ${n} 名`,
   keys: 'F 弃牌，C 或空格 跟注，R 或回车 加注，← → 调大小，1 半池，2 满池，按住 A 全选，V 换视角，Esc 菜单',
   pad: '{no} 弃牌，{yes} 跟注，{west} 加注，{cross} 调大小，{l1} 半池，{r1} 满池，按住 {north} 全选，{view} 换视角，{menu} 菜单',
   ...TABLE_WORDS.zh,
@@ -45,10 +45,10 @@ const zh = {
 };
 export type Words = typeof zh;
 const en: Words = {
-  title: 'Select All', lead: 'Six players, one table of cookies. In the end, one of you has them all.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Texas Hold’em', lead: 'Six players, one table of cookies. In the end, one of you has them all.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (sign, s) => `${sign} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Start', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer level', rules: 'Rules', quit: 'Home', close: 'Got it',
-  menu: 'Menu', paused: 'Menu', back: 'Back to the table', sound: 'Sound', helper: 'Show my hand and odds', on: 'On', off: 'Off', notes: 'Notes on the others', notesHead: ['', 'Plays', 'Raises first', 'Folds later'], notesHint: 'As seen in this game. The more hands, the better the numbers.', gone: (n) => `Out, no. ${n}`,
+  menu: 'Menu', paused: 'Menu', back: 'Back to the table', helper: 'Show my hand and odds', on: 'On', off: 'Off', notes: 'Notes on the others', notesHead: ['', 'Plays', 'Raises first', 'Folds later'], notesHint: 'As seen in this game. The more hands, the better the numbers.', gone: (n) => `Out, no. ${n}`,
   keys: 'F fold, C or space call, R or Enter raise, ← → amount, 1 half pot, 2 pot, hold A all in, V view, Esc menu',
   pad: '{no} fold, {yes} call, {west} raise, {cross} amount, {l1} half pot, {r1} pot, hold {north} all in, {view} view, {menu} menu',
   ...TABLE_WORDS.en,
@@ -78,10 +78,10 @@ const en: Words = {
   ranks: ['Straight flush', 'Four of a kind', 'Full house', 'Flush', 'Straight', 'Three of a kind', 'Two pair', 'Pair', 'High card'],
 };
 const fr: Words = {
-  title: 'Select All', lead: 'Six joueurs, une table de cookies. À la fin, un seul les a tous.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Texas Hold’em', lead: 'Six joueurs, une table de cookies. À la fin, un seul les a tous.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (sign, s) => `${sign} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Jouer', resume: 'Reprendre', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
-  menu: 'Menu', paused: 'Menu', back: 'Retour à la table', sound: 'Son', helper: 'Afficher ma main et mes chances', on: 'Oui', off: 'Non', notes: 'Notes sur les autres', notesHead: ['', 'Joue', 'Relance d’entrée', 'Passe ensuite'], notesHint: 'Vu pendant cette partie. Plus il y a de mains, plus c’est fiable.', gone: (n) => `Sorti, ${n}e`,
+  menu: 'Menu', paused: 'Menu', back: 'Retour à la table', helper: 'Afficher ma main et mes chances', on: 'Oui', off: 'Non', notes: 'Notes sur les autres', notesHead: ['', 'Joue', 'Relance d’entrée', 'Passe ensuite'], notesHint: 'Vu pendant cette partie. Plus il y a de mains, plus c’est fiable.', gone: (n) => `Sorti, ${n}e`,
   keys: 'F passer, C ou espace suivre, R ou Entrée relancer, ← → montant, 1 demi-pot, 2 pot, maintenir A tapis, V vue, Échap menu',
   pad: '{no} passer, {yes} suivre, {west} relancer, {cross} montant, {l1} demi-pot, {r1} pot, maintenir {north} tapis, {view} vue, {menu} menu',
   ...TABLE_WORDS.fr,
@@ -111,10 +111,10 @@ const fr: Words = {
   ranks: ['Quinte flush', 'Carré', 'Full', 'Couleur', 'Suite', 'Brelan', 'Deux paires', 'Paire', 'Carte haute'],
 };
 const de: Words = {
-  title: 'Select All', lead: 'Sechs Spieler, ein Tisch voller Cookies. Am Ende hat einer alle.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Texas Hold’em', lead: 'Sechs Spieler, ein Tisch voller Cookies. Am Ende hat einer alle.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (sign, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${sign}`,
   start: 'Los', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
-  menu: 'Menü', paused: 'Menü', back: 'Zurück an den Tisch', sound: 'Ton', helper: 'Mein Blatt und Chancen zeigen', on: 'An', off: 'Aus', notes: 'Notizen zu den anderen', notesHead: ['', 'Spielt mit', 'Erhöht zu Beginn', 'Steigt später aus'], notesHint: 'In diesem Spiel gesehen. Je mehr Hände, desto genauer.', gone: (n) => `Raus, Platz ${n}`,
+  menu: 'Menü', paused: 'Menü', back: 'Zurück an den Tisch', helper: 'Mein Blatt und Chancen zeigen', on: 'An', off: 'Aus', notes: 'Notizen zu den anderen', notesHead: ['', 'Spielt mit', 'Erhöht zu Beginn', 'Steigt später aus'], notesHint: 'In diesem Spiel gesehen. Je mehr Hände, desto genauer.', gone: (n) => `Raus, Platz ${n}`,
   keys: 'F aussteigen, C oder Leertaste mitgehen, R oder Enter erhöhen, ← → Betrag, 1 halber Pot, 2 Pot, A halten alles, V Ansicht, Esc Menü',
   pad: '{no} aussteigen, {yes} mitgehen, {west} erhöhen, {cross} Betrag, {l1} halber Pot, {r1} Pot, {north} halten alles, {view} Ansicht, {menu} Menü',
   ...TABLE_WORDS.de,
@@ -144,10 +144,10 @@ const de: Words = {
   ranks: ['Straight Flush', 'Vierling', 'Full House', 'Flush', 'Straße', 'Drilling', 'Zwei Paare', 'Ein Paar', 'Höchste Karte'],
 };
 const pt: Words = {
-  title: 'Select All', lead: 'Seis jogadores, uma mesa de cookies. No fim, um só fica com todos.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Texas Hold’em', lead: 'Seis jogadores, uma mesa de cookies. No fim, um só fica com todos.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (sign, s) => `${sign} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Jogar', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
-  menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', sound: 'Som', helper: 'Mostrar minha mão e chances', on: 'Sim', off: 'Não', notes: 'Notas sobre os outros', notesHead: ['', 'Joga', 'Aumenta no início', 'Desiste depois'], notesHint: 'Visto nesta partida. Quanto mais mãos, mais certo.', gone: (n) => `Fora, ${n}º`,
+  menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', helper: 'Mostrar minha mão e chances', on: 'Sim', off: 'Não', notes: 'Notas sobre os outros', notesHead: ['', 'Joga', 'Aumenta no início', 'Desiste depois'], notesHint: 'Visto nesta partida. Quanto mais mãos, mais certo.', gone: (n) => `Fora, ${n}º`,
   keys: 'F desistir, C ou espaço pagar, R ou Enter aumentar, ← → valor, 1 meio pote, 2 pote, segurar A all-in, V vista, Esc menu',
   pad: '{no} desistir, {yes} pagar, {west} aumentar, {cross} valor, {l1} meio pote, {r1} pote, segurar {north} all-in, {view} vista, {menu} menu',
   ...TABLE_WORDS.pt,

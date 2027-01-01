@@ -1,11 +1,12 @@
 // Draws the shooter. It only looks at the state and at what happened, it changes neither.
+import { but } from '../../../shared/content/paint';
 import { Bits, Camera, FONT, Figures, fillWindow, words } from '../../../shared/engine';
 import PICTURES from 'virtual:runners';
 import { INK, POPUPS, key, loadArt, put, putAt, ruler, sizeArt, strip } from './art';
 import { BOSS, CAR, HOLD, HZ, LEVELS, TIMER, type GunId, type HeroId } from './data';
 import { LEVEL, type Piece } from './level';
 import type { Ev, Foe, Sim, Thing, Player } from './sim';
-import { T, caps } from './words';
+import { T } from './words';
 
 /** In the order the build puts them in. */
 const POSES = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down', 'hit'];
@@ -45,7 +46,7 @@ export class Stage {
   names = new Map<number, string>();
   wide = 0;
   /** Puts the names of keys or buttons into a line. */
-  keyed = (line: string): string => caps(line);
+  keyed = (line: string): string => line;
   /** Canvas pixels for one of the world's, and for one of CSS. */
   private k = 1;
   private d = 1;
@@ -145,8 +146,10 @@ export class Stage {
     sky.addColorStop(0.62, '#6f9fae');
     sky.addColorStop(1, '#e8a66b');
     g.fillStyle = sky;
-    g.fillRect(0, 0, this.w, this.h);
-    strip(g, 'far', cam * 0.12, this.w, -this.top * 0.3 - (900 - this.h) * 0.35);
+    const far = -this.top * 0.3 - (900 - this.h) * 0.35;
+    // The desk covers the rest.
+    but(g, 0, 0, this.w, this.h, -2, far + 644, this.w + 4, 250);
+    strip(g, 'far', cam * 0.12, this.w, far);
     strip(g, 'near', cam * 0.35, this.w, -this.top * 0.7 - (900 - this.h) * 0.1);
 
     g.setTransform(k, 0, 0, k, -cam * k + jx, -this.top * k + jy);

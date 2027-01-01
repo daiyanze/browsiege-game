@@ -8,11 +8,13 @@ import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { tappable } from '../../../shared/content/hand';
+import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { Seats } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { Board } from './board';
 import { SKILLS, hint } from './bots';
 import * as value from './coins';
@@ -20,6 +22,7 @@ import { drawFaces, tile } from './face';
 import { fanName } from './fans';
 import { FANS, type Fan } from './gb';
 import { LOTS, type Lot } from './sc';
+import { MENU, lines } from './guide';
 import { Game, HOUSE, RULES_OF, kindsOf, sight, type Act, type Meld, type News, type Rule, type State, type Win } from './rules';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
@@ -47,7 +50,7 @@ let length = HOUSE.lengths.includes(last.length as number) ? (last.length as num
 let swaps = last.swaps !== false;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 const look = lookOf(last.look);
-sound.muted = last.muted === true;
+const tuned = gameSettings('mahjong', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null, who: HeroId[] = [];
@@ -63,7 +66,7 @@ let rows = false;
 /** The tile that was thrown last, and tiles that have just come into my hand. */
 let thrown: Tile = -1, fresh: Tile[] = [];
 let shouts: { p: number; text: string; loud: boolean; t: number }[] = [];
-const save = () => keep('mahjong', { lang, level, rule, length, swaps, hero, look, muted: sound.muted, saved });
+const save = () => keep('mahjong', { lang, level, rule, length, swaps, hero, look, saved });
 const pay = new Pay();
 /** Friends at this table, when a lobby is around the page, and the game with them. Only the one who gave it out knows all tiles. */
 const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave, lang: () => lang });
@@ -248,12 +251,12 @@ function drawActs(anew = false): void {
   const had = (document.activeElement as HTMLElement | null)?.closest('#acts');
   now = choices();
   // The buttons stay the same elements, so that a press is not lost while others move.
-  fill($('acts'), [lang, pad.active && pad.cap('west') + pad.cap('north'), now.map((c) => [c.id, c.text])].join(), () => now.map((c, i) => {
+  fill($('acts'), [lang, pad.active && io.button('west') + io.button('north'), now.map((c) => [c.id, c.text])].join(), () => now.map((c, i) => {
     const b = el('button', '', c.text);
     b.dataset.id = c.id;
     if (c.tiles) { const t = el('span', 'some'); t.append(...c.tiles.map(kind)); b.append(t); }
     b.onclick = () => { if (mine()) now[i]?.act(); };
-    if (pad.active && c.cap) b.append(el('kbd', '', pad.cap(c.cap)));
+    if (pad.active && c.cap) b.append(el('kbd', '', io.button(c.cap)));
     return b;
   }));
   now.forEach((c, i) => { const b = $('acts').children[i] as HTMLButtonElement; b.disabled = !!c.off; b.classList.toggle('go', !!c.go); b.classList.toggle('meant', !!meant && c.id.startsWith(meant)); });
@@ -361,15 +364,31 @@ const tick = (dt: number): void => {
 // ---- a gamepad and the keyboard -----------------------------------------------------------------------
 /** Whether the buttons in the bar are being chosen from, and where in the hand one was last. */
 let bar = false, stood = 99;
-const pad = new Pad({}, () => false, () => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  bar &&= pad.active;
-  pad.caps();
-  $('how').textContent = pad.fill(T.pad);
-  if (game) draw();
+const plays = (byPad: boolean): boolean => mine() && !(byPad && bar);
+const io = inputs({
+  id: 'mahjong', lines: () => lines(T), on: () => plays(false),
+  round: () => !$('game').hidden && ['rules', 'look', 'done', 'title'].every((p) => $(p).hidden),
+  change: () => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    bar &&= pad.active;
+    io.caps();
+    $('how').textContent = io.named(T.pad);
+    if (game) draw();
+  },
+  pause: (byPad) => {
+    if ((byPad && party?.sheet) || close()) return;
+    if (!byPad) { if (rows) { rows = false; drawActs(true); } return; }
+    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) ($('resume').hidden ? begin : resume)(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
+  }, pauseKeys: [], menu: MENU,
+  runs: {
+    hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
+    play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) go(); } },
+  },
+  settings: tuned, party,
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (!party?.back() && !folds.close() && !close()) bar = false; });
+const { pad, guide } = io;
+const menu = new Menu(pad, () => io.front ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (!io.close() && !folds.close() && !close()) bar = false; });
 const nudges = new Nudges(pad);
 const handTiles = () => [...$('hand').querySelectorAll<HTMLElement>('.card')], buttons = () => [...$('acts').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 /** Moves among my tiles or among the buttons, whichever are asked for now. Up and down goes from one to the other. */
@@ -385,14 +404,9 @@ function steer(x: number, y: number): void {
   if (x) { stood = (at + x + tiles.length) % tiles.length; tiles[stood].focus(); } else if (row && y > 0 && at < row) tiles[(stood = Math.min(tiles.length - 1, at + row))].focus(); else if (row && y < 0 && at >= row) tiles[(stood = at - row)].focus(); else if (y > 0) acts[0]?.focus();
 }
 function command(dt: number): void {
-  pad.read();
-  if (!pad.active) return;
-  if (pad.pressed('view')) $('b-mute').click();
-  if (pad.pressed('menu') && !party?.sheet) {
-    if (close()) return;
-    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) ($('resume').hidden ? begin : resume)(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
-    return;
-  }
+  io.controls.read();
+  if (!pad.active || pad.pressed('menu')) return;
+  if (io.front) return menu.read(dt);
   menu.read(dt);
   if (bar || !mine()) return;
   const here = document.activeElement as HTMLElement | null, way = nudges.read(dt), c = here?.closest('#hand') ? Number(here.dataset.c) : -1;
@@ -400,7 +414,6 @@ function command(dt: number): void {
   if (way) steer(way[0], way[1]);
   else if (pad.pressed(pad.yes)) { if (c >= 0) press(c); else if (here?.closest('#acts')) here.click(); }
   else if (pad.pressed(pad.no)) { if (picked.size) { picked.clear(); changed(); } else now.find((x) => x.id === 'back' || x.id === 'pass')?.act(); }
-  else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) go();
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
@@ -511,9 +524,7 @@ function talk(): void {
   $('lang').textContent = TONGUES[next];
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('how').textContent = pad.fill(T.pad);
-  $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
-  $('b-mute').classList.toggle('off', sound.muted);
+  $('how').textContent = io.named(T.pad);
   options();
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
   $('list').replaceChildren(...T.tableRules.map((r) => {
@@ -542,14 +553,12 @@ $('home').onclick = $('b-quit').onclick = () => { mark(); leave(); };
 $('read').onclick = $('b-rules').onclick = rules;
 $('close').onclick = () => { $('rules').hidden = true; };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('b-mute').onclick = () => { sound.muted = !sound.muted; save(); talk(); if (game) draw(); };
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.code === 'Enter') return;
-  if (e.code === 'Escape') { if (!close() && rows) { rows = false; drawActs(true); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.code === 'Enter' || io.front) return;
   if (!mine()) return;
   const here = document.activeElement as HTMLElement | null, c = here?.closest('#hand') ? Number(here.dataset.c) : -1;
   const moves: Record<string, () => void> = {
-    ArrowLeft: () => steer(-1, 0), ArrowRight: () => steer(1, 0), ArrowUp: () => steer(0, -1), ArrowDown: () => steer(0, 1), KeyH: suggest,
+    ArrowLeft: () => steer(-1, 0), ArrowRight: () => steer(1, 0), ArrowUp: () => steer(0, -1), ArrowDown: () => steer(0, 1),
     // On a tile, or on nothing, it throws what is picked. On a button it presses that.
     Enter: () => { if (c >= 0) press(c); else if (here?.matches('button,a')) here.click(); else go(); },
   };
@@ -559,10 +568,12 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'mahjong', samples, mod, party, loop, sound, pauses: false, keys: ['mahjong'], set: () => ({ mahjong: { lang, level, rule, length, swaps, hero, look } }) });
+mods({ id: 'mahjong', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['mahjong', 'mahjong-keys', 'mahjong-settings'], set: () => ({ mahjong: { lang, level, rule, length, swaps, hero, look } }) });
+settingButtons(tuned);
+guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { mahjong: {
+Object.assign(window, { mahjong: { guide,
   scene, board, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
   set(g: Game, names: HeroId[]) { game = g; who = names; sit(false); wait = 0; }, film: () => loop.stop(), frame: (dt: number) => { command(dt); tick(dt); },
   options(o: { rule?: Rule; length?: number; swaps?: boolean; level?: number }) { rule = o.rule ?? rule; length = o.length ?? length; swaps = o.swaps ?? swaps; level = o.level ?? level; options(); },

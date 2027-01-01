@@ -4,7 +4,10 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slots';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { coins as purse, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
@@ -18,6 +21,7 @@ import { online, type Opts, type Sight, type Table as Round } from './online';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -42,7 +46,7 @@ let scene = Math.max(0, SCENES.indexOf(last.scene as string));
 let hints = last.hints !== false;
 /** At the practice table the cookies are free and stay there. Otherwise they are the player's own, topped up with byte coins. */
 let practice = last.practice === true;
-sound.muted = last.muted === true;
+const tuned = gameSettings('slots', [sound], () => { sound.wake(); sound.play('pin'); }, { muted: last.muted === true });
 let T = WORDS[lang], C = COIN_WORDS[lang];
 /** `seat`: the player's own cookies in this match. 0: the practice table. */
 interface Match { s: State; level: number; who: HeroId[]; seat: number }
@@ -58,7 +62,7 @@ function left(m: unknown): Match | null {
   } catch { return null; }
 }
 let match = left(last.match);
-const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, muted: sound.muted, match });
+const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, match });
 
 // ---- the match now --------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -77,7 +81,7 @@ let pins = 0, column = 0;
 let news = '', good = false;
 let ending = 0;
 /** For how long the key or button to force it has been held. -1: it has to be let go first. */
-let held = 0, keyR = false;
+let held = 0;
 /** How far the lever is down, 0 to 1. */
 let drop = 0;
 let pulling: { y: number; x: number; reel: number; far: number } | null = null;
@@ -120,7 +124,7 @@ function face(id: string, word: string, bet: number, more = '', cap?: PadCap | '
   small.append(coins(bet));
   if (more) small.append(el('span', '', more));
   b.replaceChildren(el('strong', '', word), small);
-  if (cap && pad.active) b.append(el('kbd', '', pad.cap(cap)));
+  if (cap && pad.active) b.append(el('kbd', '', io.button(cap)));
 }
 function drawActs(): void {
   const me = game!.s.seats[ME];
@@ -253,29 +257,43 @@ function holding(on: boolean, dt: number): void {
 }
 
 // ---- a gamepad -------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  tell();
-  if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
+const io = inputs({
+  id: 'slots', lines: () => lines(T), keys: { KeyR: 'force' }, pad: { north: 'force' }, on: () => !!live(),
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    tell();
+    if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (!close() && (!byPad || (game && !$('game').hidden && $('done').hidden))) pause(!paused); },
+  runs: {
+    one: { keys: ['Digit1', 'Numpad1'], run: () => { if (live()) pin(0); } },
+    two: { keys: ['Digit2', 'Numpad2'], run: () => { if (live()) pin(1); } },
+    three: { keys: ['Digit3', 'Numpad3'], run: () => { if (live()) pin(2); } },
+    pin: { pad: ['west'], run: () => { if (live()) pin(column); } },
+    rules: { keys: ['KeyT'], pad: ['up'], run: () => { if (live()) rules(); } },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
+  },
+  settings: tuned, party,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !folds.close() && !close() && paused) pause(false); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => io.front ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!io.close() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 /** The right stick has to come back up before it pulls again. */
 let up = true;
 function command(dt: number): void {
-  pad.read();
-  holding(keyR || (pad.active && pad.pull('north') > 0.5), dt);
+  controls.read();
+  holding(!io.front && (keys.down('force') || pad.down('force')), dt);
+  controls.flush(); keys.flush();
   if (!pad.active) return;
-  if (pad.pressed('menu') && !party?.sheet) { if (!close() && game && !$('game').hidden && $('done').hidden) pause(!paused); return; }
-  if (!live()) return menu.read(dt);
+  if (pad.pressed('menu')) return;
+  if (!live() || io.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt), y = pad.right.y;
   if (y < 0.3) up = true;
   if (pad.pressed(pad.yes) || (up && y > 0.8)) { if (y > 0.8) up = false; pull(); return; }
-  if (pad.pressed('west')) pin(column);
-  if (pad.pressed('up')) rules();
-  else if (way?.[0]) { column = (column + way[0] + 3) % 3; drawTabs(); }
+  if (way?.[0]) { column = (column + way[0] + 3) % 3; drawTabs(); }
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
@@ -364,7 +382,7 @@ function finish(): void {
   $('done').scrollTop = 0;
   $('again').focus({ preventScroll: true });
 }
-function tell(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; pad.caps(); }
+function tell(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); io.caps(); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
 function drawScene(): void {
   page.dataset.scene = SCENES[scene];
@@ -387,7 +405,6 @@ function talk(): void {
   $('lever').setAttribute('aria-label', T.lever);
   $('levels').setAttribute('aria-label', T.level);
   tell();
-  set('m-sound', T.sound, !sound.muted);
   set('m-hints', T.hints, hints);
   drawScene();
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); press($('levels'), b); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
@@ -411,7 +428,7 @@ function rules(): void {
 function close(): boolean { if ($('rules').hidden) return false; $('close').click(); return true; }
 
 // ---- fingers and the mouse ------------------------------------------------------------------------
-function letGo(): void { pulling = null; keyR = false; if (machines[ME]) { machines[ME].drag = 0; if (!machines[ME].busy) machines[ME].draw(); } }
+function letGo(): void { pulling = null; keys.clear(); if (machines[ME]) { machines[ME].drag = 0; if (!machines[ME].busy) machines[ME].draw(); } }
 /** Pull down on the reels or the lever. A touch without a pull holds the reel. */
 function lever(box: HTMLElement): void {
   box.addEventListener('pointerdown', (e) => {
@@ -430,7 +447,7 @@ function lever(box: HTMLElement): void {
     letGo();
     if (!p) return;
     if (p.far >= TUG) pull();
-    else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
+    else if (hyp(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
   });
   box.addEventListener('pointercancel', letGo);
 }
@@ -456,25 +473,20 @@ $('pause').onclick = () => pause(true);
 $('m-back').onclick = () => pause(false);
 $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('scene').onclick = $('m-scene').onclick = () => { scene = (scene + 1) % SCENES.length; save(); drawScene(); };
 $('m-hints').onclick = () => { hints = !hints; save(); set('m-hints', T.hints, hints); draw(); };
-addEventListener('keyup', (e) => { if (e.code === 'KeyR') keyR = false; });
 addEventListener('blur', letGo);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape') { if (!e.repeat && !close()) pause(!paused); return; }
-  if (!live()) return;
+  if (!live() || io.front) return;
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
   if (own?.matches(':focus-visible') && (e.code === 'Enter' || e.code === 'Space')) return;
-  const n = ['1', '2', '3'].indexOf(e.key);
-  const on: Record<string, () => void> = { Space: pull, ArrowDown: pull, Enter: pull, KeyR: () => { keyR = true; }, KeyT: rules };
-  if (n < 0 && !on[e.code]) return;
+  if (!['Space', 'ArrowDown', 'Enter'].includes(e.code)) return;
   e.preventDefault();
   if (e.repeat) return;
   sound.wake();
-  if (n >= 0) pin(n); else if (e.code === 'KeyR' || e.code === 'KeyT') on[e.code](); else pull();
+  pull();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); save(); } });
 void paint().then((a) => {
@@ -487,10 +499,11 @@ void paint().then((a) => {
   // Earned or spent in another tab.
   watchCoins(() => { if (!$('title').hidden) show('title'); });
   ruled(mod, Game, RULES);
-  mods({ id: 'slots', samples, mod, party, loop, sound, keys: ['slots'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
+  mods({ id: 'slots', samples, mod, party, loop, sound: tuned, keys: ['slots', 'slots-keys', 'slots-settings'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
+  guideButtons(io, '#m-back');
   loop.start();
   // For the tests and the film.
-  Object.assign(window, { slots: { begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
+  Object.assign(window, { slots: { guide, begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
 });
 /** The animals become a button where the title has no room for them. */
 const folds = fitted('title', { heroes: 'hero' });

@@ -33,7 +33,7 @@ const zh: Words = {
   title: '进网', intro: '11 对 11，上下半场。你带蓝色的标签队，电脑带红色的窗口队。', loading: '正在进场…',
   team: ['标签队', '窗口队'],
   names: {
-    gorilla: '大猩猩', croc: '鳄鱼', elephant: '大象', turtle: '乌龟', beaver: '河狸', fox: '狐狸', badger: '蜜獾', octopus: '章鱼', bee: '蜜蜂', kangaroo: '袋鼠', rabbit: '兔子',
+    gorilla: '大猩猩', croc: '鳄鱼', elephant: '大象', turtle: '乌龟', beaver: '河狸', fox: '狐狸', badger: '蜜獾', octopus: '章鱼', squirrel: '松鼠', kangaroo: '袋鼠', rabbit: '兔子',
     panda: '熊猫', pig: '小猪', lion: '狮子', llama: '羊驼', goat: '山羊', raccoon: '浣熊', shark: '鲨鱼', rooster: '公鸡', penguin: '企鹅', hamster: '仓鼠', frog: '青蛙',
   },
   set: { kickoff: '开球', throw: '界外球', goalkick: '球门球', corner: '角球', free: '任意球', penalty: '点球' },
@@ -60,7 +60,7 @@ const en: Words = {
   title: TITLE, intro: '11 against 11, two halves. You lead the blue Tabs, the computer leads the red Popups.', loading: 'Walking onto the pitch…',
   team: ['Tabs', 'Popups'],
   names: {
-    gorilla: 'Gorilla', croc: 'Crocodile', elephant: 'Elephant', turtle: 'Turtle', beaver: 'Beaver', fox: 'Fox', badger: 'Honey badger', octopus: 'Octopus', bee: 'Bee', kangaroo: 'Kangaroo', rabbit: 'Rabbit',
+    gorilla: 'Gorilla', croc: 'Crocodile', elephant: 'Elephant', turtle: 'Turtle', beaver: 'Beaver', fox: 'Fox', badger: 'Honey badger', octopus: 'Octopus', squirrel: 'Squirrel', kangaroo: 'Kangaroo', rabbit: 'Rabbit',
     panda: 'Panda', pig: 'Piggy', lion: 'Lion', llama: 'Alpaca', goat: 'Goat', raccoon: 'Raccoon', shark: 'Shark', rooster: 'Rooster', penguin: 'Penguin', hamster: 'Hamster', frog: 'Frog',
   },
   set: { kickoff: 'Kick-off', throw: 'Throw-in', goalkick: 'Goal kick', corner: 'Corner', free: 'Free kick', penalty: 'Penalty' },
@@ -87,7 +87,7 @@ const fr: Words = {
   title: TITLE, intro: 'À 11 contre 11, en deux mi-temps. À vous les Onglets bleus, à l’ordinateur les Pop-ups rouges.', loading: 'Entrée sur le terrain…',
   team: ['Onglets', 'Pop-ups'],
   names: {
-    gorilla: 'Gorille', croc: 'Crocodile', elephant: 'Éléphant', turtle: 'Tortue', beaver: 'Castor', fox: 'Renard', badger: 'Ratel', octopus: 'Pieuvre', bee: 'Abeille', kangaroo: 'Kangourou', rabbit: 'Lapin',
+    gorilla: 'Gorille', croc: 'Crocodile', elephant: 'Éléphant', turtle: 'Tortue', beaver: 'Castor', fox: 'Renard', badger: 'Ratel', octopus: 'Pieuvre', squirrel: 'Écureuil', kangaroo: 'Kangourou', rabbit: 'Lapin',
     panda: 'Panda', pig: 'Cochon', lion: 'Lion', llama: 'Alpaga', goat: 'Bouc', raccoon: 'Raton laveur', shark: 'Requin', rooster: 'Coq', penguin: 'Manchot', hamster: 'Hamster', frog: 'Grenouille',
   },
   set: { kickoff: 'Coup d’envoi', throw: 'Touche', goalkick: 'Six mètres', corner: 'Corner', free: 'Coup franc', penalty: 'Penalty' },
@@ -114,7 +114,7 @@ const de: Words = {
   title: TITLE, intro: '11 gegen 11, zwei Halbzeiten. Du führst die blauen Tabs, der Computer die roten Popups.', loading: 'Einlauf der Teams …',
   team: ['Tabs', 'Popups'],
   names: {
-    gorilla: 'Gorilla', croc: 'Krokodil', elephant: 'Elefant', turtle: 'Schildkröte', beaver: 'Biber', fox: 'Fuchs', badger: 'Honigdachs', octopus: 'Krake', bee: 'Biene', kangaroo: 'Känguru', rabbit: 'Hase',
+    gorilla: 'Gorilla', croc: 'Krokodil', elephant: 'Elefant', turtle: 'Schildkröte', beaver: 'Biber', fox: 'Fuchs', badger: 'Honigdachs', octopus: 'Krake', squirrel: 'Eichhörnchen', kangaroo: 'Känguru', rabbit: 'Hase',
     panda: 'Panda', pig: 'Schweinchen', lion: 'Löwe', llama: 'Alpaka', goat: 'Ziegenbock', raccoon: 'Waschbär', shark: 'Hai', rooster: 'Hahn', penguin: 'Pinguin', hamster: 'Hamster', frog: 'Frosch',
   },
   set: { kickoff: 'Anstoß', throw: 'Einwurf', goalkick: 'Abstoß', corner: 'Ecke', free: 'Freistoß', penalty: 'Elfmeter' },
@@ -141,7 +141,7 @@ const pt: Words = {
   title: TITLE, intro: '11 contra 11, em dois tempos. Você comanda as Abas, de azul. O computador, os Pop-ups, de vermelho.', loading: 'Entrando em campo…',
   team: ['Abas', 'Pop-ups'],
   names: {
-    gorilla: 'Gorila', croc: 'Crocodilo', elephant: 'Elefante', turtle: 'Tartaruga', beaver: 'Castor', fox: 'Raposa', badger: 'Ratel', octopus: 'Polvo', bee: 'Abelha', kangaroo: 'Canguru', rabbit: 'Coelho',
+    gorilla: 'Gorila', croc: 'Crocodilo', elephant: 'Elefante', turtle: 'Tartaruga', beaver: 'Castor', fox: 'Raposa', badger: 'Ratel', octopus: 'Polvo', squirrel: 'Esquilo', kangaroo: 'Canguru', rabbit: 'Coelho',
     panda: 'Panda', pig: 'Porquinho', lion: 'Leão', llama: 'Alpaca', goat: 'Bode', raccoon: 'Guaxinim', shark: 'Tubarão', rooster: 'Galo', penguin: 'Pinguim', hamster: 'Hamster', frog: 'Sapo',
   },
   set: { kickoff: 'Saída de bola', throw: 'Lateral', goalkick: 'Tiro de meta', corner: 'Escanteio', free: 'Falta', penalty: 'Pênalti' },
@@ -169,4 +169,3 @@ export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCas
 const BUTTONS: Record<string, string> = { S: 'south', W: 'north', A: 'west', D: 'east', Q: 'l1' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key are the arrows. */
 export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'lstick'}}`);
-export const plain = (s: string): string => s.replace(/[[\]]/g, '');

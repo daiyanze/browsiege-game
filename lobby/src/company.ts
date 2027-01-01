@@ -2,13 +2,17 @@
 // they are and where they walk; nobody decides anything for others, so there are no rules to keep in step here.
 import { CAST, GAMES } from 'virtual:cast';
 import { Chat, LanError, Room, Voice, meetTabs, type Meet, type Why } from 'syndroo/lan';
+import { ROOM } from '../../shared/online/room';
+import { SERVER } from '../../shared/online/table';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
 import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
-import { CHAIRS, D, chairAt, here } from './hall/plan';
+import { CHAIRS, chairAt, here, there } from './hall/plan';
 import type { Outfit } from './wear/dress';
 
-declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs' } }
+declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs'; /** Only from the program for the computer: a room here that needs nobody in it, see desktop/house.js. */ lobbyServer?: Server } }
+export interface House { code: string; people: number }
+export interface Server { now(): Promise<House | null>; start(words: { room: string; open: string; stop: string; quit: string }): Promise<House | { no: string }>; stop(): Promise<void>; on(fn: (now: House | null) => void): () => void }
 /** How the devices find each other. A page in a browser has no way to do that by itself, so there one plays alone. */
 const way: Meet | null = window.lobbyWires ? meetWires(window.lobbyWires) : window.lobbyMeet === 'tabs' ? meetTabs('browsiege') : null;
 if (window.lobbyWires) sayAddress(window.lobbyWires);
@@ -20,7 +24,6 @@ export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
 export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; ended(): void }
 
-const SEATS = 8, VERSION = 6;
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
 
@@ -42,12 +45,14 @@ export class Company {
     this.tell();
   }
   /** Whoever opened the room may leave: another one takes over, and the others stay together. */
-  private static about(name: string) { if (!way) throw new LanError('unsupported'); return { game: 'browsiege', version: VERSION, seats: SEATS, meet: way, name, handover: true }; }
+  private static about(name: string) { if (!way) throw new LanError('unsupported'); return { ...ROOM, meet: way, name, handover: true }; }
   static async open(self: Self, told: Told): Promise<Company> { return new Company(await Room.open(Company.about(self.name)), self, told); }
   static async join(code: string, self: Self, told: Told): Promise<Company> { return new Company(await Room.join(code, Company.about(self.name)), self, told); }
   static why(e: unknown): Why { return e instanceof LanError ? e.why : 'offline'; }
 
   get code(): string { return this.line.code; }
+  /** A server holds the room, and nobody in it is missed. */
+  get served(): boolean { return this.line.served; }
   /** Which player one is, from 0, in the order in which they came. */
   get me(): number { return this.line.me; }
   /** Everybody, oneself too, by their number. Each has a colour that no one before them has. */
@@ -73,21 +78,26 @@ export class Company {
   walk(p: Spot): void {
     const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
+    // Apps with the hall before this one read `x`, `z`, `y` and `d`, so those say where one would be there. `h` is where one really is.
+    const old = there(p.x, p.z, p.y), cut = (n: number) => Math.round(n * 100) / 100;
     // What may get lost must be said again, so whoever stands says so once a second.
-    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, way: p.way, moves: p.moves, d: D, c: p.moves ? -1 : CHAIRS.indexOf(chairAt(p.x, p.z)!) }, { fast: text !== this.last || p.moves });
+    this.line.say({ t: 'at', x: cut(old.x), z: cut(old.z), y: cut(old.y), way: p.way, moves: p.moves, d: old.d, c: p.moves ? -1 : CHAIRS.indexOf(chairAt(p.x, p.z)!), h: [cut(p.x), cut(p.z), cut(p.y)] }, { fast: text !== this.last || p.moves });
     this.sent = now; this.last = text;
   }
   leave(): void { this.line.leave(); }
   /** What people write and say in this room, see talk.ts. They go their own way through the room, so other versions of the lobby do not mind. */
   chat(quick: Record<string, string>): Chat { return new Chat(this.line, { quick }); }
-  voice(): Voice { return new Voice(this.line); }
+  voice(channel: string): Voice { return new Voice(this.line, channel); }
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
-    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { ...here(d.x, d.z, d.d > 45 && d.d < 500 ? Number(d.d) : D, Number(d.c)), y: Number(d.y), way: Number(d.way), moves: d.moves === true });
+    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') {
+      const [x, z, y] = Array.isArray(d.h) ? d.h.map(Number) : [], same = [x, z, y].every(Number.isFinite);
+      this.told.at(from, { ...(same ? { x, z, y } : here(d.x, d.z, Number(d.y), d.d > 45 && d.d < 500 ? Number(d.d) : 104.5, Number(d.c))), way: Number(d.way), moves: d.moves === true });
+    }
     if (d?.t === 'did' && (['confetti', 'rocket', 'coins', 'cookies', 'tool', 'drink', 'jackpot'].includes(d.what) || (typeof d.what === 'string' && wearOf(d.what)))) this.told.did(from, d.what, Number.isInteger(d.n) && d.n >= 0 && d.n <= 5000 ? d.n : 0);
     if (d?.t === 'table') this.told.table(from, String(d.g), d.d);
-    if (d?.t !== 'me') return;
+    if (d?.t !== 'me' || from === SERVER) return;
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),
       hero: Object.hasOwn(CAST, String(d.hero)) ? String(d.hero) : 'badger',

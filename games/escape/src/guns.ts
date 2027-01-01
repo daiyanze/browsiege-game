@@ -3,6 +3,7 @@
 // with their numbers made for a crowd that must be kept away rather than shot down.
 import { GATE, WALL } from './map';
 import type { Body, Person, Popup, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export type GunKind = 'rifle' | 'shotgun' | 'smg' | 'hammer' | 'shield' | 'rocket' | 'dart' | 'loadBeam' | 'pinMine' | 'webCrawler' | 'wifiRouter' | 'scrollSaw' | 'lagGun'
   | 'capsLock' | 'copyPaste' | 'massMail' | 'endless' | 'magnifier' | 'cursor' | 'firewall' | 'flooder';
@@ -80,7 +81,7 @@ export function launch(sim: Sim, p: Person, kind: Bolt['kind'], t: number, most 
 /** Everybody around a place gets hurt and thrown away from it. */
 function blast(sim: Sim, x: number, y: number, r: number, dmg: number, push: number, by: Person): void {
   for (const z of sim.zombies()) {
-    const d = Math.hypot(z.x - x, z.y - y);
+    const d = hyp(z.x - x, z.y - y);
     if (d > r + reach(z) || !sim.sees({ x, y }, z)) continue;
     const v = push * (1 - 0.4 * (d / r));
     sim.hurt(z, dmg * (1 - 0.35 * Math.min(1, d / r)), ((z.x - x) / (d || 1)) * v, ((z.y - y) / (d || 1)) * v, by);
@@ -91,7 +92,7 @@ function blast(sim: Sim, x: number, y: number, r: number, dmg: number, push: num
 export function special(sim: Sim, p: Person, g: Gun, dmg: number): boolean {
   const k = p.gun;
   const from = { x: p.x, y: p.y };
-  const at = (z: Body) => { const d = Math.hypot(z.x - p.x, z.y - p.y) || 1; return { d, x: (z.x - p.x) / d, y: (z.y - p.y) / d }; };
+  const at = (z: Body) => { const d = hyp(z.x - p.x, z.y - p.y) || 1; return { d, x: (z.x - p.x) / d, y: (z.y - p.y) / d }; };
   let to: [number, number][] = [];
   if (k === 'rocket' || k === 'dart') launch(sim, p, k, k === 'rocket' ? g.range / SPEED.rocket + 0.1 : g.range / SPEED.dart);
   else if (k === 'pinMine') launch(sim, p, 'pin', PIN.secs, PIN.most);
@@ -115,7 +116,7 @@ export function special(sim: Sim, p: Person, g: Gun, dmg: number): boolean {
     for (let n = 0; n < 2; n++) {
       const a = orbit(sim.s.tick, n);
       const [sx, sy] = [p.x + Math.cos(a) * ORBIT, p.y + Math.sin(a) * ORBIT];
-      for (const z of sim.zombies()) if (Math.hypot(z.x - sx, z.y - sy) < 24 + reach(z)) { const { x, y } = at(z); sim.hurt(z, dmg, x * g.push, y * g.push, p); }
+      for (const z of sim.zombies()) if (hyp(z.x - sx, z.y - sy) < 24 + reach(z)) { const { x, y } = at(z); sim.hurt(z, dmg, x * g.push, y * g.push, p); }
     }
   } else return false;
   sim.events.push({ t: 'shot', x: p.x + Math.cos(p.aim) * 22, y: p.y + Math.sin(p.aim) * 22, to, gun: k, id: p.id });
@@ -148,7 +149,7 @@ export function bolts(sim: Sim, dt: number): void {
       b.x += b.dx * SPEED.rocket * dt;
       b.y += b.dy * SPEED.rocket * dt;
       const v = sim.cell(b.x, b.y);
-      if (b.t > 0 && v !== WALL && v !== GATE && !sim.zombies().some((z) => Math.hypot(z.x - b.x, z.y - b.y) < reach(z) + 10)) continue;
+      if (b.t > 0 && v !== WALL && v !== GATE && !sim.zombies().some((z) => hyp(z.x - b.x, z.y - b.y) < reach(z) + 10)) continue;
       b.t = 0;
       // Not inside the wall it hit, or nobody would be in sight of it.
       const [x, y] = [b.x - b.dx * 14, b.y - b.dy * 14];
@@ -157,29 +158,29 @@ export function bolts(sim: Sim, dt: number): void {
     } else if (b.kind === 'dart') {
       if (!b.back && (b.t <= 0 || [WALL, GATE].includes(sim.cell(b.x + b.dx * 12, b.y + b.dy * 12)))) { b.back = true; b.hit = []; }
       if (b.back) {
-        const d = Math.hypot(p.x - b.x, p.y - b.y);
+        const d = hyp(p.x - b.x, p.y - b.y);
         if (d < 20) { b.t = 0; continue; }
         [b.dx, b.dy] = [(p.x - b.x) / d, (p.y - b.y) / d];
         b.t = 1;
       }
       b.x += b.dx * SPEED.dart * dt;
       b.y += b.dy * SPEED.dart * dt;
-      for (const z of sim.zombies()) if (!b.hit.includes(z.id) && Math.hypot(z.x - b.x, z.y - b.y) < reach(z) + 12) {
+      for (const z of sim.zombies()) if (!b.hit.includes(z.id) && hyp(z.x - b.x, z.y - b.y) < reach(z) + 12) {
         b.hit.push(z.id);
-        const d = Math.hypot(z.x - p.x, z.y - p.y) || 1;
+        const d = hyp(z.x - p.x, z.y - p.y) || 1;
         sim.hurt(z, power('dart'), ((z.x - p.x) / d) * GUNS.dart.push, ((z.y - p.y) / d) * GUNS.dart.push, p);
       }
     } else if (b.kind === 'pin') {
-      if (b.t > PIN.secs - PIN.arm || !sim.zombies().some((z) => Math.hypot(z.x - b.x, z.y - b.y) < reach(z) + 14)) continue;
+      if (b.t > PIN.secs - PIN.arm || !sim.zombies().some((z) => hyp(z.x - b.x, z.y - b.y) < reach(z) + 14)) continue;
       b.t = 0;
       blast(sim, b.x, b.y, PIN.reach, power('pinMine'), GUNS.pinMine.push, p);
       sim.events.push({ t: 'boom', x: b.x, y: b.y, r: PIN.reach, id: p.id });
     } else {
       let foe: Body | null = null;
       let best = CRAWLER.sight;
-      for (const z of sim.zombies()) { const d = Math.hypot(z.x - b.x, z.y - b.y); if (d < best && sim.sees(b, z)) { best = d; foe = z; } }
+      for (const z of sim.zombies()) { const d = hyp(z.x - b.x, z.y - b.y); if (d < best && sim.sees(b, z)) { best = d; foe = z; } }
       const to = foe || { x: p.x - Math.cos(p.aim) * 30, y: p.y - Math.sin(p.aim) * 30 };
-      const d = Math.hypot(to.x - b.x, to.y - b.y) || 1;
+      const d = hyp(to.x - b.x, to.y - b.y) || 1;
       [b.dx, b.dy] = [(to.x - b.x) / d, (to.y - b.y) / d];
       if (d > (foe ? reach(foe) + 6 : 16)) {
         const v = CRAWLER.speed * dt;

@@ -28,7 +28,7 @@ export interface Words {
   boosted: string; near: string; ex(name: string): string;
   move(name: string): string; took(name: string, about: string): string; about(name: string, about: string): string; tries(n: number): string;
   won: string; lost: string; stats: string[];
-  again: string; other: string; hall: string; paused: string; resume: string; soundOn: string; soundOff: string; turn: string;
+  again: string; other: string; hall: string; paused: string; resume: string; turn: string;
 }
 
 const zh: Words = {
@@ -58,7 +58,7 @@ const zh: Words = {
   boosted: '超频！', near: '闪过！', ex: (name) => `${name} EX`,
   move: (name) => `${name}！`, took: (name, about) => `${name}：${about}`, about: (name, about) => `${name}：${about}`, tries: (n) => `再来 ${n} 次`,
   won: '全部关闭！', lost: '页面没关完', stats: ['用时', '关掉弹窗', '最高连击', '受到伤害', '搓招次数', '剩余次数'],
-  again: '再来一次', other: '换角色', hall: '全部游戏', paused: '暂停', resume: '继续', soundOn: '打开声音', soundOff: '关掉声音', turn: '把手机横过来玩',
+  again: '再来一次', other: '换角色', hall: '全部游戏', paused: '暂停', resume: '继续', turn: '把手机横过来玩',
 };
 
 const en: Words = {
@@ -88,7 +88,7 @@ const en: Words = {
   boosted: 'Overclocked!', near: 'Dodged!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 retry' : `${n} retries`),
   won: 'All closed!', lost: 'Still open', stats: ['Time', 'Popups closed', 'Best combo', 'Damage taken', 'Moves done', 'Retries left'],
-  again: 'Play again', other: 'Change hero', hall: 'All games', paused: 'Paused', resume: 'Resume', soundOn: 'Sound on', soundOff: 'Sound off', turn: 'Turn your phone sideways',
+  again: 'Play again', other: 'Change hero', hall: 'All games', paused: 'Paused', resume: 'Resume', turn: 'Turn your phone sideways',
 };
 
 const fr: Words = {
@@ -104,22 +104,22 @@ const fr: Words = {
   special: 'Spécial', meters: ['Vie', 'Force', 'Vitesse', 'Cadence'],
   levels: ['Facile', 'Normal', 'Difficile'], start: 'C’est parti',
   // The keys are read by where they are, so on a French keyboard they have other letters.
-  keys: ['[Z] [Q] [S] [D] marcher, deux fois pour courir', '[J] frapper', '[Espace] sauter', '[K] spécial, aussi avec [Z] ou [S]', '[I] surcadencer', '[L] utiliser l’objet', '[A] changer d’objet'],
-  more: ['[J] à la suite fait un combo. Dès le troisième coup, [Z] envoie en l’air, puis [J] pour suivre', 'En l’air, [S]+[J] plonge. Après un coup réussi, enchaînez avec [K]', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] surcadence\u202f: coups plus rapides, spéciaux plus forts. Encore [I]\u202f: %l', '[Z] ou [S] avec [Espace] fait un pas de côté. Esquivez au dernier moment, puis [J] traverse toute une rangée', '[K] %f', '[Z]+[K] %u', '[S]+[K] %d', '[J]+[Espace] repousse tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: [S] [D] [J] %f, [S] [Z] [J] %u, [S] [S] [J] %d'],
+  keys: ['[W] [A] [S] [D] marcher, deux fois pour courir', '[J] frapper', '[Espace] sauter', '[K] spécial, aussi avec [W] ou [S]', '[I] surcadencer', '[L] utiliser l’objet', '[Q] changer d’objet'],
+  more: ['[J] à la suite fait un combo. Dès le troisième coup, [W] envoie en l’air, puis [J] pour suivre', 'En l’air, [S]+[J] plonge. Après un coup réussi, enchaînez avec [K]', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] surcadence\u202f: coups plus rapides, spéciaux plus forts. Encore [I]\u202f: %l', '[W] ou [S] avec [Espace] fait un pas de côté. Esquivez au dernier moment, puis [J] traverse toute une rangée', '[K] %f', '[W]+[K] %u', '[S]+[K] %d', '[J]+[Espace] repousse tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: [S] [D] [J] %f, [S] [W] [J] %u, [S] [S] [J] %d'],
   thumbs: ['Coup à la suite fait un combo. Dès le troisième, stick en haut pour envoyer en l’air, puis Coup pour suivre', 'En l’air, stick en bas et Coup pour plonger. Après un coup réussi, enchaînez avec Spécial', 'Gardez Coup enfoncé pour charger. Avec deux barres, Turbo accélère les coups et renforce les spéciaux. Encore Turbo\u202f: %l', 'Stick en haut ou en bas et Saut\u202f: pas de côté. Esquivez au dernier moment, puis Coup traverse toute une rangée', 'Spécial\u202f: %f, stick en haut\u202f: %u, en bas\u202f: %d', 'Coup et Saut ensemble repoussent tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: bas, avant, Coup\u202f: %f\u202f; bas, haut, Coup\u202f: %u\u202f; bas, bas, Coup\u202f: %d'],
   hit: 'Coup', jump: 'Saut', trick: 'Spécial', swap: 'Changer d’objet', over: 'Turbo',
   signs: ['Accueil', 'Vente flash', 'Lecture auto', 'Commentaires', 'Mise à jour'],
   buttons: ['En savoir plus', 'Au panier', 'Vidéo suivante', 'Voir les réponses', 'Plus tard'],
   boss: 'Redémarrage Forcé', bossTitle: 'Mise à jour',
-  first: '[Z] [Q] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
-  tips: ['Enchaînez [J]. Dès le troisième coup, [Z] envoie en l’air. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial, [Z] ou [S] en donne deux autres. Enchaînez-les après un coup', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] vous surcadence\u202f: plus vite, plus fort. Encore [I] pour tout lâcher', '[L] utilise un objet, [A] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges\u202f: [Z] ou [S] avec [Espace] fait un pas de côté. Frappez fort quand il se fige'],
+  first: '[W] [A] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
+  tips: ['Enchaînez [J]. Dès le troisième coup, [W] envoie en l’air. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial, [W] ou [S] en donne deux autres. Enchaînez-les après un coup', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] vous surcadence\u202f: plus vite, plus fort. Encore [I] pour tout lâcher', '[L] utilise un objet, [Q] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges\u202f: [W] ou [S] avec [Espace] fait un pas de côté. Frappez fort quand il se fige'],
   tipsTouch: ['Enchaînez Coup. Dès le troisième, stick en haut pour envoyer en l’air. Encerclé\u202f? Coup et Saut ensemble', 'Spécial avec le stick en haut ou en bas en donne deux autres. Enchaînez-les après un coup', 'Gardez Coup enfoncé pour charger. Avec deux barres, Turbo\u202f: plus vite, plus fort. Encore une fois pour tout lâcher', 'Touchez l’objet pour l’utiliser, le petit bouton passe au suivant', 'Évitez les cercles rouges\u202f: stick en haut ou en bas et Saut'],
   speed: 'Vitesse', units: ['Ko/s', 'Mo/s', 'Go/s', 'To/s'],
   ahead: 'Avancez', combo: 'coups', fight: 'Des pop-\u2060ups\u202f!', clear: 'Tout est fermé\u202f!', restarting: 'Il redémarre, éloignez-vous\u202f!', dazed: 'Il est figé, frappez\u202f!', full: 'Sac plein, utilisez un objet', empty: 'Pas assez d’énergie',
   boosted: 'Surcadencé\u202f!', near: 'Esquivé\u202f!', ex: (name) => `${name} EX`,
   move: (name) => `${name}\u202f!`, took: (name, about) => `${name}\u202f: ${about}`, about: (name, about) => `${name}\u202f: ${about}`, tries: (n) => `${n} essai${n > 1 ? 's' : ''}`,
   won: 'Tout est fermé\u202f!', lost: 'Encore ouvert', stats: ['Temps', 'Pop-\u2060ups fermés', 'Meilleur combo', 'Dégâts subis', 'Enchaînements', 'Essais restants'],
-  again: 'Rejouer', other: 'Changer de héros', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', soundOn: 'Activer le son', soundOff: 'Couper le son', turn: 'Tournez votre téléphone',
+  again: 'Rejouer', other: 'Changer de héros', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', turn: 'Tournez votre téléphone',
 };
 
 const de: Words = {
@@ -149,7 +149,7 @@ const de: Words = {
   boosted: 'Übertaktet!', near: 'Ausgewichen!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 Versuch' : `${n} Versuche`),
   won: 'Alles zu!', lost: 'Noch offen', stats: ['Zeit', 'Pop-\u2060ups zu', 'Beste Combo', 'Schaden', 'Eingaben', 'Versuche übrig'],
-  again: 'Noch einmal', other: 'Held wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', soundOn: 'Ton an', soundOff: 'Ton aus', turn: 'Dreh dein Handy quer',
+  again: 'Noch einmal', other: 'Held wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', turn: 'Dreh dein Handy quer',
 };
 
 const pt: Words = {
@@ -179,13 +179,13 @@ const pt: Words = {
   boosted: 'Acelerado!', near: 'Esquivou!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 chance' : `${n} chances`),
   won: 'Tudo fechado!', lost: 'Ainda aberto', stats: ['Tempo', 'Pop-\u2060ups fechados', 'Maior combo', 'Dano sofrido', 'Sequências', 'Chances restantes'],
-  again: 'Jogar de novo', other: 'Trocar de herói', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', soundOn: 'Ligar som', soundOff: 'Desligar som', turn: 'Vire o celular de lado',
+  again: 'Jogar de novo', other: 'Trocar de herói', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', turn: 'Vire o celular de lado',
 };
 
 export const ALL = { zh, en, fr, de, pt };
 export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCase() as 'zh'] || en;
-/** The keys of the texts on a gamepad. They are where they are, so French has other letters for them. */
-const BUTTONS: Record<string, string> = { W: 'up', A: 'left', S: 'down', D: 'right', J: 'west', K: 'east', L: 'north', I: 'r2', Q: 'r1', ...(T === fr ? { Z: 'up', Q: 'left', A: 'r1' } : {}) };
+/** The keys of the texts on a gamepad. In all of them [A] is the key where a US keyboard has its A. */
+const BUTTONS: Record<string, string> = { W: 'up', A: 'left', S: 'down', D: 'right', J: 'west', K: 'east', L: 'north', I: 'r2', Q: 'r1' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key is the space bar. */
 export const forPad = (s: string): string => s.replace(/(\[\w\] ){3}\[\w\]/, '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'south'}}`);
-export const plain = (s: string): string => s.replace(/[[\]]/g, '');
+

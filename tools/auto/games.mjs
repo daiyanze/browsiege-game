@@ -160,7 +160,8 @@ export const GAMES = [
     id: 'hoops', name: '弹窗篮球', coins: 'level 1',
     jobs: (long) => [
       ...[[0.7, 0.1], [0.65, 0.5], [0.6, 0.8]].map(([a, b], i) => ({ key: `level ${i}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, a, b] })),
-      { key: 'even', script: 'games/hoops/tools/balance', n: long ? 400 : 120, lot: 30, args: (n) => [n, 0.6, 0.6] },
+      { key: 'even', script: 'games/hoops/tools/balance', n: long ? 1440 : 360, lot: 60, args: (n) => [n, 0.6, 0.6] },
+      ...[['half', 2], ['half', 4], ['full', 2], ['full', 3], ['full', 4]].map(([ground, size]) => ({ key: `${ground} ${size}`, script: 'games/hoops/tools/balance', n: long ? 200 : 60, lot: 30, args: (n) => [n, 0.6, 0.6, '-', ground, size] })),
       { key: 'still', script: 'games/hoops/tools/balance', n: 30, lot: 30, args: (n) => [n, 0.65, 0.5, 'idle'] },
     ],
     judge(r, c, { hero }) {
@@ -170,6 +171,7 @@ export const GAMES = [
       c.levels(DIFF.map((_, i) => [r[`level ${i}`].wins, r[`level ${i}`].games]), [EASY, [0.4, 0.8], HARD]);
       c.rate('站着不动也能赢', r.still.wins, r.still.games, STILL);
       c.rate('水平相同时蓝队赢', e.wins, e.games, [0.4, 0.6]);
+      for (const [ground, name] of [['half', '半场'], ['full', '全场']]) for (const n of [2, 3, 4]) { const x = r[`${ground} ${n}`]; if (x) c.fact(`${name} ${n} 对 ${n}`, `${mins(x.secs, x.games)} 分钟，平均 ${(x.blue / x.games).toFixed(0)} 比 ${(x.red / x.games).toFixed(0)}`); }
       c.bars('每个角色所在队的胜率（水平相同）', shares(e.heroes, hero), [0.35, 0.65]);
     },
   },
@@ -287,7 +289,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pinball', name: '跳出率', coins: 'average',
+    id: 'pinball', name: '弹珠台', coins: 'average',
     jobs: (long) => ['average', 'good', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pinball/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, k] })),
     judge(r, c) {
       const NAMES = { home: '首页', servers: '机房', spam: '垃圾邮件', firewall: '防火墙', router: '路由器', split: '分屏', loading: '正在加载', scroll: '无限下滑', feed: '推荐算法', chat: '群聊' };
@@ -330,7 +332,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'partners', name: '谁是队友', coins: 'classic',
+    id: 'partners', name: '红十', coins: 'classic',
     jobs: (long) => [
       { key: 'classic', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
       ...['bounty', 'even'].map((rule) => ({ key: rule, script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1, 0, rule] })),
@@ -353,7 +355,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'maximize', name: '最大化', coins: 'even',
+    id: 'maximize', name: '大老二', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/maximize/tools/balance', n: long ? 16000 : 4000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/maximize/tools/balance', n: long ? 8000 : 2000, lot: 1000, args: (n) => [n, 1, 0] },
@@ -371,7 +373,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'admin', name: '管理员', coins: 'even',
+    id: 'admin', name: '斗地主', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/admin/tools/balance', n: long ? 24000 : 6000, lot: 1500, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/admin/tools/balance', n: long ? 12000 : 3000, lot: 750, args: (n) => [n, 1, 0] },
@@ -418,7 +420,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pool', name: '清空回收站', coins: 'nine even',
+    id: 'pool', name: '台球', coins: 'nine even',
     jobs: (long) => ['nine', 'eight', 'snooker6'].flatMap((k) => [
       { key: `${k} even`, script: 'games/pool/tools/balance', n: long ? 100 : 32, lot: 8, args: (n) => [k, n, 1, 1] },
       { key: `${k} easy`, script: 'games/pool/tools/balance', n: long ? 40 : 16, lot: 8, args: (n) => [k, n, 1, 0] },
@@ -437,7 +439,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'gomoku', name: '连上了', coins: 'free even',
+    id: 'gomoku', name: '五子棋', coins: 'free even',
     jobs: (long) => ['free', 'renju'].flatMap((rule) => [
       { key: `${rule} even`, script: 'games/gomoku/tools/balance', n: long ? 400 : 100, lot: 25, args: (n) => [rule, n, 1, 1] },
       { key: `${rule} easy`, script: 'games/gomoku/tools/balance', n: long ? 200 : 60, lot: 20, args: (n) => [rule, n, 1, 0] },
@@ -457,7 +459,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'chess', name: '未响应', coins: 'even',
+    id: 'chess', name: '国际象棋', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/chess/tools/balance', n: long ? 240 : 40, lot: 5, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/chess/tools/balance', n: long ? 100 : 20, lot: 5, args: (n) => [n, 1, 0] },
@@ -476,7 +478,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'patience', name: '空标签页',
+    id: 'patience', name: '纸牌接龙',
     jobs: (long) => ['klondike', 'spider', 'freecell', 'peaks', 'pyramid', 'golf', 'yukon', 'scorpion', 'canfield', 'forty', 'baker'].map((g) => ({ key: g, script: 'games/patience/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, g] })),
     judge(r, c) {
       const G = { klondike: ['经典', '翻一张', '翻三张'], spider: ['蜘蛛', '一种花色', '两种花色', '四种花色'], freecell: ['空当', '4 个空位', '3 个空位', '2 个空位'], peaks: ['三峰'], pyramid: ['金字塔', '牌堆三遍', '牌堆一遍'], golf: ['高尔夫'], yukon: ['育空'], scorpion: ['蝎子'], canfield: ['坎菲尔德'], forty: ['四十大盗'], baker: ['同花空当'] };
@@ -494,7 +496,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'poker', name: '全选',
+    id: 'poker', name: '德州扑克',
     jobs: (long) => [
       { key: 'even', script: 'games/poker/tools/balance', n: long ? 1200 : 240, lot: 60, args: (n) => [n, 1] },
       { key: 'good', script: 'games/poker/tools/balance', n: long ? 600 : 180, lot: 60, args: (n) => [n, 0, 'rock,hunter,caller,liar,reader,reader:2'] },
@@ -511,7 +513,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'slots', name: '下拉刷新',
+    id: 'slots', name: '老虎机',
     jobs: (long) => ['never', 'wild', 'holds', 'waits'].flatMap((me) => ['never', 'holds', 'waits'].filter((x) => x === 'holds' || me === 'holds').map((them) => ({ key: `${me} ${them}`, script: 'games/slots/tools/balance', n: long ? 40000 : 4000, lot: long ? 5000 : 1000, args: (n) => [n, me, them] }))),
     judge(r, c) {
       const K = { never: '只拉不固定', wild: '乱固定', holds: '会固定', waits: '会固定也会挑时机' }, back = (k) => r[k].back / r[k].paid;
@@ -527,7 +529,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'mahjong', name: '碎片整理', coins: 'gb',
+    id: 'mahjong', name: '麻将', coins: 'gb',
     jobs: (long) => ['gb', 'sc'].flatMap((rule) => [['', 1, 1, 1], ['Easy', 0, 1, 1], ['Hard', 2, 1, 2], ['Still', -1, 0, 1]].map(([key, me, them, more]) => ({ key: `${rule}${key}`, script: 'games/mahjong/tools/balance', n: (long ? 1600 : 160) / more, lot: 20, args: (n) => [rule, n, me, them] }))),
     judge(r, c) {
       for (const [rule, name] of [['gb', '国标'], ['sc', '四川']]) {
@@ -542,7 +544,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'hearts', name: '取消点赞', coins: 'even',
+    id: 'hearts', name: '红心大战', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/hearts/tools/balance', n: long ? 6000 : 1500, lot: 500, args: (n) => [n, 0, 1] },
@@ -562,7 +564,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'xiangqi', name: '分屏', coins: 'even',
+    id: 'xiangqi', name: '中国象棋', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/xiangqi/tools/balance', n: long ? 400 : 100, lot: 10, args: (n) => [n, 1, 1] },
       { key: 'easy', script: 'games/xiangqi/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, 1, 0] },
@@ -581,7 +583,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'blackjack', name: '再开一个',
+    id: 'blackjack', name: '21 点',
     jobs: (long) => [
       { key: 'even', script: 'games/blackjack/tools/balance', n: long ? 3000 : 1000, lot: 250, args: (n) => [n, 1] },
       { key: 'good', script: 'games/blackjack/tools/balance', n: long ? 1500 : 400, lot: 100, args: (n) => [n, 0, 'miser,steady,gambler,copycat,steady:2'] },

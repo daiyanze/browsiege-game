@@ -2,10 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>空标签页：每一局都能赢的接龙合集</title>
-<meta name="claude:search" content="空标签页是一个接龙纸牌合集：经典接龙（Klondike）、蜘蛛（Spider）、空当接龙（FreeCell）、三峰（TriPeaks）、金字塔（Pyramid）、高尔夫（Golf）、育空（Yukon）、蝎子（Scorpion）、坎菲尔德（Canfield）、四十大盗（Forty Thieves）和同花空当（Baker’s Game），一共十一种。每一局都验证过有办法赢，有提示、撤回和每日一局。蓝色牌桌、大字牌面，J、Q、K 是像素动物，电脑、手机和手柄都能玩。">
+<title>纸牌接龙：每一局都能赢的合集</title>
+<meta name="claude:search" content="纸牌接龙合集：经典接龙（Klondike）、蜘蛛（Spider）、空当接龙（FreeCell）、三峰（TriPeaks）、金字塔（Pyramid）、高尔夫（Golf）、育空（Yukon）、蝎子（Scorpion）、坎菲尔德（Canfield）、四十大盗（Forty Thieves）和同花空当（Baker’s Game），一共十一种。每一局都验证过有办法赢，有提示、撤回和每日一局。蓝色牌桌、大字牌面，J、Q、K 是像素动物，电脑、手机和手柄都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:#1b2a8a;--guide-on:#ffd43b}
 :root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--red:#d81e46;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -134,6 +135,8 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 @media(max-height:760px) and (min-width:701px){#list[data-tight] #games div{height:84px;margin-bottom:4px}#list[data-tight] #games b{font-size:19px}}
 @media(orientation:landscape) and (max-height:500px){#list[data-tight] #games div{height:clamp(38px,15vh,60px)}#list[data-tight] #games b{font-size:13px}#list[data-tight] #games button{padding:5px 4px}#list[data-tight]{gap:6px 12px}#list[data-tight] h1{font-size:26px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--deep)}</style>
 </head>
 <body>
 <section id="game" hidden>
@@ -153,7 +156,7 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 <form id="pick"><label for="num" data-t="number"></label><input id="num" inputmode="numeric" maxlength="4" autocomplete="off"><button class="plain" data-t="go"></button></form>
 <p id="keys"></p></main>
 <section id="paused" class="page" hidden><h2 data-t="paused"></h2><div id="opts"><button id="m-back" class="main" data-t="back" data-first></button><button id="m-new" class="plain" data-t="fresh"></button>
-<button id="m-sound" class="plain set"><span data-t="mute"></span><i></i></button><button id="m-auto" class="plain set"><span data-t="auto"></span><i></i></button><button id="m-warn" class="plain set"><span data-t="warn"></span><i></i></button>
+<button id="m-auto" class="plain set"><span data-t="auto"></span><i></i></button><button id="m-warn" class="plain set"><span data-t="warn"></span><i></i></button>
 <button id="m-rules" class="plain" data-t="rules"></button><button id="m-list" class="plain" data-t="others"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
 <section id="done" class="page" hidden><div id="cheer"></div><h2 id="won" data-t="won"></h2><p id="how" class="lead"></p><p id="more" class="lead"></p><div class="row"><button id="next" class="main" data-t="fresh" data-first></button><button id="d-again" class="plain" data-t="restart"></button><button id="d-quit" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list1"></div><button id="close" class="main" data-t="close" data-first></button></section>

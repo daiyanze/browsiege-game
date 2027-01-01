@@ -5,7 +5,7 @@
 <title>Browsiege</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
-:root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--set-back:#1b2a8a;--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--blue);overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -14,6 +14,7 @@ body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+[data-guide]{--guide-back:var(--deep);--guide-on:var(--sun)}
 .panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
 #title{background:var(--blue)}
 #pause,#done{background:#1b2a8ae6}
@@ -104,6 +105,7 @@ th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange
 #title[data-tight]{gap:6px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:32px}#title[data-tight] #start{min-height:48px}
 @media(orientation:portrait){#title[data-tight]>.lead{display:none}}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -129,7 +131,7 @@ th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange
   <p class="keys ph"><span data-t="thumbWalk"></span><span data-t="thumbHit"></span><span data-t="thumbHold"></span><span data-t="thumbBack"></span></p>
   <p class="keys pc"><span data-t="walk"></span><span data-t="leap"></span><span data-t="hitUp"></span><span data-t="own"></span><span data-t="way"></span><span data-t="block"></span><span data-t="mute"></span></p>
   <p class="keys gp"><span data-t="padWalk"></span><span data-t="padJump"></span><span data-t="padHit"></span><span data-t="padOwn"></span><span data-t="padBlock"></span><span data-t="padMenu"></span></p>
-  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
+  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>

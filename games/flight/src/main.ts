@@ -6,6 +6,7 @@ import FACES from 'virtual:faces';
 import { Loop, Menu, Nudges, Pad, keep, kept, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { fitted } from '../../../shared/content/fit';
+import { hyp } from '../../../shared/content/hyp';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import { mods, ruled } from '../../../shared/mods';
@@ -374,7 +375,7 @@ function command(dt: number): void {
 const spotAt = (e: PointerEvent): number => {
   const r = canvas.getBoundingClientRect(), k = canvas.width / r.width / u, x = (e.clientX - r.left - r.width / 2) * k, y = (e.clientY - r.top - r.height / 2) * k, s = game!.s.turn;
   let best = -1, least = Math.max(0.85, 24 * k);
-  game!.can.forEach((i, n) => { const f = air[s][i], d = Math.hypot(f.x - x, f.y - 0.15 - y); if (d < least) { least = d; best = n; } });
+  game!.can.forEach((i, n) => { const f = air[s][i], d = hyp(f.x - x, f.y - 0.15 - y); if (d < least) { least = d; best = n; } });
   return best;
 };
 canvas.addEventListener('pointerdown', (e) => { if (e.button || !choosing()) return; const n = spotAt(e); if (n < 0) return; e.preventDefault(); at = n; light(); press(); });

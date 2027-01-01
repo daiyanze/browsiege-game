@@ -1,16 +1,17 @@
 // What a player has set, kept for the next visit under 'lobby'. src/tune.ts, inside of every game, reads the same.
 import { CAST, GAMES } from 'virtual:cast';
 import { keep, kept } from '../../shared/engine';
+import '../../shared/content/renamed';
 import { LANGS, type Lang } from './words';
 import { TINTS } from './hall/hall';
 import { randomName } from './names';
 
 /** What a key or a button of the gamepad can be set for. Walking with a gamepad is always the stick and the cross. */
-export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'bag', 'who', 'map', 'list', 'chat', 'mic'] as const;
+export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'bag', 'kit', 'who', 'map', 'list', 'chat', 'mic'] as const;
 export type Does = (typeof DOES)[number];
-export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', bag: 'KeyB', who: 'KeyC', map: 'KeyM', list: 'KeyL', chat: 'KeyT', mic: 'KeyV' };
+export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', bag: 'KeyB', kit: 'KeyG', who: 'KeyC', map: 'KeyM', list: 'KeyL', chat: 'KeyT', mic: 'KeyV' };
 /** 'yes' is the button with which the maker's own games agree, and 'no' the one that goes back. */
-export const PADS = { jump: 'no', play: 'yes', drink: 'r1', bag: 'r2', who: 'north', map: 'l1', list: 'west', chat: 'l2', mic: 'r3' } as const;
+export const PADS = { jump: 'no', play: 'yes', drink: 'r1', bag: 'r2', kit: 'l3', who: 'north', map: 'l1', list: 'west', chat: 'l2', mic: 'r3' } as const;
 export type PadDoes = keyof typeof PADS;
 export const PADDED = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'yes', 'no'] as const;
 export type Padded = (typeof PADDED)[number];
@@ -33,7 +34,9 @@ export const tidyName = (s: unknown): string => Array.from(String(s ?? '').repla
 const was = kept('lobby');
 const level = (v: unknown, or: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10 ? (v as number) : or);
 const one = <T>(all: readonly T[], v: unknown, or: T): T => (all.includes(v as T) ? (v as T) : or);
-const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, chat: true, voice: true, friends: 5, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: 0 as const, fine: 2 as const, doze: false });
+/** A phone or a tablet, which mostly runs on its battery: there the two ways to save power that leave the picture as sharp as it is are on until somebody turns them off. */
+const carried = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, chat: true, voice: true, friends: 5, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: carried ? 60 as const : 0 as const, fine: 2 as const, doze: carried });
 const lang = known(was.lang) ?? navigator.languages.map(known).find((l) => l) ?? 'en', base = usual();
 
 export const prefs: Prefs = {
@@ -46,7 +49,7 @@ export const prefs: Prefs = {
   chat: was.chat !== false, voice: was.voice !== false, friends: level(was.friends, base.friends),
   keys: base.keys, pads: base.pads,
   look: one(['auto', 'high', 'low'] as const, was.look, 'auto'), shadows: was.shadows !== false, zoom: one(['near', 'mid', 'far'] as const, was.zoom, 'mid'), tags: was.tags !== false, map: was.map !== false, fps: was.fps === true, calm: typeof was.calm === 'boolean' ? was.calm : base.calm,
-  most: was.most === 60 ? 60 : 0, fine: was.fine === 1.5 ? 1.5 : 2, doze: was.doze === true,
+  most: one([0, 60] as const, was.most, base.most), fine: one([2, 1.5] as const, was.fine, base.fine), doze: typeof was.doze === 'boolean' ? was.doze : base.doze,
 };
 { // Every key only once, or somebody could not walk any more.
   // Whatever is new since the last visit takes a key that is still free.

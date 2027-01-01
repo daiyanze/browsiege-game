@@ -2,8 +2,9 @@
 // it is made here, so the page of a game needs nothing for it. The game in the frame is this very script once more: there is no second
 // build and nothing to fetch. While the list or the frame is open the game of the page stands still, and keys and gamepad are for the list.
 import { Menu, Pad, keep, kept, picture } from '../engine';
-import { ModFileError, ModFrame, modFile, readModFile, textIn, type ModFile, type Problem, type Texts } from '../engine/mods';
-import { HTML, door, held, say, type Given, type Said } from './frame';
+import { ModFileError, ModFrame, SharedMods, SharedModsError, modFile, readModFile, textIn, type ModFile, type ModKind, type Problem, type Texts } from '../engine/mods';
+import { friendWords, roomOf, type Friends, type ModsAtTable } from './friends';
+import { HTML, door, held, kindHere, say, type Given, type Said } from './frame';
 import { words } from './words';
 
 /** The whole script, which build.mjs puts into a function of this name. */
@@ -18,8 +19,10 @@ export interface PageOptions {
   samples: Sample[];
   /** What `modOf` found: in the frame there is no list, and the button leaves the mod. */
   mod?: { name: Texts; about?: Texts };
-  /** With others at a table there are no mods: they do not have them. */
-  party?: unknown;
+  /** With others at a table everybody can play with the same mod. The numbers of a mod have to be all that it changes. */
+  party?: Friends | null;
+  /** False for a game that has no mods with others at a table. */
+  together?: boolean;
   loop: { start(): void; stop(): void };
   /** Under which names the game keeps something. Only these are kept for a mod too. */
   keys: string[];
@@ -57,7 +60,7 @@ const LOOK = `#mods,#modbox{position:fixed;inset:0;color:#fff;font:500 16px/1.4 
 #mods [data-mod]{display:grid;gap:2px;min-height:62px;text-align:left;overflow-wrap:anywhere}#mods [data-mod] b{font-size:17px}#mods [data-mod] span{font-size:14px;font-weight:500;line-height:1.35;color:#e6dff2}
 #mods .more{padding:0;font-size:22px}#mods nav{display:flex;flex-wrap:wrap;gap:10px}#mods nav button{flex:1 1 150px}#mods #modopen{background:#ffd257;color:#221a2e}
 #modbad{margin:0;padding:10px 14px;list-style:none;border-radius:12px;background:#7a0f3b;font-size:14px;font-weight:600;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#modoops{position:absolute;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top));margin:0;padding:8px 14px;max-width:min(560px,94%);border-radius:10px;background:#7a0f3b;font-size:14px;font-weight:600;overflow-wrap:anywhere;pointer-events:none}`;
+#modoops{position:absolute;z-index:3002;color:#fff;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top));margin:0;padding:8px 14px;max-width:min(560px,94%);border-radius:10px;background:#7a0f3b;font-size:14px;font-weight:600;overflow-wrap:anywhere;pointer-events:none}`;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, id = '', ...inside: (Node | string)[]): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (id) e.id = id; e.append(...inside); return e; };
 
 /** A button that is already down when a gamepad is first seen here, was for the page that opened the frame: until it is let go nothing gets clicked by it. */
@@ -107,7 +110,7 @@ export function mods(o: PageOptions): ModPage | null {
     if (door.data.muted && o.sound && !o.sound.muted) { if (o.mute) o.mute(); else o.sound.muted = true; }
     return null;
   }
-  button.hidden = !!o.party || typeof gameScript === 'undefined';
+  button.hidden = (!!o.party && (o.together === false || !kindHere)) || typeof gameScript === 'undefined';
   if (button.hidden) return null;
   const page = new ModPage(o, button);
   button.addEventListener('click', () => page.open());
@@ -122,6 +125,13 @@ export class ModPage {
   private problems: string[] = [];
   private hush = 0;
   private asked = 0;
+  /** With others at a table: which mod, who has said what, which one the frame has, and the last one that was asked about. */
+  private shared: ModsAtTable | null = null;
+  private on = '';
+  private put = '';
+  private told = new Set<number>();
+  private seen = '';
+  private asks = false;
   private pad = new Pad({}, () => false);
   private title = make('h2');
   private intro = make('p');
@@ -151,8 +161,67 @@ export class ModPage {
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'wheel', 'contextmenu', 'click', 'dblclick', 'keydown', 'keyup']) for (const e of [this.list, this.box]) e.addEventListener(type, (ev) => ev.stopPropagation());
     addEventListener('keydown', (e) => this.key(e), true);
     // Whoever holds the game with the button of this page means the one in the frame: the lobby does, for the back key of a phone.
+    if (o.party && kindHere) this.join(o.party, kindHere);
     addEventListener('click', (e) => { const b = held(); if (this.frame && b && e.target instanceof Node && b.contains(e.target)) { e.stopImmediatePropagation(); this.frame.tell({ do: 'pause' }); } }, true);
   }
+  // ---- with others at a table ----
+  private join(party: Friends, kind: ModKind<any>): void {
+    const { table } = party, s = (this.shared = new SharedMods(roomOf(table), { kind, most: MOST }));
+    table.hear('modded', (from, d) => { if (this.frame && s.of(from) === 'yes') this.frame.tell({ do: 'seat', k: 'heard', from, d }); });
+    s.on('change', () => this.friends());
+    table.watch(() => this.friends());
+    // A round of the game itself may be on when the question comes, and nobody says when it is over.
+    setInterval(() => this.friends(), 500);
+    this.friends();
+  }
+  /** Those who play with the mod. The game in the frame knows of nobody else. */
+  private get people() { const s = this.shared!; return this.o.party!.table.people.filter((p) => s.of(p.id) === 'yes'); }
+  private friends(): void {
+    const s = this.shared!, party = this.o.party!, { table } = party;
+    this.button.hidden = !table.leads && (!s.stamp || s.mine === 'bad');
+    if (this.frame) {
+      if (table.over || s.stamp !== this.on || s.mine !== 'yes') { const other = s.stamp !== this.on; this.stop(); if (other) this.line(friendWords().over); return; }
+      const people = this.people, seen = JSON.stringify(people);
+      if (seen !== this.seen) { this.seen = seen; this.frame.tell({ do: 'seat', k: 'people', people }); }
+      const name = (a: string) => table.people.filter((p) => !p.away && s.of(p.id) === a && !this.told.has(p.id)), no = name('no'), slow = name('asked');
+      for (const p of no) { this.told.add(p.id); this.line(friendWords().refused(p.name)); }
+      for (const p of table.people) if (s.of(p.id) !== 'no') this.told.delete(p.id);
+      const waits = slow.length ? friendWords().waits(slow.map((p) => p.name).join(', ')) : '';
+      if (waits && (this.oops.hidden || this.oops.textContent === waits)) this.line(waits, 1200, true);
+      return;
+    }
+    if (table.over || party.deal) return;
+    // Answered, taken back, or the one who asked has gone and it is now oneself who picks.
+    if (this.asking && (s.stamp !== this.put || s.mine === 'yes' || s.mine === 'bad')) this.close(); else if (!this.list.hidden && this.asking !== this.asks) this.fill();
+    if (s.mine === 'yes' && s.stamp) this.start();
+    else if (s.mine === 'asked' && s.stamp !== this.put) { this.put = s.stamp; this.open(); }
+  }
+  /** Whether what is open is the question, and not the list. */
+  private get asking(): boolean { return !!this.shared && !this.list.hidden && !this.o.party!.table.leads; }
+  private start(): void {
+    const s = this.shared!;
+    // Whoever was getting ready for the game itself does that anew in the frame.
+    if (this.o.party!.sheet) this.o.party!.back();
+    this.o.loop.stop();
+    this.on = s.stamp;
+    this.told.clear();
+    this.play({ key: '', file: s.files[0], name: textIn(s.list[0].name, document.documentElement.lang), about: '', own: false });
+  }
+  /** Over the frame or the title, for a moment. */
+  private line(text: string, ms = 5000, calm = false): void {
+    this.oops.style.background = calm ? '#2a2138' : '';
+    this.oops.textContent = text;
+    this.oops.hidden = false;
+    document.body.append(this.oops);
+    clearTimeout(this.hush);
+    this.hush = window.setTimeout(() => { this.oops.hidden = true; this.box.append(this.oops); }, ms);
+  }
+  private choice(e: Entry): void {
+    if (!this.shared) return this.play(e);
+    this.problems = [];
+    try { this.shared.set([e.file]); } catch (x) { this.problems = x instanceof SharedModsError ? x.problems.map((p) => this.fault(p, e)) : [String(x)]; this.tell(); }
+  }
+
   get playing(): boolean { return !!this.frame; }
 
   private key(e: KeyboardEvent): void {
@@ -181,6 +250,8 @@ export class ModPage {
     this.asked = requestAnimationFrame(run);
   }
   close(): void {
+    // Whoever goes back from the question has said no.
+    if (this.asking && this.shared!.mine === 'asked') { this.list.hidden = true; this.shared!.refuse(); }
     this.list.hidden = true;
     cancelAnimationFrame(this.asked);
     // The button of a gamepad that led out must not lead in again.
@@ -206,16 +277,28 @@ export class ModPage {
     const t = words();
     this.title.textContent = t.mods; this.intro.textContent = t.intro; this.choose.textContent = t.open; this.leave.textContent = t.back;
     this.list.setAttribute('aria-label', t.mods);
-    this.rows.replaceChildren(...this.entries().map((e) => {
+    this.asks = this.asking;
+    if (this.asking) return this.question();
+    if (this.shared) this.intro.textContent = friendWords().pick;
+    this.rows.replaceChildren(...this.entries().filter((e) => !this.shared || !e.file.script).map((e) => {
       const go = make('button', '', make('b', '', e.name), make('span', '', e.about)), more = make('button', '', e.own ? '×' : '↓');
       go.dataset.mod = e.file.name;
-      go.addEventListener('click', () => this.play(e));
+      go.addEventListener('click', () => this.choice(e));
       more.className = 'more';
       more.title = e.own ? t.remove : t.save;
       more.setAttribute('aria-label', `${more.title}${t.colon}${e.name}`);
       more.addEventListener('click', () => (e.own ? this.remove(e) : save(e.file)));
       return make('div', '', go, more);
     }));
+    this.tell();
+  }
+  private question(): void {
+    const s = this.shared!, w = friendWords(), lang = document.documentElement.lang, [m] = s.list, name = textIn(m.name, lang);
+    this.title.textContent = w.ask(this.o.party!.table.people[0]?.name ?? '', name);
+    this.intro.textContent = w.warn;
+    this.choose.textContent = w.yes; this.leave.textContent = w.no;
+    this.list.setAttribute('aria-label', this.title.textContent);
+    this.rows.replaceChildren(...(m.about ? [make('p', '', textIn(m.about, lang))] : []));
     this.tell();
   }
   private tell(): void {
@@ -225,6 +308,7 @@ export class ModPage {
   }
 
   private ask(): void {
+    if (this.asking) return this.shared!.agree();
     // A browser opens the choice of files only for a hand on the page, and it cannot be used with a gamepad anyway.
     if (navigator.userActivation && !navigator.userActivation.isActive) { this.problems = [words().hand]; return this.tell(); }
     this.input.click();
@@ -236,7 +320,7 @@ export class ModPage {
       this.store([{ name: file.name, text: file.text, title: '' }, ...this.stored().filter((m) => m.name !== file.name)].slice(0, MANY));
       this.fill();
       const e = this.entries().find((e) => e.own && e.file.name === file.name);
-      if (e) this.play(e);
+      if (e) this.choice(e);
     } catch (e) {
       this.problems = [e instanceof ModFileError ? words().file[e.why] : String(e)];
       this.tell();
@@ -258,6 +342,7 @@ export class ModPage {
     this.now = e;
     this.up = false;
     this.box.hidden = false;
+    if (this.shared) this.list.hidden = true;
     const all = this.results(), had = Object.hasOwn(all, e.key) ? all[e.key] : {}, set = this.o.set?.() ?? {}, store: Record<string, string> = {};
     for (const k of this.o.keys) {
       const first = set[k];
@@ -270,16 +355,25 @@ export class ModPage {
       else if (!first && (was === null || typeof was !== 'object')) { if (had[k] !== undefined) store[k] = had[k]; }
       else store[k] = JSON.stringify({ ...first, ...(was as object), ...(first && 'lang' in first ? { lang: (first as { lang: string }).lang } : {}) });
     }
-    const data: Given = { store, muted: !!this.o.sound?.muted, picture: { fps: picture.fps, sharp: picture.sharp } };
+    const data: Given = { store, muted: !!this.o.sound?.muted, picture: { fps: picture.fps, sharp: picture.sharp }, ...(this.shared ? { seat: { me: this.o.party!.table.me, people: this.people } } : {}) };
     this.frame = new ModFrame(this.holder, { script: `(${gameScript})()`, html: HTML, mods: [e.file], data, title: e.name, onSay: (m) => this.said(m as Said), onProblem: (p) => this.wrong(p) });
   }
   private stop(): void {
     this.frame?.stop();
+    if (this.frame && this.shared) this.o.party!.table.hush('');
     this.frame = null;
     this.now = null;
     clearTimeout(this.hush);
     this.oops.hidden = this.box.hidden = true;
     document.body.classList.remove('playing');
+    if (this.shared) {
+      const s = this.shared;
+      // Whoever leads ends it for all, and anybody else only for themselves.
+      if (s.stamp === this.on && !this.o.party!.table.over) { if (this.o.party!.table.leads) s.set([]); else s.refuse(); }
+      this.on = '';
+      if (this.problems.length) this.line(this.problems[0]);
+      return this.close();
+    }
     this.fill();
     this.pad.read();
     this.look();
@@ -287,16 +381,17 @@ export class ModPage {
     // Now that it can be seen, what went wrong comes into view.
     this.tell();
   }
+  private fault(p: Problem, e: Entry | null): string {
+    const t = words();
+    return p.why === 'stuck' ? t.stuck : p.why === 'left' ? t.left : `${p.mod || e?.file.name || ''}${p.line ? ` ${t.line(p.line)}` : ''}${t.colon}${[p.at, p.text].filter(Boolean).join(' ')}`;
+  }
   private wrong(p: Problem): void {
-    const t = words(), text = p.why === 'stuck' ? t.stuck : p.why === 'left' ? t.left : `${p.mod || this.now?.file.name || ''}${p.line ? ` ${t.line(p.line)}` : ''}${t.colon}${[p.at, p.text].filter(Boolean).join(' ')}`;
+    const text = this.fault(p, this.now);
     this.problems.push(text);
     // One that is left out is told of by the game itself, after all that is wrong with it.
     if (p.why === 'stuck' || p.why === 'left' || (!this.up && p.why === 'game')) return this.stop();
     if (!this.up) return;
-    this.oops.textContent = text;
-    this.oops.hidden = false;
-    clearTimeout(this.hush);
-    this.hush = window.setTimeout(() => { this.oops.hidden = true; }, 9000);
+    this.line(text, 9000);
   }
   private said(m: Said): void {
     const e = this.now;
@@ -306,7 +401,10 @@ export class ModPage {
     else if (m.do === 'up') {
       this.up = true;
       if (e.own && typeof m.name === 'string') this.store(this.stored().map((s) => (s.name === e.file.name ? { ...s, title: m.name.slice(0, 40) } : s)));
-    } else if (m.do === 'keep' && typeof m.text === 'string' && this.o.keys.includes(m.key)) {
+    } else if (m.do === 'seat') { if (this.shared) this.o.party!.table.say('modded', m.d, typeof m.to === 'number' ? m.to : undefined, m.fast === true); }
+    // In a team of their own, apart from those of a round without the mod.
+    else if (m.do === 'hush') { if (this.shared) this.o.party!.table.hush(typeof m.team === 'string' && m.team ? `mod:${m.team.slice(0, 20)}` : ''); }
+    else if (m.do === 'keep' && !this.shared && typeof m.text === 'string' && this.o.keys.includes(m.key)) {
       const all = this.results(), mine = { ...(Object.hasOwn(all, e.key) ? all[e.key] : {}), [m.key]: m.text };
       if (JSON.stringify(mine).length < MOST_KEPT) keep(`${this.at}_kept`, { ...all, [e.key]: mine });
     } else if (m.do === 'need' && typeof m.what === 'string' && this.o.need) {

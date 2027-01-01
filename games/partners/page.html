@@ -2,12 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>谁是队友：藏着队伍的四人扑克</title>
-<meta name="claude:search" content="谁是队友是一款四人扑克小游戏。拿到两张红色 10 的人是一队，但谁也不知道队友是谁，要一边出牌一边猜。一个人对三个电脑，有三档难度，电脑和手机都能玩，中文、英文、法文、德文和葡萄牙文。">
+<title>红十：藏着队伍的四人扑克</title>
+<meta name="claude:search" content="红十是一款四人扑克小游戏。拿到两张红色 10 的人是一队，但谁也不知道队友是谁，要一边出牌一边猜。一个人对三个电脑，有三档难度，电脑和手机都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 .card.ten{background:var(--sun);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 calc(var(--c,var(--w))*.05) var(--red)}
 #times{padding:1px 10px;border-radius:9px;background:var(--hot);font-weight:900}
 #tens{display:flex;gap:8px;margin:0 auto;--c:25px}
@@ -27,6 +28,8 @@ html:not(:lang(zh)) #say{height:48px}html:not(:lang(zh)) #say.long{font-size:13p
 }
 @media(orientation:portrait) and (max-width:350px){#tens>span{padding-right:6px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--ink)}</style>
 </head>
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
@@ -35,7 +38,7 @@ html:not(:lang(zh)) #say{height:48px}html:not(:lang(zh)) #say.long{font-size:13p
 <p id="how" class="lead gp"></p>
 <div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
 <section id="game" hidden>
-<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
+<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-settings" data-settings-open><svg viewBox="0 0 24 24"><path d="M3.500 7.500h8M17.500 7.500h3M3.500 16.500h3M12.500 16.500h8"/><circle cx="14.500" cy="7.500" r="3"/><circle cx="9.500" cy="16.500" r="3"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
 <div id="table"><canvas id="under"></canvas><div id="felt"></div><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="seat" id="s1"></div><div id="pile"></div><div id="me"><div id="my"></div><div id="hand"></div></div><canvas id="over"></canvas></div>
 <div id="line"><p id="say" role="status"></p><div id="acts"></div></div>
 </section>
