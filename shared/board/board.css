@@ -79,3 +79,4 @@ h2{font-size:clamp(30px,7vmin,52px);line-height:1.1;font-weight:900}
 .full #acts{pointer-events:none}.full #acts button{pointer-events:auto}.full #acts button:disabled{opacity:1}.full #acts button:disabled>*{opacity:.4}
 @media(orientation:portrait){.full #game{gap:6px;padding:calc(6px + var(--t)) calc(6px + var(--r)) calc(6px + var(--b)) calc(6px + var(--l));grid-template-columns:minmax(0,1fr)}.full #space{margin:0 -6px}.full .plate{min-height:52px}.full #say{justify-self:center;height:28px;line-height:28px;padding:0 14px;font-size:16px}}
 @media(orientation:landscape) and (max-height:500px){.full #game{padding-block:calc(4px + var(--t)) calc(4px + var(--b));grid-template-columns:clamp(112px,20vw,170px) minmax(0,1fr) clamp(104px,18vw,150px)}.full #say{font-size:14px;padding:5px 10px}}
+@media(max-width:600px){#settings output{width:54px}#settings .line{gap:8px}}
