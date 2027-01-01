@@ -79,7 +79,7 @@ export const game: GameText = {
     'T to read job messages. Pictures, headings and buttons can be torn down, and words can be sent flying.',
     'Wrecking things and hurting visitors raises your ban level, and the mods come after you.',
   ],
-  helpDim: 'The damage is only a visual effect. Nothing is really clicked or submitted. Press Esc to pause, or to quit and restore the page.',
+  helpDim: 'The damage is only a visual effect. Nothing is really clicked or submitted. Press Esc to pause, or to quit and restore the page. Press O to see this again.',
   begin: 'Start',
   paused: 'Paused',
   menuStats: 'Traffic {money} · Chapter {chapter} · {pages} {pages|page|pages} visited · {wrecked} {wrecked|thing|things} wrecked',

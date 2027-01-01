@@ -147,7 +147,7 @@ const parts = { quick: async () => {
 }, turn: async () => { // All that has a front looks another way.
   const page = await open(DESK);
   for (const turn of [1, 2, 3]) {
-    const ids = ['siege', 'escape', 'tide', 'combo', 'closeall', 'run', 'climb', 'history', 'patch', 'fighter', 'brawl', 'bubbles', 'legion', 'unpack', 'busyline', 'hoops', 'football', 'plug', 'blockade', 'pinball', 'pairs', 'xiangqi', 'chess', 'gomoku', 'mahjong', 'hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin', 'sofa', 'sofa2', 'bank', 'scores', 'mirror', 'free0'];
+    const ids = ['siege', 'escape', 'tide', 'combo', 'closeall', 'run', 'climb', 'history', 'patch', 'fighter', 'brawl', 'bubbles', 'legion', 'unpack', 'busyline', 'hoops', 'football', 'plug', 'blockade', 'pinball', 'pairs', 'cache', 'xiangqi', 'chess', 'gomoku', 'mahjong', 'hearts', 'maximize', 'partners', 'poker', 'wheel', 'pool', 'patience', 'blackjack', 'admin', 'sofa', 'sofa2', 'bank', 'scores', 'mirror', 'free0'];
     const move = await page.evaluate((all) => { const h = window.__hall; return Object.fromEntries(all.filter((i) => i !== 'free0').map((i) => [i, h.where(i)])); }, ids), out = {};
     for (const [i, [a, b]] of Object.entries(move)) out[i] = [a, b - 2.7, turn];
     out.free0 = [16.6, 68, turn]; await load(page, { move: out }); await page.waitForTimeout(300); await shot(page, `turn${turn}`);

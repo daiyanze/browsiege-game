@@ -79,7 +79,7 @@ export const game: GameText = {
     'T pour lire les missions reçues. Images, titres et boutons se démolissent, et les mots s’envolent.',
     'Démolir et blesser des visiteurs fait monter ton niveau de ban, et les modos te poursuivent.',
   ],
-  helpDim: 'Les dégâts sont un simple effet visuel. Rien n’est vraiment cliqué ni envoyé. Échap met en pause et permet de quitter en rétablissant la page.',
+  helpDim: 'Les dégâts sont un simple effet visuel. Rien n’est vraiment cliqué ni envoyé. Échap met en pause et permet de quitter en rétablissant la page. O rouvre cette page.',
   begin: 'C’est parti',
   paused: 'Pause',
   menuStats: 'Trafic {money} · Chapitre {chapter} · {pages} {pages|page visitée|pages visitées} · {wrecked} {wrecked|élément démoli|éléments démolis}',

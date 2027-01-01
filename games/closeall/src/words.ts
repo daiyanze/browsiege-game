@@ -104,15 +104,15 @@ const fr: Words = {
   special: 'Spécial', meters: ['Vie', 'Force', 'Vitesse', 'Cadence'],
   levels: ['Facile', 'Normal', 'Difficile'], start: 'C’est parti',
   // The keys are read by where they are, so on a French keyboard they have other letters.
-  keys: ['[Z] [Q] [S] [D] marcher, deux fois pour courir', '[J] frapper', '[Espace] sauter', '[K] spécial, aussi avec [Z] ou [S]', '[I] surcadencer', '[L] utiliser l’objet', '[A] changer d’objet'],
-  more: ['[J] à la suite fait un combo. Dès le troisième coup, [Z] envoie en l’air, puis [J] pour suivre', 'En l’air, [S]+[J] plonge. Après un coup réussi, enchaînez avec [K]', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] surcadence\u202f: coups plus rapides, spéciaux plus forts. Encore [I]\u202f: %l', '[Z] ou [S] avec [Espace] fait un pas de côté. Esquivez au dernier moment, puis [J] traverse toute une rangée', '[K] %f', '[Z]+[K] %u', '[S]+[K] %d', '[J]+[Espace] repousse tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: [S] [D] [J] %f, [S] [Z] [J] %u, [S] [S] [J] %d'],
+  keys: ['[W] [A] [S] [D] marcher, deux fois pour courir', '[J] frapper', '[Espace] sauter', '[K] spécial, aussi avec [W] ou [S]', '[I] surcadencer', '[L] utiliser l’objet', '[Q] changer d’objet'],
+  more: ['[J] à la suite fait un combo. Dès le troisième coup, [W] envoie en l’air, puis [J] pour suivre', 'En l’air, [S]+[J] plonge. Après un coup réussi, enchaînez avec [K]', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] surcadence\u202f: coups plus rapides, spéciaux plus forts. Encore [I]\u202f: %l', '[W] ou [S] avec [Espace] fait un pas de côté. Esquivez au dernier moment, puis [J] traverse toute une rangée', '[K] %f', '[W]+[K] %u', '[S]+[K] %d', '[J]+[Espace] repousse tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: [S] [D] [J] %f, [S] [W] [J] %u, [S] [S] [J] %d'],
   thumbs: ['Coup à la suite fait un combo. Dès le troisième, stick en haut pour envoyer en l’air, puis Coup pour suivre', 'En l’air, stick en bas et Coup pour plonger. Après un coup réussi, enchaînez avec Spécial', 'Gardez Coup enfoncé pour charger. Avec deux barres, Turbo accélère les coups et renforce les spéciaux. Encore Turbo\u202f: %l', 'Stick en haut ou en bas et Saut\u202f: pas de côté. Esquivez au dernier moment, puis Coup traverse toute une rangée', 'Spécial\u202f: %f, stick en haut\u202f: %u, en bas\u202f: %d', 'Coup et Saut ensemble repoussent tout le monde contre un peu de vie', 'Les enchaînements coûtent moitié moins d’énergie\u202f: bas, avant, Coup\u202f: %f\u202f; bas, haut, Coup\u202f: %u\u202f; bas, bas, Coup\u202f: %d'],
   hit: 'Coup', jump: 'Saut', trick: 'Spécial', swap: 'Changer d’objet', over: 'Turbo',
   signs: ['Accueil', 'Vente flash', 'Lecture auto', 'Commentaires', 'Mise à jour'],
   buttons: ['En savoir plus', 'Au panier', 'Vidéo suivante', 'Voir les réponses', 'Plus tard'],
   boss: 'Redémarrage Forcé', bossTitle: 'Mise à jour',
-  first: '[Z] [Q] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
-  tips: ['Enchaînez [J]. Dès le troisième coup, [Z] envoie en l’air. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial, [Z] ou [S] en donne deux autres. Enchaînez-les après un coup', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] vous surcadence\u202f: plus vite, plus fort. Encore [I] pour tout lâcher', '[L] utilise un objet, [A] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges\u202f: [Z] ou [S] avec [Espace] fait un pas de côté. Frappez fort quand il se fige'],
+  first: '[W] [A] [S] [D] pour marcher, [J] pour frapper, [Espace] pour sauter. Allez à droite', firstTouch: 'Poussez du pouce gauche et allez à droite',
+  tips: ['Enchaînez [J]. Dès le troisième coup, [W] envoie en l’air. Encerclé\u202f? [J] et [Espace] ensemble', '[K] lance votre spécial, [W] ou [S] en donne deux autres. Enchaînez-les après un coup', 'Gardez [J] enfoncé pour charger. Avec deux barres, [I] vous surcadence\u202f: plus vite, plus fort. Encore [I] pour tout lâcher', '[L] utilise un objet, [Q] passe au suivant. Cassez les cadres d’image pour en trouver', 'Évitez les cercles rouges\u202f: [W] ou [S] avec [Espace] fait un pas de côté. Frappez fort quand il se fige'],
   tipsTouch: ['Enchaînez Coup. Dès le troisième, stick en haut pour envoyer en l’air. Encerclé\u202f? Coup et Saut ensemble', 'Spécial avec le stick en haut ou en bas en donne deux autres. Enchaînez-les après un coup', 'Gardez Coup enfoncé pour charger. Avec deux barres, Turbo\u202f: plus vite, plus fort. Encore une fois pour tout lâcher', 'Touchez l’objet pour l’utiliser, le petit bouton passe au suivant', 'Évitez les cercles rouges\u202f: stick en haut ou en bas et Saut'],
   speed: 'Vitesse', units: ['Ko/s', 'Mo/s', 'Go/s', 'To/s'],
   ahead: 'Avancez', combo: 'coups', fight: 'Des pop-\u2060ups\u202f!', clear: 'Tout est fermé\u202f!', restarting: 'Il redémarre, éloignez-vous\u202f!', dazed: 'Il est figé, frappez\u202f!', full: 'Sac plein, utilisez un objet', empty: 'Pas assez d’énergie',
@@ -184,8 +184,8 @@ const pt: Words = {
 
 export const ALL = { zh, en, fr, de, pt };
 export const T: Words = ALL[document.documentElement.lang.slice(0, 2).toLowerCase() as 'zh'] || en;
-/** The keys of the texts on a gamepad. They are where they are, so French has other letters for them. */
-const BUTTONS: Record<string, string> = { W: 'up', A: 'left', S: 'down', D: 'right', J: 'west', K: 'east', L: 'north', I: 'r2', Q: 'r1', ...(T === fr ? { Z: 'up', Q: 'left', A: 'r1' } : {}) };
+/** The keys of the texts on a gamepad. In all of them [A] is the key where a US keyboard has its A. */
+const BUTTONS: Record<string, string> = { W: 'up', A: 'left', S: 'down', D: 'right', J: 'west', K: 'east', L: 'north', I: 'r2', Q: 'r1' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. Whatever else is a key is the space bar. */
 export const forPad = (s: string): string => s.replace(/(\[\w\] ){3}\[\w\]/, '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'south'}}`);
-export const plain = (s: string): string => s.replace(/[[\]]/g, '');
+

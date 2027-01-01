@@ -4,10 +4,12 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:fighter';
 import '../../../shared/content/saving';
-import { FONT, Loop, Menu, ahead, Pad, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
+import { FONT, Loop, Menu, ahead, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { HEROES, HZ, STATS, TEAM, type HeroId } from './data';
-import { Hands, both, eight } from './hands';
+import { BUTTONS, KEYS, Hands, both, eight } from './hands';
 import type { Button, Input } from './pad';
 import { SIDE, Stage, face, here, load, picturesOf, summon } from './render';
 import { Sim, idle, type Dummy } from './sim';
@@ -61,21 +63,30 @@ const need = (): number => [3, 6, 2][kind];
 
 // ---- hands ----------------------------------------------------------------------------------------------------------
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-const hands = new Hands(() => mode === 'play', () => { if (touch) setTouch(false); });
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  write();
-  if (lost && mode === 'play') pause();
+const io = inputs({
+  id: 'fighter', lines: () => lines, keys: KEYS, pad: BUTTONS,
+  on: () => mode === 'play', used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    write();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (byPad && (mode === 'done' || picks.length === need())) void begin(); },
+  mute: () => mute(),
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'paused') go(); }; },
 });
+const { controls, keys, pad, guide } = io;
+const hands = new Hands(keys, io.buttons);
 /** The parts of the title that become buttons where there is no room. */
 let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (party?.back() || folds?.close()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (guide.close() || party?.back() || folds?.close()) return; if (mode === 'paused') go(); else if (mode === 'done') show('title'); else if (picks.length) { cancel(); picks.pop(); shown(); } });
 const device = (): Device => (touch ? 'touch' : pad.active ? 'pad' : 'keys');
 /** What the buttons of a gamepad mean outside of the fight. */
 function command(dt: number): void {
-  pad.read();
-  if (pad.pressed('menu') && !party?.sheet) { if (mode === 'play') pause(); else if (mode === 'paused') go(); else if (mode === 'done' || picks.length === need()) void begin(); } else if (pad.pressed('view')) mute(); else menu.read(dt);
+  controls.read();
+  if (!pad.pressed('menu') && !pad.pressed('view')) menu.read(dt);
 }
 function setTouch(on: boolean): void {
   touch = on;
@@ -89,8 +100,7 @@ addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture:
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (touch && !e.code.startsWith('Audio')) setTouch(false);
-  if (mode !== 'play' && ARROW[e.code]) { e.preventDefault(); step(ARROW[e.code]); }
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'paused') go(); } else if (e.code === 'KeyM') mute();
+  if (mode !== 'play' && ARROW[e.code] && !guide.front) { e.preventDefault(); step(ARROW[e.code]); }
 });
 /** On a page the arrows, or the keys that walk, go from button to button, as a gamepad does. */
 const ARROW: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
@@ -138,7 +148,7 @@ function show(next: Mode): void {
   if (next !== 'play') { const f = $(next).querySelector<HTMLElement>('[data-first]'); f?.focus({ preventScroll: true }); $(next).scrollTop = 0; }
 }
 function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); stage.fit(); loop.rest(); }
-function pause(): void { lines(); show('paused'); }
+function pause(): void { hints(); show('paused'); }
 /** Counts what was asked for, so that a bout nobody waits for any more does not begin after all. */
 let turn = 0;
 let calling = false;
@@ -206,6 +216,7 @@ function fresh(): void {
   opening();
 }
 function finish(): void {
+  guide.close();
   live = null;
   party?.done();
   scored({ g: 'fighter', r: kind !== SOLO ? 'done' : sim.s.won === 2 ? 'draw' : sim.s.won !== me ? 'lost' : 'won', u: 'score', n: [sim.s.teams[1 - me].at, sim.s.teams[me].at], s: sim.s.tick / HZ, h: picks[0] });
@@ -274,7 +285,7 @@ function happened(): void {
   stage.events(sim);
   for (const e of sim.events) if (e.e === 'ko' && e.id !== earner()) drops.fall(place(s.bodies[e.id].x, s.bodies[e.id].y + 120));
 }
-function tip(text: string): void { const el = $('say'); el.replaceChildren(kbd(text)); pad.caps(el); el.hidden = false; }
+function tip(text: string): void { const el = $('say'); el.replaceChildren(kbd(text)); io.caps(el); el.hidden = false; }
 
 // ---- practice -----------------------------------------------------------------------------------------------------------------
 const ARROWS = ['↖', '↑', '↗', '←', '', '→', '↙', '↓', '↘'];
@@ -373,21 +384,21 @@ function shown(): void {
   $<HTMLImageElement>('portrait').src = face(looked).src;
   $('about').replaceChildren(Object.assign(document.createElement('b'), { textContent: w.name }), ` ${w.about}`);
   $('moves').textContent = `${T.moves}: ${[w.f, w.u, w.d, w.super].join(' · ')}`;
-  lines();
+  hints();
 }
 /** Writes a line in which what stands in [ ] is a key, and in { } a button of a gamepad. */
 function kbd(text: string): HTMLElement {
   const el = document.createElement('span');
-  for (const part of text.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(part)) { const k = document.createElement('kbd'); if (part[0] === '{') k.dataset.cap = part.slice(1, -1); else k.textContent = part.slice(1, -1); el.append(k); } else el.append(part);
+  for (const part of text.split(/(\[.+?\]|\{.+?\})/)) if (/^[[{]/.test(part)) { const k = document.createElement('kbd'); if (part[0] === '{') k.dataset.cap = part.slice(1, -1); else k.dataset.key = k.textContent = part.slice(1, -1); el.append(k); } else el.append(part);
   return el;
 }
-function lines(): void {
+function hints(): void {
   const d = device(), hero = mode === 'title' || !sim ? looked : sim.s.bodies[me].hero;
   const put = (id: string, all: string[]) => $(id).replaceChildren(...all.map((l) => kbd(line(l, d, hero))));
   put('keys', kind === TWO && !touch ? [...(d === 'pad' ? T.keys.map((l) => line(l, 'keys', hero)) : T.keys), ...T.second, T.padTwo] : d === 'touch' ? [T.keys[0], T.keys[2]] : T.keys);
   put('more', kind === TWO && !touch ? [...T.more.slice(0, 4), ...T.second] : T.more);
   $('dummies').hidden = kind !== PRACTICE;
-  pad.caps();
+  io.caps();
 }
 function write(): void { if (!ready) return; for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title']; shown(); }
 let ready = false;
@@ -432,7 +443,8 @@ void load().then(() => {
   setTouch(touch);
   show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'fighter', samples, mod, party, loop, sound, keys: ['fighter'], set: () => ({ fighter: { team: saved[SOLO], level } }), need: picturesOf });
+  mods({ id: 'fighter', samples, mod, party, loop, sound, keys: ['fighter', 'fighter-keys'], set: () => ({ fighter: { team: saved[SOLO], level } }), need: picturesOf });
+  guideButtons(io, '#resume');
   folds = fitted('title', { heroes: 'hero' });
   loop.start();
   // For the test: look inside, turn the clock by hand, and start a bout that is always the same.

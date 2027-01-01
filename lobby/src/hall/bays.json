@@ -3,7 +3,7 @@
   "east": [["fighter", "brawl"], ["bubbles", "legion"], ["unpack", "busyline"], ["plug", "blockade"], [null, null]],
   "up": {
     "table": [[null, "patience", "hearts", "partners"], ["chess", "gomoku", "blackjack", "maximize"], ["xiangqi", "mahjong", "poker", "admin"]],
-    "puzzle": [["slide", null], ["pairs", "pinball"], ["wheel"]],
+    "puzzle": [["slide", "cache"], ["pairs", "pinball"], ["wheel"]],
     "sport": [[null, null], ["pool", null], ["hoops", "football"]]
   },
   "wall": "slots"
