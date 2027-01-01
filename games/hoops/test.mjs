@@ -93,7 +93,7 @@ async function rules() {
     if (!a.includes(h)) check(`line-up of ${h}`, false, `${a} ${b}`);
   }
   check('40 animals, eight for every position', HEROES.length === 40 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length === 8));
-  check('54 skills, ten for every position and two more for the big ones, and none that always comes', COUNT === 54 && ROLES.every((r) => new Set(SKILLS[r]).size === (r === 'PF' || r === 'C' ? 12 : 10)) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
+  check('60 skills, twelve for every position, and none that always comes', COUNT === 60 && ROLES.every((r) => new Set(SKILLS[r]).size === 12) && Object.values(ODDS).every((v) => v > 0 && v <= 0.65));
   for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
   check('five skills at most, from any position, and nothing made up', allowed('fox', [...SKILLS.PG]).length === MOST && allowed('fox', ['shock', 'link', 'hook']).join() === 'shock,link,hook' && !allowed('fox', ['toString', 'link', 7]).includes('toString'));
   {
@@ -116,7 +116,7 @@ async function rules() {
       if (!told) dull.push(k);
     }
     Object.assign(ODDS, odds);
-    check('each of the 54 skills does something', !dull.length, dull.join());
+    check('each of the 60 skills does something', !dull.length, dull.join());
   }
 
   // The same start gives the same game, also when it was saved half way.
@@ -545,6 +545,15 @@ async function rules() {
       }
       return { hit, kept, sound, fast, safe };
     };
+    // From behind, one's own shot hit away, and a ball on the ground.
+    const own = (kit) => { let hit = 0, back = 0; for (let i = 0; i < 60; i++) { const { sim, me, p } = alone('badger', i + 1), q = sim.s.players[5]; q.skills = q.on = []; p.skills = p.on = kit; Object.assign(p, { x: 0, y: 6 }); Object.assign(q, { x: 0, y: 5.2 }); for (let t = 0; t < 40; t++) { sim.step({ ...still(), [me]: { ...idle(), shoot: true }, 5: { ...idle(), shoot: t === 18 } }); if (sim.events.some((e) => e.e === 'block')) { hit++; back += sim.s.ball.held === me && sim.s.side === p.team && p.tried === 1; break; } } } return { hit, back }; };
+    const loose = (kit) => { const { sim, p } = alone('badger', 1); p.skills = p.on = kit; sim.s.ball.held = -1; Object.assign(p, { x: 0, y: 6, numb: 0 }); Object.assign(sim.s.ball, { x: 0.75, y: 6, z: 0.2, vx: 0, vy: 0, vz: 0 }); Object.assign(sim.s.fly, { kind: 'loose', pts: 0, touched: true }); sim.step(still()); return sim.s.ball.held === p.id; };
+    const behind = (kit) => { const { sim, p } = alone('badger', 1), q = sim.s.players[5]; q.skills = q.on = kit; return sim.keeps(q, 'layup', true); };
+    const mine2 = own(['resume']), not = own([]);
+    check('a shot that is hit comes back with the right skill', !not.back && mine2.hit > 12 && mine2.back === mine2.hit, JSON.stringify([mine2, not]));
+    check('a loose ball is reached from further away with the right skill', loose(['second']) && !loose([]));
+    check('from behind it is caught with a skill of its own', behind(['runback']) === 'runback' && behind([]) === null);
+    { const r = [['cutin', 'float'], ['mirror', 'jump'], ['skip', 'dunk']].map(([k, kind]) => { const { sim, me, p } = alone('badger', 1), q = sim.s.players[5]; q.skills = q.on = [k]; const which = sim.keeps(q, kind, false), before = sim.odds(q, 'jump'); sim.keep(q, p, true, k); q.on = []; return { which, held: sim.s.ball.held === 5, clear: sim.s.clear, better: sim.odds(q, 'jump') - before > 0.05, kept: q.kept }; }); check('the others: fast passes, better shots, or no need to take it out', r.every((v, i) => v.which === ['cutin', 'mirror', 'skip'][i] && v.held && v.kept === v.which && v.clear === (i === 2) && v.better === (i === 1)), JSON.stringify(r)); }
     const none = run([]), snip = run(['snip']), take = run(['takeover']), box = run(['sandbox']), vault = run(['vault']), rim = [['snip'], ['sandbox'], ['vault']].map((k) => run(k, 3.6, true));
     Object.assign(ODDS, odds);
     check('with the right skill a block from further out is caught and kept, and the others leave it alone', !none.kept && !box.kept && [snip, take, vault].every((r) => r.hit > 12 && r.kept === r.hit && r.sound === r.kept), JSON.stringify({ none, snip, take, box, vault }));
@@ -615,7 +624,7 @@ async function keys() {
     check('40 animals to pick from', await p.locator('#heroes button').count() === 40);
     await p.click('[data-hero=fox]');
     await p.click('[data-tab=skill]');
-    check('five skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 5 && await p.locator('#skills button').count() === 10);
+    check('five skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 5 && await p.locator('#skills button').count() === 12);
     await p.click('#skills [aria-pressed=false]');
     check('a sixth is not possible', await p.locator('#skills [aria-pressed=true]').count() === 5);
     // From another group as well, and the numbers beside the picture go along.
