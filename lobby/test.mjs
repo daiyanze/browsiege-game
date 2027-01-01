@@ -400,14 +400,34 @@ if (part('power')) {
     check('power: and all of it can be as it was', await set(page) === '0,2,false', await set(page));
     await page.context().close();
   });
-  jobs.push(async () => { // By touch, in every language.
+  jobs.push(async () => { // By touch, in every language. A phone saves power until somebody does not want it.
     for (const [locale, name] of [['zh-CN', '省电'], ['fr-FR', 'Énergie'], ['de-DE', 'Energie'], ['pt-BR', 'Energia']]) {
       const { page } = await open(PHONE, locale, undefined, { to: 'title' });
+      const first = await set(page);
       await page.locator('#settings').tap(); await page.locator('#tabs > :nth-child(5)').tap();
       for (const n of [1, 2, 3]) await row(page, n).tap();
-      check(`power: by touch, in ${locale}`, await set(page) === '60,1.5,true' && await page.locator('#tabs > :nth-child(5)').innerText() === name, await set(page));
+      check(`power: a phone begins with it, and by touch it can be turned off, in ${locale}`, first === '60,1.5,true' && await set(page) === '0,2,false' && await page.locator('#tabs > :nth-child(5)').innerText() === name, `${first} then ${await set(page)}`);
+      if (locale === 'zh-CN') {
+        await page.reload(); check('power: what was chosen is still there the next time', await set(page) === '0,2,false', await set(page));
+        await press(page, '#settings', '#reset'); check('power: a reset on a phone brings it back', await set(page) === '60,1.5,true', await set(page));
+      }
       await page.context().close();
     }
+  });
+  jobs.push(async () => { // Who begins with what.
+    for (const [what, device, was, want] of [
+      ['a tablet begins with it too', 'iPad Mini', {}, '60,1.5,true'], ['a phone that was here before there was such a thing', PHONE, { music: 3, shadows: false }, '60,1.5,true'],
+      ['one thing that was chosen on a phone stays', PHONE, { fine: 2 }, '60,2,true'], ['a computer begins without', DESK, {}, '0,2,false'], ['what was chosen on a computer stays', DESK, { most: 60 }, '60,2,false'],
+    ]) {
+      const { page } = await open(device, 'en-US', undefined, { to: 'title', kept: { hero: 'badger', name: 'Tester', tint: 1, ...was } });
+      check(`power: ${what}`, await set(page) === want, await set(page));
+      await page.context().close();
+    }
+    const { page } = await open(PHONE, 'en-US', undefined, { to: 'title' });
+    await ready(page); await page.evaluate(() => { location.hash = 'slide'; }); await inGame(page, 'slide');
+    const sharp = await page.frames().find((f) => /games\/slide/.test(f.url())).evaluate(() => Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.width)) / innerWidth);
+    check('power: and a game on a phone is drawn that way', Math.abs(sharp - 1.5) < 0.01, sharp);
+    await page.context().close();
   });
   jobs.push(async () => { // With a gamepad.
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, 'xbox'), { to: 'title' });
