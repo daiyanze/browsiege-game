@@ -324,6 +324,7 @@ async function keys() {
     await p.click('#other');
     // Practice with the keys: what has been done is ticked off, and another part can be had from the pause.
     await p.click('[data-tab=drill]'); await p.click('#drills button:nth-child(1)'); await p.click('#start');
+    await p.waitForFunction(() => document.querySelectorAll('#goals div').length >= 6 && !document.querySelector('#clock').textContent.includes(':'), null, { timeout: 5000 }).catch(() => {});
     check('practice has a list of what to do, and no clock', await p.locator('#goals div').count() >= 6 && !(await p.textContent('#clock')).includes(':') && await p.locator('#n-red').isHidden());
     await p.waitForTimeout(900); await p.keyboard.down('d'); await p.waitForTimeout(900); await p.keyboard.up('d');
     check('a shot is ticked off', await p.locator('#goals .did[data-goal=jump]').count() === 1, await p.textContent('#goals'));

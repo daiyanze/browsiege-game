@@ -3,7 +3,7 @@
 // the same way. What belongs to a basket is worked out as if it stood at y = 0 (`local`), for on a whole court each team has its own.
 import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } from '../../../shared/engine';
 import { bot, freshMind, type Mind } from './bots';
-import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FIXED, GATHER, GRAVITY, HIGH, isTrick, HERO_OF, HEROES, HZ, LAYUP, MATCH, MOVE, OVERTIME, REACH, RIM, SHOT, STEAL, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
+import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FIXED, GATHER, GRAVITY, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, MATCH, MOVE, OVERTIME, REACH, RIM, SHOT, STEAL, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, usual, type SkillId } from './skills';
 
 /** x to the right and y towards the camera of the first view, each from -1 to 1; the four buttons are held or not. */
@@ -381,10 +381,10 @@ export class Sim {
     Object.assign(f, from);
     if (lob) {
       // The one who catches it takes off so that both meet at the rim.
-      const rim = this.rim(q.team), d = this.far(q, q.team), go = Math.round(clamp(24 + d * 4, 28, 42));
+      const rim = this.rim(q.team), d = this.far(q, q.team), go = Math.round(clamp(30 + d * 4, 34, 46));
       f.how = 'alley';
-      f.of = Math.max(f.of, go - 12);
-      q.act = { ...free(), do: 'rush', kind: 'alley', x: q.x, y: q.y, ...this.spotAt(q, 0.42), go, long: go + 24, style: this.rng.next() < 0.5 ? 1 : 0, t: go - 12 - f.of };
+      f.of = Math.max(f.of, go - HOLD);
+      q.act = { ...free(), do: 'rush', kind: 'alley', x: q.x, y: q.y, ...this.spotAt(q, 0.42), go, long: go + 24, style: this.rng.next() < 0.5 ? 1 : 0, t: go - HOLD - f.of };
       q.vx = (rim.x - q.x) * 0.6; q.vy = (rim.y - q.y) * 0.6;
     }
     s.fly = f;

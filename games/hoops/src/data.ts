@@ -103,6 +103,8 @@ export const SHOT = { least: 8, up: 7, go: 23, end: 46 } as const;
 export const FAKE = 25;
 /** Ticks of a dunk or a layup before the feet leave the ground, and how high they go. */
 export const GATHER = { dunk: 13, layup: 8 } as const;
+/** Ticks somebody flying at the rim holds a pass in the air before it goes down, so that the others can still get to it. */
+export const HOLD = 20;
 export const HIGH = { dunk: 1.5, layup: 1.05 } as const;
 export const MOVES = ['dash', 'cross', 'behind', 'spin', 'back', 'hesi'] as const;
 /** Moves that only a skill brings, now and then, in place of a plain one: each is called like its skill. */
