@@ -329,7 +329,9 @@ void load().then(() => {
   $('on').onclick = () => { sound.wake(); shell.resume(); };
   $('leave').onclick = $('other').onclick = () => { away(); shell.show('title'); };
   $('hold').onclick = () => shell.pause();
-  addEventListener('resize', () => { stage.fit(); if (sim) stage.reset(sim); });
+  let seen = `${innerWidth} ${innerHeight}`;
+  // Another sharpness says `resize` too, and then the camera and what flies about stay as they are.
+  addEventListener('resize', () => { const size = `${innerWidth} ${innerHeight}`, other = size !== seen; seen = size; stage.fit(); if (sim && other) stage.reset(sim); });
   upright.addEventListener('change', turned);
   about();
   shell.show('title');
