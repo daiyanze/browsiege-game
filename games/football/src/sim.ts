@@ -1,11 +1,12 @@
 // The rules of the match. It is all plain data and it draws no luck but its own, so that the same seed and
 // the same keys give the same match. Nothing here knows how it looks.
 import { Rng, clamp, foresee, newBall, stepBall, toss, type Ball } from '../../../shared/engine';
-import { BALL, BOX, D, FORMATIONS, GH, GW, HZ, L, MINDS, RING, SHIRTS, SIX, SKILLS, SOLIDS, SPOT, TEAMS, type AnimalId, type Role, type Skill } from './data';
+import { BALL, BOX, D, FORMATIONS, GH, GW, HZ, L, MINDS, PLAY, RING, SHIRTS, SIX, SKILLS, SOLIDS, SPOT, TEAMS, type AnimalId, type Role, type Skill } from './data';
 import { act, guard, placeFor, steer } from './brain';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
-export interface Input { x: number; y: number; sprint: boolean; pass: boolean; through: boolean; lob: boolean; shoot: boolean; swap: boolean }
-export const idle = (): Input => ({ x: 0, y: 0, sprint: false, pass: false, through: false, lob: false, shoot: false, swap: false });
+export interface Input { x: number; y: number; sprint: boolean; pass: boolean; through: boolean; lob: boolean; shoot: boolean; swap: boolean; /** How the team is to play from now on: a number of `MINDS`, or -1 for as before. */ mind: number }
+export const idle = (): Input => ({ x: 0, y: 0, sprint: false, pass: false, through: false, lob: false, shoot: false, swap: false, mind: -1 });
 export type Move = 'kick' | 'throw' | 'head' | 'slide' | 'dive' | 'fall' | 'cheer';
 export type Order = { kind: 'pass' | 'through' | 'lob' | 'shoot'; power: number; x: number; y: number };
 export interface Player {
@@ -34,6 +35,9 @@ export type Event =
   | { e: 'whistle'; n: 1 | 2 | 3 } | { e: 'goal'; team: 0 | 1; id: number; own: boolean } | { e: 'save'; id: number } | { e: 'tackle'; id: number } | { e: 'slide'; id: number }
   | { e: 'foul'; id: number; on: number; card: '' | 'yellow' | 'red' } | { e: 'offside'; id: number } | { e: 'set'; kind: SetKind; team: 0 | 1 } | { e: 'cut' } | { e: 'half' } | { e: 'over' } | { e: 'miss'; team: 0 | 1 };
 
+/** Somebody who plays: whom they steer now, and what their keys are up to. */
+export interface Hand { seat: number; team: 0 | 1; me: number; swapped: number; charge: number; charging: '' | Order['kind']; order: (Order & { left: number }) | null; was: Input }
+
 export interface State {
   t: number; phase: 'set' | 'play' | 'goal' | 'half' | 'over'; half: 1 | 2;
   /** Steps played in this half, and steps to add for the time lost. */
@@ -42,14 +46,19 @@ export interface State {
   ball: Ball; players: Player[];
   /** The last to play the ball on purpose, the last it touched, and how often it was kicked. */
   last: number; touched: number; kicks: number; kicked: number; to: number; aimed: 'pass' | 'shot' | 'clear' | '';
-  offside: number[]; hands: boolean; set: SetPiece | null; scored: { id: number; own: boolean; team: 0 | 1 }[]; me: number; swapped: number;
-  charge: number; charging: '' | Order['kind']; order: (Order & { left: number }) | null; was: Input; tally: [Tally, Tally]; first: 0 | 1;
+  offside: number[]; hands: boolean; set: SetPiece | null; scored: { id: number; own: boolean; team: 0 | 1 }[]; people: Hand[]; tally: [Tally, Tally]; first: 0 | 1;
 }
 export const REACH = 1.55;
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const tally = (): Tally => ({ shots: 0, target: 0, passes: 0, done: 0, fouls: 0, corners: 0, offsides: 0, ball: 0, saves: 0 });
 
-export interface Setup { seed: number; formation: string; half: number; /** From 0 to 1: blue's helpers and red. */ level: [number, number]; human: boolean }
+export interface Setup {
+  seed: number; formation: string; /** Red's, when it is not the usual one. */ other?: string; half: number;
+  /** From 0 to 1: blue's helpers and red. */
+  level: [number, number]; human: boolean;
+  /** With friends: which side each of them is on. Instead of `human`. */
+  sides?: (0 | 1)[];
+}
 
 export class Sim {
   s: State;
@@ -57,11 +66,15 @@ export class Sim {
   /** Where a loose ball is going to be, every four steps. */
   path: Ball[] = [];
   private pathAt = -99;
+  /** The ball `path` was made from, and whether it has to be made again after the state has come from elsewhere. */
+  private seen: Ball | null = null;
+  private stale = false;
+  private by: Record<number, Input> = {};
   private rng: Rng;
 
   constructor(public setup: Setup) {
     this.rng = new Rng(setup.seed);
-    const forms = [FORMATIONS[setup.formation], FORMATIONS['4-3-3']];
+    const forms = [this.slots(0), this.slots(1)];
     const players = ([0, 1] as const).flatMap((team) => forms[team].map((slot, i): Player => ({
       id: team * 11 + i, team, slot: i, role: slot.role, animal: TEAMS[team][i], shirt: SHIRTS[i], x: L / 2, y: D / 2, z: 0, vx: 0, vy: 0, vz: 0, face: 0, tx: 0, ty: 0, go: 0,
       move: null, since: 0, mx: 0, my: 0, mz: 0, breath: 1, wait: 0, tackle: 0, think: i, tried: -1, run: 0, had: 0, yellow: false, off: false, goals: 0,
@@ -69,7 +82,9 @@ export class Sim {
     const first = this.rng.int(2) as 0 | 1;
     this.s = {
       t: 0, phase: 'set', half: 1, clock: 0, lost: 0, hold: 0, score: [0, 0], dir: [1, -1], mind: [1, 1], ball: newBall(L / 2, D / 2, BALL.r), players, last: -1, touched: -1, kicks: 0, kicked: 0, to: -1, aimed: '',
-      offside: [], hands: false, set: null, scored: [], me: setup.human ? 9 : -1, swapped: 0, charge: 0, charging: '', order: null, was: idle(), tally: [tally(), tally()], first,
+      offside: [], hands: false, set: null, scored: [], people: (setup.sides ?? (setup.human ? [0 as const] : [])).map((team, seat, all) => ({
+        seat, team, me: team * 11 + [9, 10, 6, 7][all.slice(0, seat).filter((t) => t === team).length], swapped: 0, charge: 0, charging: '', order: null, was: idle(),
+      })), tally: [tally(), tally()], first,
     };
     this.begin('kickoff', first, L / 2, D / 2, true);
   }
@@ -79,7 +94,16 @@ export class Sim {
   /** About -1 to 1, mostly near 0. */
   err(): number { return this.rng.next() + this.rng.next() + this.rng.next() - 1.5; }
   skill(p: Player): Skill { return SKILLS[p.animal]; }
-  slots(team: 0 | 1) { return FORMATIONS[team ? '4-3-3' : this.setup.formation]; }
+  slots(team: 0 | 1) { return FORMATIONS[team ? this.setup.other ?? '4-3-3' : this.setup.formation]; }
+  /** Who steers this player, if anybody does. */
+  hand(id: number): Hand | undefined { return this.s.people.find((h) => h.me === id); }
+  /** Whether people play on this side. */
+  led(team: 0 | 1): boolean { return this.s.people.some((h) => h.team === team); }
+  /** Somebody has left: the computer steers for them. */
+  leave(seat: number): void { this.s.people = this.s.people.filter((h) => h.seat !== seat); }
+  /** All it takes to go on from here. */
+  whole() { return { s: this.s, seen: this.seen && (this.stale || this.path.length) ? this.seen : null, at: this.pathAt, luck: this.rng.state }; }
+  adopt(w: ReturnType<Sim['whole']>): void { this.s = w.s; this.seen = w.seen; this.stale = true; this.pathAt = w.at; this.rng.state = w.luck; }
   mind(team: 0 | 1): number { return MINDS[this.s.mind[team]]; }
   /** How far up the pitch something is for a team, from 0 at its own goal line to L. */
   up(team: 0 | 1, x: number): number { return this.s.dir[team] > 0 ? x : L - x; }
@@ -90,10 +114,10 @@ export class Sim {
   side(team: 0 | 1): Player[] { return this.s.players.filter((p) => p.team === team && !p.off); }
   keeper(team: 0 | 1): Player { return this.s.players[team * 11]; }
   owner(): Player | null { return this.s.ball.held >= 0 ? this.s.players[this.s.ball.held] : null; }
-  /** Whether the ball is blue's, or on its way from one of them to another. Then the keys are kicks. */
-  ours(): boolean { const s = this.s; const o = this.owner(); return o ? o.team === 0 : s.set ? s.set.team === 0 : s.last >= 0 && s.players[s.last].team === 0; }
+  /** Whether the ball is this side's, or on its way from one of them to another. Then the keys are kicks. */
+  ours(team: 0 | 1 = 0): boolean { const s = this.s; const o = this.owner(); return o ? o.team === team : s.set ? s.set.team === team : s.last >= 0 && s.players[s.last].team === team; }
   level(p: Player): number { return this.setup.level[p.team]; }
-  top(p: Player): number { return (11.6 + this.skill(p).pace * 2.6) * (0.86 + 0.14 * p.breath) * (p.team === 1 || this.s.me < 0 ? 0.94 + 0.1 * this.level(p) : 1); }
+  top(p: Player): number { return (PLAY.pace + this.skill(p).pace * PLAY.quick) * (0.86 + 0.14 * p.breath) * (this.led(p.team) ? 1 : 0.94 + 0.1 * this.level(p)); }
   /** The line behind which an attacker of `team` is offside, counted up the pitch. */
   line(team: 0 | 1): number {
     const backs = this.side((1 - team) as 0 | 1).map((p) => this.up(team, p.x)).sort((a, b) => b - a);
@@ -120,17 +144,19 @@ export class Sim {
   }
 
   // ---- one step ----------------------------------------------------------------------------------------
-  step(input: Input = idle()): void {
+  /** `input` is what the first one does; with friends `by` has everybody's, by their number. */
+  step(input: Input = idle(), by: Record<number, Input> = { 0: input }): void {
     const s = this.s;
     this.events = [];
+    this.by = by;
     s.t++;
     if (s.phase === 'over') return;
     if (s.phase === 'half') { if (++s.hold > 150) this.secondHalf(); return; }
     this.foresee();
-    if (s.me >= 0) this.listen(input);
+    for (const h of s.people) this.listen(h, by[h.seat] ?? idle());
     if (s.phase === 'goal') {
       if (++s.hold > 210) { const team = (1 - s.scored.at(-1)!.team) as 0 | 1; this.begin('kickoff', team, L / 2, D / 2, true); }
-    } else if (s.set) this.runSet(input);
+    } else if (s.set) this.runSet();
     if (s.phase === 'play') { s.clock++; const o = this.owner(); if (o || s.last >= 0) s.tally[o ? o.team : s.players[s.last].team].ball++; } else s.lost++;
     this.minds();
     for (const p of s.players) if (!p.off) this.walk(p);
@@ -139,54 +165,64 @@ export class Sim {
     const hits = stepBall(s.ball, BALL, SOLIDS, 1 / HZ);
     for (const h of hits) if (h.id === 'post') this.events.push({ e: 'post' }); else if (h.id === 'net' && h.speed > 6) this.events.push({ e: 'net' }); else if (h.id === 'ground' && h.speed > 3) this.events.push({ e: 'bounce', force: h.speed });
     if (s.phase === 'play') { this.contact(); this.lines(); this.time(); }
-    s.was = { ...input };
+    for (const h of s.people) h.was = { ...(by[h.seat] ?? idle()) };
   }
 
   private foresee(): void {
     const s = this.s;
+    if (this.stale) { this.path = this.seen ? foresee(this.seen, BALL, SOLIDS, 1 / HZ, 45, 4) : []; this.stale = false; }
     if (s.ball.held >= 0) { this.path = []; this.pathAt = -99; return; }
     if (this.path.length && s.t - this.pathAt < 8) return;
     this.pathAt = s.t;
+    this.seen = { ...s.ball };
     this.path = foresee(s.ball, BALL, SOLIDS, 1 / HZ, 45, 4);
   }
 
   // ---- the player's own hands ----------------------------------------------------------------------------
-  private listen(i: Input): void {
+  private listen(h: Hand, i: Input): void {
     const s = this.s;
-    let me = s.players[s.me];
-    const press = (k: 'pass' | 'through' | 'lob' | 'shoot' | 'swap') => i[k] && !s.was[k];
+    if (i.mind >= 0) s.mind[h.team] = i.mind;
+    let me = s.players[h.me];
+    const press = (k: 'pass' | 'through' | 'lob' | 'shoot' | 'swap') => i[k] && !h.was[k];
     const o = this.owner();
-    s.swapped++;
-    if (s.set) { if (s.set.team === 0) s.me = s.set.taker; else if (me.off || me.role === 'gk') s.me = this.closest(false); s.charge = s.charging ? s.charge : 0; }
-    else if (o?.team === 0) { if (s.me !== o.id) { s.me = o.id; s.swapped = 0; } }
-    else if (press('swap')) { s.me = this.closest(true); s.swapped = -50; }
-    else if (me.off || (s.swapped > 25 && s.t % 12 === 0)) {
+    const go = (id: number, wait = 0) => { h.me = id; h.swapped = wait; };
+    h.swapped++;
+    if (s.set) {
+      if (s.set.team === h.team) this.follow(h.team, s.set.taker);
+      if (h.me !== s.set.taker && (me.off || me.role === 'gk')) h.me = this.closest(h, false);
+      h.charge = h.charging ? h.charge : 0;
+    } else if (o?.team === h.team) {
+      this.follow(h.team, o.id);
+      // With a friend on the ball one may be somebody else.
+      if (h.me !== o.id && (me.off || press('swap'))) go(this.closest(h, true));
+    } else if (press('swap')) go(this.closest(h, true), -50);
+    else if (me.off || (h.swapped > 25 && s.t % 12 === 0)) {
       // The one who is clearly nearer takes over, but not right after the player chose somebody.
-      const next = this.closest(false);
+      const next = this.closest(h, false);
       const cost = (p: Player) => (o ? dist(p, s.ball) * 5 : this.reachBall(p).n);
-      if (me.off || (next !== s.me && cost(s.players[next]) < cost(me) - (o ? 25 : 14))) { s.me = next; s.swapped = 0; }
+      if (me.off || (next !== h.me && cost(s.players[next]) < cost(me) - (o ? 25 : 14))) go(next);
     }
-    me = s.players[s.me];
+    me = s.players[h.me];
     // With the ball, or with it on its way, the keys are kicks. Else they are for winning it.
-    const ours = this.ours();
+    const ours = this.ours(h.team);
     if (ours) {
       for (const kind of ['pass', 'through', 'lob', 'shoot'] as const) {
-        if (press(kind)) { s.charging = kind; s.charge = 0; }
-        if (s.charging !== kind) continue;
-        s.charge++;
+        if (press(kind)) { h.charging = kind; h.charge = 0; }
+        if (h.charging !== kind) continue;
+        h.charge++;
         // A shot and a high ball gather strength while the key is down; a short pass goes at once.
-        if ((kind === 'pass' || kind === 'through') || !i[kind] || s.charge >= 50) {
-          s.order = { kind, power: clamp((s.charge - 4) / 42, 0, 1), x: i.x, y: i.y, left: o ? 6 : 45 };
-          s.charging = '';
+        if ((kind === 'pass' || kind === 'through') || !i[kind] || h.charge >= 50) {
+          h.order = { kind, power: clamp((h.charge - 4) / 42, 0, 1), x: i.x, y: i.y, left: o ? 6 : 45 };
+          h.charging = '';
         }
       }
-    } else { s.charging = ''; s.charge = 0; s.order = null; if (!s.set && press('lob') && !me.move && me.role !== 'gk') this.slide(me, i.x || i.y ? Math.atan2(i.y, i.x) : me.face); }
-    if (s.order && --s.order.left < 0) s.order = null;
+    } else { h.charging = ''; h.charge = 0; h.order = null; if (!s.set && press('lob') && !me.move && me.role !== 'gk') this.slide(me, i.x || i.y ? Math.atan2(i.y, i.x) : me.face); }
+    if (h.order && --h.order.left < 0) h.order = null;
     if (me.move) return;
     const fast = i.sprint;
     if (o === me && me.role === 'gk' && s.hands) { me.go = 0; if (i.x || i.y) me.face = Math.atan2(i.y, i.x); return; }
     if (i.x || i.y) {
-      const n = Math.hypot(i.x, i.y);
+      const n = hyp(i.x, i.y);
       me.tx = me.x + (i.x / n) * 9;
       me.ty = me.y + (i.y / n) * 9;
       me.go = (fast ? 1 : 0.72) * Math.min(1, n);
@@ -200,14 +236,26 @@ export class Sim {
       if (o && !me.tackle) this.tackle(me, o, 0.85);
     }
   }
-  /** Who of blue should be the player's: whoever is first at the ball. */
-  private closest(other: boolean): number {
+  /** Somebody of this side gets this player to steer: whoever is nearest, if nobody has them already. */
+  private follow(team: 0 | 1, id: number): void {
+    const all = this.s.people.filter((h) => h.team === team);
+    if (!all.length || all.some((h) => h.me === id)) return;
+    const far = (h: Hand) => (this.s.players[h.me].off ? -1 : dist(this.s.players[h.me], this.s.players[id]));
+    const h = all.reduce((a, b) => (far(b) < far(a) ? b : a));
+    h.me = id;
+    h.swapped = 0;
+  }
+  /** Nobody's order counts any more. */
+  private drop(): void { for (const h of this.s.people) h.order = null; }
+  private calm(): void { for (const h of this.s.people) { h.order = null; h.charging = ''; } }
+  /** Whom somebody should steer: whoever is first at the ball, but for those whom friends have. */
+  private closest(h: Hand, other: boolean): number {
     const s = this.s;
     const o = this.owner();
-    const goal = { x: this.own(0), y: D / 2 };
+    const goal = { x: this.own(h.team), y: D / 2 };
     const cost = (p: Player) => (o ? dist(p, s.ball) + Math.max(0, dist(p, goal) - dist(s.ball, goal)) * 0.8 : this.reachBall(p).n);
-    const all = this.side(0).filter((p) => p.role !== 'gk' && (!other || p.id !== s.me)).sort((a, b) => cost(a) - cost(b));
-    return all[0].id;
+    const all = this.side(h.team).filter((p) => p.role !== 'gk' && (p.id === h.me ? !other : !this.hand(p.id))).sort((a, b) => cost(a) - cost(b));
+    return all[0]?.id ?? h.me;
   }
 
   // ---- everybody else --------------------------------------------------------------------------------------
@@ -218,7 +266,7 @@ export class Sim {
       if (p.tackle > 0) p.tackle--;
       if (p.run > 0) p.run--;
       if (p.off || p.move) continue;
-      const mine = p.id === s.me;
+      const mine = !!this.hand(p.id);
       if (s.phase === 'goal') { if (s.scored.at(-1)!.team === p.team) { p.tx = this.px(p.team, L - 10); p.ty = p.slot % 2 ? 8 : D - 8; p.go = p.slot < 2 ? 0 : 0.6; } else p.go = 0; continue; }
       if (s.set) { if (!mine) steer(this, p); continue; }
       if (p.role === 'gk' && !(mine && s.ball.held === p.id)) { guard(this, p); if (s.ball.held !== p.id) continue; }
@@ -231,7 +279,8 @@ export class Sim {
       if (!mine) steer(this, p);
     }
     const o = this.owner();
-    if (o && o.id === s.me && s.order && !o.wait) { const q = s.order; s.order = null; this.obey(o, q); }
+    const h = o && this.hand(o.id);
+    if (h?.order && !o!.wait) { const q = h.order; h.order = null; this.obey(o!, q); }
   }
   private walk(p: Player): void {
     const dt = 1 / HZ;
@@ -247,7 +296,7 @@ export class Sim {
     } else {
       const dx = p.tx - p.x;
       const dy = p.ty - p.y;
-      const d = Math.hypot(dx, dy);
+      const d = hyp(dx, dy);
       const has = this.s.ball.held === p.id;
       let v = this.top(p) * p.go * (has ? 0.9 : 1);
       if (d < 2.5) v *= d / 2.5;
@@ -255,11 +304,11 @@ export class Sim {
       const most = (has ? 36 : 44) * dt;
       const ax = wx - p.vx;
       const ay = wy - p.vy;
-      const a = Math.hypot(ax, ay);
+      const a = hyp(ax, ay);
       const f = a > most ? most / a : 1;
       p.vx += ax * f;
       p.vy += ay * f;
-      const real = Math.hypot(p.vx, p.vy);
+      const real = hyp(p.vx, p.vy);
       if (real > 1.2) p.face = turn(p.face, Math.atan2(p.vy, p.vx), 0.24);
       else if (!has && this.s.phase !== 'goal') p.face = turn(p.face, Math.atan2(this.s.ball.y - p.y, this.s.ball.x - p.x), 0.12);
       p.breath = clamp(p.breath + (real > 10 ? -0.00016 : real > 5 ? 0.00001 : 0.00009), 0.15, 1);
@@ -278,7 +327,7 @@ export class Sim {
         if (b.off || b.move === 'slide') continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const d = Math.hypot(dx, dy);
+        const d = hyp(dx, dy);
         if (d >= 1.5 || d < 1e-4) continue;
         const f = ((1.5 - d) / d) * 0.25;
         a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f;
@@ -293,7 +342,7 @@ export class Sim {
     const b = s.ball;
     if (s.hands) { b.x = o.x + Math.cos(o.face) * 0.6; b.y = o.y + Math.sin(o.face) * 0.6; b.z = 1.7 + o.z; b.vx = b.vy = b.vz = 0; return; }
     if (s.set) return;
-    const v = Math.hypot(o.vx, o.vy);
+    const v = hyp(o.vx, o.vy);
     // It is pushed ahead with every stride, further when running fast.
     const ahead = 1.05 + (v > 10 ? 0.75 : 0.25) * (0.5 + 0.5 * Math.sin(s.t * 0.32)) * Math.min(1, v / 6);
     const x = o.x + Math.cos(o.face) * ahead;
@@ -318,7 +367,7 @@ export class Sim {
     s.last = s.touched = p.id;
     s.to = to;
     s.aimed = aimed;
-    s.order = null;
+    this.drop();
     p.wait = 18;
     p.had = 0;
     p.run = 110;
@@ -326,7 +375,7 @@ export class Sim {
     p.since = 0;
     [p.mx, p.my] = [v.vx, v.vy];
     p.face = Math.atan2(v.vy, v.vx);
-    if (aimed === 'pass') { s.tally[p.team].passes++; if (to >= 0 && p.team === 0 && s.me >= 0) { s.me = to; s.swapped = 0; } }
+    if (aimed === 'pass') { s.tally[p.team].passes++; if (to >= 0) this.follow(p.team, to); }
     if (aimed === 'shot') s.tally[p.team].shots++;
     // Who is offside is decided at the moment of the pass. Not from a throw, a corner or a goal kick.
     const line = this.line(p.team);
@@ -334,12 +383,12 @@ export class Sim {
     this.path = [];
     this.pathAt = -99;
     this.foresee();
-    this.events.push({ e: 'kick', id: p.id, force: Math.hypot(v.vx, v.vy, v.vz) });
+    this.events.push({ e: 'kick', id: p.id, force: hyp3(v.vx, v.vy, v.vz) });
   }
   /** A ball along the ground to a place. */
   roll(p: Player, x: number, y: number, to: number, hard = 0): void {
     const b = this.s.ball;
-    const d = Math.hypot(x - b.x, y - b.y);
+    const d = hyp(x - b.x, y - b.y);
     const v = clamp(Math.sqrt(100 + 2 * BALL.roll * d * 1.25) + hard + d * 0.18, 17, 40);
     const a = Math.atan2(y - b.y, x - b.x) + this.err() * 0.1 * (1.15 - this.skill(p).pass) * (this.foe(p).d < 2.5 ? 1.5 : 1);
     this.kick(p, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 0 }, 'pass', to);
@@ -347,7 +396,7 @@ export class Sim {
   /** A ball through the air to a place, to arrive at height `z`. */
   loft(p: Player, x: number, y: number, to: number, z = 1.2, secs = 0, spin = 0): void {
     const b = this.s.ball;
-    const d = Math.hypot(x - b.x, y - b.y);
+    const d = hyp(x - b.x, y - b.y);
     const e = d * 0.075 * (1.2 - this.skill(p).pass);
     this.kick(p, toss(b, { x: x + this.err() * e, y: y + this.err() * e, z }, secs || 0.62 + d / 44, BALL, spin), 'pass', to, spin);
   }
@@ -355,9 +404,9 @@ export class Sim {
   shoot(p: Player, y: number, z: number, power: number, spin = 0, calm = 1): void {
     const b = this.s.ball;
     const gx = this.goalX(p.team);
-    const d = Math.hypot(gx - b.x, y - b.y);
+    const d = hyp(gx - b.x, y - b.y);
     const head = b.z > 1.9;
-    const v = head ? 25 : 30 + 15 * power + this.skill(p).shot * 5;
+    const v = head ? 25 : PLAY.shot + PLAY.power * power + this.skill(p).shot * 5;
     const near = this.foe(p).d;
     const e = d * 0.165 * (1.35 - this.skill(p).shot) * (near < 2.4 ? 1.45 : 1) * (0.75 + power * 0.6) * (head ? 1.3 : 1) * calm;
     this.kick(p, toss(b, { x: gx, y: y + this.err() * e, z: Math.max(0.3, z + this.err() * e * 0.62) }, d / v, BALL, spin), 'shot', -1, spin);
@@ -437,7 +486,7 @@ export class Sim {
     p.had = 0;
     p.wait = 0;
     p.think = 8 + Math.round((1 - this.level(p)) * 14 + (this.foe(p).d > 4 ? 10 + this.rnd() * 16 : 0));
-    if (s.aimed === 'pass' && by?.team !== p.team) s.order = null;
+    if (s.aimed === 'pass' && by?.team !== p.team) this.drop();
     this.events.push({ e: 'touch', id: p.id });
   }
   /** Tries to take the ball off somebody's feet. */
@@ -447,14 +496,14 @@ export class Sim {
     p.tackle = 26;
     // Reaching round somebody's back is harder, and is how fouls happen.
     const behind = Math.cos(Math.atan2(o.y - p.y, o.x - p.x) - o.face) > 0.45;
-    const win = 0.4 + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (Math.hypot(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
+    const win = PLAY.tackle + (this.skill(p).duel - this.skill(o).duel) * 0.5 - (behind ? 0.2 : 0) + (hyp(o.vx, o.vy) > 10 ? 0.08 : 0) - (o.had < 14 ? 0.12 : 0);
     if (this.rnd() < win * keen) {
       this.events.push({ e: 'tackle', id: p.id });
       o.wait = 34;
       o.had = 0;
       if (this.rnd() < 0.62) { s.last = p.id; s.aimed = ''; s.offside = []; this.take(p); }
       else this.poke(p, o);
-    } else if (this.rnd() < (behind ? 0.09 : 0.02)) this.foul(p, o, 0.12);
+    } else if (this.rnd() < (behind ? 0.09 : 0.02) * PLAY.fouls) this.foul(p, o, 0.12);
   }
   /** The ball springs loose. */
   private poke(p: Player, o: Player): void {
@@ -476,7 +525,7 @@ export class Sim {
     p.since = 0;
     p.face = a;
     p.tried = -1;
-    const v = Math.max(15, Math.hypot(p.vx, p.vy) + 4);
+    const v = Math.max(15, hyp(p.vx, p.vy) + 4);
     p.vx = Math.cos(a) * v;
     p.vy = Math.sin(a) * v;
     p.breath = Math.max(0.15, p.breath - 0.01);
@@ -512,7 +561,7 @@ export class Sim {
     let card: '' | 'yellow' | 'red' = '';
     // Bringing down somebody who only has the keeper left to beat costs more.
     const alone = this.side(p.team).filter((q) => q !== p && this.up(p.team, q.x) < this.up(p.team, on.x)).length <= 1 && this.up(on.team, on.x) > L * 0.6;
-    if (this.rnd() < hard * (alone ? 1.6 : 0.8)) card = p.role !== 'gk' && (p.yellow || (alone && this.rnd() < 0.35)) ? 'red' : 'yellow';
+    if (this.rnd() < hard * (alone ? 1.6 : 0.8) * PLAY.cards) card = p.role !== 'gk' && (p.yellow || (alone && this.rnd() < 0.35)) ? 'red' : 'yellow';
     if (card === 'yellow') p.yellow = true;
     this.events.push({ e: 'foul', id: p.id, on: on.id, card }, { e: 'whistle', n: 1 });
     if (card === 'red') { p.off = true; p.x = -20; p.y = -20; }
@@ -549,7 +598,7 @@ export class Sim {
     if (!first) return;
     const p = first;
     const by = s.players[s.last];
-    const v = Math.hypot(b.vx - p.vx, b.vy - p.vy, b.vz);
+    const v = hyp3(b.vx - p.vx, b.vy - p.vy, b.vz);
     const mate = by && by.team === p.team;
     if (s.offside.includes(p.id) && mate) { this.offside(p); return; }
     if (b.z > 1.9) { p.vz = 7; p.z = 0.01; }
@@ -572,9 +621,10 @@ export class Sim {
     const high = b.z > 1.9;
     this.take(p);
     if (b.held !== p.id) return;
-    if (p.id === s.me && s.order) { const q = s.order; s.order = null; this.obey(p, q); return; }
+    const h = this.hand(p.id);
+    if (h?.order) { const q = h.order; h.order = null; this.obey(p, q); return; }
     // A ball in the air is taken down when there is room, else played on with the head.
-    if (high && p.id !== s.me && (this.foe(p).d < 2.6 || this.up(p.team, p.x) > L - 13 || this.up(p.team, p.x) < 16)) act(this, p, true);
+    if (high && !h && (this.foe(p).d < 2.6 || this.up(p.team, p.x) > L - 13 || this.up(p.team, p.x) < 16)) act(this, p, true);
   }
   /** What a keeper does with a ball at its hands. True when it got to it. */
   private save(p: Player, d: number): boolean {
@@ -588,7 +638,7 @@ export class Sim {
     const dx = Math.abs(b.x - p.x);
     if (dx > 1.5 || Math.abs(b.y - bodyY) > reach + (dive ? 0.35 : 0) || b.z > 3.5 + p.z * 0.7) return false;
     if (by?.team === p.team && s.aimed === 'pass' && by !== p) return false;
-    const v = Math.hypot(b.vx, b.vy, b.vz);
+    const v = hyp3(b.vx, b.vy, b.vz);
     p.tried = s.kicks;
     const stretch = Math.abs(b.y - bodyY) / (reach + 0.35);
     if (this.rnd() < clamp((v - 26) / 60 + stretch * 0.2 - this.level(p) * 0.12, 0.02, 0.5) && v > 22) return false;
@@ -641,8 +691,7 @@ export class Sim {
     s.phase = 'goal';
     s.hold = 0;
     s.set = null;
-    s.order = null;
-    s.charging = '';
+    this.calm();
     this.events.push({ e: 'goal', team, id: by.id, own }, { e: 'whistle', n: 1 });
   }
   /** Time is up when it is, but never in the middle of an attack. */
@@ -678,18 +727,17 @@ export class Sim {
     s.ball.held = -1;
     s.hands = false;
     s.offside = [];
-    s.order = null;
-    s.charging = '';
+    this.calm();
     s.aimed = '';
     s.to = -1;
     const out = this.side(team).filter((p) => p.role !== 'gk');
-    const nearest = [...out].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const nearest = [...out].sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y));
     const best = (f: (p: Player) => number) => [...out].sort((a, b) => f(b) - f(a))[0];
     const taker = kind === 'goalkick' ? this.keeper(team) : kind === 'penalty' ? best((p) => this.skill(p).shot) : kind === 'corner' ? best((p) => this.skill(p).pass - (p.role === 'fw' ? 0.2 : 0)) : kind === 'kickoff' ? best((p) => this.slots(team)[p.slot].u - Math.abs(this.slots(team)[p.slot].v) * 0.3) : kind === 'free' && this.up(team, x) > L - 34 ? best((p) => this.skill(p).shot + this.skill(p).pass) : nearest[0];
     s.set = { kind, team, x, y, taker: taker.id, since: now ? 44 : 0, ready: false };
     this.events.push({ e: 'set', kind, team });
   }
-  private runSet(input: Input): void {
+  private runSet(): void {
     const s = this.s;
     const q = s.set!;
     const p = s.players[q.taker];
@@ -703,10 +751,11 @@ export class Sim {
     p.move = null;
     if (q.since < 78) return;
     q.ready = true;
-    const human = p.id === s.me;
-    if (human) {
+    const h = this.hand(p.id);
+    if (h) {
+      const input = this.by[h.seat] ?? idle();
       if (input.x || input.y) p.face = turn(p.face, Math.atan2(input.y, input.x), 0.2);
-      if (s.order) { const o = s.order; s.order = null; if (!o.x && !o.y) [o.x, o.y] = q.kind === 'penalty' || q.kind === 'free' ? [0, 0] : [Math.cos(p.face), Math.sin(p.face)]; this.obey(p, o); return; }
+      if (h.order) { const o = h.order; h.order = null; if (!o.x && !o.y) [o.x, o.y] = q.kind === 'penalty' || q.kind === 'free' ? [0, 0] : [Math.cos(p.face), Math.sin(p.face)]; this.obey(p, o); return; }
       if (q.since > 78 + 9 * HZ) act(this, p);
       return;
     }
@@ -734,7 +783,7 @@ export class Sim {
     const room = q.kind === 'throw' ? 4 : RING;
     for (const p of s.players) {
       if (p.off || p.team === q.team || p.role === 'gk') continue;
-      const d = Math.hypot(p.x - q.x, p.y - q.y);
+      const d = hyp(p.x - q.x, p.y - q.y);
       if (d < room) { const a = d > 0.1 ? Math.atan2(p.y - q.y, p.x - q.x) : goal; p.x = clamp(q.x + Math.cos(a) * room, 0, L); p.y = clamp(q.y + Math.sin(a) * room, 0, D); p.vx = p.vy = 0; }
     }
   }

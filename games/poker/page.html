@@ -7,6 +7,7 @@
 <meta name="claude:search" content="全选是一款德州扑克小游戏。六个人一桌，你对五个打法不同的电脑，赢光全桌的 Cookie 为止。有三档难度，会提示牌型和赢面，动物坐在木框牌桌边，用自己的爪子拿牌、推 Cookie，桌布、木框和视角都能换。电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。没有充值，也不能换钱。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 :root{--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--red:#d81e46;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -167,6 +168,12 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 @media(orientation:landscape) and (max-height:340px){#title .lead{display:none}#four button{min-height:44px}#b-go{height:95px}#acts{gap:5px;padding-top:4px;padding-bottom:calc(5px + var(--b))}#size,#four{gap:4px 6px}}
 @media(max-width:700px) and (max-height:600px){#middle:has(#say.win) #pot{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#look{gap:7px;padding-top:calc(8px + var(--t))}#look h2{font-size:22px}#look #sample{height:clamp(40px,16vh,80px);width:min(300px,100%)}#look #kinds{gap:6px 14px}#look #kinds .plain{min-height:44px;padding:0 10px}#look>.row{padding:5px 0 calc(8px + var(--b))}
+}
+#title[data-tight]{gap:9px 12px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] #show{display:none}#title[data-tight] h1{font-size:32px}#title[data-tight] .lead{font-size:15px}
+#title[data-open]{align-content:safe center}[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}
 </style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:700px)"></style>
 <style>

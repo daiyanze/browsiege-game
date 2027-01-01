@@ -1,0 +1,35 @@
+{
+  "api": 1,
+  "id": "heads",
+  "version": "1.0.0",
+  "name": {
+    "zh": "爆头模式",
+    "en": "Heads only",
+    "fr": "Têtes seulement",
+    "de": "Nur Kopftreffer",
+    "pt": "Só na cabeça"
+  },
+  "about": {
+    "zh": "身体很结实，手枪打头才疼；钱很少，跳得更高",
+    "en": "Tough bodies, deadly heads: aim high. Little money, but higher jumps",
+    "fr": "Corps solides, têtes fragiles : visez haut. Peu d’argent, mais des sauts plus hauts",
+    "de": "Zähe Körper, empfindliche Köpfe: hoch zielen. Wenig Geld, dafür höhere Sprünge",
+    "pt": "Corpos fortes, cabeças frágeis: mire alto. Pouco dinheiro, mas pulos mais altos"
+  },
+  "body": {
+    "hp": 220,
+    "jump": 6.5
+  },
+  "money": {
+    "start": 500,
+    "kill": 500,
+    "win": 1500,
+    "lose": 900
+  },
+  "guns": {
+    "popGun": { "head": 11, "price": 200 },
+    "pistol": { "head": 11, "price": 200 },
+    "tabGun": { "head": 11, "price": 300 },
+    "capsLock": { "head": 9, "price": 400 }
+  }
+}

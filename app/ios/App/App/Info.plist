@@ -20,6 +20,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To play with friends on the same Wi-Fi, with the code of a room.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To talk with friends in the same room, only while you have the microphone on.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

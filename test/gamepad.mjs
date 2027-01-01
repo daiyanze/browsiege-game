@@ -12,6 +12,10 @@ export async function plug(page, kind = 'xbox') {
     globalThis.gamepad = { id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => [globalThis.gamepad];
   }, KINDS[kind]);
+  return padIn(page);
+}
+/** The same for a frame inside of that page, which has a gamepad of its own. */
+export function padIn(page) {
   const frames = (n = 2) => page.evaluate((n) => new Promise((f) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : f()); go(); }), n);
   const pad = {
     frames,

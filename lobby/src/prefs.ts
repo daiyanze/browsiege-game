@@ -6,21 +6,25 @@ import { TINTS } from './hall/hall';
 import { randomName } from './names';
 
 /** What a key or a button of the gamepad can be set for. Walking with a gamepad is always the stick and the cross. */
-export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'who', 'map', 'list'] as const;
+export const DOES = ['up', 'left', 'down', 'right', 'jump', 'play', 'drink', 'bag', 'who', 'map', 'list', 'chat', 'mic'] as const;
 export type Does = (typeof DOES)[number];
-export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', who: 'KeyC', map: 'KeyM', list: 'KeyL' };
+export const KEYS: Record<Does, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', jump: 'Space', play: 'KeyE', drink: 'KeyF', bag: 'KeyB', who: 'KeyC', map: 'KeyM', list: 'KeyL', chat: 'KeyT', mic: 'KeyV' };
 /** 'yes' is the button with which the maker's own games agree, and 'no' the one that goes back. */
-export const PADS = { jump: 'no', play: 'yes', drink: 'r1', who: 'north', map: 'l1', list: 'west' } as const;
+export const PADS = { jump: 'no', play: 'yes', drink: 'r1', bag: 'r2', who: 'north', map: 'l1', list: 'west', chat: 'l2', mic: 'r3' } as const;
 export type PadDoes = keyof typeof PADS;
-export const PADDED = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'yes', 'no'] as const;
+export const PADDED = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'yes', 'no'] as const;
 export type Padded = (typeof PADDED)[number];
 
 export interface Prefs {
   lang: Lang; hero: string; last: string; name: string; tint: number;
   /** From 0 to 10. `games` is how loud everything inside of the games is. */
   music: number; sound: number; games: number; buzz: boolean;
+  /** Whether one writes and talks with the others in a room, and how loud they are. */
+  chat: boolean; voice: boolean; friends: number;
   keys: Record<Does, string>; pads: Record<PadDoes, Padded>;
-  look: 'auto' | 'high' | 'low'; shadows: boolean; zoom: 'near' | 'mid' | 'far'; tags: boolean; map: boolean; calm: boolean;
+  look: 'auto' | 'high' | 'low'; shadows: boolean; zoom: 'near' | 'mid' | 'far'; tags: boolean; map: boolean; fps: boolean; calm: boolean;
+  /** To save power: the most pictures in a second in a game that one plays alone (0 for all), its pixels for each CSS pixel, and whether the hall draws less while another window is in front. */
+  most: 0 | 60; fine: 2 | 1.5; doze: boolean;
 }
 export const known = (l: unknown): Lang | undefined => (Object.keys(LANGS) as Lang[]).find((k) => k === String(l).slice(0, 2).toLowerCase());
 /** At most 12 letters, and nothing that cannot be seen. */
@@ -29,7 +33,9 @@ export const tidyName = (s: unknown): string => Array.from(String(s ?? '').repla
 const was = kept('lobby');
 const level = (v: unknown, or: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10 ? (v as number) : or);
 const one = <T>(all: readonly T[], v: unknown, or: T): T => (all.includes(v as T) ? (v as T) : or);
-const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches });
+/** A phone or a tablet, which mostly runs on its battery: there the two ways to save power that leave the picture as sharp as it is are on until somebody turns them off. */
+const carried = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, chat: true, voice: true, friends: 5, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: carried ? 60 as const : 0 as const, fine: 2 as const, doze: carried });
 const lang = known(was.lang) ?? navigator.languages.map(known).find((l) => l) ?? 'en', base = usual();
 
 export const prefs: Prefs = {
@@ -39,13 +45,15 @@ export const prefs: Prefs = {
   name: tidyName(was.name).trim() || randomName(lang),
   tint: Number.isInteger(was.tint) && TINTS[was.tint as number] ? (was.tint as number) : Math.floor(Math.random() * TINTS.length),
   music: level(was.music, base.music), sound: level(was.sound, base.sound), games: level(was.games, base.games), buzz: was.buzz !== false,
+  chat: was.chat !== false, voice: was.voice !== false, friends: level(was.friends, base.friends),
   keys: base.keys, pads: base.pads,
-  look: one(['auto', 'high', 'low'] as const, was.look, 'auto'), shadows: was.shadows !== false, zoom: one(['near', 'mid', 'far'] as const, was.zoom, 'mid'), tags: was.tags !== false, map: was.map !== false, calm: typeof was.calm === 'boolean' ? was.calm : base.calm,
+  look: one(['auto', 'high', 'low'] as const, was.look, 'auto'), shadows: was.shadows !== false, zoom: one(['near', 'mid', 'far'] as const, was.zoom, 'mid'), tags: was.tags !== false, map: was.map !== false, fps: was.fps === true, calm: typeof was.calm === 'boolean' ? was.calm : base.calm,
+  most: one([0, 60] as const, was.most, base.most), fine: one([2, 1.5] as const, was.fine, base.fine), doze: typeof was.doze === 'boolean' ? was.doze : base.doze,
 };
 { // Every key only once, or somebody could not walk any more.
   // Whatever is new since the last visit takes a key that is still free.
   const k = { ...(was.keys as object) } as Record<string, unknown>, p = { ...(was.pads as object) } as Record<string, unknown>;
-  for (const [set, first, others] of [[k, KEYS, ['KeyF', 'KeyG', 'KeyR', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'KeyH']], [p, PADS, ['r1', 'l1', 'r2', 'l2']]] as [Record<string, unknown>, Record<string, string>, string[]][])
+  for (const [set, first, others] of [[k, KEYS, ['KeyF', 'KeyG', 'KeyR', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'KeyH', 'KeyT', 'KeyY']], [p, PADS, ['r1', 'l1', 'r2', 'l2', 'r3', 'l3']]] as [Record<string, unknown>, Record<string, string>, string[]][])
     if (Object.keys(set).length) for (const d of Object.keys(first)) set[d] ??= [first[d], ...others].find((o) => !Object.values(set).includes(o));
   const all = DOES.map((d) => (typeof k[d] === 'string' && usable(k[d] as string) ? (k[d] as string) : KEYS[d]));
   if (new Set(all).size === DOES.length) DOES.forEach((d, i) => { prefs.keys[d] = all[i]; });

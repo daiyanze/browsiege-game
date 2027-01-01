@@ -18,6 +18,9 @@ export class Bot {
   private push = false;
   private goal = -1;
   constructor(readonly me: number, readonly mind: Mind, seed: number) { this.rng = new Rng(seed * 31 + me * 977); }
+  /** All that it has in mind, to go on from there on another device. */
+  keep() { const { me, mind, wave, wait, push, goal } = this; return { me, mind, wave, wait, push, goal, rng: this.rng.state }; }
+  static from({ me, mind, rng, wave, wait, push, goal }: ReturnType<Bot['keep']>): Bot { const b = new Bot(me, mind, 0); b.rng.state = rng; return Object.assign(b, { wave, wait, push, goal }); }
 
   /** Call every step. */
   act(sim: Sim): void {

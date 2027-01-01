@@ -22,6 +22,7 @@
 | T | 查看任务私信 |
 | Esc | 暂停菜单，可以换角色、换语言、换外观、退出并还原页面 |
 | H / M / P | 帮助 / 静音 / 性能面板 |
+| O | 操作：上面除了瞄准、Esc 和 H 都能换成别的键 |
 
 ## 网页版“弹窗潮”
 
@@ -96,9 +97,9 @@
 Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动开火，只管用 W A S D 走位。撑到倒计时结束就算守住一波，捡字节，在两波之间的商店买武器和物品。一局 30 波，每波从两个别处没有的特殊怪里随机来一个。第 5、10、15、20、25、30 波的大怪也是二选一：抽奖转盘或盲盒、全屏广告或订阅陷阱、无限下滑或重新规划路线、安装向导或数据中心、垃圾邮件或僵尸网络、弹窗之王或勒索软件。第 11 波起每波一个主题。打赢后可以领奖回城，也可以继续无尽模式。
 
 - 敌人：小弹窗直追；横幅沿红色通道冲刺；推送通知飞过掩体；倒计时贴近后 3 秒爆炸，也炸别的弹窗；Cookie 横幅打碎后分成三块；自动播放视频远远地放一圈子弹；验证码在地上铺减速的格子。
-- 第 11 波起的普通怪（`foes-late.ts`，图在 `art-late.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
-- 特殊怪（`specials.ts`，图在 `art-special.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
-- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `art-new.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
+- 第 11 波起的普通怪（`foes-late.ts`，图在 `shared/content/latefoes.ts`）：自动更新读满进度条就给周围的怪升级；正在加载沿红线猛冲；在线客服发追人的消息；付费墙正面几乎打不动；无痕窗口平时看不见也打不到。
+- 特殊怪（`specials.ts`，图在 `shared/content/bigfoes.ts`）：19 个加第 15、20、25、30 波的大怪。每波放哪个写在 `WAVES`，招数的数值在 `BIG`。`SPECIAL_AT` 是它们在一波里登场的时间。
+- 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `shared/content/foes.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
 - 每波用新的还是旧的由 `rules.ts` 的 `swapped()` 按这一局的种子算，同一个种子永远一样，下一波的提示也跟着换。Mod 自己写的波次不换。
 - 全屏广告的“几秒后可跳过”走完之前打不动，只能躲；可以跳过时盾就开了。半血以后倒计时会突然多 3 秒。
 - 角色：开局先选一个，再选武器。蜜獾只靠武器，是其他角色的基准；鳄鱼自动咬住身边最近的一个，咬掉回血；狐狸甩出钓鱼邮件，把最远的敌人钩到面前（倒计时弹窗不钩，太重的只受伤）；袋鼠不时复制出分身替玩家打；浣熊每捡 5 个字节扔一袋会炸的垃圾；山羊一直走就会冲撞；河豚定时射刺，挨打时马上射一大圈；企鹅扔出在敌人之间弹的关闭按钮；章鱼能带六把武器，开局两把；蝙蝠飞过图片和按钮（它在上面时，敌人和子弹也能过去），用声波伤敌回血；火烈鸟站得越久射得越快；蜗牛留下让敌人变慢掉血的黏液；河狸立滚动条当坝，挡住敌人和子弹；负鼠挨打就装死，起来把周围震呆；水豚的加载圈转满就推开敌人、回一点血；仓鼠攒满一嘴 Cookie 再一口气吐完；树懒用网线抽打一大片并让它们慢很久；公鸡打鸣定住周围的敌人；大象把敌人和字节吸过来再喷飞（倒计时弹窗不吸）；变色龙隔几秒隐身，敌人只会去它最后出现的地方；螃蟹同时剪左右两边，横着走更快；鲨鱼朝前方的敌人冲一段，途中不受伤；蜜蜂会飞，带着小蜂；大猩猩用回车键砸地；熊猫轮流切换浅色（武器打得快）和深色（武器打得疼）；兔子刷新武器，挨打退回几秒前的位置和生命；乌龟隔几秒竖起一圈挡子弹、烫敌人的防火墙；青蛙踩着敌人的头连跳再跳回原地（倒计时弹窗不踩），途中不受伤；猫头鹰标出生命最多的敌人，它受到的伤害都变高；孔雀射一扇穿透的羽毛；蜘蛛在敌人堆里拉网；贪吃蛇的身子会伤人，吃字节变长，每波重新开始；小黄鸭放诱饵，敌人都追它，然后炸开；羊驼每次随机出四招之一，不会连着重复；小猪手上字节越多打得越疼；狮子钉住最近的几个再咬。太重的敌人不会被定住、吸走或挡住。差别和数值在 `data.ts` 的 `HEROES` 和它下面的几张表，做法在 `heroes.ts`、`heroes-more.ts` 和 `heroes-last.ts`，画面在 `shared/assets/heroes/`（见 `shared/assets/README.md`）。美术包只换蜜獾的样子。
@@ -170,8 +171,15 @@ bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
+bun test/mods.mjs brawl   # Mod：样例、坏文件、键盘手柄手机，要先构建那款；不写代号跑全部
+bun test/friends-mods.mjs siege  # 三个人用同一个 Mod 联机
+bun test/sideways.mjs     # 手机横屏：每款的开始页、选人页、对局和暂停都放得下，先构建
+bun test/fit.mjs          # 开始界面不用滚动：每款、五种语言、八种窗口，约四分钟，收起的部分用触屏、键盘、手柄都能打开，先构建
 bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
+bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
+bun test/in-step.mjs      # 牌桌的声音不早于画面，只重画一部分和全部重画一样，要先构建七款牌
+bun test/music.mjs slide  # 局内背景音乐：曲子的长度和响度，什么时候响、停、静音，要先构建那款；不写代号跑全部，`out <文件夹>` 另存成 .wav
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -189,6 +197,7 @@ games/<代号>/
   test.mjs      测试
   src/          代码
   assets/       只有它用的素材
+  mods/         Mod 样例
   tools/        平衡脚本、宣传片、画图
 games/city/     开放世界和弹窗潮（同一个程序），带语言、Mod、美术包和试玩页
 shared/         两款以上要用的：转交引擎、名单和文字、角色的图、画角色的脚本
@@ -200,7 +209,7 @@ dist/           全部构建结果，一款一个文件夹
 ```
 
 - 谁能引用谁：游戏只引用自己和 `shared/`，`shared/` 不引用任何游戏，`lobby/` 只引用 `shared/`，`extension/` 只引用 `games/city/` 和 `shared/`。`bun test/engine.mjs` 会检查每一款。“占线”借用“撤离 404”和“拆包”的五个文件是以前留下的，名单在那个测试里，只减不增。
-- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，要进 App 就在 `app/games.json` 加一条，再在下面的表里加一行。
+- 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。Mod 从第一版就接上，见“每款游戏都能加 Mod”。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，大厅和 App 的游戏是同一批：在 `app/games.json`、`lobby/games.json` 和 `lobby/src/hall/bays.json` 各加一条，再在下面的表里加一行。
 - 命令都在仓库根目录跑，代码里的路径也从根目录算起。
 
 | 游戏 | 文件夹 | 是什么 |
@@ -218,26 +227,38 @@ dist/           全部构建结果，一款一个文件夹
 | 结束任务 | [`games/fighter/`](games/fighter/README.md) | 三人组队对打 |
 | 进网 | [`games/football/`](games/football/README.md) | 11 对 11 足球 |
 | 清除历史记录 | [`games/history/`](games/history/README.md) | 恐龙岛生存 |
-| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 半场 3 对 3 |
+| 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 2 对 2 到 4 对 4，半场、全场和杯赛 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
+| 分屏 | [`games/xiangqi/`](games/xiangqi/README.md) | 中国象棋，对电脑、两人同屏或联机 |
+| 碎片整理 | [`games/mahjong/`](games/mahjong/README.md) | 麻将，国标和四川两种打法 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 未响应 | [`games/chess/`](games/chess/README.md) | 国际象棋，还没进大厅 |
 | 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 连上了 | [`games/gomoku/`](games/gomoku/README.md) | 五子棋，自由和黑棋禁手 |
+| 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
+| 清理缓存 | [`games/cache/`](games/cache/README.md) | 换位三消：闯关、对战、限时、慢慢玩，最多 4 人 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关 |
+| 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
+| 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+- `shared/board/` 两人棋类共用的页面、对局、联机和电脑思考的地方，每款只写规则和画法，见 `shared/board/README.md`
+- `shared/mods/` 每款游戏的 Mod 列表、隔离框和规则怎么接进去，见“每款游戏都能加 Mod”
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
   - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
-  - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上
+  - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上。按钮上方的提示一直留着两行的位置（“谁是队友”的外文是三行），提示变长变短桌子都不动；会写在那里的话列在 `test/upright.mjs` 的 `SAID`，加了新的话要补进去，由 `steadyWrong()` 检查放不放得下
+  - 牌桌的声音用 `table-sound.ts` 的 `TableSound`，不直接用引擎的 `Synth`：它等画面出来才响。慢的手机上，出一张牌的画面要晚约十分之一秒，声音先响就像卡住了。`seats.ts`、`betting.ts` 每帧只重画在动的那几个人，`Hand` 的牌一局只做一次；页面改完内容最后才调用 `scene.show()`，不然浏览器要排两遍版。测试是 `bun test/in-step.mjs [代号]`，要先构建那几款
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
 - `games/city/src/game.ts` 模拟主循环：主角、人物、车辆、武器、通缉。城市和弹窗潮是同一个程序：主循环、操作、声音、存档、粒子、网页地图和墙都用引擎，规则按上一帧的时长走，不是固定步长
@@ -255,8 +276,29 @@ dist/           全部构建结果，一款一个文件夹
 所有游戏都建在自研引擎上，它在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)。`bun install` 会按 `package.json` 里写的版本把它装好，需要能访问那个仓库。
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
+- 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”是样例，其余游戏还是自己写的。
+- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；`#heroes` 排的角色在触屏上自动够 42 像素，牌桌都把它收成“角色”按钮；只靠 `data-tight` 就够的样例是“空标签页”。
+- 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
+
+### 省电
+
+大厅“设置 → 省电”里有三项，手机和平板上默认打开第一和第三项，清晰度不降，电脑上都默认不开，玩家改过的一直保留（Grant 2027-01-01 定）：单机最多 60 帧、游戏画面少画一些像素（每边 1.5 倍，不是 2 倍）、切到别的窗口时大厅每秒只画约 10 次。前两项由 `shared/content/saving.ts` 交给引擎的 `picture`，所有游戏一起生效，和朋友一局时不限帧。新游戏要做的：
+
+- `src/main.ts` 第一个引入 `import '../../../shared/content/saving';`，主循环用引擎的 `Loop`。
+- 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
+- 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
+- 底色会被不透明的大图盖住时，用 `shared/content/paint.ts` 的 `around` 只涂露出来的部分；大部分是空的图，用 `used` 量出有内容的那一块，只画那一块。
+
+### 局内背景音乐
+
+第一批是“滑动验证”“群发”“守住首页”“空标签页”。曲子用文字写在 `games/<代号>/src/music.ts`，由 `shared/content/music.ts` 现场合成，不用下载任何文件。**曲子必须自己写，不能照着别人的歌写。**
+
+- **所有游戏都用“空标签页”那种慢爵士**：软键盘、偶尔的钟声、刷子鼓（Grant 2027-01-01 听过四种后只留这一种，电子乐、木琴和进行曲都不要）。用 `slow({ 和弦, 主歌, 桥段 })` 写，每款自己的和弦和旋律；紧张的时候用 `steady`，稍快、鼓点更稳，不换成吵的乐器。
+- 接一款：在 `src/music.ts` 里 `export const music = gameMusic({ 曲名: slow({ … }) }, sound, 0.4)`，主循环每一帧调用一次 `music.scene(曲名, 是否暂停)`，没有对局时传 `null`，再把这款加进 `test/music.mjs` 的 `GAMES`。换曲名会淡入淡出，所以打首领、最后阶段可以另写一首。
+- 谱子里 `F#4` 是一个音，`C4+E4+G4` 是同时响，`x` 是鼓，`.` 是休止，`:3` 是三倍长。每一部分都要凑满整小节，短的自己重复。
+- 音量在设置页的“音乐”一行，`gameSettings` 自己会找到这一页的音乐，所以 `gameMusic` 要先建。没有设置页的游戏，音乐跟着 `sound.muted` 静音。
 
 ### 手机、手柄、键盘
 
@@ -264,23 +306,72 @@ dist/           全部构建结果，一款一个文件夹
 
 - 提示跟着玩家手上的东西换：手机上不出现键名和“点鼠标”，手柄显示自己的键名，五种语言都写。
 - 手机：横屏竖屏都不能有按钮重叠、出界或小于 42 像素；两个拇指的操作用引擎的 `Thumbs`；页面避开刘海（`viewport-fit=cover` 和 `safe-area-inset`）。触摸要在 `document.body` 上监听，只监听 window 时 iPhone 在框架里收不到。
+- 手机横过来（高 360 左右）：要选的、要点的都在一屏里，不用往下滑，只有长说明和长列表可以滑。改了页面跑 `bun test/sideways.mjs <代号>`，先构建那款；不写代号查全部，`WIDE=640 HIGH=320` 换尺寸，`PICS=<文件夹>` 留截图。
 - 手柄：见下一节。
 - 键盘：靠光标摆放的游戏，方向键移动格子、回车放下或拿起（“守住首页”“全员上线”是样例）。射击和瞄准可以用鼠标。
 - 每款的测试都要有触屏、手柄和键盘三部分。真手机和真手柄这里测不了，合并时写明。
 - 新游戏照这个页面约定做，手机 App 靠它们控制游戏：开局后 `body` 带 `playing`，`#pause` 点一下就暂停，暂停页和结束页是 `#paused`、`#done`，返回列表的地址在 `<html data-hall>`。
 - 例外只有开放世界：它是电脑版 Chrome 的插件，没有手机版。
 
+- 设置页（音量、静音、震动、改键，五种语言）用 `shared/content/settings.ts`，不要每款各写。在大厅里打开时，大厅设好的音量会乘上去，走路的键会带进来，玩家在这款游戏里改过的键优先。现在只有“滑动验证”用了，是样例。
+- “操作”页（每个键做什么，点一下就能换）每款都要有，打开的方式也一样：键盘随时按 O，手柄在开始页和暂停页按 Y（△），触屏点按钮，所以 O 不要拿去做别的。按钮在开始页右上角和暂停页那一排的最后，放不下时自己变成“?”。联机时打开它不能让整局停下。
+  - 开放世界和弹窗潮用自己的一页（`games/city/src/keys.ts`），因为它们开在别人的网页上，不能往那里加元素或存东西。插件里存在 `chrome.storage`，自己的网页上存在 `pt_keys`。玩法代码只问动作（`binds.down('use')`），不写键名；提示里写 `{use}`、`{move}`。手柄上，弹窗潮只用摇杆，没有可换的。
+  - 自己读键盘和手柄的游戏用 `shared/content/inputs.ts` 的 `hands`：写出每个键是什么动作、菜单键做什么、`runs` 里按一下就做的事，它给回 `keys`、`pad` 和 `guide`，每一帧叫 `controls.read()` 代替 `pad.read()`。用引擎 `Shell` 的用同一个文件里的 `shellGuide`。
+  - 页面上写什么放在各款的 `src/guide.ts`，一行是“哪些动作、做什么”，五种语言；只有某种设备才有的写在第三格，那种设备不显示就写 null。常用的词在 `SAY`。
+  - 最后叫一次 `guideButtons(io, '#继续按钮')`。提示里的键名用 `io.named`、`io.spelled`、`io.hinted` 换成玩家现在的键，不要写死。用 `Menu` 时第一个要看的是 `guide.front`，自己另外听键盘的地方也先看它。
+  - 检查：`bun test/guide.mjs [代号]`，先构建那款；`SHOTS=<文件夹>` 留截图。它看按钮有没有压住别的东西、换键、五种语言和三种设备。
+
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”和“清除历史记录”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”和“跳出率”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
-- 文字里的键写成 `{south}`、`{r2}` 这样，显示时换成手柄上印的字，五种语言都有。按位置起名，因为各家印的字不一样。“滚到底”“全部关闭”“进网”“拆包”“占线”的提示只写一遍，键盘的键放在 `[ ]` 里，`words.ts` 的 `forPad` 把它换成手柄的键，加新提示时照这样写。
+- 文字里的键写成 `{south}`、`{r2}` 这样，显示时换成手柄上印的字，五种语言都有。按位置起名，因为各家印的字不一样。“滚到底”“全部关闭”“进网”“拆包”的提示只写一遍，键盘的键放在 `[ ]` 里，`words.ts` 的 `forPad` 把它换成手柄的键，加新提示时照这样写。
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”的手柄在 `games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”“分屏”“清理缓存”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
+
+### 多人联机
+
+**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务，有两种开法，进房间都是输入房间码：
+
+- **开房间**：一位玩家的设备当主机，他自己也在玩。主机走了由引擎自动换一位。
+- **开服务器**（只有电脑版能开）：电脑在后台算规则，自己不占座位，开的人可以不玩。关掉游戏窗口也不断，托盘图标里能重新打开或停止；停止、退出程序或电脑睡眠，房间就没了，不会换别人接着当。
+
+一层管一件事，上面的不知道下面怎么做：
+
+| 哪里 | 管什么 |
+|---|---|
+| `games/<代号>/src/online.ts` | 这款游戏怎么一起玩：几个人、能选什么、怎么开局和走一步。不碰页面 |
+| `shared/online/` | 准备面板（`Party`）和五种走法，不认识任何一款游戏 |
+| `lobby/src/tables.ts`、`company.ts` | 房间里打开同一款游戏的人坐一桌，把话送到 |
+| `shared/online/room.ts` | 房间叫什么、最多几人、第几版。联机消息变了就把 `version` 加一 |
+| `shared/online/keeper.ts`、`house.ts` | 开服务器时在后台算规则、发牌、管座位。规则就用各款的 `online.ts`，用的是引擎的 `syndroo/server` |
+| `lobby/src/server.ts`、`desktop/house.js` | 服务器自己的进程，和电脑版里开、关它的地方 |
+| `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
+| `desktop/wires.js`、`Lan.java`、`Lan.swift` | 网页做不到的普通连线，三个平台各一份，做的事一样 |
+
+走法选最简单又合适的一种：
+
+- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。规则每秒不是走 60 步的，在 `online.ts` 里写 `hz`，服务器没有画面，只能靠它知道。
+- `turns`：牌桌。只有带头的那台有整副牌，每人只收到自己看得到的 `view()`，绝不能把整个状态发出去。
+- `moves`：规则完全确定的回合游戏。每台都算整局，只传每一步，对不上就重发整个状态。
+- `race`：各玩各的同一道题，只传进度。先完成的赢；`most` 是都倒下后走得最远的赢。
+
+给游戏接联机：
+
+1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。它也会在没有网页的服务器里运行，所以它和它引用的文件加载时不能碰 `document`、`window`。
+2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
+3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
+4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+
+文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
+
+分两队对打的游戏，`Party.here` 写 `sides: true` 时按进来的顺序轮流分。写成 `sides: (选项, 人数) => 每队几人`，每个人就能在面板上自己选队（没有队伍的玩法返回 0），满了可以排队，对面有人也想换就两人对换；最先到的人还能移人、让两个人对换、随机、平均，对打时语音只给队友听；`start` 的第四个参数是每个人选的队，交给 `seats.ts` 的 `sit()`。名单由引擎的 `Teams` 管（`shared/online/sides.ts`）。九款分两队的游戏都接了。面板的测试是 `bun test/teams.mjs`；规则那边在 `online.test.mjs` 写 `sides`，双人测试会自己换一次队。
+
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打
 
@@ -303,12 +394,48 @@ bun run auto --list             # 游戏的编号
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
 
+### 每款游戏都能加 Mod
+
+**所有游戏都要能加 Mod，新游戏从第一版就做**（Grant 2026-12-31 定）。开放世界和弹窗潮有自己的一套，见上面“Mod”一节；其他游戏都用引擎的 `syndroo/mods` 和这里的 `shared/mods/`。
+
+玩家在标题页点“Mod”，选样例或者打开自己的文件。`.json` 只改数值，`.js` 还能写规则。写一个 Mod 最快的办法：在列表里点样例旁边的 ↓ 存下来，改完再打开。
+
+开了 Mod 以后，整个游戏和 Mod 一起在一个隔离的框里再跑一份，所以：
+- 数值直接改，不影响外面的游戏。没开 Mod 时，游戏的行为一点都不变。
+- 框里没有字节币，成绩另外存在 `<代号>_mods_kept`，不进记分牌。和朋友联机时可以一起玩同一个 Mod，见下面“和朋友一起玩 Mod”。
+- 框里不能放秘密：浏览器不能完全禁止里面的东西往外传。
+
+给一款游戏接上，照 `games/brawl/`（实时的）或 `games/hearts/`（回合制的）做：
+1. `src/mods.ts`：`KIND` 写明开放哪些数值和范围，`apply()` 把它们写进游戏的表，`RULES` 写明规则在哪几步之后运行、能读什么、能做什么。这个文件不能碰网页，测试直接用它。
+   - 一整张表用 `like(表)`，范围按原来的数自动定；跑得太快会穿墙的速度，要自己用 `num(最小, 最大)` 收紧。
+   - 不是表里的数（`export const X = 3`）要先改成 `let`，再加一个 `tune()`。
+   - 电脑会在脑子里试走的游戏，要用 `real` 排除那些试走的副本，不然规则会多跑。
+   - 规则可能传来任何东西：数字先过 `amount(值, 最小, 最大)`，座位和编号先查有没有。
+2. `src/mod.ts`：几行，读出这次开的 Mod。`main.ts` 的第一个 `import` 必须是它，这样别的文件读到的已经是改过的数。
+3. `main.ts`：循环开始之前调用 `ruled(mod, 类, RULES)` 和 `mods({ id, samples, mod, party, loop, sound, keys, set })`。`keys` 是允许框里保存的名字，`set` 是带进去的选择，例如语言和角色。不能暂停的游戏加 `pauses: false`。按钮、列表和框都是运行时做的，不用改 `page.html`。标题页在小屏幕上刚好放满的，用 `put: beside('#start')` 把按钮放到“开始”旁边，或者放到角落，再跑那款的 `words` 或 `sizes` 测试。
+4. `build.mjs`：照样包上 `shared/mods/build.mjs`。
+5. `mods/`：至少两个样例，一个 `.json` 改数值，一个 `.js` 写规则，名字和说明写五种语言。
+6. 测试：`bun build.mjs --<代号> && bun test/mods.mjs <代号>`。它会打开每个样例玩一会儿，试坏文件和乱来的规则，再用键盘、手柄和手机各走一遍。回合制的游戏要在那个文件的 `ACT` 里写明怎么出一步。
+7. 改了开放的内容，旧的 Mod 不能用了，就把 `api` 加一。游戏自己的 README 写一节“Mod”。
+
+#### 和朋友一起玩 Mod
+
+接上 Mod 又给 `mods()` 传了 `party` 的游戏都有，不用另外写代码。测试是 `bun test/friends-mods.mjs <代号>`，三个人用第一个 `.json` 样例玩一局，`all` 是全部（加 `--touch` 是手机，`--lang=de` 换语言，`--served` 是房间在服务器上）。哪款实在不适合，传 `together: false`，联机时就没有 Mod 按钮。
+
+- 桌上排第一的人选，其他人会被问“要一起玩吗”，同意后自动收到同一份，马上进自己的隔离框。不同意的人留在外面，标题页的“Mod”按钮可以改口。选的人能看到在等谁、谁不想用。
+- 只能用 `.json`。没有字节币，成绩不留。
+- 框里还是原来的联机：同一张桌子，只算已经同意的人。所以中途进来、排第一的人走了，都和平时一样。
+- 排第一的人退出 Mod，大家一起结束；别人退出只结束自己的。
+- 分了队，语音也只给自己队：框里的 `table.hush()` 由网页转给大厅。
+- 一张表开放到多大，游戏就要放得下多大。“占线”的停车位比 Mod 能要的车少，多出来的车没有位置，联机换人带头时整局卡死。
+- `shared/mods/friends.ts` 把桌子接到引擎的 `SharedMods`，并把框里说的话经过网页传给别人的框。
+
 ### 记分牌
 
 所有游戏共用一份历史和战绩（Grant 2026-12-30 要求），代码在 `shared/content/scores.ts`，测试是 `bun test/scores.mjs`，界面在大厅（`lobby/src/board.ts`）。新游戏从第一版就要记。
 
 - 一局打完时调用一次 `scored({ g, r, u, n, m, s, h })`：游戏编号（同 `lobby/games.json`）、结果 `won`/`lost`/`draw`/`done`（同屏双人这类没有输赢的用 `done`）、成绩的单位和数字、地图或长度（不同的不互相比最好）、用了几秒、角色。只有 `g` 和 `r` 必填。
-- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
+- 不存文字，只存单位和数字，显示时再按语言拼：`score` [我方, 对方]、`place` [第几, 共几]、`wave`、`level`、`day`、`points`、`time`（秒）、`moves`。要加单位就改 `Unit`，并给大厅的五种语言加 `u_…`。
 - 中途退出不记，带 Mod 的局不记。赢了以后还能接着玩的（弹窗潮无尽），再调用时带上第一次返回的编号，那一局改成新数字，不多算一局。
 - 存档键 `scores`，留最近 200 局，总数一直累计。沙盒里和别人的网页上写不了，还没有代存。
 
@@ -322,7 +449,7 @@ bun run auto --list             # 游戏的编号
 - 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。
 - 打过的局可以反复打的，要防止刷：“空标签页”同一副牌只给一次。
 - 局内买升级的“字节”（弹窗潮、守住首页、全员上线）是另一样东西，不进钱包，图标也不同。
-- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的兑换台和游戏结束页的“换成字节币”都用它们。
+- Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的服务台和游戏结束页的“换成字节币”都用它们。
 - Cookie 桌（全选、21 点、老虎机）：
   - 开局 `sitDown(游戏, 数目)`，先用手上的 Cookie，不够的部分自动用字节币换，之前用 `topUp(游戏, 数目)` 告诉玩家要换多少。返回 `{ id, put, left }`；返回 `null` 是两样加起来也不够，请玩家坐练习桌（白送 Cookie，不碰钱包）。
   - 每手或每刷结束 `setLeft(游戏, id, 剩余)`。
@@ -358,7 +485,7 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 - 要在 Mac 或 Linux 上跑。依赖它自己装。安卓要先有 Android SDK 和 Java 21，装好 Android Studio 并打开一次就都有了，缺了会先说缺什么。
 - 安卓默认用测试签名，装不到正式版上面（要先卸载，进度会丢）。要正式签名就设环境变量 `ANDROID_SIGNING`，格式见 `app/README.md`，可以写在 `.env` 里，它不进仓库。
 - 电脑程序没有付费的开发者签名。Windows 第一次打开会拦，点“更多信息”再点“仍要运行”。Mac 第一次打开会拦，到“系统设置 → 隐私与安全性”点“仍要打开”；在 Linux 上打的 Mac 包完全没签名，要先在 Mac 终端运行 `xattr -cr Browsiege.app && codesign --force --deep -s - Browsiege.app`。
-- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，和手机 App 同一套首页和外壳，只是“弹窗潮”在电脑上用宽屏关卡。
+- 电脑程序在 `desktop/`，用 Electron，里面就是网页版那些文件，不联网也能玩，F11 全屏。页面由 `bun build.mjs --site` 生成到 `dist/site/`，游戏和手机 App 相同，但首页是列表（手机 App 是大厅），列表最上面一张卡片进大厅，能和同一个 Wi-Fi 的朋友玩，大厅由 `bun build.mjs --lobby --hall` 生成到 `dist/hall/`，“弹窗潮”用宽屏关卡。
 - 测试：`bun test/desktop.mjs`（先 `bun run package linux`），在 Linux 上打开真的程序，把每款游戏点开一遍。
 - 这里只打包，不发布。发布见下一节。
 
@@ -369,9 +496,9 @@ bun run package web android    # 只打几种：web、extension、pc（windows �
 1. 在 PR 里把 `package.json`、`extension/static/manifest.json` 和 `app/app.json` 的版本号改成同一个新号。
 2. 写 `releases/<版本号>.md`，这就是发布页上的更新说明。那一页是公开的，不要提还没公开的游戏。
 3. PR 上会先构建一遍，在安卓模拟器里测，不发布。文件放在那次运行的 Artifacts 里，可以先装到手机上试。缺说明或版本号对不上会报错。
-4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页。官网上的下载按钮不会跟着变。
+4. 合并后，这个仓库的提交打上 `v<版本号>` 标签，插件 zip、安卓 APK 和校验值放到公开仓库 [daiyanze/browsiege](https://github.com/daiyanze/browsiege/releases) 的发布页，这个仓库也有一份[同样的发布页](https://github.com/daiyanze/browsiege-game/releases)，文件逐个相同（从 0.20.0 之后的版本开始）。官网上的下载按钮不会跟着变。
 
-中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。每次约 13 分钟 Linux 机器。
+中途失败时，发布页还是别人看不到的草稿，修好后在 Actions 里重跑就行。只有这个仓库的那一份没发成时，重跑只补这一份，不重新构建。之后在 daiyanze/browsiege 改了说明，这边不会跟着改。每次约 13 分钟 Linux 机器。
 
 要用到两个 Secret：`RELEASE_TOKEN` 是只管 daiyanze/browsiege 的细粒度令牌，权限是 Contents 读写；`ANDROID_SIGNING` 是 APK 的正式签名，见 `app/README.md`。
 

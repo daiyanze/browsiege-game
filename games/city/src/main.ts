@@ -1,7 +1,7 @@
 // Entry point injected into the page when the toolbar button is clicked.
 // Clicking again while a game is running ends it and restores the page.
 import { Game } from './game';
-import { loadProfile, openPurse } from './store';
+import { loadKeys, loadProfile, openPurse, saveKeys } from './store';
 import { activeArt, savedHero } from './pack';
 import { pickLang, savedLang } from '../i18n/lang';
 import { setLang } from '../i18n/game';
@@ -24,12 +24,13 @@ if (g.__browsiege) {
     },
     debug: () => null,
   };
-  Promise.all([loadProfile(), activeArt(), savedHero(), savedLang().then((l) => setLang(pickLang(l))), openPurse()]).then(([profile, art, hero, , shut]) => {
+  Promise.all([loadProfile(), activeArt(), savedHero(), savedLang().then((l) => setLang(pickLang(l))), openPurse(), loadKeys()]).then(([profile, art, hero, , shut, keys]) => {
     if (cancelled) return shut();
     const game = new Game(profile, art, () => {
       g.__browsiege = null;
     }, null, shut);
     game.wearHero(hero);
+    game.binds.start(keys, saveKeys);
     g.__browsiege = game;
     game.begin();
   });

@@ -23,6 +23,8 @@ export const HOUSE = {
   decks: 4,
   /** The bank takes cards up to here. */
   stands: 17,
+  /** What twenty-one with the first two cards pays, in times of the bet. */
+  natural: 1.5,
 };
 export const PLAYERS = Array.from({ length: HOUSE.seats }, (_, p) => p).filter((p) => p !== HOUSE.bank);
 export const leastBet = (hand: number) => HOUSE.least[Math.min(HOUSE.least.length - 1, Math.floor((hand - 1) / HOUSE.every))];
@@ -72,6 +74,8 @@ export interface State {
 const none = <T>(v: T) => Array.from({ length: HOUSE.seats }, () => v);
 
 export class Game {
+  /** Only thought of by a computer player. */
+  trial = false;
   constructor(public s: State) {}
   static start(seed: number): Game {
     const g = new Game({
@@ -179,7 +183,7 @@ export class Game {
   static pays(h: Hand, bank: readonly Card[]): number {
     const { n } = count(h.cards), b = count(bank).n, best = b === 21 && bank.length === 2;
     if (h.how === 'bust') return 0;
-    if (h.how === 'natural') return best ? h.bet : h.bet + Math.ceil(h.bet * 1.5);
+    if (h.how === 'natural') return best ? h.bet : h.bet + Math.ceil(h.bet * HOUSE.natural);
     return best ? 0 : b > 21 || n > b ? h.bet * 2 : n === b ? h.bet : 0;
   }
   private settle(): void {
@@ -210,8 +214,10 @@ export function guess(v: View, rng: Rng): Game {
   const shoe = Array.from({ length: 60 }, () => rng.int(52)), bank = [...v.bank];
   // It has already looked, so it does not have 21.
   if (bank.length === 1) do bank[1] = rng.int(52); while (count(bank).n === 21);
-  return new Game({
+  const g = new Game({
     seed: 0, hand: v.hand, extra: v.until === 1, dealt: v.hand, first: v.order[0], stacks: [...v.stacks], before: [...v.before], phase: v.phase, bets: [...v.bets], hands: v.hands.map((hs) => hs.map((h) => ({ ...h, cards: [...h.cards] }))),
     bank, open: v.bank.length > 1, shoe, shuffled: false, ask: v.ask, at: v.at, log: [], end: null, gone: [...v.gone],
   });
+  g.trial = true;
+  return g;
 }

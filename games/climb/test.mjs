@@ -11,8 +11,8 @@ let failures = 0;
 const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const bundle = await build({ stdin: { contents: "export * from './games/climb/src/sim';export * from './games/climb/src/tower';export * from './games/climb/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Sim, Tower, PLANS, HZ, FLOOR, LIMIT, CRUMBLE, STOMP, W } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './games/climb/src/sim';export * from './games/climb/src/tower';export * from './games/climb/src/data';export * from './games/climb/src/online'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { Sim, Tower, PLANS, HZ, FLOOR, LIMIT, CRUMBLE, STOMP, W, online } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const setup = (more = {}) => ({ seed: 7, racers: 2, floors: 30, level: 1, limit: true, hero: 'badger', ...more });
 const none = { x: 0, y: 0, jump: false };
 
@@ -99,6 +99,16 @@ if (part('rules')) {
     const order = sim.ranking();
     check('the ranking is by time, then by height', order.every((r, i) => sim.rankOf(r.id) === i + 1 && (!i || (order[i - 1].done && (!r.done || r.done >= order[i - 1].done)) || (!r.done && !order[i - 1].done && r.y >= order[i - 1].y))));
   }
+  // Opened from the hall, also by one person alone. Up at once, so everybody else is the computer.
+  for (const people of [1, 2]) for (const limit of [true, false]) {
+    const { sim } = online.start(7, Array(people).fill('badger'), { racers: 6, floors: 30, level: 1, limit });
+    while (sim.s.phase === 'count') online.step(sim, {});
+    for (let i = 0; i < people; i++) Object.assign(sim.s.racers[i], { y: sim.tower.y(30) - 1, on: -1, vy: 0 });
+    let n = 0;
+    while (sim.s.phase !== 'over' && n < 60 * HZ) { online.step(sim, {}); n++; }
+    const secs = (sim.s.tick - Math.min(...sim.s.racers.filter((r) => r.done).map((r) => r.done))) / HZ;
+    check(`from the hall, ${people} up: ${limit ? 'the computer still has its 10 s' : 'without the limit nobody waits for the computer'}`, limit ? Math.abs(secs - LIMIT) < 0.1 : secs < 0.1, `${secs.toFixed(2)} s`);
+  }
   {
     const run = () => { const sim = new Sim(setup({ racers: 24, seed: 99 }), 0.5); for (let i = 0; i < 30 * HZ; i++) sim.step(); return JSON.stringify(sim.s); };
     check('the same seed gives the same race', run() === run());
@@ -178,6 +188,15 @@ if (part('page')) {
     const at = await me(page); await pad.press('south'); const s = await me(page);
     check('a gamepad starts and jumps', s.mode === 'play' && s.y < at.y, `${Math.round(at.y - s.y)}`);
     await pad.press('menu'); check('and pauses', (await me(page)).mode === 'pause');
+    // Whoever comes up still presses jump: that must not end the race under the ten seconds.
+    await pad.press('menu'); await page.evaluate(() => { const r = climb.sim.s.racers[0]; r.y = climb.sim.tower.y(climb.sim.set.floors) - 20; r.on = -1; r.vy = 0; });
+    await page.waitForSelector('#skip:visible'); for (let i = 0; i < 4; i++) await pad.press('south');
+    const wait = await page.evaluate(() => [climb.sim.s.phase, document.querySelector('#news').textContent, document.querySelector('#skip').textContent]);
+    check('up, and pressing jump on: the countdown goes on', wait[0] === 'race' && /还剩 \d+ 秒/.test(wait[1]) && /△/.test(wait[2]), wait.join(' | '));
+    await page.screenshot({ path: 'dist/out/climb-hurry.png' });
+    await pad.press('north'); await page.waitForFunction(() => climb.mode === 'done', null, { timeout: 5000 }).then(() => check('and the button named there ends it', true), () => check('and the button named there ends it', false));
+    await pad.press('south', 'south'); check('jumping on as it ends does not begin the next one', (await me(page)).mode === 'done');
+    await page.waitForTimeout(800); await pad.press('south'); check('a moment later it does', (await me(page)).mode === 'play');
     await c.close();
   }
   for (const [name, device] of [['upright', 'iPhone 13'], ['lying', 'iPhone 13 landscape']]) {
@@ -230,7 +249,7 @@ if (part('page')) {
     if (apart < 88) cut.push(`thumbs too close: ${Math.round(apart)}`);
     await page.tap('#hold'); await see('pause', '#pause button,#pause a'); await page.tap('#on');
     await page.evaluate(() => { const { sim } = climb; for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) sim.step(); });
-    await page.waitForFunction(() => climb.mode === 'done'); await see('done', '#done button,#done a'); await see('done', '#list .mine');
+    await page.waitForFunction(() => climb.mode === 'done' && !document.querySelector('#done').inert); await see('done', '#done button,#done a'); await see('done', '#list .mine');
     if (lang !== 'zh-CN' && await page.evaluate(() => /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.textContent))) cut.push(`${width}: Chinese`);
     if (await page.evaluate(() => [...document.querySelectorAll('a.hall')].some((a) => a.hidden || a.getAttribute('href') !== 'games.html'))) cut.push('no way back');
     await c.close();

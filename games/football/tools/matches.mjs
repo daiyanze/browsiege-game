@@ -16,7 +16,7 @@ function player() {
   let side = 1;
   return (sim) => {
     const s = sim.s;
-    const p = s.players[s.me];
+    const p = s.players[s.people[0].me];
     const o = sim.owner();
     const dir = s.dir[0];
     if (hold > 0) { hold--; if (!hold) i = { ...i, shoot: false }; return i; }

@@ -2,6 +2,7 @@
 import { apart } from './ground';
 import { BOSS, COOKIE, DEPTH, FOE, HZ, POPUP, TIMER, VIDEO, WIDE, left, type FoeId } from './data';
 import { stands, type Body, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const DT = 1 / HZ;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -11,7 +12,7 @@ function target(sim: Sim, b: Body): Body | null {
   let best: Body | null = null;
   let least = Infinity;
   for (const o of sim.heroes()) {
-    const d = apart(o, b) - (o.id === b.mind.foe ? 160 : 0) - (o === sim.me ? 60 : 0) + (stands(o) ? 0 : 300);
+    const d = apart(o, b) - (o.id === b.mind.foe ? 160 : 0) - (sim.led(o) ? 60 : 0) + (stands(o) ? 0 : 300);
     if (d < least) { least = d; best = o; }
   }
   b.mind.foe = best?.id ?? 0;
@@ -20,7 +21,7 @@ function target(sim: Sim, b: Body): Body | null {
 function walk(b: Body, x: number, y: number, speed: number): void {
   const dx = x - b.x;
   const dy = y - b.y;
-  const d = Math.hypot(dx, dy);
+  const d = hyp(dx, dy);
   if (d < 6) { b.vx = b.vy = 0; return; }
   b.vx = (dx / d) * Math.min(speed, d * 8);
   b.vy = (dy / d) * Math.min(speed * 0.75, d * 8);

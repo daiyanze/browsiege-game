@@ -1,11 +1,12 @@
 // Draws the shooter. It only looks at the state and at what happened, it changes neither.
+import { but } from '../../../shared/content/paint';
 import { Bits, Camera, FONT, Figures, fillWindow, words } from '../../../shared/engine';
 import PICTURES from 'virtual:runners';
 import { INK, POPUPS, key, loadArt, put, putAt, ruler, sizeArt, strip } from './art';
 import { BOSS, CAR, HOLD, HZ, LEVELS, TIMER, type GunId, type HeroId } from './data';
 import { LEVEL, type Piece } from './level';
-import type { Ev, Foe, Sim, Thing } from './sim';
-import { T, caps } from './words';
+import type { Ev, Foe, Sim, Thing, Player } from './sim';
+import { T } from './words';
 
 /** In the order the build puts them in. */
 const POSES = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down', 'hit'];
@@ -40,15 +41,19 @@ export class Stage {
     scrap: (g, b, u) => { g.save(); g.translate(b.x, b.y); g.rotate((b.a ?? 0) + u * 7); b.vy += 26; g.fillStyle = b.color; g.strokeStyle = INK; g.lineWidth = 3; g.fillRect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.strokeRect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.restore(); },
   });
   phone = false;
+  /** Which of the players sits here, what the others are called, and how much of the world all of them see, or 0. */
+  me = 0;
+  names = new Map<number, string>();
+  wide = 0;
   /** Puts the names of keys or buttons into a line. */
-  keyed = (line: string): string => caps(line);
+  keyed = (line: string): string => line;
   /** Canvas pixels for one of the world's, and for one of CSS. */
   private k = 1;
   private d = 1;
   private w = 1600;
   private h = 900;
   private top = 0;
-  private old = { px: 0, py: 0, cx: 0, cy: 0, cam: 0, bx: 0, by: 0 };
+  private old = { all: [] as { x: number; y: number }[], cx: 0, cy: 0, cam: 0, bx: 0, by: 0 };
   private banner = { word: '', t: 0, color: '#ffffff' };
   private note = { word: '', t: 0 };
   private red = 0;
@@ -60,7 +65,7 @@ export class Stage {
   fit(): void {
     this.d = fillWindow(this.c, Math.min(2, 2600 / Math.max(1, innerWidth)));
     const tall = this.phone ? 640 : 900;
-    this.w = Math.max(1050, Math.min(1900, (tall * innerWidth) / innerHeight));
+    this.w = this.wide || Math.max(1050, Math.min(1900, (tall * innerWidth) / innerHeight));
     this.k = this.c.width / this.w;
     this.h = this.c.height / this.k;
     this.cam.scale = this.k;
@@ -70,11 +75,13 @@ export class Stage {
   say(word: string, t: number, color = '#ffffff'): void { this.banner = { word, t, color }; }
   tell(word: string, t = 2): void { this.note = { word, t }; }
   /** Before every step, to draw between the last two. */
-  remember(sim: Sim): void { const { p, car, cam, boss } = sim.s; this.old = { px: p.x, py: p.y, cx: car.x, cy: car.y, cam, bx: boss.x, by: boss.y }; }
+  remember(sim: Sim): void { const { car, cam, boss } = sim.s; this.old = { all: sim.all.map((p) => ({ x: p.x, y: p.y })), cx: car.x, cy: car.y, cam, bx: boss.x, by: boss.y }; }
+  /** Whom the picture goes by: whoever is out watches the one in front. */
+  private eyed(sim: Sim): Player { const p = sim.all[this.me]; return p.lost ? sim.lead : p; }
   private wantTop(sim: Sim): number {
     // A low picture goes up with the player; a high one shows it all.
     const low = 850 - this.h;
-    return Math.min(low, Math.max(-140, sim.s.p.y - this.h * 0.66));
+    return Math.min(low, Math.max(-140, this.eyed(sim).y - this.h * 0.66));
   }
 
   events(list: Ev[]): void {
@@ -104,11 +111,11 @@ export class Stage {
         break;
       case 'freed': b.add({ kind: 'ring', x: e.x, y: e.y - 50, r: 110, color: '#8ff0cf', t: 0.45 }); this.tell(T.freed[e.who as 'panda'], 2.2); break;
       case 'got': b.add({ kind: 'word', x: e.x, y: e.y - 50, vy: -60, r: 26, color: '#ffffff', word: e.gift === 'bombs' ? T.bombs : e.gift === 'heart' ? T.heart : T.guns[e.gift as GunId] ?? '', t: 1 }); break;
-      case 'hurt': this.red = 0.4; this.cam.shake(e.car ? 8 : 11); b.puff(e.x, e.y, 8, '#ff8b9d', 260); break;
+      case 'hurt': if (e.who === this.me) { this.red = 0.4; this.cam.shake(e.car ? 8 : 11); } b.puff(e.x, e.y, 8, '#ff8b9d', 260); break;
       case 'down': this.cam.shake(16); break;
       case 'fell': b.puff(e.x, e.y - 130, 12, '#ffffff', 260); break;
       case 'lost': this.tell(T.lost); break;
-      case 'empty': this.tell(T.empty); break;
+      case 'empty': if (e.who === this.me) this.tell(T.empty); break;
       case 'go': this.say(T.go, 1.8); break;
       case 'boss': this.say(T.boss, 2.4, '#ffb3c0'); break;
       case 'jam': this.tell(T.jam, 3); this.cam.shake(8); break;
@@ -126,10 +133,8 @@ export class Stage {
     const { g, k } = this;
     const s = sim.s;
     const o = this.old;
-    const far = Math.abs(s.p.x - o.px) + Math.abs(s.p.y - o.py) > 120;
+    const spots = sim.all.map((p, i) => { const q = o.all[i] ?? p; return Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 120 ? p : { x: mix(q.x, p.x, u), y: mix(q.y, p.y, u) }; });
     const cam = mix(o.cam, s.cam, u);
-    const px = far ? s.p.x : mix(o.px, s.p.x, u);
-    const py = far ? s.p.y : mix(o.py, s.p.y, u);
     this.top += (this.wantTop(sim) - this.top) * (1 - Math.exp(-dt * 5));
     this.cam.settle(dt);
     const [jx, jy] = this.cam.off(s.tick);
@@ -141,8 +146,10 @@ export class Stage {
     sky.addColorStop(0.62, '#6f9fae');
     sky.addColorStop(1, '#e8a66b');
     g.fillStyle = sky;
-    g.fillRect(0, 0, this.w, this.h);
-    strip(g, 'far', cam * 0.12, this.w, -this.top * 0.3 - (900 - this.h) * 0.35);
+    const far = -this.top * 0.3 - (900 - this.h) * 0.35;
+    // The desk covers the rest.
+    but(g, 0, 0, this.w, this.h, -2, far + 644, this.w + 4, 250);
+    strip(g, 'far', cam * 0.12, this.w, far);
     strip(g, 'near', cam * 0.35, this.w, -this.top * 0.7 - (900 - this.h) * 0.1);
 
     g.setTransform(k, 0, 0, k, -cam * k + jx, -this.top * k + jy);
@@ -156,10 +163,11 @@ export class Stage {
     for (const i of s.items) if (i.gift) this.item(i.gift, i.x, i.y, s.tick);
     for (const f of s.foes) this.foe(f, s.tick, f.x - f.vx * DT * (1 - u), f.kind === 'bell' ? f.y - f.vy * DT * (1 - u) : f.y);
     if (s.car.there) this.car(sim, mix(o.cx, s.car.x, u), mix(o.cy, s.car.y, u));
-    if (!s.p.car) this.hero(sim, px, py);
+    // One's own on top of the others.
+    for (const i of sim.all.map((_, n) => n).sort((a, b) => +(a === this.me) - +(b === this.me))) { const p = sim.all[i]; if (!p.gone && !p.lost) { if (!p.car) this.hero(p, s.tick, spots[i].x, spots[i].y); if (sim.s.more.length) this.tag(i, spots[i].x, spots[i].y - (p.car ? 170 : 112)); } }
     this.shots(sim, u);
     this.bits.draw(g, dt);
-    this.hints(sim, px, py);
+    this.hints(sim, spots[this.me].x, spots[this.me].y);
 
     if (this.red > 0) { this.red -= dt; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(224,50,90,${Math.max(0, this.red) * 0.5})`; g.fillRect(0, 0, this.c.width, this.c.height); }
     this.hud(sim, dt);
@@ -192,7 +200,7 @@ export class Stage {
       this.sign(T.low, x + 330, LEVEL.ground + 70, '#7d3410');
     }
     const end = sim.carEnd();
-    if (sim.s.p.car && sim.s.car.x > end - 700 && seen(end - 200, 200)) this.sign(T.gap, end - 60, LEVEL.ground - 330, INK);
+    if (sim.all[this.me].car && sim.s.car.x > end - 700 && seen(end - 200, 200)) this.sign(T.gap, end - 60, LEVEL.ground - 330, INK);
   }
   private thing(t: Thing): void {
     const g = this.g;
@@ -293,8 +301,14 @@ export class Stage {
     if (since < 0.05) putAt(g, 'flash', id === 'pistol' ? 56 : 68, 0, 0, id === 'spread' ? 1.5 : 1);
     g.restore();
   }
-  private hero(sim: Sim, x: number, y: number): void {
-    const { p, tick } = sim.s;
+  /** Who is who, when friends play along. */
+  private tag(i: number, x: number, y: number): void {
+    const g = this.g;
+    if (i !== this.me) { words(g, this.names.get(i) ?? '', x, y, 22, '#ffffff', INK); return; }
+    g.beginPath(); g.moveTo(x - 12, y - 8); g.lineTo(x + 12, y - 8); g.lineTo(x, y + 8); g.closePath();
+    g.fillStyle = '#ffd447'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+  }
+  private hero(p: Player, tick: number, x: number, y: number): void {
     const g = this.g;
     if (p.out > 0) { figures.draw(g, p.hero, POSE.down, '#ffffff', { x, y, face: p.face, size: SIZE, alpha: p.out < 0.5 && tick % 8 < 4 ? 0.3 : 1 }); return; }
     // Out of reach for a moment: it blinks, but is never gone.
@@ -311,13 +325,14 @@ export class Stage {
   }
   private car(sim: Sim, x: number, y: number): void {
     const g = this.g;
-    const { car: c, p, tick } = sim.s;
+    const { car: c, tick } = sim.s;
+    const p = sim.driver();
     g.save();
     if ((c.fuse > 0 || c.safe > 0) && tick % 10 < 5) g.globalAlpha = 0.5;
-    const hum = p.car ? Math.sin(tick * 0.7) * 1.2 : 0;
+    const hum = p ? Math.sin(tick * 0.7) * 1.2 : 0;
     g.translate(x, y + hum);
     // The one who drives looks out at the back.
-    if (p.car) figures.draw(g, p.hero, POSE.stand, '#ffffff', { x: -c.face * 34, y: -88, face: c.face, size: 1.9 });
+    if (p) figures.draw(g, p.hero, POSE.stand, '#ffffff', { x: -c.face * 34, y: -88, face: c.face, size: 1.9 });
     g.save();
     g.translate(c.face * 26, -104);
     g.rotate(Math.atan2(c.ay, c.ax));
@@ -350,7 +365,7 @@ export class Stage {
     g.save();
     g.translate(104, -334);
     put(g, 'eyes');
-    const d = Math.atan2(sim.s.p.y - 50 - (y - 334), sim.s.p.x - x - 104);
+    const { x: ax, y: ay } = this.eyed(sim), d = Math.atan2(ay - 50 - (y - 334), ax - x - 104);
     for (const ex of [-56, 56]) { g.beginPath(); if (jam) { g.lineWidth = 8; g.strokeStyle = RED; g.moveTo(ex - 14, -14); g.lineTo(ex + 14, 14); g.moveTo(ex + 14, -14); g.lineTo(ex - 14, 14); g.stroke(); } else { g.arc(ex + Math.cos(d) * 17, Math.sin(d) * 17, 15, 0, Math.PI * 2); g.fillStyle = RED; g.fill(); } }
     g.lineWidth = 13;
     g.lineCap = 'round';
@@ -393,8 +408,9 @@ export class Stage {
   }
   private hints(sim: Sim, x: number, y: number): void {
     if (this.phone) return;
-    const { car: c, p } = sim.s;
-    if (sim.nearCar()) this.sign(this.keyed(T.enterKey), c.x, c.y - 190, INK);
+    const { car: c } = sim.s;
+    const p = sim.all[this.me];
+    if (sim.nearCar(p)) this.sign(this.keyed(T.enterKey), c.x, c.y - 190, INK);
     else if (p.car && c.x > sim.carEnd() - 130) this.sign(this.keyed(T.leaveKey), x, y - 190, INK);
   }
 
@@ -412,7 +428,7 @@ export class Stage {
   private hud(sim: Sim, dt: number): void {
     const g = this.g;
     const s = sim.s;
-    const p = s.p;
+    const p = sim.all[this.me];
     const css = this.phone ? 0.5 : Math.min(1, innerHeight / 860, innerWidth / 1300);
     const k = this.d * css;
     const w = this.c.width / k;

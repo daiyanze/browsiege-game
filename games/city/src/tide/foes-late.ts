@@ -1,10 +1,10 @@
 // The five foes that come in after wave 10. Each asks for something else than running in
 // circles: hit the update first, step aside for the spinner, shoot live chat's lines, get behind
-// the paywall, wait for the private window. Numbers are in data.ts, pictures in art-late.ts.
+// the paywall, wait for the private window. Numbers are in data.ts, pictures in content/latefoes.ts.
 import { FoeKind, HELP, LateFoe, PAYWALL, PRIVATE, SPINNER, UPDATE } from "./data";
 import { Foe, Tide } from './tide';
 import { angDiff, clamp, dist } from '../types';
-import { FACES } from './art-late';
+import { FACES } from '../../../../shared/content/latefoes';
 import { NewFoes, isNewSmall } from './foes-new';
 
 const HAND_Z = 18;

@@ -1,8 +1,8 @@
 // Four columns and thirteen cards aside. The homes begin with the card that was dealt there, and an ace follows a king.
 // Piles: columns 0 to 3, stock 4, waste 5, the thirteen 6, homes 7 to 10. `n` is the rank the homes begin with.
-import { cards, copy, down, homeOf, isRed, last, range, rank, run, shift, shuffled, suit, text, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { HOUSE, cards, copy, down, homeOf, isRed, last, range, rank, run, shift, shuffled, suit, text, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
-const STOCK = 4, WASTE = 5, HEAP = 6, HOME = 7, TURN = 3;
+const STOCK = 4, WASTE = 5, HEAP = 6, HOME = 7;
 const KINDS: Kind[] = ['col', 'col', 'col', 'col', 'stock', 'waste', 'waste', 'home', 'home', 'home', 'home'];
 /** Down by one and red on black, with the king under the ace. */
 const fits = (c: Card, on: Card) => rank(on) === (rank(c) + 1) % 13 && isRed(on) !== isRed(c);
@@ -11,7 +11,7 @@ const place = (s: State, c: Card) => (rank(c) - s.n + 13) % 13;
 const goes = (s: State, c: Card) => { const h = s.p[HOME + suit(c)].length; return h < 13 && place(s, c) === h; };
 function press(s: State): void {
   const a = s.p[STOCK];
-  if (a.length) { s.p[WASTE] = s.p[WASTE].concat(a.slice(-TURN).reverse().map(up)); s.p[STOCK] = a.slice(0, -TURN); } else { s.p[STOCK] = s.p[WASTE].slice().reverse().map(down); s.p[WASTE] = []; }
+  if (a.length) { s.p[WASTE] = s.p[WASTE].concat(a.slice(-HOUSE.canfield).reverse().map(up)); s.p[STOCK] = a.slice(0, -HOUSE.canfield); } else { s.p[STOCK] = s.p[WASTE].slice().reverse().map(down); s.p[WASTE] = []; }
 }
 
 export const canfield: Rules = {
@@ -93,7 +93,7 @@ export const canfield: Rules = {
     for (let p = HOME; p < 11; p++) if (s.p[p].length > 1) on(last(s.p[p]), p, s.p[p].length - 1, []);
     // As in the classic one, every card that comes up, with the presses before it.
     const t = copy(s), first = t.p[WASTE].length, all = t.p[STOCK].length + first, seen: Move[] = [];
-    for (let k = 0; all && k <= 2 * Math.ceil(all / TURN) + 2; k++) {
+    for (let k = 0; all && k <= 2 * Math.ceil(all / HOUSE.canfield) + 2; k++) {
       const c = last(t.p[WASTE]), at = t.p[WASTE].length - 1;
       if (c !== undefined) { if (goes(s, c)) out.push([...seen, [WASTE, at, HOME + suit(c)]]); on(c, WASTE, at, seen.slice()); }
       press(t);

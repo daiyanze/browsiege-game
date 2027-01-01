@@ -1,11 +1,13 @@
 // The picture, for both ways to look at it: through the eyes of the player, or from above at an
 // angle. Both show the same world, so that switching compares the view and nothing else. It only
 // looks at the state of the rules. All that is of one sort is drawn at once by the engine.
+import { Dark, sight } from '../../../shared/engine';
 import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Spot, Stage } from '../../../shared/engine/solid';
 import { clear, coverAt, COVER, H, MapId, SITES, W, WALL_H, cast, isWall, map, mapId } from './map';
 import { BODY, GUNS, RULES, SMOKE, isToss } from './data';
 import type { Event, Person, Sim } from './sim';
 import { FRAME, Panel, TEAM_COLOR, canvas, coverSide, figure, floor, furOf, letter, ownRing, panel, picture, teamMark, teamRing, zipFace } from './paint';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type Look = 'eyes' | 'above';
 /** Cells for one pixel of a figure. */
@@ -26,7 +28,7 @@ interface Line { from: [number, number, number]; to: [number, number, number]; c
 interface Thing { gun: string; x: number; y: number; z: number; size: number; yaw: number; pitch: number; roll: number }
 
 /** All that belongs to one map. */
-interface Place { id: MapId; atlas: Atlas; ground: Sheet; dark: Sheet; darkness: CanvasRenderingContext2D; mass: Shapes; tall: Shapes; low: Shapes }
+interface Place { id: MapId; atlas: Atlas; ground: Sheet; dark: Sheet; darkness: Dark; mass: Shapes; tall: Shapes; low: Shapes }
 
 export class View {
   readonly stage: Stage;
@@ -99,9 +101,11 @@ export class View {
     const s = this.stage, old = this.place;
     if (old) for (const o of [old.ground, old.dark, old.mass, old.tall, old.low, old.atlas]) o.dispose();
     // The light comes from the same side everywhere and reaches over the whole map.
-    s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-8, 30, 24], over: [W / 2, H / 2], reach: Math.hypot(W, H) / 2 + 3 });
+    s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-8, 30, 24], over: [W / 2, H / 2], reach: hyp(W, H) / 2 + 3 });
     // What the player cannot see from above lies in the dark.
-    const c = canvas(W * 10, H * 10, () => {}), dark = new Sheet(s, c, W, H, false), ground = new Sheet(s, floor(), W, H);
+    const darkness = new Dark('#1c2642', Math.max(W, H) * 10);
+    darkness.begin(0, 0, W, H);
+    const dark = new Sheet(s, darkness.canvas, W, H, false), ground = new Sheet(s, floor(), W, H);
     dark.at(W / 2, 0.02, H / 2);
     ground.at(W / 2, 0, H / 2);
     const atlas = new Atlas(4096, 2048, false, 8), mass = new Shapes(s, null), tall = new Shapes(s, atlas), low = new Shapes(s, atlas);
@@ -145,20 +149,23 @@ export class View {
     tall.weld();
     low.weld();
     s.ready(atlas);
-    return { id: mapId, atlas, ground, dark, darkness: c.getContext('2d')!, mass, tall, low };
+    return { id: mapId, atlas, ground, dark, darkness, mass, tall, low };
   }
 
   /** Has to be called once before the first person is drawn. */
   dress(sheet: CanvasImageSource): void { this.sheet = sheet; }
 
   /** New people, for a new match. `setLook` has to follow. */
+  /** The team of who looks on: its colour is the same for everybody. */
+  us: 0 | 1 = 0;
+  private side(p: Person): 0 | 1 { return p.team === this.us ? 0 : 1; }
   cast(sim: Sim): void {
     if (this.place?.id !== mapId) this.place = this.build();
     let fresh = false;
     for (const p of sim.s.people) {
-      const k = `${p.hero}/${p.team}`;
+      const k = `${p.hero}/${this.side(p)}`;
       if (this.strips.has(k)) continue;
-      const c = figure(this.sheet, p.hero, TEAM_COLOR[p.team]);
+      const c = figure(this.sheet, p.hero, TEAM_COLOR[this.side(p)]);
       if (!this.furs.has(p.hero)) this.furs.set(p.hero, furOf(c));
       this.strips.set(k, this.folk.add(c));
       fresh = true;
@@ -193,7 +200,7 @@ export class View {
 
   /** Which picture of the figure to show, seen by a camera that looks along `yaw`. */
   private frameOf(b: Body, p: Person, yaw: number, dt: number): { n: number; flip: boolean } {
-    const speed = Math.hypot(p.vx, p.vz);
+    const speed = hyp(p.vx, p.vz);
     b.walk = speed > 0.4 && p.ground ? b.walk + dt * speed * 2.6 : 0;
     b.hit = Math.max(0, b.hit - dt);
     const off = p.yaw - yaw, ahead = Math.cos(off), right = Math.sin(off);
@@ -225,7 +232,7 @@ export class View {
         this.burst(e.x, e.y + 0.3, e.z, e.big ? 160 : 46, e.big ? '#ffcf4d' : '#ff5a4d', e.big ? 9 : 5, e.big ? 0.2 : 0.1);
         if (!e.big) this.ball(e.x, e.y + 0.3, e.z, '#ffb13d');
         const me_ = sim.s.people[me];
-        this.shakeT = Math.max(this.shakeT, (e.big ? 0.9 : 0.35) * Math.max(0, 1 - Math.hypot(me_.x - e.x, me_.z - e.z) / (e.big ? 40 : 10)));
+        this.shakeT = Math.max(this.shakeT, (e.big ? 0.9 : 0.35) * Math.max(0, 1 - hyp(me_.x - e.x, me_.z - e.z) / (e.big ? 40 : 10)));
       } else if (e.t === 'white') this.ball(e.x, e.y + 0.2, e.z, '#ffffff');
       else if (e.t === 'take' && e.id === me) this.raise = 1;
       else if (e.t === 'round') { this.bits = []; this.bitAt = 0; for (const [i, b] of this.bodies.entries()) { const p = sim.s.people[i]; b.fall = 0; b.x = p.x; b.y = p.y; b.z = p.z; } }
@@ -281,7 +288,7 @@ export class View {
     // The camera moves ahead to where the mouse points, further through the scope.
     const far = who.zoom && GUNS[who.hand].blind, reach = far ? 0.62 : who.zoom ? 0.48 : 0.36, most = far ? 9 : who.zoom ? 7 : 5;
     let lx = aim ? (aim[0] - mine.x) * reach : 0, lz = aim ? (aim[1] - mine.z) * reach : 0;
-    const l = Math.hypot(lx, lz);
+    const l = hyp(lx, lz);
     if (l > most) { lx *= most / l; lz *= most / l; }
     this.lead.x += (lx - this.lead.x) * Math.min(1, dt * 5);
     this.lead.z += (lz - this.lead.z) * Math.min(1, dt * 5);
@@ -296,8 +303,8 @@ export class View {
     this.bodies.forEach((b, i) => {
       const p = s.people[i], friend = p.team === who.team, up = p.hp > 0;
       if ((i === me && eyes) || (!up && b.fall >= 1) || !(eyes || friend || this.seen.has(i))) return;
-      const dx = b.x - mine.x, dz = b.z - mine.z, far = Math.hypot(dx, dz);
-      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${p.team}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * n;
+      const dx = b.x - mine.x, dz = b.z - mine.z, far = hyp(dx, dz);
+      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${this.side(p)}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * n;
       b.fall = up ? 0 : Math.min(1, b.fall + dt * 0.9);
       // The fallen tip over, around their feet, and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), tip = (down * Math.PI) / 2, squat = p.duck ? 0.72 : 1, sole = (FRAME.h - FRAME.foot) * DOT * squat * tall, out = Math.sin(tip) * sole;
@@ -307,11 +314,11 @@ export class View {
         fade: eyes && friend ? Math.max(0.22, Math.min(1, (far - 0.8) / 1.8)) : 1,
       });
       if (!up) return;
-      rings.put({ x: b.x, y: b.y + 0.03, z: b.z, w: 1.05, h: 1.05, spot: this.spot[`ring${p.team}`] });
+      rings.put({ x: b.x, y: b.y + 0.03, z: b.z, w: 1.05, h: 1.05, spot: this.spot[`ring${this.side(p)}`] });
       // The mark of an enemy shows no more than the head does, or it would betray who hides.
       if (i !== me && (friend || !eyes || (clear(mine.x, sim.eye(who), mine.z, b.x, b.y + 1.05 * squat, b.z) && (this.night || !sim.smoked(mine.x, mine.z, b.x, b.z))))) {
         const size = eyes ? 0.2 * Math.max(1, far / 7) : 0.34;
-        marks.put({ x: b.x, y: b.y + 1.5 * tall * squat, z: b.z, w: size, h: size, spot: this.spot[`mark${p.team}`] });
+        marks.put({ x: b.x, y: b.y + 1.5 * tall * squat, z: b.z, w: size, h: size, spot: this.spot[`mark${this.side(p)}`] });
       }
       const f = 0.36 - (b.hit > 0 ? 0.08 : 0), sx = Math.sin(p.yaw), cz = Math.cos(p.yaw);
       // From above, one that points away would be hidden by its owner.
@@ -352,7 +359,7 @@ export class View {
     };
     for (const p of s.pins) thing(p.id, 'pinMine', p.x, p.y, p.z);
     for (const f of s.flying) {
-      const t = thing(f.id, f.what, f.x, f.y, f.z), v = Math.hypot(f.vx, f.vy, f.vz);
+      const t = thing(f.id, f.what, f.x, f.y, f.z), v = hyp3(f.vx, f.vy, f.vz);
       t.x = f.x; t.y = f.y + 0.1; t.z = f.z;
       t.pitch -= v * 0.02;
       t.yaw -= v * 0.012;
@@ -415,7 +422,7 @@ export class View {
     this.raise = fall(this.raise, 3.4);
     this.jolt = fall(this.jolt, 6);
     this.swing = fall(this.swing, 3.6);
-    const v = Math.hypot(p.vx, p.vz), g = GUNS[p.hand];
+    const v = hyp(p.vx, p.vz), g = GUNS[p.hand];
     this.bob += dt * v * 2.7;
     const sway = Math.min(1, v / BODY.speed) * 0.012, dip = p.reload > 0 ? Math.sin(Math.min(1, (1 - p.reload / g.reload) * 1.02) * Math.PI) : 0, blow = Math.sin(this.swing * Math.PI);
     const right = 0.3 + Math.cos(this.bob) * sway, up = -0.23 - Math.abs(Math.sin(this.bob)) * sway - this.raise * 0.3 - dip * 0.22, ahead = 0.78 - this.jolt * 0.09;
@@ -426,27 +433,17 @@ export class View {
 
   /** Darkens the ground out of the player's sight and notes who stands in it. */
   private shroud(sim: Sim, who: Person, mine: Body): void {
-    const { dark, darkness: c } = this.place!, k = 10, y = sim.eye(who);
-    c.clearRect(0, 0, W * k, H * k);
-    c.fillStyle = 'rgba(28,38,66,.5)';
-    c.fillRect(0, 0, W * k, H * k);
-    c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = '#000';
-    c.beginPath();
-    for (let i = 0; i < 360; i++) {
-      const a = (i / 180) * Math.PI, dx = Math.cos(a), dz = Math.sin(a), d = cast(mine.x, 0.05, mine.z, dx, 0, dz, 26, true) + 0.06;
-      c.lineTo((mine.x + dx * d) * k, (mine.z + dz * d) * k);
-    }
-    c.fill();
-    c.globalCompositeOperation = 'source-over';
+    const { dark, darkness } = this.place!, y = sim.eye(who);
+    darkness.begin(0, 0, W, H, 0.5);
+    darkness.show(sight(mine.x, mine.z, 26, (dx, dz) => cast(mine.x, 0.05, mine.z, dx, 0, dz, 26, true), 0.06));
     dark.changed();
     this.seen.clear();
     for (const o of sim.s.people) {
       if (o.team === who.team) continue;
-      const dx = o.x - who.x, dz = o.z - who.z, d = Math.hypot(dx, dz) || 1;
+      const dx = o.x - who.x, dz = o.z - who.z, d = hyp(dx, dz) || 1;
       // A cover hides nobody from this height, walls do. Being half round a corner is enough.
       for (const w of [0, -0.3, 0.3]) {
-        const tx = dx - (dz / d) * w, tz = dz + (dx / d) * w, e = Math.hypot(tx, tz);
+        const tx = dx - (dz / d) * w, tz = dz + (dx / d) * w, e = hyp(tx, tz);
         if (cast(who.x, y, who.z, tx / e, 0, tz / e, e, true) >= e - 1e-3 && (this.night || !sim.smoked(who.x, who.z, o.x, o.z))) { this.seen.add(o.id); break; }
       }
     }

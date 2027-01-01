@@ -8,6 +8,7 @@
 // after it stands a call to browsiegeTrial().
 import type { Aim, FoeApi, GameApi, ModDef, Picture, WindowLook, Words } from '../src/mod/api';
 import { checkMod } from '../src/mod/check';
+import { hyp } from '../../../shared/content/hyp';
 import { Rng } from '../../../shared/engine';
 import { hpGrowth, makeRules, waveSpec } from '../src/tide/rules';
 
@@ -84,7 +85,7 @@ function simulate(def: ModDef): string[] {
     if (!(optional && v === undefined)) throw new Error(`${what} is not a number`);
     return 0;
   };
-  const gap = (b: { x: number; y: number }, x: number, y: number) => Math.hypot(b.x - x, b.y - y);
+  const gap = (b: { x: number; y: number }, x: number, y: number) => hyp(b.x - x, b.y - y);
 
   const add = (kind: string, x: number, y: number): boolean => {
     if (foes.length >= MAX_FOES) return false;

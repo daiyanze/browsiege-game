@@ -25,7 +25,7 @@ function open(keep, seed = 5) {
   for (const p of s.players) if (keep[p.id]) Object.assign(p, { vx: 0, vy: 0, ...keep[p.id] }); else if (p.id % 11) p.off = true;
   return { sim, s };
 }
-const give = (s, id) => { s.ball.held = id; s.me = id; s.last = s.touched = id; Object.assign(s.ball, { x: s.players[id].x + 1, y: s.players[id].y, z: 0.42, vx: 0, vy: 0, vz: 0 }); };
+const give = (s, id) => { s.ball.held = id; s.people[0].me = id; s.last = s.touched = id; Object.assign(s.ball, { x: s.players[id].x + 1, y: s.players[id].y, z: 0.42, vx: 0, vy: 0, vz: 0 }); };
 const run = (sim, n, input = {}, until = () => false) => { const seen = []; for (let i = 0; i < n; i++) { sim.step({ ...idle(), ...input }); seen.push(...sim.events); if (until(seen)) break; } return seen; };
 const has = (seen, e, more = {}) => seen.some((q) => q.e === e && Object.entries(more).every(([k, v]) => q[k] === v));
 
@@ -41,7 +41,7 @@ if (part('rules')) {
     const { sim, s } = open({ 9: { x: 60, y: 31 }, 10: { x: 72, y: 31 }, 12: { x: 80, y: 55 } });
     give(s, 9);
     run(sim, 1, { x: 1, pass: true });
-    check('a pass goes to the one it points at, who is then steered', s.to === 10 && s.me === 10);
+    check('a pass goes to the one it points at, who is then steered', s.to === 10 && s.people[0].me === 10);
     const seen = run(sim, 120, {}, (e) => has(e, 'touch', { id: 10 }));
     check('and arrives', has(seen, 'touch', { id: 10 }) && s.ball.held === 10);
   }
@@ -85,14 +85,14 @@ if (part('rules')) {
     for (let k = 0; k < 30; k++) {
       // From behind, inside blue's own box: where it goes wrong it is a penalty.
       const { sim, s } = open({ 3: { x: 5.2, y: 31 }, 20: { x: 8, y: 31, face: 0 }, 13: { x: 60, y: 31 } }, 40 + k);
-      give(s, 20); s.me = 3; s.ball.x = 9.5; s.players[20].think = 1e9;
+      give(s, 20); s.people[0].me = 3; s.ball.x = 9.5; s.players[20].think = 1e9;
       const seen = run(sim, 40, { x: 1, lob: true }, (e) => has(e, 'foul') || has(e, 'tackle'));
       if (has(seen, 'foul')) { fouls++; if (s.set?.kind === 'penalty' && s.set.team === 1) pens++; }
       if (has(seen, 'tackle')) won++;
     }
     check('sliding in from behind is a foul or wins the ball, in the box a penalty', fouls > 5 && pens === fouls, `${fouls} fouls, ${won} won`);
     let clean = 0;
-    for (let k = 0; k < 20; k++) { const { sim, s } = open({ 3: { x: 40, y: 31 }, 20: { x: 45, y: 31, face: Math.PI } }, 80 + k); give(s, 20); s.me = 3; s.ball.x = 44; s.players[20].think = 1e9; if (has(run(sim, 40, { x: 1, lob: true }, (e) => has(e, 'foul') || has(e, 'tackle')), 'tackle')) clean++; }
+    for (let k = 0; k < 20; k++) { const { sim, s } = open({ 3: { x: 40, y: 31 }, 20: { x: 45, y: 31, face: Math.PI } }, 80 + k); give(s, 20); s.people[0].me = 3; s.ball.x = 44; s.players[20].think = 1e9; if (has(run(sim, 40, { x: 1, lob: true }, (e) => has(e, 'foul') || has(e, 'tackle')), 'tackle')) clean++; }
     check('from the front it mostly wins the ball', clean > 14, `${clean} of 20`);
     const { sim, s } = open({ 3: { x: 40, y: 31, yellow: true }, 20: { x: 60, y: 31 } });
     for (let k = 0; k < 60 && !s.players[3].off; k++) { s.phase = 'play'; s.set = null; Object.assign(s.players[3], { move: null, x: 40, y: 31 }); sim.foul(s.players[3], s.players[20], 1); }
@@ -100,11 +100,11 @@ if (part('rules')) {
   }
   {
     const { sim, s } = open({ 3: { x: 30, y: 31 }, 5: { x: 33, y: 40 }, 20: { x: 45, y: 31 } });
-    give(s, 20); s.me = 3;
+    give(s, 20); s.people[0].me = 3;
     run(sim, 1, { swap: true });
-    check('Q takes somebody else', s.me === 5);
+    check('Q takes somebody else', s.people[0].me === 5);
     const alone = open({ 3: { x: 30, y: 31 }, 20: { x: 45, y: 31 } });
-    give(alone.s, 20); alone.s.me = 3; alone.s.players[20].think = 1e9;
+    give(alone.s, 20); alone.s.people[0].me = 3; alone.s.players[20].think = 1e9;
     run(alone.sim, 60, { pass: true });
     check('holding S without the ball goes for it', alone.s.players[3].x > 36, alone.s.players[3].x.toFixed(1));
   }
@@ -114,7 +114,7 @@ const browser = part('keys') || part('touch') || part('words') ? await chromium.
 const ready = async (page) => { await page.goto(URL_); await page.waitForFunction(() => window.football?.mode === 'title'); };
 const S = (page, f, a) => page.evaluate(`(${f})(window.football, ${JSON.stringify(a ?? null)})`);
 /** Lets the computer play on until something happens. */
-const until = (page, what) => S(page, `(f, w) => { const ok = eval(w); for (let i = 0; i < 40000; i++) { f.sim.s.me = -1; f.step(1); if (ok(f.sim)) return true; if (f.sim.s.phase === 'over') return false; } return false; }`, what);
+const until = (page, what) => S(page, `(f, w) => { const ok = eval(w); for (let i = 0; i < 40000; i++) { f.sim.s.people = []; f.step(1); if (ok(f.sim)) return true; if (f.sim.s.phase === 'over') return false; } return false; }`, what);
 
 if (part('keys')) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -130,11 +130,11 @@ if (part('keys')) {
   check('it says how to kick off', (await page.textContent('#tip')).includes('S'));
   await page.keyboard.press('s');
   await page.waitForFunction(() => window.football.sim.s.phase === 'play', null, { timeout: 3000 });
-  const x = await S(page, `(f) => { const s = f.sim.s; for (const p of s.players) if (p.team) p.off = p.slot > 0; s.ball.held = s.me; return s.players[s.me].x; }`);
+  const x = await S(page, `(f) => { const s = f.sim.s; for (const p of s.players) if (p.team) p.off = p.slot > 0; s.ball.held = s.people[0].me; return s.players[s.people[0].me].x; }`);
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Shift'); await page.waitForTimeout(700);
-  check('the arrows run', (await S(page, `(f) => f.sim.s.players[f.sim.s.me].x`)) > x + 3);
+  check('the arrows run', (await S(page, `(f) => f.sim.s.players[f.sim.s.people[0].me].x`)) > x + 3);
   await page.keyboard.down('d'); await page.waitForTimeout(250);
-  check('holding D gathers strength', (await S(page, `(f) => f.sim.s.charge`)) > 4);
+  check('holding D gathers strength', (await S(page, `(f) => f.sim.s.people[0].charge`)) > 4);
   await page.keyboard.up('d'); await page.keyboard.up('ArrowRight'); await page.keyboard.up('Shift');
   await page.keyboard.press('3');
   check('3 sends the team forward', (await S(page, `(f) => f.sim.s.mind[0]`)) === 2 && (await page.waitForFunction(() => document.getElementById('tactic').textContent === '进攻', null, { timeout: 1000 }).then(() => true, () => false)));
@@ -195,11 +195,11 @@ if (part('touch')) for (const [name, size] of [['iPhone 14', { width: 844, heigh
   await down(2, ...(await middle('#b-pass'))); await page.waitForTimeout(60); await lift(2);
   await page.waitForFunction(() => window.football.sim.s.phase === 'play', null, { timeout: 3000 });
   check(`${label}“pass” kicks off`, true);
-  const x = await S(page, `(f) => { const s = f.sim.s; for (const p of s.players) if (p.team) p.off = p.slot > 0; s.ball.held = s.me; return s.players[s.me].x; }`);
+  const x = await S(page, `(f) => { const s = f.sim.s; for (const p of s.players) if (p.team) p.off = p.slot > 0; s.ball.held = s.people[0].me; return s.players[s.people[0].me].x; }`);
   await down(1, 90, size.height - 90); await down(1, 135, size.height - 90);
   await down(2, ...(await middle('#b-shoot'))); await page.waitForTimeout(350);
   await page.screenshot({ path: `dist/out/football-touch-${size.width}.png` });
-  check(`${label}one thumb runs while the other gathers a shot`, (await S(page, `(f) => f.sim.s.players[f.sim.s.me].x`)) > x + 1 && (await S(page, `(f) => f.sim.s.charge`)) > 4);
+  check(`${label}one thumb runs while the other gathers a shot`, (await S(page, `(f) => f.sim.s.players[f.sim.s.people[0].me].x`)) > x + 1 && (await S(page, `(f) => f.sim.s.people[0].charge`)) > 4);
   await lift(2); await lift(1);
   await S(page, `(f) => { const s = f.sim.s; s.players.forEach((p) => { p.off = false; }); s.phase = 'play'; s.set = null; s.ball.held = 20; s.last = s.touched = 20; }`);
   await page.waitForTimeout(80);

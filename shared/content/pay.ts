@@ -1,5 +1,6 @@
 // What a round pays into the purse, and what the player sees of it. Only for pages: the rules of a game know nothing of coins.
 // Each game says in its own src/coins.ts what its rounds are worth, as sums over the state, so that `bun run auto` can count too.
+import { picture } from '../engine';
 import { coins, earn, TIMES, type Effort } from './coins';
 import { COIN_SVG, COIN_WORDS, drawCoin } from './coin-words';
 
@@ -11,6 +12,8 @@ const said = (lang?: string) => COIN_WORDS[(lang ?? (typeof document === 'undefi
 const LOOK = `.coins-got{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 8px;margin:6px 0 0;font-size:18px;line-height:1.3;grid-column:1/-1}.coins-got svg{width:24px;height:24px;flex:none}.coins-got span{opacity:.85}
 @media(max-height:480px){.coins-got{margin:1px 0 0;font-size:14px;line-height:1.2}.coins-got svg{width:17px;height:17px}}`;
 
+/** With a mod winning can be as easy as it likes, so it pays nothing: see shared/mods/. Coins that are bet there are a purse of their own. */
+const MODDED = 'syndrooFrame' in globalThis;
 /** The pay of one round after the other. */
 export class Pay {
   private times = 0;
@@ -27,7 +30,7 @@ export class Pay {
    * once, so that it stays with whoever leaves early. Going back to an earlier save pays nothing twice. Returns the new coins.
    */
   made(all: number): number {
-    if (!(all > this.most)) return 0;
+    if (MODDED || !(all > this.most)) return 0;
     this.most = all;
     const n = Math.floor(all * this.times + 1e-6) - this.paid;
     this.paid += n;
@@ -35,7 +38,7 @@ export class Pay {
   }
   /** For winning, once a round. Whoever has made nothing gets nothing, or standing still while others win would pay. */
   prize(n: number): number {
-    if (this.won || !(n > 0) || this.most <= 0) return 0;
+    if (MODDED || this.won || !(n > 0) || this.most <= 0) return 0;
     this.won = true;
     return this.add(Math.round(n * this.times));
   }
@@ -43,7 +46,7 @@ export class Pay {
   /** Writes the coins of the round into the last page, as the last line of `at`. In practice there is nothing to write. */
   show(at: HTMLElement, lang?: string): void {
     at.querySelector('.coins-got')?.remove();
-    if (!this.times) return;
+    if (MODDED || !this.times) return;
     const el = document.createElement('span'), a = document.createElement('b'), b = document.createElement('span'), w = said(lang);
     el.className = 'coins-got';
     if (!document.getElementById('coins-look')) { const look = document.createElement('style'); look.id = 'coins-look'; look.textContent = LOOK; document.head.append(look); }
@@ -100,7 +103,7 @@ export class Drops {
   remove(): void { this.clear(); this.el.remove(); }
   clear(): void { this.bits = []; this.sums = []; this.owed = 0; }
   private draw = (now: number): void => {
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)), d = Math.min(2, devicePixelRatio || 1), g = this.el.getContext('2d')!;
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000)), d = picture.scale(), g = this.el.getContext('2d')!;
     this.last = now;
     const [w, h] = [Math.round(innerWidth * d), Math.round(innerHeight * d)];
     if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }

@@ -2,6 +2,7 @@
 
 名字暂定。开局选 1v1 到 4v4，每人守一条路，其余的人由电脑补。通道从上往下，弹窗从上面来，主机在下面。摆动物拦住三十波弹窗，漏掉的去打自己的主机；用带宽雇弹窗塞给对面同一条路，每波收入永久增加；先让对面主机关机的一队赢。玩法参考魔兽地图 Legion TD，题材、数值、美术和文字是自己的，那张图的脚本没有拆。3 套阵容共 18 只动物，也可以选“随机”：六个价位各抽一只。动物每次移动半格、各占一整格。多数能升到 2 级，每套有一只低级和一只中级能到 3 级（戴皇冠）。河狸、大象、蝙蝠、袋鼠、狮子带光环，四格内的队友都受益。第 10、20、30 波是首领；三档难度。五种语言，文字在 `words.ts`，按页面的 `lang` 选。
 
+- 和朋友分两队对打时，每个人在准备面板上自己选队，见根目录 README“多人联机”。
 - `bun build.mjs --legion` 只生成 `dist/legion/`（`index.html` 和 `legion.js`），直接打开就能玩。
 - `games/legion/src/data.ts` 是全部数值：场地、攻防克制表 `TABLE`、动物 `ANIMALS`、波次 `WAVE`、可雇的弹窗 `HIRES`、经济、主机。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `order()` 行动，`step()` 每次走 1/30 秒，随机只来自种子，状态是纯数据。
@@ -14,3 +15,12 @@
 - 单只强弱：`bun games/legion/tools/kinds.mjs [身价]`，100 是刚好值它的价。整局：`bun games/legion/tools/balance.mjs [局数] [蓝队难度] [橙队难度] [蓝队全用哪套阵容，可写 drawn] [rich|rush|wall]`，前面加 `SIZE=1` 到 `4` 换人数，全由电脑打，不代表真人。
 - 官网卡片的录像：`bun games/legion/tools/film.mjs <文件夹> [语言]`，改了规则或数值要重录。画面里没有文字，五种语言可以共用。西文比中文长，改文字后在 360×640 和 1280×720 看一眼按钮放不放得下。
 - 测试：`bun games/legion/test.mjs`，加 `rules`、`mouse`、`words`、`touch` 或 `pad` 只跑一部分。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/legion/mods/`：`hunters.js`（连杀奖金：连续打掉 10 个不漏，奖 25 字节，每 3 波多来 3 个验证码），`rich.json`（预算充足：开局钱和内存翻倍，弹窗也强一截）。
+- 能改的数值：兵的强度、收入、准备时间、每个角色、怪和雇佣兵、每一波。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Legion.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`wave`、`break`、`dead`、`leak`、`clear`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --legion && bun test/mods.mjs legion`。

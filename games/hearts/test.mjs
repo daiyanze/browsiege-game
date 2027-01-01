@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
-import { uprightWrong } from '../../test/upright.mjs';
+import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -145,6 +145,7 @@ if (pages.length) {
         return { over: hearts.game.s.phase, rounds, win: document.querySelectorAll('.score.win').length, saved: !!JSON.parse(JSON.stringify(localStorage)) };
       });
       check('a whole game can be played with the hints', end.over === 'over' && end.win >= 1 && end.rounds === (await page.evaluate(() => hearts.game.s.rounds.length)), JSON.stringify(end));
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'hearts' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       await page.screenshot({ path: 'dist/out/hearts-end.png' });
       await page.click('#home'); check('a game that is over is not offered again', await page.isHidden('#resume'));
       check('page: nothing went wrong', !page.wrong.length, page.wrong.join());
@@ -220,6 +221,7 @@ if (pages.length) {
               return [...new Set(out)];
             })).map((x) => `${name} ${what}: ${x}`));
             if (['pass', 'got', 'play', 'full'].includes(what)) bad.push(...(await uprightWrong(page, 'hearts')).map((x) => `${name} ${what}: ${x}`));
+            if (name === 'tiny' && what === 'play') bad.push(...await steadyWrong(page, 'hearts', lang));
             if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `dist/out/hearts-${lang}-${name}-${what}.png` });
           };
           await page.reload(); await look('title');

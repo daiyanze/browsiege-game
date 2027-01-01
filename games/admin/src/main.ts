@@ -1,5 +1,12 @@
 // The page around the card game: the table for three, the bidding, my hand, the pace of the computer players and the end.
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:admin';
+import '../../../shared/content/saving';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, jokerFace } from '../../../shared/content/cards';
@@ -8,11 +15,15 @@ import { Hand, tappable } from '../../../shared/content/hand';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { Seats, THREE_SEATS, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
+import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { COLOUR, Game, RANKS, SEATS, rank, readings, suit, view, type Act, type Card, type Said } from './rules';
 import { sound } from './sound';
+import { Party, type Deal, type Turns } from '../../../shared/online';
+import { online, type Opts, type Sight, type Table } from './online';
 import { TONGUES, WORDS, type Lang } from './words';
 import * as value from './coins';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -44,6 +55,11 @@ let resting = true;
 let paused = false;
 let hint = -1;
 const pay = new Pay();
+/** Friends at this table, when a lobby is around the page, and the game with them. Only the one who gave it out knows all cards. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: leave, lang: () => lang });
+let turns: Turns<Table, Act, Sight> | null = null;
+/** Something was done and has not come back yet, so it must not be done again. */
+let sent = false;
 const save = () => keep('admin', { lang, level, hero, look, muted: sound.muted });
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -71,32 +87,29 @@ function round(): (Said | null)[] {
 }
 /** The last thing somebody did. */
 const latest = () => [...game!.s.log].reverse().find((e) => !DIVIDES.includes(e.act));
-const nameOfSeat = (p: number) => (p === ME ? T.you : T.name(who[p]));
+const calledAt = (p: number) => turns?.names.get(p) ?? T.name(who[p]);
+const nameOfSeat = (p: number) => (p === ME ? T.you : calledAt(p));
 
-/** The cards to beat, large in the middle, with whose they are. Before play, how the bidding stands. */
-function drawPile(did: (Said | null)[]): void {
+/** The cards to beat, large in the middle, with whose they are. Before play, how the bidding stands. Says whose they are, or -1. */
+function drawPile(did: (Said | null)[]): number {
   const s = game!.s, log = s.log, end = resting ? null : log[log.length - 1]?.act, pile = $('pile');
   pile.className = '';
   if (s.phase === 'bid' || end === 'admin') {
     const text = end === 'admin' ? T.becomes(nameOfSeat(s.admin), s.admin === ME) : end === 'again' ? T.again : s.bid ? T.best(nameOfSeat(s.admin), s.bid) : T.open;
     pile.replaceChildren(el('p', end === 'admin' ? 'crown' : '', text));
-    return;
+    return -1;
   }
   const top = did.filter((e) => !!e?.cards).sort((a, b) => log.indexOf(b!) - log.indexOf(a!))[0];
-  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : T.name(who[s.ask])) : '')); return; }
+  if (!top) { pile.replaceChildren(el('p', '', resting ? T.leads(s.ask === ME ? '' : calledAt(s.ask)) : '')); return -1; }
   const e = el('em'), won = end === 'lead', kind = s.top?.as.kind ?? readings(top.cards!)[0].kind;
   e.append(el('b', '', nameOfSeat(top.seat)), won ? T.takes(top.seat === ME) : T.kinds[kind]);
   if (!won && (kind === 'bomb' || kind === 'rocket')) pile.classList.add('loud');
   if (top === latest() && !resting && !won) pile.classList.add('new');
-  // They come out of the hand that holds them.
-  const from = scene.home(top.seat), to = scene.middle();
-  pile.style.setProperty('--x', `${Math.round(from.x - to.x)}px`);
-  pile.style.setProperty('--y', `${Math.round(from.y - to.y)}px`);
-  pile.style.setProperty('--turn', ['0deg', '14deg', '-14deg'][top.seat]);
   const n = top.cards!.length, f = fan(sorted(top.cards!));
   f.classList.toggle('many', n > 5);
   f.style.setProperty('--n', String(n));
   pile.replaceChildren(f, e);
+  return top.seat;
 }
 /** Beside each seat: a bid, a pass, or the cards that somebody has beaten since. */
 function drawDid(e: Said | null, inPile: boolean): HTMLElement {
@@ -143,8 +156,8 @@ function draw(): void {
   drawKitty();
   drawHand();
   drawActs();
-  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })));
-  drawPile(did);
+  const from = drawPile(did);
+  scene.show(who.map((h, p) => ({ hero: h, cards: s.hands[p].length })), from);
 }
 const hand = new Hand($('hand'), { face: (c) => card(c, true), same: (a, b) => rank(a) === rank(b), changed: () => { sound.play('pick'); hint = -1; drawActs(); } });
 document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });
@@ -158,14 +171,14 @@ function drawHand(): void {
 }
 function button(text: string, go: () => void, cls = '', off = false): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.disabled = off; b.onclick = go; return b; }
 /** With a gamepad every button says which of its buttons does the same. */
-function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', pad.cap(cap))); return b; }
+function capped(b: HTMLButtonElement, cap: PadCap | 'yes' | 'no'): HTMLButtonElement { if (pad.active) b.append(el('kbd', '', io.button(cap))); return b; }
 function drawActs(): void {
   const g = game!, s = g.s, acts = $('acts'), at = [...acts.children].indexOf(document.activeElement!);
   acts.replaceChildren();
   acts.classList.toggle('bids', s.phase === 'bid');
   $('say').textContent = '';
   if (s.end) return;
-  if (s.ask !== ME || !resting) { if (resting) $('say').textContent = T.waiting(T.name(who[s.ask])); return; }
+  if (s.ask !== ME || !resting || sent) { if (resting && s.ask > 0) $('say').textContent = T.waiting(calledAt(s.ask)); return; }
   if (s.phase === 'bid') {
     $('say').textContent = T.askBid;
     acts.append(capped(button(T.noBid, () => bid(0)), 'no'), ...g.bids().map((n) => button(T.bid(n), () => bid(n), 'go')));
@@ -173,13 +186,20 @@ function drawActs(): void {
     return;
   }
   const cards = [...hand.picked], ok = !!g.fits(cards), can = g.moves().length > 0, is = readings(cards).length > 0;
-  $('say').textContent = !can ? T.nothing : cards.length > 1 && !is ? T.wrong : is && !ok ? T.small : s.top && s.top.seat !== s.admin && s.admin !== ME ? T.mate(T.name(who[s.top.seat])) : T.yourTurn;
+  $('say').textContent = !can ? T.nothing : cards.length > 1 && !is ? T.wrong : is && !ok ? T.small : s.top && s.top.seat !== s.admin && s.admin !== ME ? T.mate(calledAt(s.top.seat)) : T.yourTurn;
   if (s.top) acts.append(capped(button(T.pass, pass, can ? '' : 'go'), 'no'));
   acts.append(capped(button(T.hint, suggest, '', !can), 'west'), capped(button(T.play, play, 'go', !ok), 'north'));
 }
-const mine = () => !!game && resting && !paused && !game.s.end && game.s.ask === ME && !$('game').hidden && $('done').hidden;
+const mine = () => !!game && !sent && resting && !paused && !game.s.end && game.s.ask === ME && !$('game').hidden && $('done').hidden;
 const playing = () => mine() && game!.s.phase === 'play', bidding = () => mine() && game!.s.phase === 'bid';
-function act(a: Act): void { if (game!.act(ME, a)) after(); }
+/** With friends it only has happened when it comes back. */
+function act(a: Act): void {
+  if (!turns) { if (game!.act(ME, a)) after(); return; }
+  if (!mine() || !new Game(structuredClone(game!.s)).act(ME, a)) return;
+  sent = true;
+  turns.act(a);
+  drawActs();
+}
 function bid(n: number): void { if (bidding()) act(n ? { do: 'bid', n } : { do: 'no' }); }
 function play(): void { if (playing()) act({ do: 'play', cards: [...hand.picked] }); }
 function pass(): void { if (playing()) act({ do: 'no' }); }
@@ -209,17 +229,36 @@ function after(): void {
   const move: keyof typeof MOTIONS = e.act === 'no' ? 'pass' : strong ? 'slam' : 'lay';
   if (!quiet.matches && e.act !== 'bid') scene.move(e.seat, move);
 }
+/** The next thing that happened at a table with friends. False if there is nothing new. */
+function heard(): boolean {
+  const d = turns?.take();
+  if (!d) return false;
+  game = new Game(d.v.s);
+  who = d.v.who;
+  if (d.seat < 0 || d.seat === ME) sent = false;
+  if (d.seat === -1) {
+    dealt();
+  } else if (d.seat < 0) { resting = game.s.ask !== ME; wait = 0; draw(); }
+  else { if (d.late && d.seat === ME) party!.tooLate(party!.table.me); after(); }
+  return true;
+}
 function step(): void {
+  if (heard()) return;
+  if (turns && game!.s.ask !== ME && !game!.s.end) return;
   const g = game!, p = g.s.ask;
   if (p !== ME) { g.act(p, decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
   sound.play('turn');
   draw();
 }
 const tick = (dt: number): void => {
+  if (turns && !game) heard();
   if (!game || $('game').hidden || paused) return;
   scene.tick(dt);
-  if (!$('done').hidden || (resting && game.s.ask === ME)) return;
-  wait -= dt;
+  // The others have seen enough of how the hand ended.
+  if (turns?.waits && !$('done').hidden) { heard(); return; }
+  if (!$('done').hidden || (resting && game.s.ask === ME && !turns?.waits)) return;
+  // Somebody who is far behind the others hurries after them.
+  wait = turns && turns.waits > 6 ? 0 : wait - dt;
   if (wait > 0) return;
   if (game.s.end) { if (!resting) { resting = true; finish(); } return; }
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }
@@ -227,27 +266,38 @@ const tick = (dt: number): void => {
 };
 
 // ---- a gamepad --------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  $('how').textContent = pad.fill(T.pad);
-  if (game) { draw(); if (lost) pause(true); }
+const plays = (byPad: boolean): boolean => playing();
+const io = inputs({
+  id: 'admin', lines: () => lines(T), on: () => plays(false),
+  round: () => !$('game').hidden && ['rules', 'look', 'paused', 'done', 'title'].every((p) => $(p).hidden),
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    io.caps();
+    $('how').textContent = io.named(T.pad); $('keys').textContent = io.hinted(T.keys);
+    if (game) { draw(); if (lost) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (shut()) return; if (!byPad) pause(!paused); else if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused); }, pauseKeys: [],
+  mute: () => $('m-mute').click(),
+  runs: {
+    hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
+    pass: { keys: ['KeyP'], run: () => { if (playing()) pass(); else if (bidding()) bid(0); } },
+    play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) play(); } },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bidding() ? $('acts') : null), () => { if (shut()) return; if (paused) pause(false); else if (bidding()) bid(0); });
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bidding() ? $('acts') : null), () => { if (guide.close() || party?.back() || folds.close() || shut()) return; if (paused) pause(false); else if (bidding()) bid(0); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('view')) $('m-mute').click();
-  if (pad.pressed('menu')) {
-    if (shut()) return;
-    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused);
-    return;
-  }
+  if (pad.pressed('menu')) return;
+  if (guide.front) return menu.read(dt);
   if (playing()) {
     if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
-    if (pad.pressed(pad.no)) pass(); else if (pad.pressed('west')) suggest(); else if (pad.pressed('north')) play();
+    if (pad.pressed(pad.no)) pass();
   } else menu.read(dt);
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
@@ -269,6 +319,10 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
   game = Game.deal(seed, first);
+  dealt();
+}
+/** Shows the hand that has just been dealt. */
+function dealt(): void {
   hint = -1;
   resting = true;
   scene.still();
@@ -278,7 +332,17 @@ function deal(seed = (Math.random() * 2 ** 31) | 0): void {
   show('game');
   draw();
 }
+/** A game with friends begins on every device at once. The cards come with the first thing that is heard. */
+function together(_: Deal<HeroId, Opts>): void {
+  turns = party!.playTurns(online);
+  sound.wake();
+  total = total.map(() => 0);
+  heard();
+}
+/** Away from the table. */
+function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
 function begin(): void {
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level }); }
   total = [0, 0, 0];
   first = -1;
   const others = CAST.filter((h) => h !== hero);
@@ -292,9 +356,10 @@ function finish(): void {
   first = (s.first + 1) % 3;
   $('result').textContent = won ? (alone ? T.wonAlone : T.won) : alone ? T.lostAlone : T.lost;
   $('why').textContent = `${T.why(nameOfSeat(end.winner), end.winner === ME)}${lang === 'zh' ? '。' : '. '}${T.worth(s.bid, s.times)}${end.spring ? `${lang === 'zh' ? '，' : '. '}${T.spring}` : ''}`;
-  pay.begin(EFFORTS[level]);
+  pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
   pay.made(value.made(g, ME));
   pay.prize(value.prize(g, ME));
+  scored({ g: 'admin', r: won ? 'won' : 'lost', u: 'points', n: [end.points[ME]], h: hero });
   pay.show($('why'), lang);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
   $('ends').replaceChildren(...[...SEATS].sort((a, b) => +(b === s.admin) - +(a === s.admin) || a - b).map((p) => {
@@ -306,6 +371,7 @@ function finish(): void {
     return e;
   }));
   sound.play(won ? 'won' : 'lost');
+  ($('again') as HTMLButtonElement).disabled = false;
   $('done').hidden = false;
   document.body.classList.remove('playing');
   $('again').focus({ preventScroll: true });
@@ -323,7 +389,8 @@ function talk(): void {
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('pause').setAttribute('aria-label', T.paused);
-  $('how').textContent = pad.fill(T.pad);
+  $('how').textContent = io.named(T.pad);
+  $('keys').textContent = io.hinted(T.keys);
   $('m-mute').textContent = sound.muted ? T.unmute : T.mute;
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; save(); for (const [k, x] of [...$('levels').children].entries()) x.setAttribute('aria-pressed', String(k === i)); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
@@ -346,8 +413,9 @@ const looks = new LookPage(look, dress);
 /** Puts on another cloth, frame or view, and keeps it. */
 function dress(change: Partial<Style>): void { Object.assign(look, change); save(); $('game').classList.toggle('tilt', look.tilt); scene.dress(true); if (game) scene.tick(0); looks.mark(); }
 $('start').onclick = begin;
-$('again').onclick = () => deal();
-$('home').onclick = $('m-quit').onclick = () => { game = null; show('title'); };
+$('again').onclick = () => { if (!turns || !game!.s.end) return again(); turns.next(); ($('again') as HTMLButtonElement).disabled = true; };
+const again = () => deal();
+$('home').onclick = $('m-quit').onclick = leave;
 $('read').onclick = $('m-rules').onclick = (e) => open('rules', e);
 $('t-look').onclick = $('m-look').onclick = (e) => open('look', e);
 $('close').onclick = $('l-close').onclick = shut;
@@ -357,22 +425,26 @@ $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.lengt
 $('m-mute').onclick = () => { sound.muted = !sound.muted; save(); $('m-mute').textContent = sound.muted ? T.unmute : T.mute; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape') { if (!shut()) pause(!paused); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || guide.front) return;
   if (bidding()) {
     const acts = [...$('acts').children] as HTMLElement[], at = acts.indexOf(document.activeElement as HTMLElement), way = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0, n = /^(?:Digit|Numpad)([0-3])$/.exec(e.code);
-    if (way) { e.preventDefault(); acts[at < 0 ? (way > 0 ? 0 : acts.length - 1) : (at + way + acts.length) % acts.length].focus(); } else if (n && (+n[1] === 0 || game!.bids().includes(+n[1]))) bid(+n[1]); else if (e.code === 'KeyP') bid(0);
+    if (way) { e.preventDefault(); acts[at < 0 ? (way > 0 ? 0 : acts.length - 1) : (at + way + acts.length) % acts.length].focus(); } else if (n && (+n[1] === 0 || game!.bids().includes(+n[1]))) bid(+n[1]);;
     return;
   }
   if (!playing()) return;
-  const moves: Record<string, () => void> = { KeyH: suggest, KeyP: pass, Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
+  const moves: Record<string, () => void> = { Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
   if (hand.key(e.code)) e.preventDefault(); else if (moves[e.code]) { e.preventDefault(); moves[e.code](); }
 });
 talk();
 dress({});
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'admin', samples, mod, party, loop, sound, keys: ['admin', 'admin-keys'], set: () => ({ admin: { lang, level, hero, look } }) });
+guideButtons(io, '#m-rules');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { admin: { scene, look, dress, deal, Game, get game() { return game; }, get resting() { return resting; }, get paused() { return paused; },
+Object.assign(window, { admin: { guide, scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get paused() { return paused; },
   set(g: Game, names: HeroId[]) { game = g; who = names; resting = !g.s.end; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); },
   film: () => loop.stop(), frame: tick, choose(cards: Card[]) { hand.picked = new Set(cards); drawHand(); drawActs(); }, act(p: number, a: Act) { if (game!.act(p, a)) after(); } } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

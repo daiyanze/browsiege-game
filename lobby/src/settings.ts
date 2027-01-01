@@ -1,15 +1,20 @@
-// The settings, on four pages of which each fits on the screen. Every row is made of plain buttons, so that a finger,
+// The settings, on five pages of which each fits on the screen. Every row is made of plain buttons, so that a finger,
 // the arrow keys and a gamepad all use it in the same way.
 import type { Pad } from '../../shared/engine';
 import { DOES, PADDED, PADS, capOf, prefs, reset, save, usable, type Does, type PadDoes, type Padded } from './prefs';
+import { FIRST_COINS, coins, cookies, restart } from '../../shared/content/coins';
+import { COIN_SVG } from '../../shared/content/coin-words';
+import { COOKIE_SVG } from './bank';
+import { still } from './pages';
 import { LANGS, WORDS, type Key, type Lang } from './words';
 
-export const TABS = ['player', 'audio', 'controls', 'video'] as const;
+export const TABS = ['player', 'audio', 'controls', 'video', 'power'] as const;
 type Tab = (typeof TABS)[number];
 export interface Asks {
   /** Something has changed. */ changed(what: keyof typeof prefs | 'all'): void;
   /** The field for the name, the row of colours and the button with the animal. */ name(): HTMLElement; tints(): HTMLElement; beast(): HTMLElement;
   say(text: string): void;
+  /** Whether there can be others at all. */ meets: boolean;
 }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (text: string, label = ''): HTMLButtonElement => { const b = document.createElement('button'); b.textContent = text; if (label) b.setAttribute('aria-label', label); return b; };
@@ -50,8 +55,23 @@ export class Settings {
     save(); this.asks.changed(pad ? 'pads' : 'keys');
     this.stop();
   }
-  open(tab: Tab): void { this.tab = tab; this.asking = null; this.show(); document.querySelector<HTMLElement>(`#tabs [data-tab=${tab}]`)?.focus({ preventScroll: true }); }
-  turn(by: number): void { this.open(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length]); }
+  open(tab: Tab, from = TABS.indexOf(tab) - TABS.indexOf(this.tab)): void {
+    this.tab = tab; this.asking = null; this.sure = false; this.show();
+    if (from && !still()) $('rows').animate({ translate: [`${Math.sign(from) * 60}px`, '0'], opacity: [0, 1] }, { duration: 220, easing: 'ease-out' });
+    document.querySelector<HTMLElement>(`#tabs [data-tab=${tab}]`)?.focus({ preventScroll: true });
+  }
+  turn(by: number): void { this.open(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length], by); }
+  /** Whether the next press takes all coins and cookies away. */
+  private sure = false;
+  private points(): HTMLElement {
+    const t = WORDS[prefs.lang], have = document.createElement('i'), b = button(this.sure ? t.wipeSure : t.wipePoints), n = (v: number) => v.toLocaleString(LANGS[prefs.lang][0]);
+    have.innerHTML = `${COIN_SVG}<span></span>${COOKIE_SVG}<span></span>`; have.children[1].textContent = n(coins()); have.children[3].textContent = n(cookies());
+    b.className = `plate${this.sure ? ' sure' : ''}`; b.id = 'wipe';
+    b.onclick = () => { if (this.sure) { restart(); this.asks.changed('all'); this.asks.say(t.wiped.replace('{n}', String(FIRST_COINS))); } this.sure = !this.sure; this.show(); $('wipe').focus({ preventScroll: true }); };
+    // Whoever goes elsewhere has not agreed. Only the words change, so that what one goes to keeps the focus.
+    b.onblur = () => { setTimeout(() => { const now = document.getElementById('wipe'); if (now && document.activeElement !== now) { this.sure = false; now.textContent = WORDS[prefs.lang].wipePoints; now.classList.remove('sure'); } }); };
+    const line = this.line('points', have, b); line.id = 'points'; return line;
+  }
 
   private line(name: Key, ...what: HTMLElement[]): HTMLElement { const d = document.createElement('div'), s = document.createElement('span'); d.className = 'line'; s.textContent = WORDS[prefs.lang][name]; d.append(s, ...what); return d; }
   /** One of several, with a button to either side. */
@@ -69,10 +89,15 @@ export class Settings {
     box.append(a, show, b);
     return this.line(name, box);
   }
-  private onOff(name: Key, what: 'buzz' | 'shadows' | 'tags' | 'map' | 'calm'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
-  private level(name: Key, what: 'music' | 'sound' | 'games'): HTMLElement {
+  private onOff(name: Key, what: 'buzz' | 'chat' | 'voice' | 'shadows' | 'tags' | 'map' | 'fps' | 'calm' | 'doze'): HTMLElement { const t = WORDS[prefs.lang]; return this.pick(name, [false, true], prefs[what], (v) => (v ? t.on : t.off), (v) => { prefs[what] = v; this.asks.changed(what); }); }
+  private level(name: Key, what: 'music' | 'sound' | 'games' | 'friends'): HTMLElement {
     const bars = (n: number): HTMLElement => { const d = document.createElement('div'); d.className = 'bars'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${n * 10}%`); for (let i = 1; i <= 10; i++) { const b = document.createElement('i'); b.classList.toggle('on', i <= n); d.append(b); } return d; };
     return this.pick(name, Array.from({ length: 11 }, (_, i) => i), prefs[what], bars, (v) => { prefs[what] = v; this.asks.changed(what); }, false);
+  }
+  /** What one can switch about talking with the others, here and on the page of the chat, which also has the microphone. */
+  talk(mic?: { on: boolean; set(on: boolean): void }): HTMLElement[] {
+    const t = WORDS[prefs.lang];
+    return [this.onOff('voiceChat', 'voice'), ...(mic ? [this.pick('mic', [false, true], mic.on, (v) => (v ? t.on : t.off), (v) => mic.set(v))] : []), this.level('friendsLoud', 'friends'), this.onOff('textChat', 'chat')];
   }
   private keys(does: Does): HTMLElement {
     const box = document.createElement('div'), t = WORDS[prefs.lang], ask = (pad: boolean): boolean => this.asking?.does === does && this.asking.pad === pad;
@@ -98,15 +123,19 @@ export class Settings {
     rows.dataset.tab = this.tab;
     rows.replaceChildren(...(this.tab === 'player' ? [
       this.pick('lang', Object.keys(LANGS) as Lang[], prefs.lang, (l) => LANGS[l][1], (l) => { prefs.lang = l; this.asks.changed('lang'); }),
-      this.line('name', this.asks.name()), this.line('tint', this.asks.tints()), this.line('beast', this.asks.beast()),
+      this.line('name', this.asks.name()), this.line('tint', this.asks.tints()), this.line('beast', this.asks.beast()), this.points(),
     ] : this.tab === 'audio' ? [
-      this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []),
-    ] : this.tab === 'controls' ? DOES.map((d) => this.keys(d)) : [
+      this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []), ...(this.asks.meets ? this.talk() : []),
+    ] : this.tab === 'controls' ? DOES.filter((d) => this.asks.meets || (d !== 'chat' && d !== 'mic')).map((d) => this.keys(d)) : this.tab === 'power' ? [
+      this.pick('most', [0, 60] as const, prefs.most, (v) => t[v ? 'most_60' : 'most_all'], (v) => { prefs.most = v; this.asks.changed('most'); }),
+      this.pick('fine', [2, 1.5] as const, prefs.fine, (v) => t[v === 2 ? 'look_high' : 'look_low'], (v) => { prefs.fine = v; this.asks.changed('fine'); }),
+      this.onOff('doze', 'doze'),
+    ] : [
       ...(full ? [this.pick('screen', [false, true], !!document.fullscreenElement, (v) => (v ? t.on : t.off), (v) => { void (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => { this.asks.say(t.noFull); this.show(); }); })] : []),
       this.pick('look', ['auto', 'high', 'low'] as const, prefs.look, (v) => t[`look_${v}`], (v) => { prefs.look = v; this.asks.changed('look'); }),
       this.onOff('shadows', 'shadows'),
       this.pick('zoom', ['near', 'mid', 'far'] as const, prefs.zoom, (v) => t[`zoom_${v}`], (v) => { prefs.zoom = v; this.asks.changed('zoom'); }),
-      this.onOff('tags', 'tags'), this.onOff('map', 'map'), this.onOff('calm', 'calm'),
+      this.onOff('tags', 'tags'), this.onOff('map', 'map'), this.onOff('fps', 'fps'), this.onOff('calm', 'calm'),
     ]));
     if (set) (document.querySelector(`#rows [data-set="${set}"]`)?.children[side] as HTMLElement | undefined)?.focus({ preventScroll: true });
   }

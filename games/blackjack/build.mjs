@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { WHOLE, samples } from '../../shared/mods/build.mjs';
 import { pageOf } from '../../shared/tools/page.mjs';
 
 export default async function makeBlackjack() {
@@ -14,5 +15,5 @@ export default async function makeBlackjack() {
     b.onResolve({ filter: /^virtual:faces$/ }, () => ({ path: 'faces', namespace: 'faces' }));
     b.onLoad({ filter: /.*/, namespace: 'faces' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: [`games/blackjack/src/main.ts`], outfile: `${out}/blackjack.js`, plugins: [faces] });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: [`games/blackjack/src/main.ts`], outfile: `${out}/blackjack.js`, plugins: [faces, samples('blackjack')], ...WHOLE });
 }

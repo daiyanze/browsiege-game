@@ -8,6 +8,7 @@
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 #match{margin:0 auto;font-weight:800;font-size:15px;color:#d5dcff;white-space:nowrap}
 .who.led .side{background:var(--sun);color:var(--ink)}
 .end small.lost{color:#ffb3cb}
@@ -18,7 +19,7 @@
 #sets button:disabled{opacity:.42;cursor:default}#sets button.on{box-shadow:0 0 0 3px var(--sun)}
 #say{flex:0 1 15em;text-align:right}
 @media(max-width:1100px){#my{display:none}}
-@media(max-width:1180px) and (min-height:501px){#line{flex-wrap:wrap;gap:8px 12px}#say{flex:1 0 100%;max-width:none;text-align:center}}
+@media(max-width:1180px) and (min-height:501px){#line{flex-wrap:wrap;gap:8px 12px}#say{flex:1 0 100%;max-width:none;min-height:20px;text-align:center}}
 @media(orientation:landscape) and (max-height:500px){
 #match{font-size:13px}#say{text-align:center}#acts{width:calc(clamp(116px,18vw,150px) + var(--r))}#title #levels .plain,#title #goal .plain{padding:0 12px}
 #sets{grid-area:acts;align-self:start;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 8px 0;width:calc(clamp(116px,18vw,150px) + var(--r));padding-right:calc(8px + var(--r));z-index:1}
@@ -30,8 +31,8 @@
 #match{margin:0 auto 0 4px;font-size:14px}#say{flex:none;text-align:center}
 #sets{width:100%;gap:5px}#sets button{flex:1 1 auto;padding:0 2px;font-size:clamp(11px,3.4vw,14px);letter-spacing:-.02em}
 }
-@media(orientation:landscape) and (max-height:340px){.end .fan{display:none}#felt{inset-inline:15.5cqw}#pile{--c:34px}#pile .fan .card+.card{margin-left:calc(var(--c)*-.62)}#pile em{font-size:12px;margin-top:6px}#sets{padding-left:5px;padding-right:calc(5px + var(--r));gap:4px}#sets button{font-size:10px;padding:0;letter-spacing:-.05em}.end b{font-size:13px;letter-spacing:-.03em}.end{column-gap:4px;padding-inline:8px}.end i{font-size:15px;min-width:0}.end i small{font-size:11px;margin-right:3px}#title .plain{min-height:36px}}
-@media(orientation:portrait) and (max-width:800px) and (max-height:700px){#sets button{min-height:36px}#title .plain{min-height:38px;padding:0 13px}#title .big{min-height:46px}#acts button{min-height:44px}#acts{min-height:44px}}
+@media(orientation:landscape) and (max-height:340px){.end .fan{display:none}#felt{inset-inline:15.5cqw}#pile{--c:34px}#pile .fan .card+.card{margin-left:calc(var(--c)*-.62)}#pile em{font-size:12px;margin-top:6px}#sets{padding-left:5px;padding-right:calc(5px + var(--r));gap:4px}#sets button{font-size:10px;padding:0;letter-spacing:-.05em}.end b{font-size:13px;letter-spacing:-.03em}.end{column-gap:4px;padding-inline:8px}.end i{font-size:15px;min-width:0}.end i small{font-size:11px;margin-right:3px}#title .plain{min-height:42px}}
+@media(orientation:portrait) and (max-width:800px) and (max-height:700px){#sets button{min-height:36px}#title .plain{min-height:42px;padding:0 13px}#title .big{min-height:46px}#acts button{min-height:44px}#acts{min-height:44px}}
 @media(orientation:portrait) and (max-width:350px){.end b{font-size:15px;letter-spacing:-.02em}.end{column-gap:7px}#match{font-size:12px;letter-spacing:-.02em}}
 </style>
 </head>

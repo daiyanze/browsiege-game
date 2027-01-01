@@ -1,5 +1,12 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
-import { Loop, Menu, Nudges, Pad, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods } from '../../../shared/mods';
+import samples from 'mods:patience';
+import '../../../shared/content/saving';
+import { Loop, Menu, Nudges, ahead, keep, kept, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { layCarpet } from '../../../shared/content/carpet';
 import { cardFace, pip } from '../../../shared/content/cards';
 import FACES from 'virtual:faces';
@@ -7,11 +14,15 @@ import { Pay } from '../../../shared/content/pay';
 import { DAILY, REMEMBER, solved } from './coins';
 import { GAMES } from './games';
 import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Move, type Rules, type State, type Table } from './kit';
-import { POOL } from './pool';
+import { Party, type Deal, type Race } from '../../../shared/online';
+import { count, far, good, online, sure, type Opts } from './online';
 import { Search } from './solve';
+import { music } from './music';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
+import { watching } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -62,8 +73,11 @@ let time = 0;
 let over = false;
 const now = () => states[states.length - 1];
 const kinds = () => game.kinds(mode);
+/** Those that lie where they have to go in the end. */
+const put = () => { const s = now(); return kinds().reduce((n, k, p) => n + (k === 'home' || k === 'gone' ? s.p[p].length : 0), 0); };
+const seen = watching(mod, { get id() { return game.id; }, get mode() { return mode; }, get steps() { return steps.length; }, get secs() { return Math.floor(time); }, get home() { return put(); } });
 const save = () => {
-  if (no) book().play = over ? null : { no, mode, daily, auto0, steps, time: Math.round(time) };
+  if (no && !race) book().play = over ? null : { no, mode, daily, auto0, steps, time: Math.round(time) };
   keep('patience', { lang, auto, warn, muted: sound.muted, last: game.id, games: books });
 };
 
@@ -75,12 +89,48 @@ function play(s: State, [from, i, to, tidies]: Step): Move[] {
   for (const m of (!game.won(s) && game.finish?.(s, mode)) || []) { game.run(s, m, mode); out.push(m); }
   return out;
 }
-const count = (g: Rules, m: number) => POOL[g.id][m].length * 4;
-const good = (g: Rules, n: number, m: number) => n >= 1 && n <= count(g, m) && !!((parseInt(POOL[g.id][m][(n - 1) >> 2], 16) >> ((n - 1) & 3)) & 1);
-/** This deal, or the next one that is known to have a way to win. */
-function sure(g: Rules, n: number, m: number): number { while (!good(g, n, m)) n = (n % count(g, m)) + 1; return n; }
-
+/** Friends at this table, when a lobby is around the page, and the race on one deal with them. */
+const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); show('title'); }, lang: () => lang });
+let race: Race | null = null;
 function begin(n: number, m: number, d = ''): void {
+  if (party) { away(); return party.ready(null, { id: game.id, mode: m, no: n }); }
+  lay(n, m, d);
+}
+/** Everybody begins with the same deal at once. */
+function together({ opts }: Deal<null, Opts>): void {
+  away();
+  if (game.id !== opts.id) choose(GAMES.find((g) => g.id === opts.id)!); else save();
+  race = party!.playRace(rivals);
+  rivals();
+  lay(opts.no, opts.mode);
+}
+/** The race is over for this device. What one had begun alone before is there again. */
+function away(): void {
+  if (!race) return;
+  race = null; party!.done(); no = 0; rivals(); choose(game);
+}
+/** How far the others are. When one is through, it is over for everybody. */
+function rivals(): void {
+  $('game').classList.toggle('race', !!race);
+  $('b-hint').hidden = !!race;
+  $('rivals').hidden = !race;
+  if (!race) return;
+  $('rivals').replaceChildren(...race.order.map((r) => { const e = document.createElement('span'), n = document.createElement('i'); e.classList.toggle('me', r.me); e.classList.toggle('gone', r.gone); n.style.background = r.color; e.append(n, `${r.name} ${r.far}%`); return e; }));
+  if (page === 'done') result();
+  if (race.first && !over && states.length) {
+    over = true;
+    scored({ g: 'patience', r: 'lost', u: 'moves', n: [steps.length], m: `${game.id}${mode || ''}`, s: time });
+    sound.play('dead'); say(); drag = null; drop();
+    result();
+    ending = 1;
+  }
+}
+function result(): void {
+  const { order, first } = race!;
+  $('won').textContent = party!.first(first!.id);
+  $('how').textContent = order.map((r, i) => `${i + 1}. ${r.name} ${r.done ? `${Math.floor(r.done / 60)}:${String(Math.floor(r.done) % 60).padStart(2, '0')}` : `${r.far}%`}`).join('　');
+}
+function lay(n: number, m: number, d = ''): void {
   no = n; mode = m; daily = d; auto0 = auto; steps = []; time = 0; over = false;
   const s = game.deal(n, m);
   if (auto0) tidy(game, s, m);
@@ -92,6 +142,7 @@ function begin(n: number, m: number, d = ''): void {
   build();
   dealt();
   save();
+  seen.start();
 }
 /** Goes to another game, to where it was left. */
 function choose(g: Rules): void {
@@ -167,7 +218,7 @@ function known(): void {
 }
 function dead(): void { sound.play('dead'); say(T.dead, [[T.rewind, () => { seek = states.length - 1; say(T.rewinding, [], 0); }, true], [T.ignore, () => say()]], 0); }
 function hint(): void {
-  if (busy()) return;
+  if (busy() || race) return;
   if (hinted) { const m = hinted; mark(null); say(); move(m); return; }
   drop();
   const m = next(), i = states.length - 1;
@@ -203,8 +254,13 @@ function move(m: Move): boolean {
   const moved = at1.map(([c]) => c);
   const u = first;
   for (const f of play(t, one)) { const c = up(end(u.p[f[0]])); game.run(u, f, mode); later.push(c); moved.push(c); }
+  const had = put();
   steps.push(one); states.push(t);
   can.push(undefined);
+  seen.tell(press1 ? 'stock' : 'move');
+  if (put() > had) seen.tell('home', put() - had);
+  if (game.won(t)) seen.tell('won');
+  race?.tell(far(game, t, states[0], mode), game.won(t));
   asked = false;
   carry = null;
   mark(null);
@@ -253,6 +309,7 @@ function cut(to: number): void {
   const b = where(now());
   place([...b].filter(([c, p]) => a.get(c) !== p).map(([c]) => c));
   cur = null;
+  race?.tell(far(game, now(), states[0], mode));
   save();
   wonder(to);
 }
@@ -282,8 +339,11 @@ function finish(n: number): void {
   reward(!!daily && daily !== b.day);
   if (daily && daily !== b.day) { b.streak = b.day === dayKey(-1, daily) ? b.streak + 1 : 1; b.day = daily; }
   save();
+  if (race) rivals();
   $('how').textContent = T.wonAbout(c, clock());
   $('more').textContent = daily ? T.todayDone(b.streak) : record && !first ? T.record : `${T.best(b.fewest[mode])}${T.and}${T.total(b.wins[mode])}`;
+  $('won').textContent = T.won;
+  if (race) result();
   pay.show($('more'), lang);
   ending = 0.5 + n * 0.06;
 }
@@ -443,7 +503,7 @@ function say(text = '', acts: [string, () => void, boolean?][] = [], secs = 3.5)
   hush = secs;
   if (!text) { $('say').replaceChildren(); return; }
   const d = document.createElement('div');
-  d.append(text, ...acts.map(([t, go, main]) => { const b = document.createElement('button'); b.textContent = pad.active && main ? `${pad.cap('north')}　${t}` : t; b.className = main ? 'go' : ''; b.onclick = () => { b.blur(); go(); }; return b; }));
+  d.append(text, ...acts.map(([t, go, main]) => { const b = document.createElement('button'); b.textContent = pad.active && main ? `${io.button('north')}　${t}` : t; b.className = main ? 'go' : ''; b.onclick = () => { b.blur(); go(); }; return b; }));
   $('say').replaceChildren(d);
 }
 
@@ -472,7 +532,7 @@ table.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag, dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (!d.on) {
-    if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
+    if (hyp(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
     d.on = true;
     drop();
     mark(null);
@@ -485,7 +545,7 @@ table.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag;
   drag = null;
-  if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
+  if (!d.on) { if (hyp(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
   if (busy()) return place();
   const x = d.from[0] + e.clientX - d.x, y = d.from[1] + e.clientY - d.y;
   // Of the places it may go to, the one it covers most.
@@ -534,7 +594,7 @@ function here(): HTMLElement | null {
   if (!to) {
     // The nearest to where it was.
     const [x, y] = cur ? at[cur[0]] : [0, 0];
-    to = cur ? all.map((a) => ({ a, d: Math.hypot(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
+    to = cur ? all.map((a) => ({ a, d: hyp(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
     if (!cur && kinds()[to[1]] === 'col') to = all.filter(([, p]) => p === to![1]).pop()!;
   }
   cur = [to[1], to[2]];
@@ -577,46 +637,58 @@ function lift(): void {
 /** The first button of what is being said. */
 const answer = () => $('say').querySelector<HTMLButtonElement>('button');
 onPress((e) => {
-  if (page !== 'game') { if (e.code === 'Escape') leave(); return; }
+  if (page !== 'game' || guide.front) return;
   const f = document.activeElement as HTMLElement | null;
   if ((e.code === 'Enter' || e.code === 'Space') && f?.matches('button:focus-visible')) return;
-  const all: Record<string, () => void> = {
-    Enter: press, NumpadEnter: press, Space: lift, KeyZ: undo, Backspace: undo, KeyH: hint,
-    Escape: () => (carry ? drop() : open('paused')),
-  };
+  const all: Record<string, () => void> = { Enter: press, NumpadEnter: press, Space: lift };
   if (all[e.code]) { e.preventDefault(); sound.wake(); all[e.code](); }
 });
 // Held arrows repeat, as in any list.
 addEventListener('keydown', (e) => {
   const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.code];
-  if (!way || page !== 'game' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!way || page !== 'game' || guide.front || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   steer(...way);
 });
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  if (pad.active) keyed = true;
-  caps();
-  marks();
-  if (lost && page === 'game') open('paused');
+const io = inputs({
+  id: 'patience', lines: () => lines(T), on: () => page === 'game',
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    if (pad.active) keyed = true;
+    caps();
+    marks();
+    if (lost && page === 'game') open('paused');
+  },
+  // Escape first puts down what is carried, and goes back everywhere else.
+  pause: (byPad, e) => {
+    if (byPad && party?.sheet) return;
+    if (page === 'game') { if (e?.code === 'Escape' && carry) drop(); else open('paused'); } else if (page === 'paused' || e?.code === 'Escape') leave();
+  },
+  runs: {
+    undo: { keys: ['KeyZ', 'Backspace'], run: () => { if (page === 'game') { sound.wake(); undo(); } } },
+    hint: { keys: ['KeyH'], pad: ['north'], run: (byPad) => { if (page !== 'game') return; sound.wake(); const b = byPad ? answer() : null; if (b) b.click(); else hint(); } },
+    lift: { pad: ['west'], run: () => { if (page === 'game') lift(); } },
+    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (page !== 'game') return; open('paused'); return () => { if (page === 'paused') leave(); }; },
 });
-const menu = new Menu(pad, () => (page === 'game' ? null : $(page)), () => leave());
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (page === 'game' ? null : $(page)), () => { if (!guide.close()) leave(); });
 const nudges = new Nudges(pad);
 function caps(): void {
-  $('keys').textContent = pad.active ? pad.fill(T.padKeys) : T.keys;
-  $('b-undo').querySelector('kbd')!.textContent = pad.active ? pad.cap('no') : 'Z';
-  $('b-hint').querySelector('kbd')!.textContent = pad.active ? pad.cap('north') : 'H';
+  $('keys').textContent = pad.active ? io.named(T.padKeys) : io.hinted(T.keys);
+  $('b-undo').querySelector('kbd')!.textContent = pad.active ? pad.cap('no') : io.key('Z');
+  $('b-hint').querySelector('kbd')!.textContent = pad.active ? io.button('north') : io.key('H');
 }
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('menu') && (page === 'game' || page === 'paused')) return page === 'game' ? open('paused') : leave();
-  if (page !== 'game') return menu.read(dt);
+  if (page !== 'game' || guide.front) return menu.read(dt);
+  if (pad.pressed('menu')) return;
   if (pad.pressed(pad.yes)) press();
-  if (pad.pressed('west')) lift();
   if (pad.pressed(pad.no)) undo();
-  if (pad.pressed('north')) { const b = answer(); if (b) b.click(); else hint(); }
   const way = nudges.read(dt);
   if (way) steer(...way);
 }
@@ -646,7 +718,7 @@ function open(p: 'paused' | 'rules'): void {
   settings();
   show(p);
 }
-function leave(): void { if (page === 'paused') show('game'); else if (page === 'rules') show(from); else if (page === 'done') show('title'); else if (page === 'title') show('list'); }
+function leave(): void { if (party?.back()) return; if (page === 'paused') show('game'); else if (page === 'rules') show(from); else if (page === 'done') { away(); show('title'); } else if (page === 'title') show('list'); }
 function text(id: string, all: [string, string][]): void {
   $(id).replaceChildren(...all.map(([head, t]) => { const a = document.createElement('article'), b = document.createElement('h3'), p = document.createElement('p'); b.textContent = head; p.textContent = t; a.append(b, p); return a; }));
 }
@@ -709,7 +781,7 @@ $('start').onclick = () => fresh();
 $('m-new').onclick = $('next').onclick = () => fresh(daily ? book().mode : mode);
 $('resume').onclick = () => { sound.wake(); show('game'); build(); place(); wonder(states.length - 1); };
 $('t-back').onclick = leave;
-$('m-list').onclick = () => { save(); show('list'); };
+$('m-list').onclick = () => { away(); save(); show('list'); };
 $('today').onclick = () => {
   const t = dayKey();
   // Begun already today: go on with it.
@@ -727,7 +799,7 @@ $('pick').onsubmit = (e) => {
 $('d-again').onclick = () => begin(no, mode, daily);
 $('read').onclick = $('m-rules').onclick = () => open('rules');
 $('close').onclick = $('m-back').onclick = leave;
-$('m-quit').onclick = $('d-quit').onclick = () => { save(); show('title'); };
+$('m-quit').onclick = $('d-quit').onclick = () => { away(); save(); show('title'); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; settings(); save(); };
 $('m-auto').onclick = () => { auto = !auto; settings(); save(); };
 $('m-warn').onclick = () => { warn = !warn; settings(); save(); };
@@ -755,16 +827,26 @@ caps();
 choose(game);
 show('list');
 
+/** The second that the clock shows. */
+let shown = 0;
 const loop = new Loop((dt) => {
   command(dt);
-  if (page !== 'game') return;
+  // The rules are read beside the round, not instead of it.
+  music.scene(page === 'game' || page === 'paused' ? (ending > 0 ? null : 'slow') : null, page === 'paused');
+  // In a race nobody's clock stands still.
+  if (race && !over) { time = race.time; if (page === 'paused' && Math.floor(time) !== shown) { shown = Math.floor(time); $('time').textContent = clock(); } }
+  if (page !== 'game' && !(race && over && ending > 0)) return;
   if (ending > 0) { if ((ending -= dt) <= 0) { sound.play('won'); show('done'); } return; }
-  const was = Math.floor(time);
-  time += dt;
-  if (Math.floor(time) !== was) { $('time').textContent = clock(); if (!(Math.floor(time) % 15)) save(); }
+  const was = race ? shown : Math.floor(time);
+  if (!race) time += dt;
+  shown = Math.floor(time);
+  if (shown !== was) { $('time').textContent = clock(); if (!(Math.floor(time) % 15)) save(); }
   if (hush > 0 && (hush -= dt) <= 0) say();
   think();
 });
+mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience', 'patience-keys'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
+guideButtons(io, '#m-back', '#list');
 loop.start();
 // For the tests.
-Object.assign(window, { patience: { begin, move, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+Object.assign(window, { patience: { music, begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+fitted('list');

@@ -1,4 +1,5 @@
 // Draws the climb on one canvas: the endless page, whoever is on it, and how far everybody is.
+import { around } from '../../../shared/content/paint';
 import { Bits, Camera, Figures, FONT, fillWindow, words } from '../../../shared/engine';
 import type { HeroId } from '../../../shared/content/cast';
 import { BODY, CRUMBLE, DROP, HZ, MOVE, W } from './data';
@@ -45,6 +46,8 @@ export class Stage {
   private ox(x: number): number { return this.cam.ox + x * this.cam.scale; }
   reset(sim: Sim): void { this.bits.clear(); this.cam.calm(); this.cam.x = W / 2; this.cam.y = sim.tower.y(0) - 260; this.from = []; this.banner.t = 0; }
   say(word: string, secs = 1): void { this.banner = { word, t: secs }; }
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
   remember(sim: Sim): void { this.from = sim.s.racers.map((r) => [r.x, r.y]); }
 
   events(sim: Sim, me: number): void {
@@ -84,9 +87,9 @@ export class Stage {
     const tick = s.tick - 1 + between;
 
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#dde3ee';
-    g.fillRect(0, 0, this.c.width, this.c.height);
     g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
+    g.fillStyle = '#dde3ee';
+    around(g, 0, y0, W, y1 - y0);
     g.fillStyle = SKY;
     g.fillRect(0, y0, W, y1 - y0);
     g.fillStyle = '#c6cedd';
@@ -231,6 +234,8 @@ export class Stage {
     if (r.safe && !r.stun && tick % 10 < 4 && tick > 200) pose.alpha = 0.55;
     figures.draw(g, r.hero, n, mine ? HOT : INK, pose);
     if (r.stun) for (let i = 0; i < 3; i++) { const a = tick * 0.12 + (i * Math.PI * 2) / 3; this.box(x + Math.cos(a) * 26 - 4, y - 62 + Math.sin(a) * 7 - 4, 9, 9, 2, SUN, INK, 2); }
+    const name = this.names.get(r.id);
+    if (name && !mine) words(g, name, x, y - BODY.tall - (this.phone ? 56 : 40), this.phone ? 30 : 22, '#ffffff', INK);
     if (mine) {
       const top = y - BODY.tall - (this.phone ? 56 : 40) - Math.sin(tick * 0.1) * 4;
       g.beginPath(); g.moveTo(x - 14, top); g.lineTo(x + 14, top); g.lineTo(x, top + 18); g.closePath();

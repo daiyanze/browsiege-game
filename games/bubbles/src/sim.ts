@@ -4,6 +4,7 @@
 import { Rng } from '../../../shared/engine';
 import { think, type Mind } from './bots';
 import { BACK, BASE, BELT, CAST, CLOSE, COLS, COOL, DIRECT, EXTRA, FASTER, FIRST, FLAME, FLOOR, FOLD, FUSE, GHOST, HANG, HAUL, HELD, HOME1, HOME2, HZ, ITEMS, LEFT, LINK1, LINK2, MATE, MOST, MUTE, ODDS, PHOTO, PLANS, POP, POPS, QUIET, RIGHT, ROUND, ROUNDS, ROWS, SAFE, SHUT, SLIDE, SPIRAL, SKILLS, TORN, TOUCH, WALK, WARN, WINS, hard, isTool, lay, mayTake, soft, type HeroId, type Item, type Mode, type Sides, type Skill, type Tool } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 /** `x` and `y` say where to, both for "whichever way is open". The other two count when they go down. */
 export interface Input { x: number; y: number; drop: boolean; use: boolean }
@@ -30,7 +31,7 @@ export interface Bubble { id: number; by: number; team: number; x: number; y: nu
 export interface Flame { cell: number; by: number; team: number; t: number }
 export interface Thing { cell: number; kind: Item; t: number }
 export interface Pack { cell: number; /** From whose folder. */ team: number }
-export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId; skill: Skill }
+export interface Setup { seed: number; mode: Mode; sides: Sides; map: number; level: number; hero: HeroId; skill: Skill; /** With friends: everybody who is not the computer, and how good the computer is on the first side. */ people?: { id: number; hero: HeroId; skill: Skill }[]; mates?: number }
 export interface State {
   tick: number; rng: number; phase: 'count' | 'play' | 'between' | 'over'; wait: number;
   round: number; wins: number[]; won: number; clock: number; shut: number; map: number; next: number; gift: number;
@@ -61,19 +62,23 @@ export class Sim {
     const n = set.sides === 'two' ? 4 : 8;
     this.teams = solo ? 8 : 2;
     if (state) { this.s = state; return; }
-    const others = this.rng.shuffle(CAST.filter((h) => h !== set.hero));
-    const own = mayTake(set.skill, solo) ? set.skill : '';
+    const friends = new Map((set.people ?? [{ id: 0, hero: set.hero, skill: set.skill }]).map((p) => [p.id, p])), taken = [...friends.values()];
+    const others = this.rng.shuffle(CAST.filter((h) => !taken.some((p) => p.hero === h)));
+    const own = taken.some((p) => p.skill && mayTake(p.skill, solo));
     const pool = SKILLS.filter((k) => k && mayTake(k, solo));
     const people = Array.from({ length: n }, (_, id): Person => ({
-      id, hero: id ? others[id - 1] : set.hero, team: solo ? id : id < n / 2 ? 0 : 1, skill: id && own ? this.rng.pick(pool) : own, x: 0, y: 0, dir: 0, walk: 0, moving: false,
+      id, hero: friends.get(id)?.hero ?? others[id - 1 < 0 ? others.length - 1 : id - 1], team: solo ? id : id < n / 2 ? 0 : 1, skill: friends.has(id) ? (mayTake(friends.get(id)!.skill, solo) ? friends.get(id)!.skill : '') : own ? this.rng.pick(pool) : '', x: 0, y: 0, dir: 0, walk: 0, moving: false,
       more: 1, far: 2, fast: 0, push: false, tool: '', hang: 0, safe: 0, mute: 0, out: false, gone: -1, cool: 0, ghost: 0, trail: [], by: -1, load: false, pull: 0, linked: false,
-      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: id || alone >= 0 ? { level: !id ? alone : solo || id >= n / 2 ? set.level : MATE, wait: 0, path: [], goal: '', act: '' } : null,
+      hits: 0, helps: 0, goods: 0, held: { drop: false, use: false }, mind: !friends.has(id) || alone >= 0 ? { level: !id && alone >= 0 ? alone : solo || id >= n / 2 ? set.level : set.mates ?? MATE, wait: 0, path: [], goal: '', act: '' } : null,
     }));
     this.s = { tick: 0, rng: 0, phase: 'count', wait: 3 * HZ, round: 0, wins: new Array(this.teams).fill(0), won: -1, clock: 0, shut: 0, map: 0, next: 0, gift: 0, grid: [], people, bubbles: [], flames: [], things: [], packs: [], pops: [], goods: [0, 0] };
     this.begin();
     this.s.rng = this.rng.state;
   }
   static from(set: Setup, text: string, alone = -1): Sim { return new Sim(set, alone, JSON.parse(text) as State); }
+  load(s: State): void { this.s = s; this.rng.state = s.rng; }
+  /** Somebody has gone, and the computer goes on for them. */
+  leave(id: number): void { this.s.people[id].mind = { level: MATE, wait: 0, path: [], goal: '', act: '' }; }
   get plan() { return PLANS[this.s.map]; }
 
   private begin(): void {
@@ -120,7 +125,7 @@ export class Sim {
     if (p.team === from.team || p.hang || p.load) return false;
     if (p.ghost) return true;
     if (this.s.grid[cellOf(p.x, p.y)] !== FOLD) return false;
-    return !this.s.people.some((q) => q.team === from.team && !q.out && Math.hypot(q.x - p.x, q.y - p.y) < 1.8);
+    return !this.s.people.some((q) => q.team === from.team && !q.out && hyp(q.x - p.x, q.y - p.y) < 1.8);
   }
   /** How far the messages of a bubble get: left, right, up, down. */
   arms(cell: number, far: number, only = -1): [number, number, number, number] {
@@ -189,7 +194,7 @@ export class Sim {
       if (use && this.again(p)) { if (p.tool === 'redo') p.tool = ''; else p.cool = COOL.redo!; this.events.push({ e: 'use', id: p.id, x: p.x, y: p.y }); this.free(p, -1); return; }
       if (!p.hang) return this.lose(p);
       for (const q of s.people) {
-        if (q === p || q.out || q.hang || Math.hypot(q.x - p.x, q.y - p.y) > TOUCH) continue;
+        if (q === p || q.out || q.hang || hyp(q.x - p.x, q.y - p.y) > TOUCH) continue;
         if (q.team === p.team) { q.helps++; return this.free(p, q.id); }
         p.by = q.id;
         return this.lose(p);
@@ -258,7 +263,7 @@ export class Sim {
     const v = this.s.grid[cell];
     if (v !== LINK1 && v !== LINK2) { p.linked = false; return; }
     const c = cell % COLS, r = Math.floor(cell / COLS);
-    if (p.linked || Math.hypot(p.x - c - 0.5, p.y - r - 0.5) > 0.3) return;
+    if (p.linked || hyp(p.x - c - 0.5, p.y - r - 0.5) > 0.3) return;
     const to = this.s.grid.findIndex((w, i) => w === v && i !== cell);
     // Not onto a bubble, and not when the other end is gone.
     if (to < 0 || this.bubbleAt(to)) return;
@@ -267,7 +272,7 @@ export class Sim {
     if (p.mind) p.mind.path = [];
     this.events.push({ e: 'link', id: p.id, x: p.x, y: p.y });
   }
-  private take(p: Person, cell: number): void {
+  take(p: Person, cell: number): void {
     const { s } = this;
     const n = s.things.findIndex((t) => t.cell === cell);
     if (n < 0) return;
@@ -330,7 +335,7 @@ export class Sim {
   }
   /** Where one was a few seconds ago, or a little later when that is shut now. */
   past(p: Person): number {
-    for (const [x, y] of p.trail) if (Math.hypot(x - p.x, y - p.y) > 0.9 && !this.blocked(Math.floor(x), Math.floor(y))) return cellOf(x, y);
+    for (const [x, y] of p.trail) if (hyp(x - p.x, y - p.y) > 0.9 && !this.blocked(Math.floor(x), Math.floor(y))) return cellOf(x, y);
     return -1;
   }
   /** The field behind the one thing in the way, or -1. */
@@ -362,7 +367,7 @@ export class Sim {
     for (const k of ['more', 'far', 'fast'] as const) { const n = Math.ceil((p[k] - from[k]) / 2); for (let i = 0; i < n; i++) lost.push(k); p[k] -= Math.max(0, n); }
     if (p.push && p.skill !== 'push') { lost.push('push'); p.push = false; }
     p.tool = '';
-    const near = s.grid.map((v, i) => i).filter((i) => this.bare(i)).map((i) => [i, Math.hypot((i % COLS) + 0.5 - p.x, Math.floor(i / COLS) + 0.5 - p.y) + this.rng.next()] as const).sort((a, b) => a[1] - b[1]);
+    const near = s.grid.map((v, i) => i).filter((i) => this.bare(i)).map((i) => [i, hyp((i % COLS) + 0.5 - p.x, Math.floor(i / COLS) + 0.5 - p.y) + this.rng.next()] as const).sort((a, b) => a[1] - b[1]);
     this.rng.shuffle(lost).slice(0, 6).forEach((kind, i) => { if (near[i]) s.things.push({ cell: near[i][0], kind, t: s.tick }); });
     if (this.set.mode === 'haul') p.gone = HAUL.back;
   }

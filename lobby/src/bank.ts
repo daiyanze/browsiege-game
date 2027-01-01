@@ -23,6 +23,8 @@ export class Bank {
       $('steps').append(b);
       return b;
     });
+    const bar = $<HTMLInputElement>('amount');
+    bar.oninput = () => { this.n = this.within(+bar.value); this.show(); };
     $('flip').onclick = () => { this.turn(!this.home); asks.sing('move'); };
     $('trade').onclick = () => this.trade();
     watchCoins(() => this.show());
@@ -30,6 +32,8 @@ export class Bank {
   private get most(): number { return this.home ? cookies() : coins(); }
   private within(n: number): number { return Math.max(0, Math.min(this.most, n)); }
   write(n: number): string { return new Intl.NumberFormat(LANGS[prefs.lang][0]).format(n); }
+  /** With the arrows or the cross, a good step of what there is. */
+  slide(way: number): void { const by = Math.max(1, 10 ** Math.floor(Math.log10(Math.max(1, this.most / 5)))); this.n = this.within(Math.round(this.n / by) * by + way * by); this.asks.sing('tick'); this.show(); }
   /** Whoever has cookies most likely wants coins for them. */
   open(): void { this.turn(cookies() > 0); $('trade').focus({ preventScroll: true }); }
   /** All cookies, but of the coins only some. */
@@ -46,7 +50,7 @@ export class Bank {
   show(): void {
     const t = WORDS[prefs.lang], w = COIN_WORDS[prefs.lang];
     this.n = this.within(this.n);
-    $('desk').textContent = w.desk; $('rate').textContent = w.rate;
+    $('desk').textContent = t.trade; $('rate').textContent = w.rate;
     for (const [id, coin] of [['give', !this.home], ['get', this.home]] as const) {
       const e = $(id);
       e.querySelector('i')!.innerHTML = coin ? COIN_SVG : COOKIE_SVG;
@@ -54,6 +58,8 @@ export class Bank {
       e.querySelector('b')!.textContent = `${!this.n ? '' : id === 'give' ? '−' : '+'}${this.write(this.n)}`;
       e.querySelector('span')!.textContent = t.owned.replace('{n}', this.write(coin ? coins() : cookies()));
     }
+    const bar = $<HTMLInputElement>('amount');
+    bar.max = String(this.most); bar.value = String(this.n); bar.disabled = !this.most; bar.setAttribute('aria-label', t.amount); bar.style.setProperty('--at', `${this.most ? (this.n / this.most) * 100 : 0}%`);
     this.steps.forEach((b, i) => {
       const by = STEPS[i];
       b.textContent = by ? `${by > 0 ? '+' : '−'}${this.write(Math.abs(by))}` : w.all;

@@ -2,6 +2,7 @@
 import type { Rng } from '../../../shared/engine';
 import { BOX, CLOSE, COLS, COOL, DIRECT, FLAME, FUSE, HANG, HZ, LEFT, LINK1, LINK2, POP, RIGHT, ROUND, ROWS, SPIRAL, hard, soft } from './data';
 import { HOMES, WAYS, cellOf, idle, type Input, type Person, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Mind { level: number; wait: number; path: number[]; goal: string; act: '' | 'drop' | 'use'; /** Which way to face for it. */ aim?: number }
 /** By level: steps between two thoughts, how often a danger is not seen, how often they drop without a way out, seconds to spare, how keen they are on people. */
@@ -177,9 +178,9 @@ function plan(sim: Sim, p: Person, rng: Rng): void {
       want(c, v, 'drop', 'drop');
     }
   }
-  if (p.tool === 'timer' && own < p.more && !p.load && foes.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 4) && escape(sim, p, here, k.spare) && rng.next() < 0.3) { m.act = 'use'; m.path = []; m.wait = 2; return; }
+  if (p.tool === 'timer' && own < p.more && !p.load && foes.some((q) => hyp(q.x - p.x, q.y - p.y) < 4) && escape(sim, p, here, k.spare) && rng.next() < 0.3) { m.act = 'use'; m.path = []; m.wait = 2; return; }
   // One without the other's folder in mind stays about their own.
-  if (haul && best < 0.6) for (const c of ways.order) { const x = (c % COLS) + 0.5, y = ((c / COLS) | 0) + 0.5, e = Math.hypot(x - (p.team ? COLS - 3 : 3), y - 5.5); if (e < 3) want(c, 1.2 - e * 0.1, 'guard', '', 0.1); }
+  if (haul && best < 0.6) for (const c of ways.order) { const x = (c % COLS) + 0.5, y = ((c / COLS) | 0) + 0.5, e = hyp(x - (p.team ? COLS - 3 : 3), y - 5.5); if (e < 3) want(c, 1.2 - e * 0.1, 'guard', '', 0.1); }
   // Nothing at hand: towards somebody.
   if (best < 0.6) for (const q of foes) {
     if (haul && !q.load && Math.abs(q.x - (p.team ? COLS : 0)) > 8) continue;
@@ -211,7 +212,7 @@ function strike(sim: Sim, p: Person, foes: Person[], d: Danger, rng: Rng): boole
   const m = p.mind!, { s } = sim, here = cellOf(p.x, p.y);
   if (!ready(p) || p.load || rng.next() > SKILL[m.level].near) return false;
   const use = (aim?: number) => { m.act = 'use'; m.aim = aim; m.path = []; m.wait = 2; return true; };
-  const near = foes.filter((q) => !q.hang && Math.hypot(q.x - p.x, q.y - p.y) < 6);
+  const near = foes.filter((q) => !q.hang && hyp(q.x - p.x, q.y - p.y) < 6);
   if (!near.length) return false;
   if (p.skill === 'ghost') return use();
   if (p.skill === 'direct' && s.bubbles.filter((b) => b.by === p.id).length < p.more) return WAYS.some((_, w) => { const far = p.far + DIRECT; return near.some((q) => sim.reach(here, far, w).includes(cellOf(q.x, q.y))) && escape(sim, p, here, SKILL[m.level].spare, far, w) && use(w); });

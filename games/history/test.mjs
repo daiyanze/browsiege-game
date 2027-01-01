@@ -121,11 +121,13 @@ if (part('page') || part('words')) {
       await page.click('#modes button:nth-child(2)'); await page.click('#levels button:nth-child(3)'); await page.focus('#start'); await page.keyboard.press('Enter');
       let s = await state(page); check('keys: settings are what is played', s.screen === 'play' && s.mode === 'endless' && s.level === 2);
       await calm(page); const at = s.x; await page.keyboard.down('d'); await page.waitForTimeout(300); await page.keyboard.up('d'); s = await state(page); check('keys walk', s.x > at + 20, `${Math.round(s.x - at)}`);
+      // From a set place: how far the walk went decides whether the building is within reach.
+      await page.evaluate(() => { const { me } = island.sim; me.x = 1408; });
       await page.keyboard.press('b'); await page.waitForFunction(() => island.screen === 'shop'); await page.screenshot({ path: 'dist/out/history-shop.png' });
       await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); s = await state(page); check('arrows and Enter choose what to build', s.plan === 'spikes' && s.screen === 'play', s.plan);
       const n = s.builds; await page.waitForTimeout(80); await page.keyboard.press('Space'); await page.waitForTimeout(80); s = await state(page); check('Space puts it down', s.builds === n + 1);
       await page.keyboard.press('x'); await page.waitForTimeout(60); check('X puts it away', (await state(page)).plan === null);
-      await page.keyboard.press('f'); await page.waitForTimeout(200); check('F upgrades it', (await level(page)) === 2); await page.screenshot({ path: 'dist/out/history-upgrade.png' });
+      await page.keyboard.press('f'); for (let i = 0; i < 40 && (await level(page)) !== 2; i++) await page.waitForTimeout(50); check('F upgrades it', (await level(page)) === 2); await page.screenshot({ path: 'dist/out/history-upgrade.png' });
       await page.keyboard.press('0'); await page.waitForTimeout(40); check('the numbers choose, 0 is the tenth', (await state(page)).plan === 'fan'); await page.keyboard.press('-'); await page.waitForTimeout(40); check('and - the eleventh', (await state(page)).plan === 'mender'); await page.keyboard.press('x'); await page.waitForTimeout(60);
       {
         // The mouse: from the row below, to where it points, drawn along, and the right button.
@@ -146,6 +148,7 @@ if (part('page') || part('words')) {
       const f = s.full; await page.keyboard.press('e'); await page.waitForTimeout(60); check('E eats', (await state(page)).full > f + 10);
       await page.keyboard.press('Escape'); check('Escape pauses', (await state(page)).screen === 'paused'); await page.keyboard.press('Escape'); check('and goes on', (await state(page)).screen === 'play');
       await page.evaluate(() => { island.sim.day = 6; island.sim.me.hp = 0; }); await page.waitForFunction(() => island.screen === 'done'); check('the end tells how many nights', /5/.test(await page.textContent('#mark')), await page.textContent('#mark'));
+      { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'history' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
       await page.click('#other'); check('and it is kept', /5/.test(await page.textContent('#best'))); await c.close();
     }
     {

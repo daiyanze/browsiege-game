@@ -1,8 +1,10 @@
 // Draws the brawl on one canvas: the page, whoever fights on it, what flies about, and the bar below.
+import { but } from '../../../shared/content/paint';
 import { Bits, Camera, Figures, FONT, fillWindow, words } from '../../../shared/engine';
 import { H, HEROES, HZ, PLATS, SPOTS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
 import { bodyOf, type Ev, type Fighter, type Sim, type Thing } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 export const TEAMS = ['#2f7bff', '#ff7a1a'];
 const INK = '#141b4d';
@@ -36,6 +38,8 @@ export class Stage {
   });
   /** On a phone the picture is closer and goes along with the player, and the bars are left to the page around it. */
   phone = false;
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
   /** CSS pixels at the bottom kept free for thumbs. */
   private room = 0;
   /** World pixels for each CSS pixel. */
@@ -56,7 +60,7 @@ export class Stage {
     this.css = d / this.cam.scale;
     this.page = null;
   }
-  reset(): void { this.cam.x = SPOTS[0][0]; this.cam.y = H; this.cam.calm(); this.bits.clear(); this.from = []; this.banner.t = 0; }
+  reset(x = SPOTS[0][0]): void { this.cam.x = x; this.cam.y = H; this.cam.calm(); this.bits.clear(); this.from = []; this.banner.t = 0; }
   say(word: string, secs = 1.2, big = true): void { this.banner = { word, t: secs, big }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.from = sim.s.fighters.map((f) => [f.x, f.y]); }
@@ -161,7 +165,9 @@ export class Stage {
     const [jx, jy] = this.cam.off(s.tick);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = INK;
-    g.fillRect(0, 0, this.c.width, this.c.height);
+    // The page covers the rest, as far as it reaches when it shakes.
+    const [wx, wy] = [Math.max(0, jx), Math.max(0, jy)];
+    but(g, 0, 0, this.c.width, this.c.height, ox + wx, oy + wy, W * scale - Math.abs(jx), H * scale - Math.abs(jy));
     g.save();
     g.beginPath();
     g.rect(ox, oy, W * scale, H * scale);
@@ -215,7 +221,7 @@ export class Stage {
     const a = f.act;
     const tick = sim.s.tick;
     const old = this.from[f.id];
-    const near = old && Math.hypot(f.x - old[0], f.y - old[1]) < 120;
+    const near = old && hyp(f.x - old[0], f.y - old[1]) < 120;
     let x = near ? old[0] + (f.x - old[0]) * between : f.x;
     const y = near ? old[1] + (f.y - old[1]) * between : f.y;
     const b = bodyOf(f);
@@ -228,7 +234,7 @@ export class Stage {
     let middle = false;
     if (f.lag > 0 && f.stun > 0) x += (f.lag % 2 ? 3 : -3);
     if (f.stun > 0) {
-      const v = Math.hypot(f.vx, f.vy);
+      const v = hyp(f.vx, f.vy);
       if (v > 750) { turn = -(tick + between) * 0.42; middle = true; } else { turn = -0.4; sx = 1.08; sy = 0.92; }
     } else if (f.pin > 0 || a.do === 'held') { turn = Math.sin(tick * 0.9) * 0.1; sy = 0.94; }
     else if (a.do === 'dazed') turn = Math.sin(tick * 0.12) * 0.18;
@@ -253,7 +259,7 @@ export class Stage {
     else sy = 1 + Math.sin((tick + f.id * 9) * 0.09) * 0.018;
 
     if (a.do === 'rescue' && a.hx) { g.strokeStyle = INK; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y - 50); g.lineTo(a.hx, a.hy); g.stroke(); g.strokeStyle = '#ffd43b'; g.lineWidth = 4; g.stroke(); }
-    if (f.stun > 0 && Math.hypot(f.vx, f.vy) > 700 && tick % 2 === 0) this.bits.add({ kind: 'dot', x, y: y - 44, t: 0.4, r: 15, color: TEAMS[f.team] + '88' });
+    if (f.stun > 0 && hyp(f.vx, f.vy) > 700 && tick % 2 === 0) this.bits.add({ kind: 'dot', x, y: y - 44, t: 0.4, r: 15, color: TEAMS[f.team] + '88' });
 
     let alpha = f.safe > 0 && tick % 8 < 4 ? 0.45 : 1;
     if (a.do === 'dodge' && a.t < 18) alpha = 0.4;
@@ -408,7 +414,7 @@ export class Stage {
       g.globalAlpha = f.out ? 0.35 : 1;
       g.drawImage(figures.look(f.hero, 0, INK), x - 3, y + 19, 58, 67);
       // A long name goes over the ears.
-      const name = T.heroes[f.hero][0];
+      const name = this.names.get(f.id) ?? T.heroes[f.hero][0];
       const long = this.wide(name, 20);
       words(g, name, x + w - 10, y + 21, Math.min(20, (20 * (w - 20)) / long), '#ffffff', long > 84 ? INK : '', 'right');
       const p = Math.round(f.pct);

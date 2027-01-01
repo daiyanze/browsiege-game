@@ -1,7 +1,7 @@
 // The minds of those the computer plays: the player's friends, and in trials the player too.
 // They press the same keys as a player, a moment late.
 import { apart } from './ground';
-import { BOSS, DEPTH, ENERGY, STATS, TIMER, type HeroId } from './data';
+import { BOOST, BOSS, DEPTH, ENERGY, STATS, TIMER, type HeroId } from './data';
 import { idle, stands, type Body, type Input, type Sim } from './sim';
 
 /** Foes keep their plans in here as well. */
@@ -61,11 +61,25 @@ function decide(sim: Sim, b: Body): void {
   }
   m.foe = o?.id ?? 0;
   if (!o) {
-    if (m.leads) { if (!s.locked) m.x = 1; return; }
+    if (m.leads) {
+      if (!s.locked) m.x = 1;
+      // Nobody there yet: time to gather strength.
+      else if (b.energy < BOOST.cost) { m.press = 'hit'; m.held = 40; }
+      return;
+    }
     const n = s.bodies.indexOf(b);
-    go(sim.me.x - 90 - n * 30, Math.max(10, Math.min(DEPTH - 10, sim.me.y + (n % 2 ? -80 : 80))), 50);
+    const o = sim.chief(b);
+    go(o.x - 90 - n * 30, Math.max(10, Math.min(DEPTH - 10, o.y + (n % 2 ? -80 : 80))), 50);
     return;
   }
+  // Two bars are for a crowd or the boss, and the rest of it all at once before it has run out.
+  const crowd = foes.filter((f) => f.inside && Math.abs(f.x - b.x) < 700).length;
+  if (m.leads && luck < 0.2 + m.skill * 0.3) {
+    if (!b.boost && b.energy >= BOOST.cost && (crowd >= 3 || o.kind === 'boss') && Math.abs(o.x - b.x) < 260) { press('over'); return; }
+    if (b.boost && b.boost < 170 && crowd && (o.kind !== 'boss' || o.act.do !== 'restart')) { press('over'); return; }
+  }
+  // Out of the way of a blow that is just coming.
+  if (b.act.do === 'free' && luck < m.skill * 0.35 && foes.some((f) => f.kind !== 'boss' && f.act.do === 'wind' && f.act.t > f.act.n - 8 && Math.abs(f.x - b.x) < 150 && Math.abs(f.y - b.y) < 40)) { m.y = b.y > DEPTH / 2 ? -1 : 1; press('jump'); return; }
   const dx = o.x - b.x;
   const dy = o.y - b.y;
   const near = 78 + st.reach * 18 + (o.kind === 'boss' ? 60 : 0);
@@ -73,8 +87,8 @@ function decide(sim: Sim, b: Body): void {
     m.x = Math.sign(dx) || b.face;
     const around = foes.filter((f) => stands(f) && apart(f, b) < st.slam).length;
     const big = o.kind === 'boss' && b.energy > 60;
-    if (b.energy >= ENERGY.cost.down && around >= 3 && luck < 0.5) { m.x = 0; m.y = 1; press('trick'); return; }
-    if (b.energy >= ENERGY.cost.forward && (around >= 2 || big) && luck < 0.3) { press('trick'); return; }
+    if ((b.boost || b.energy >= ENERGY.cost.down) && around >= (b.boost ? 1 : 3) && luck < 0.5) { m.x = 0; m.y = 1; press('trick'); return; }
+    if ((b.boost || b.energy >= ENERGY.cost.forward) && (around >= 2 || big || b.boost) && luck < 0.3) { press('trick'); return; }
     if (b.hurts >= 2 && b.hp > 40 && around >= 3 && luck < m.skill * 0.3) { press('hit'); sim.s.bodies[0] === b && (m.press = 'hit'); return; }
     if (luck < 0.45 + m.skill * 0.5) press('hit');
     return;
@@ -85,7 +99,7 @@ function decide(sim: Sim, b: Body): void {
     // Now and then up, and now and then straight into a special.
     const plan = (b.id * 7 + Math.floor(s.tick / 90)) % 5;
     if (o.kind !== 'boss' && plan < 2 && luck < 0.3 + m.skill * 0.6) { m.y = -1; press('hit'); return; }
-    if (b.act.n >= 2 && plan === 2 && b.energy >= ENERGY.cost.forward + 10 && luck < 0.35) { m.y = Math.floor(s.tick / 90) % 3 - 1; press('trick'); return; }
+    if (b.act.n >= 2 && plan === 2 && (b.boost || b.energy >= ENERGY.cost.forward + 10) && luck < 0.35) { m.y = Math.floor(s.tick / 90) % 3 - 1; press('trick'); return; }
   }
   if (b.act.do === 'chain') { m.x = Math.abs(dx) > 20 ? Math.sign(dx) : 0; if (luck < 0.4 + m.skill * 0.55) press('hit'); return; }
   // From the side where it already is, and past others in depth.

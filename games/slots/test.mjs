@@ -106,6 +106,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.reload(); await page.waitForSelector('#resume', { state: 'visible' }); await page.click('#resume'); check('the background is remembered', (await back()).startsWith('pine')); check('goes on after a reload', (await now(page)).cash === s.cash && (await now(page)).pull === 1);
     await page.evaluate(() => { while (slots.game.s.pull < 39) { slots.pull(); slots.hurry(); } }); await page.click('#b-pull');
     await page.waitForSelector('#done', { state: 'visible', timeout: 30000 }); check('forty pulls and the result', (await page.locator('.end').count()) === 4 && !(await page.evaluate(() => document.body.classList.contains('playing'))));
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'slots' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
     await page.screenshot({ path: 'dist/out/slots-done.png' });
     await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); check('nothing to go on with then', await page.isHidden('#resume'));
     await page.evaluate(() => localStorage.clear()); check('no errors', !page.wrong.length, page.wrong.join('; '));

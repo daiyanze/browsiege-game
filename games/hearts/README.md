@@ -13,3 +13,12 @@
 - 四人牌桌、座位动作和样式用 `shared/content/` 的 `seats.ts`、`hand.ts`、`cards.css`，和“谁是队友”是同一份，改了两款都要测。手牌的选法和它不一样（最多三张、再点一下就出），所以写在 `main.ts` 里；桌上四个方向的牌、收墩和传牌也是。
 - 调平衡：`bun games/hearts/tools/balance.mjs [局数] [一个人的水平] [其他人的水平] [到多少赞]`，水平 0 到 2，-1 是总出第一张能出的牌。也在 `bun run auto hearts` 里。
 - 测试：`bun games/hearts/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/hearts/mods/`：`clean.js`（零赞有奖：一局下来没拿到赞的人，减掉 5 个赞；分数最低的人每局多记 2 个），`tabloid.json`（女王翻倍：黑桃皇后算 26 个赞，第一轮就能扔出来；每局传五张牌）。
+- 能改的数值：一张红心和黑桃 Q 几个赞、传几张牌、第一墩能不能出、黑桃 Q 算不算破红心。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Hearts.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`trick`、`round`、`viral`、`over`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --hearts && bun test/mods.mjs hearts`。

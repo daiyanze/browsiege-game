@@ -1,0 +1,12 @@
+{
+  "api": 1,
+  "id": "moon",
+  "version": "1.0.0",
+  "name": { "zh": "月球球场", "en": "Moon court", "fr": "Terrain lunaire", "de": "Mondplatz", "pt": "Quadra na Lua" },
+  "about": { "zh": "跳得更高，谁都能扣篮，一局 3 分钟", "en": "Higher jumps, everybody can dunk, three minutes a game", "fr": "On saute plus haut, tout le monde peut dunker, trois minutes par match", "de": "Höhere Sprünge, alle können dunken, drei Minuten je Spiel", "pt": "Pulos mais altos, todos podem enterrar, três minutos por jogo" },
+  "time": 180,
+  "gravity": 6,
+  "layup": 4,
+  "positions": { "PG": { "dunk": true }, "SG": { "dunk": true } },
+  "animals": { "rabbit": { "stats": { "jump": 10, "close": 8 } }, "fox": { "stats": { "jump": 9, "close": 8 } }, "frog": { "stats": { "jump": 10, "close": 8 } }, "penguin": { "stats": { "jump": 9, "close": 7 } } }
+}

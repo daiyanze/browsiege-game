@@ -6,6 +6,7 @@
 <meta name="claude:search" content="全部关闭是一款横版过关清兵小游戏。选一个像素动物，带两个电脑队友，在网页上一路打倒弹窗、饼干提示、倒计时和自动播放的视频，最后关掉首领“强制重启”。电脑用键盘，手机横屏用触屏。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:var(--night);--guide-on:var(--sun)}
 :root{--ink:#141b4d;--teal:#10113a;--deep:#2a2d6e;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--night:#0d0f35;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -53,7 +54,8 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #mine p{display:flex;justify-content:space-between;color:#fff;font-size:17px;line-height:1.2;text-shadow:0 0 3px #0d0f35,0 0 3px #0d0f35,0 0 3px #0d0f35,0 2px 0 #0d0f35}
 .bar{height:20px;margin-top:5px;border-radius:10px;background:#343a72;box-shadow:0 0 0 4px var(--night);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:10px;background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#1fae67,#7bf0a8);transition:width .12s}
-#mine .thin{height:12px;margin-top:8px;width:78%}.thin i{background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#2b8fe8,#a5ecff)}
+#mine .thin{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:86%;margin-top:8px}#mine .thin .bar{height:12px;margin:0}.thin i{background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#2b8fe8,#a5ecff)}
+[data-power=ready] .thin .bar:nth-child(-n+2){box-shadow:0 0 0 4px var(--night),0 0 0 6px #7fe4ff,0 0 16px 4px #38c8ff}[data-power=hot] .thin i{background:linear-gradient(#fff6 0 32%,#0000 32%),linear-gradient(90deg,#ff5a2e,#ffd43b)}[data-power=hot] .thin .bar{box-shadow:0 0 0 4px var(--night),0 0 18px 5px #ff7a2e}[data-power=hot] #face{box-shadow:0 0 0 4px #ff7a2e,0 0 20px 4px #ff7a2e}
 #mates{position:absolute;left:calc(434px + var(--l));top:calc(18px + var(--t));display:flex;gap:14px}
 #mates div{width:58px}#mates img{display:block;width:58px;height:68px;margin-bottom:-6px}
 #mates i{display:block;position:relative;height:10px;border-radius:4px;background:linear-gradient(90deg,#1fae67,#7bf0a8) 0/var(--hp,100%) 100% no-repeat,#343a72;box-shadow:0 0 0 3px var(--night)}
@@ -87,11 +89,12 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #b-trick{right:calc(100px + var(--r));bottom:calc(98px + var(--b));width:74px;height:74px;background:#6d4fd8;font-size:19px}
 #b-item{right:calc(18px + var(--r));bottom:calc(126px + var(--b));width:64px;height:64px;background:var(--paper)}
 #b-swap{right:calc(2px + var(--r));bottom:calc(196px + var(--b));width:44px;height:44px;background:var(--ink);font-size:14px}
+#b-over{right:calc(188px + var(--r));bottom:calc(74px + var(--b));width:66px;height:66px;background:#3a3f78;font-size:17px}#pad #b-over{opacity:.4}[data-power=ready] #pad #b-over{opacity:1;background:#0e9bd8;box-shadow:0 0 0 3px var(--ink),0 0 20px 6px #38c8ff}[data-power=hot] #pad #b-over{opacity:1;background:#e8551c;box-shadow:0 0 0 3px var(--ink),0 0 20px 6px #ff7a2e}
 #pad .none{opacity:.3}#pad #b-swap.none{display:none}
 .touch #items{display:none}
 .touch #mine{left:calc(12px + var(--l));top:calc(8px + var(--t));grid-template-columns:auto 168px;column-gap:9px}
 .touch #face{width:48px;height:48px;border-radius:11px;box-shadow:0 0 0 3px #38c8ff}.touch #face img{width:40px;height:47px}
-.touch #mine p{font-size:13px}.touch .bar{height:13px;margin-top:2px;border-radius:5px;box-shadow:0 0 0 3px var(--ink)}.touch #mine .thin{height:7px;margin-top:6px}
+.touch #mine p{font-size:13px}.touch .bar{height:13px;margin-top:2px;border-radius:5px;box-shadow:0 0 0 3px var(--ink)}.touch #mine .thin{gap:6px;margin-top:6px}.touch #mine .thin .bar{height:7px}
 .touch #mates{left:calc(258px + var(--l));top:calc(6px + var(--t));gap:9px}.touch #mates div{width:36px}.touch #mates img{width:36px;height:42px;margin-bottom:-3px}.touch #mates i{height:6px;box-shadow:0 0 0 2px var(--ink)}
 .touch #say{top:calc(66px + var(--t));padding:4px 14px;font-size:15px}
 .touch #combo{top:calc(10px + var(--t));right:calc(76px + var(--r));font-size:15px}.touch #combo b{font-size:40px;-webkit-text-stroke-width:6px}.touch #units{gap:4px;margin:2px 0 0}.touch #units i{width:24px;height:5px;box-shadow:0 0 0 2px var(--night)}.touch #speed{display:none}
@@ -118,21 +121,26 @@ a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:non
 html:not(:lang(zh)) #b-hit{font-size:23px}html:not(:lang(zh)) #b-jump{font-size:17px}html:not(:lang(zh)) #b-trick{font-size:16px}
 #turn span{max-width:80vw}
 html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-size:14.5px}
-@media(orientation:landscape) and (max-height:500px){.specials{display:none}#meters{grid-template-columns:1fr 1fr}#pause{gap:12px}#pause .row{gap:10px}.plain{padding:0 14px}}
+@media(orientation:landscape) and (max-height:500px){.specials{display:none}#meters{grid-template-columns:1fr 1fr}#pause{gap:9px}#pause h2{font-size:30px}#pause .keys.ph{display:grid;grid-template-columns:1fr 1fr;gap:5px 22px;max-width:none;font-size:13px;line-height:1.35;text-align:left}#pause .big{min-height:46px;font-size:18px}#pause .row{gap:10px}.plain{padding:0 14px}}
 /* The smallest phones. */
 @media(orientation:landscape) and (max-height:340px),(orientation:landscape) and (max-width:700px) and (max-height:500px){
 .panel{padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
 #title{gap:4px 12px}#title h1{font-size:30px}#heroes{gap:6px}#heroes img{width:58px;height:68px;margin-top:0}#heroes button{font-size:13px;line-height:1.2}
 #side{gap:8px}#card{font-size:13px;gap:5px}#side .row{gap:7px}#levels button{font-size:13px}#start{min-height:44px}#meters{gap:4px 10px}#meters i{height:7px}
-#pause h2,#done h2{font-size:28px}#pause .keys{font-size:13px;gap:4px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
+#pause h2,#done h2{font-size:28px}#pause{gap:6px}#pause h2{font-size:22px!important}#pause .keys.ph{font-size:11.5px;line-height:1.28;gap:3px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
 #stats{gap:10px;font-size:13px}#stats b{font-size:19px}
 }
+#pause .row{flex-wrap:wrap}
+/* Where it is low, the page of controls has the list, and the buttons need the room. */
+@media(max-height:500px){#pause .keys{display:none!important}}
+/* The words about the animal are in the right corner. */
+@media(orientation:landscape) and (max-height:500px){#title>[data-guide-open]{right:auto!important;left:calc(8px + var(--l))}}
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="hud">
-  <div id="mine"><div id="face"></div><p><span id="who"></span><span id="tries"></span></p><div class="bar"><i id="hp"></i></div><div class="bar thin"><i id="energy"></i></div></div>
+  <div id="mine"><div id="face"></div><p><span id="who"></span><span id="tries"></span></p><div class="bar"><i id="hp"></i></div><div class="thin"><div class="bar"><i id="energy0"></i></div><div class="bar"><i id="energy1"></i></div><div class="bar"><i id="energy2"></i></div></div></div>
   <div id="mates"></div>
   <div id="items"><canvas id="bag" width="226" height="72"></canvas><span id="item-name"></span></div>
   <p id="say" hidden></p>
@@ -140,7 +148,7 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
   <div id="combo"><p><b></b><span data-t="combo"></span></p><div id="units"><i></i><i></i><i></i><i></i></div><em id="speed"></em></div>
   <div id="boss" hidden><span data-t="boss"></span><div class="bar"><i id="boss-hp"></i></div></div>
 </div>
-<div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
+<div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="over" id="b-over" data-t="over"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
 <button id="hold" data-label="paused"></button>
 <main id="title" class="panel" hidden>
   <h1 data-t="title"></h1>

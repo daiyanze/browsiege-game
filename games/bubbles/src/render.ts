@@ -1,5 +1,6 @@
 // Draws a round from above at a slant, in the colours and with the figures of 撤离 404. It only reads the state, and
 // keeps what is for the eye alone: messages flying, sparks, boxes coming down.
+import { around } from '../../../shared/content/paint';
 import { Camera, fillWindow, words } from '../../../shared/engine';
 import { AD, BOX, CARD, CAST, COLS, FLAME, FOLD, HANG, HAUL, HOME1, HOME2, LEFT, LINK1, LINK2, PHOTO, POP, RIGHT, ROWS, SHUT, TORN, WALL, type HeroId, type Item, type Skill } from './data';
 import { WAYS, cellOf, type Bubble, type GameEvent, type Person, type Sim } from './sim';
@@ -116,6 +117,8 @@ export class Stage {
     const res = Math.min(3, Math.max(1, Math.ceil(this.cam.scale * 2) / 2));
     if (res !== this.res) { this.res = res; this.sprites.clear(); this.laid = ''; }
   }
+  /** What friends are called, by their number. */
+  names = new Map<number, string>();
   reset(sim: Sim, me: number): void {
     this.waves = []; this.bits = []; this.notes = []; this.hops = []; this.gone = [];
     this.remember(sim);
@@ -241,8 +244,8 @@ export class Stage {
     const room = height - (this.top + this.bottom) * dpr;
     const ox = Math.round(width / 2 - cam.x * scale + sx), oy = Math.round(this.top * dpr + (room - (H + 26) * scale) / 2 + 22 * scale + sy);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = k.top; g.fillRect(0, 0, width, height);
     g.setTransform(scale, 0, 0, scale, ox, oy);
+    g.fillStyle = k.top; around(g, 0, 0, W, H);
     this.eye = g.getTransform();
     // The page around the field.
     g.fillStyle = k.rim; g.globalAlpha = 0.7;
@@ -365,7 +368,7 @@ export class Stage {
     g.globalAlpha = 1;
     if (p.mute) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.globalAlpha = p.mute < 0.8 && Math.floor(this.t * 10) % 2 ? 0.3 : 0.9; oval(g, x, y - 28, 31, 39); g.stroke(); g.fillStyle = '#9cb4ff33'; g.fill(); g.globalAlpha = 1; }
     if (p.load) icon(g, 'file', x, y - 78, 28, TEAMS[1 - p.team]);
-    else if (p.pull) { rr(g, x - 25, y - 78, 50, 11, 5, INK); rr(g, x - 23, y - 76, Math.max(4, (46 * p.pull) / HAUL.pull), 7, 3, '#ffd447'); } else words(g, me ? T.you : T.names[p.hero], x, y - 63, 13, me ? '#ffd447' : '#fff', INK, 'center', 4);
+    else if (p.pull) { rr(g, x - 25, y - 78, 50, 11, 5, INK); rr(g, x - 23, y - 76, Math.max(4, (46 * p.pull) / HAUL.pull), 7, 3, '#ffd447'); } else words(g, me ? T.you : this.names.get(p.id) ?? T.names[p.hero], x, y - 63, 13, me ? '#ffd447' : '#fff', INK, 'center', 4);
     g.restore();
   }
   /** Somebody who is out: their window folds up. */

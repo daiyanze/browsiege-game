@@ -2,6 +2,7 @@
 
 放下消息气泡，三个点亮完（2.5 秒）就向四个方向发出去，炸开箱子，打中的人变成“未响应”。5 秒内队友碰一下能救活，对手碰一下或时间到就出局。名字暂定，外文名 Send to All 只写在 `words.ts`。
 
+- 和朋友分两队对打时，每个人在准备面板上自己选队，见根目录 README“多人联机”。
 - `bun build.mjs --bubbles` 只生成 `dist/bubbles/`（`index.html` 和 `bubbles.js`），直接打开就能玩。
 - 两种玩法：“清场”让对面全部出局，先赢两局，2 分半后网页从外圈往里关；“搬附件”从对面的文件夹取附件搬回自己的，先到五个赢，出局 5 秒后回来。清场能 4 对 4、2 对 2 或各打各的。
 - `games/bubbles/src/data.ts` 是全部数值、道具概率、开局技能和四张地图；`sim.ts` 是规则；`bots.ts` 是电脑；`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
@@ -15,3 +16,12 @@
 - 调难度看 `bots.ts` 的 `SKILL`，再跑 `bun games/bubbles/tools/balance.mjs [场数] [clear|haul] [four|two|solo] [难度 0-2] [替身难度] [地图] [技能]`，会列出每个技能的胜率，全由电脑跑，不代表真人。
 - 官网卡片的录像：`bun games/bubbles/tools/film.mjs <文件夹>`，八秒，每种语言一份。
 - 测试：`bun games/bubbles/test.mjs`，加 `rules`、`page` 或 `sizes` 只跑一部分，三部分可以同时跑。真手机、Safari 和真手柄没测过，外文没请母语者校对。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/bubbles/mods/`：`arena.json`（空旷评论区：“评论区”换成几乎没有遮挡的地图，开局就能发两条），`crescendo.js`（越发越远：每 12 秒所有人的消息都多飞一格，你缠住对手后 2 秒内不会出事）。
+- 能改的数值：泡泡多久破、威力、走多快、道具的概率和上限、地图。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Bubbles.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`second`、`round`、`item`、`hung`、`out`、`saved`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --bubbles && bun test/mods.mjs bubbles`。

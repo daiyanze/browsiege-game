@@ -5,11 +5,15 @@
 //     for the panels at the top with var(--bar). <html data-hall> names the page to go back to,
 //     or is `lobby:` inside of the lobby, which then only closes the game.
 //   * arcade.ts puts it into a sandboxed frame, with a FrameConfig and maybe with a mod.
+import '../../../shared/content/saving';
 import { Game, OwnPage } from './game';
-import { loadProfile, saveTideHere } from './store';
+import { keysHere, loadProfile, saveKeysHere, saveTideHere } from './store';
 import { activeArt } from './pack';
+import { readKeys } from './keys';
+import { lobby } from '../../../shared/content/settings';
 import { pickLang } from '../i18n/lang';
-import { setLang } from '../i18n/game';
+import { lang, setLang } from '../i18n/game';
+import { rallyHere } from './rally';
 import { ModDef } from './mod/api';
 import { checkMod } from './mod/check';
 import { wordsOf } from './mod/bridge';
@@ -27,6 +31,7 @@ function levelPage(): OwnPage {
     toHall: hall ? () => (hall === 'lobby:' ? window.parent.postMessage({ lobby: 'back' }, '*') : window.top!.location.assign(new URL(hall, location.href))) : null,
     save: (run) => saveTideHere(location.pathname.split('/').pop() || 'index', run),
     modFailed: () => {},
+    rally: (hush, news) => rallyHere(() => lang, hush, news),
   };
 }
 
@@ -98,6 +103,12 @@ async function start(): Promise<void> {
   }
   const [profile, art] = await Promise.all([loadProfile(), activeArt(), setLang(f?.lang || pickLang(document.documentElement.lang.slice(0, 2)))]);
   const game: Game = new Game(profile, art, () => (g.__browsiege = null), f ? framed(f, mod) : levelPage());
+  if (f) game.binds.start(readKeys(f.keys), (keys) => tell({ browsiege: 'keys', keys }));
+  else {
+    // The lobby need not put other keys in the place of W A S D here.
+    window.ownKeys = true;
+    game.binds.start(keysHere(), saveKeysHere, lobby().keys);
+  }
   // Mods get the game through their own small door only.
   if (!f || f.debug) g.__browsiege = game;
   game.begin();

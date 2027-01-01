@@ -3,8 +3,9 @@
 import { clamp, type Ball } from '../../../shared/engine';
 import { BOX, D, GH, GW, HZ, L, RING } from './data';
 import type { Player, SetPiece, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 const MID = D / 2;
 
 /** Where the formation wants a player right now, moving with the ball. */
@@ -44,7 +45,7 @@ export function steer(sim: Sim, p: Player): void {
     const h = s.set.since < 48 ? home(sim, p, s.set.team === p.team) : placeFor(sim, p, s.set);
     // Only a throw or a free kick far out is played without a cut, and there everybody walks.
     if (s.set.since < 48 || s.set.kind === 'throw' || s.set.kind === 'free') go(p, h.x, h.y, 0.55); else p.go = 0;
-    if (s.set.team !== p.team && Math.hypot(p.tx - s.set.x, p.ty - s.set.y) < (s.set.kind === 'throw' ? 4 : RING)) p.go = 0;
+    if (s.set.team !== p.team && hyp(p.tx - s.set.x, p.ty - s.set.y) < (s.set.kind === 'throw' ? 4 : RING)) p.go = 0;
     return;
   }
   const by = s.players[Math.max(0, s.last)];
@@ -87,8 +88,8 @@ function attack(sim: Sim, p: Player, h: { x: number; y: number }, o: Player | nu
         const q = o.y + Math.sin(a) * 11;
         if (x < 3 || x > L - 3 || q < 3 || q > D - 3) continue;
         let open = 12;
-        for (const f of sim.side((1 - team) as 0 | 1)) open = Math.min(open, Math.hypot(f.x - x, f.y - q));
-        const v = open * 1.4 - Math.hypot(x - cx, q - y) * 0.7 - dist(p, { x, y: q }) * 0.35;
+        for (const f of sim.side((1 - team) as 0 | 1)) open = Math.min(open, hyp(f.x - x, f.y - q));
+        const v = open * 1.4 - hyp(x - cx, q - y) * 0.7 - dist(p, { x, y: q }) * 0.35;
         if (v > best) { best = v; h = { x, y: q }; }
       }
       go(p, sim.px(team, Math.min(sim.up(team, h.x), line - 0.7)), h.y, 0.75);
@@ -102,12 +103,13 @@ function defend(sim: Sim, p: Player, h: { x: number; y: number }, o: Player | nu
   const s = sim.s;
   const team = p.team;
   const own = { x: sim.own(team), y: MID };
-  const human = s.me >= 0 && team === 0;
-  const helpers = human ? list.filter((q) => q.id !== s.me) : list;
+  const people = s.people.filter((h) => h.team === team);
+  const human = people.length > 0;
+  const helpers = human ? list.filter((q) => !sim.hand(q.id)) : list;
   if (o && !(s.hands && o.role === 'gk')) {
     const deep = sim.up(team, s.ball.x);
     // Blue's helpers leave the ball to the player, unless called or when it gets dangerous.
-    const press = !human || s.was.shoot || deep < 26 || dist(s.players[s.me], s.ball) > 12;
+    const press = !human || people.some((h) => h.was.shoot) || deep < 26 || people.every((h) => dist(s.players[h.me], s.ball) > 12);
     if (helpers[0] === p && press) {
       const d = dist(p, s.ball);
       // First it gets between the ball and the goal, then it goes in.
@@ -125,7 +127,7 @@ function defend(sim: Sim, p: Player, h: { x: number; y: number }, o: Player | nu
   let near = p.role === 'df' ? 13 : p.role === 'mf' ? 10 : 0;
   for (const q of sim.side((1 - team) as 0 | 1)) {
     if (q === o || q.role === 'gk') continue;
-    const d = Math.hypot(q.x - h.x, q.y - h.y) + (sim.up(team, q.x) > sim.up(team, h.x) + 6 ? 5 : 0);
+    const d = hyp(q.x - h.x, q.y - h.y) + (sim.up(team, q.x) > sim.up(team, h.x) + 6 ? 5 : 0);
     if (d < near && !sim.side(team).some((m) => m !== p && m.role === p.role && dist(m, q) + 1.5 < dist(p, q))) [near, mark] = [d, q];
   }
   if (mark) {
@@ -136,30 +138,30 @@ function defend(sim: Sim, p: Player, h: { x: number; y: number }, o: Player | nu
     go(p, h.x + (x - h.x) * k, h.y + (y - h.y) * k, 0.85);
     return;
   }
-  go(p, h.x, h.y, Math.hypot(h.x - p.x, h.y - p.y) > 8 ? 0.9 : 0.6);
+  go(p, h.x, h.y, hyp(h.x - p.x, h.y - p.y) > 8 ? 0.9 : 0.6);
 }
 
 // ---- with the ball -------------------------------------------------------------------------------------------
 /** How long the other team would be late at a pass along the ground, in seconds. Below 0 they get it. */
 function safety(sim: Sim, p: Player, x: number, y: number, speed = 25): number {
   const b = sim.s.ball;
-  const d = Math.hypot(x - b.x, y - b.y);
+  const d = hyp(x - b.x, y - b.y);
   let least = 2;
   for (const f of sim.side((1 - p.team) as 0 | 1)) {
     if (f.move === 'fall') continue;
     const t = clamp(((f.x - b.x) * (x - b.x) + (f.y - b.y) * (y - b.y)) / (d * d || 1), 0.08, 1);
-    const gap = Math.max(0, Math.hypot(b.x + (x - b.x) * t - f.x, b.y + (y - b.y) * t - f.y) - 1.4) / 12;
+    const gap = Math.max(0, hyp(b.x + (x - b.x) * t - f.x, b.y + (y - b.y) * t - f.y) - 1.4) / 12;
     least = Math.min(least, gap - (d * t) / speed);
   }
   return least;
 }
 function shotWorth(sim: Sim, p: Player): number {
   const gx = sim.goalX(p.team);
-  const d = Math.hypot(gx - p.x, MID - p.y);
+  const d = hyp(gx - p.x, MID - p.y);
   if (d > 34) return -1;
   const wide = Math.abs(Math.atan2(MID + GW - p.y, Math.abs(gx - p.x)) - Math.atan2(MID - GW - p.y, Math.abs(gx - p.x)));
   let shut = 0;
-  for (const f of sim.side((1 - p.team) as 0 | 1)) if (f.role !== 'gk' && dist(f, p) < d) { const t = ((f.x - p.x) * (gx - p.x) + (f.y - p.y) * (MID - p.y)) / (d * d); if (t > 0 && t < 1 && Math.hypot(p.x + (gx - p.x) * t - f.x, p.y + (MID - p.y) * t - f.y) < 1.5) shut += 0.22; }
+  for (const f of sim.side((1 - p.team) as 0 | 1)) if (f.role !== 'gk' && dist(f, p) < d) { const t = ((f.x - p.x) * (gx - p.x) + (f.y - p.y) * (MID - p.y)) / (d * d); if (t > 0 && t < 1 && hyp(p.x + (gx - p.x) * t - f.x, p.y + (MID - p.y) * t - f.y) < 1.5) shut += 0.22; }
   return wide * 1.5 + (sim.skill(p).shot - 0.5) * 0.3 - shut - Math.max(0, d - 20) * 0.02;
 }
 function aimShot(sim: Sim, p: Player): void {
@@ -182,7 +184,7 @@ export function act(sim: Sim, p: Player, once = false): void {
   if (set === 'penalty') { const side = sim.rnd() < 0.5 ? -1 : 1; sim.shoot(p, MID + side * (GW - 1.1 - sim.rnd() * 1.6), 0.6 + sim.rnd() * 2, 0.6, 0, 1); return; }
   const mates = sim.side(p.team).filter((m) => m !== p);
   if (set === 'corner') { const box = mates.filter((m) => sim.inBox((1 - p.team) as 0 | 1, m.x, m.y)); const m = box[Math.floor(sim.rnd() * box.length)] || mates[1]; const to = -Math.sign(p.y - MID) * dir * 0.25; sim.loft(p, m.x + dir * 1, m.y - Math.sign(p.y - MID) * 0.5, m.id, 2.8, 0.75 + dist(p, m) / 46, -to); return; }
-  if (set === 'free' && Math.hypot(sim.goalX(p.team) - p.x, MID - p.y) < 33) { const side = p.y > MID ? 1 : -1; sim.shoot(p, MID + (sim.rnd() < 0.6 ? side : -side) * (GW - 1.2), 2.4 + sim.rnd() * 1.1, 0.45, side * dir * 0.4, 1.1); return; }
+  if (set === 'free' && hyp(sim.goalX(p.team) - p.x, MID - p.y) < 33) { const side = p.y > MID ? 1 : -1; sim.shoot(p, MID + (sim.rnd() < 0.6 ? side : -side) * (GW - 1.2), 2.4 + sim.rnd() * 1.1, 0.45, side * dir * 0.4, 1.1); return; }
   if (set === 'throw') { const m = mates.filter((q) => q.role !== 'gk' && dist(p, q) < 26 && dist(p, q) > 3).sort((a, b) => sim.foe(b).d - dist(p, b) * 0.2 - (sim.foe(a).d - dist(p, a) * 0.2))[0] || mates[1]; sim.loft(p, m.x + m.vx * 0.4, m.y + m.vy * 0.4, m.id, 1.2, 0.45 + dist(p, m) / 32); return; }
 
   // ---- shoot?
@@ -245,7 +247,7 @@ function laneFor(sim: Sim, p: Player): { a: number; v: number } {
     const y = p.y + Math.sin(a) * 7;
     let v = 0.75 - Math.abs(i) * 0.12;
     if (y < 2.5 || y > D - 2.5 || x < 1.5 || x > L - 1.5) v -= 1;
-    for (const f of sim.side((1 - p.team) as 0 | 1)) { const d = Math.min(Math.hypot(f.x - x, f.y - y), Math.hypot(f.x - (p.x + x) / 2, f.y - (p.y + y) / 2)); if (d < 5) v -= (5 - d) * 0.2; }
+    for (const f of sim.side((1 - p.team) as 0 | 1)) { const d = Math.min(hyp(f.x - x, f.y - y), hyp(f.x - (p.x + x) / 2, f.y - (p.y + y) / 2)); if (d < 5) v -= (5 - d) * 0.2; }
     if (v > best.v) best = { a, v };
   }
   return best;
@@ -311,7 +313,7 @@ export function guard(sim: Sim, p: Player): void {
   const a = Math.atan2(b.y - MID, Math.max(3, up));
   p.tx = gx + dir * out;
   p.ty = clamp(MID + Math.sin(a) * out * 0.9 + (b.y - MID) * 0.05, MID - GW + 0.6, MID + GW - 0.6);
-  p.go = Math.hypot(p.tx - p.x, p.ty - p.y) > 0.3 ? 0.62 : 0;
+  p.go = hyp(p.tx - p.x, p.ty - p.y) > 0.3 ? 0.62 : 0;
 }
 /** Where and when the ball comes to a line across the pitch. */
 function crossing(sim: Sim, x: number): { y: number; z: number; n: number } | null {
@@ -350,7 +352,7 @@ export function placeFor(sim: Sim, p: Player, q: SetPiece): { x: number; y: numb
   if (q.kind === 'goalkick') return ours ? h : { x: sim.px(q.team, Math.max(BOX.deep + 3, sim.up(q.team, h.x))), y: h.y };
   if (q.kind === 'free' && sim.up(q.team, q.x) > L - 36) {
     const a = Math.atan2(MID - q.y, sim.goalX(q.team) - q.x);
-    const wall = Math.hypot(sim.goalX(q.team) - q.x, MID - q.y) < 34 ? 4 : 0;
+    const wall = hyp(sim.goalX(q.team) - q.x, MID - q.y) < 34 ? 4 : 0;
     if (!ours) {
       const w = i - 5;
       if (w >= 0 && w < wall) { const o = (w - (wall - 1) / 2) * 1.5; return { x: q.x + Math.cos(a) * (RING + 0.4) - Math.sin(a) * o, y: q.y + Math.sin(a) * (RING + 0.4) + Math.cos(a) * o }; }

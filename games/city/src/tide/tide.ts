@@ -16,6 +16,7 @@ import {
   BLOCK_DMG, BOOSTS, ECHO, HEROES, HeroId, BOSS, BOSS_TOUCH_HP, BoostId, CAPTCHA, CRAWLER, ENDLESS_DMG, FoeKind, ITEM, LAG, TRASH, LATE_FROM, LEVEL_MULT, MAX_FOES, MAX_FOES_TOUCH, MAX_LEVEL, MAX_REWARD, MELEE, MIN_ROOM, MIN_ROOM_TOUCH,
   MAX_DASH, PINS, PLAYER, RAISE_ODDS, ROCKET_BLAST, SLOTS, SNIP, SLOT_OFFER, LateFoe, SpecialFoe, BOSSES, SPECIAL_AT, PAYWALL, UPDATE, STAT_RANGE, STEAL_PER_SEC, Stat, TIMER, UPGRADE_PRICE, VIDEO, WHEEL, WeaponId, rerollPrice, tierOdds, waveBonus,
 } from './data';
+import type { Rally } from '../rally';
 import { Rules, hpGrowth, swapped, waveSpec } from './rules';
 import { Pic, foePic, latePic, ownPic, specialPic } from './art';
 import { Specials, isSpecial } from './specials';
@@ -31,8 +32,10 @@ import { coins } from '../../../../shared/content/coins';
 import { COIN_WORDS } from '../../../../shared/content/coin-words';
 import { TIDE_COINS, waveCoins } from '../coins';
 import type { Choice, Hand } from '../hand';
+import type { Binds } from '../keys';
 import { Act, Card, Item, TideUi } from './ui';
 import { scored } from '../../../../shared/content/scores';
+import { hyp } from '../../../../shared/content/hyp';
 
 export interface TideHost {
   /** Played on a page of our own, without a city around it. */
@@ -52,6 +55,9 @@ export interface TideHost {
   bits: Flecks;
   pickups: Pickup[];
   input: Input;
+  readonly binds: Binds;
+  /** Opens the page on which keys are changed. */
+  controls(): void;
   readonly hand: Hand;
   audio: Sfx;
   banner(big: string, sub: string, bad?: boolean): void;
@@ -78,6 +84,8 @@ export interface TideHost {
   /** Byte coins, seen to fall at a place of the page, and how many this run has brought. */
   coin(n: number, x: number, y: number): void;
   coinsMade: number;
+  /** Friends who play the same waves on their own pages, or null. */
+  readonly rally: Rally | null;
   pauseTide(): void;
   leaveTide(): void;
 }
@@ -448,7 +456,11 @@ export class Tide implements ModeLayer {
   }
 
   /** Drops this run and asks for a hero and a first weapon again. */
+  /** Word of the others has come, for the page at the end. */
+  rallied(): void { if (this.phase === 'end') this.redraw(); }
+
   restart(): void {
+    this.g.rally?.leave();
     this.reset();
     this.openHeroes();
   }
@@ -485,6 +497,12 @@ export class Tide implements ModeLayer {
   }
 
   private startRun(first: string): void {
+    const { rally } = this.g;
+    // With friends everybody gets the same waves, and begins when all do.
+    if (rally) return rally.ready(this.hero, (seed) => { this.rng = new Rng((this.seed = seed)); this.beginRun(first); });
+    this.beginRun(first);
+  }
+  private beginRun(first: string): void {
     this.mods?.runStart();
     this.arms = [{ id: first, level: 1, cd: 0 }];
     // Two hands more, so one more weapon to begin with.
@@ -566,6 +584,7 @@ export class Tide implements ModeLayer {
   private endWave(): void {
     const g = this.g;
     this.phase = 'sweep';
+    this.g.rally?.tell(this.wave + 1, this.kills);
     this.phaseT = 1.1;
     for (const f of this.foes) g.burst(f.x, f.y - HAND_Z, 6, COLORS.white, 160, 4);
     let lost = 0;
@@ -594,6 +613,7 @@ export class Tide implements ModeLayer {
     const pay = reward - this.paid;
     this.paid = reward;
     let open = true;
+    this.g.rally?.tell(waves, this.kills, true);
     this.clearField();
     const show = (best: number | null) => {
       this.redraw = () => show(best);
@@ -602,7 +622,8 @@ export class Tide implements ModeLayer {
       };
       if (!this.g.solo) this.keys.KeyE = () => this.g.leaveTide();
       Object.assign(this.keys, this.hallKeys());
-      if (won) {
+      // Among friends the last wave is the last.
+      if (won && !this.g.rally) {
         this.keys.KeyC = () => {
           open = false;
           this.openShop();
@@ -613,12 +634,13 @@ export class Tide implements ModeLayer {
         lead: won ? T.tide.wonLead : T.tide.lostLead,
         lost: !won,
         notes: [
+          ...(this.g.rally?.lines((n) => say(T.tide.wave, { n })) ?? []),
           say(T.tide.kills, { n: this.kills }),
           say(this.g.solo ? T.tide.soloIncome : T.tide.income, { bytes: this.earned, n: reward }),
           best === null ? '' : best > 0 ? say(this.g.solo ? T.tide.soloBest : T.tide.best, { n: best }) : this.g.solo ? T.tide.soloFirst : T.tide.first,
           this.rules.modded ? '' : `${COIN_WORDS[lang].got(this.g.coinsMade)} · ${COIN_WORDS[lang].have(coins())}`,
         ].filter(Boolean),
-        acts: [...this.hallActs(), ...(won ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
+        acts: [...this.hallActs(), ...(won && !this.g.rally ? [{ key: 'KeyC', cap: 'C', label: T.tide.endless }] : []), { key: 'KeyR', cap: 'R', label: T.tide.again }, ...(this.g.solo ? [] : [{ key: 'KeyE', cap: 'E', label: T.tide.toCity }])],
       });
     };
     show(null);
@@ -658,6 +680,7 @@ export class Tide implements ModeLayer {
     const moves: [string[], number][] = [[['ArrowLeft', 'KeyA'], -1], [['ArrowRight', 'KeyD'], 1], [['ArrowUp', 'KeyW'], -wide], [['ArrowDown', 'KeyS'], wide]];
     for (const [codes, by] of moves) for (const code of codes) this.keys[code] = go(at + by);
     ids.forEach((id, i) => (this.keys['hero:' + id] = go(i)));
+    this.keys.KeyO = () => this.g.controls();
     this.keys.KeyE = this.keys.Enter = this.keys.Space = () => {
       this.g.audio.play('ok');
       this.openPick();
@@ -675,7 +698,7 @@ export class Tide implements ModeLayer {
       lead: pad ? say(T.pad.heroLead) : this.g.touch ? T.tide.heroTap : say(T.tide.heroLead),
       heroes: ids.slice(page * size, (page + 1) * size).map((id) => ({ id, pic: portrait(heroArt(id) || this.g.art), name: T.tide.heroes[id].name })),
       hero: { ...text, id: this.hero, cost: say(text.cost, { n: Math.round(HEROES[this.hero].damage * 100) + '%' }) },
-      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
+      acts: [...(this.g.solo ? this.hallActs() : [{ key: 'Escape', cap: T.esc, label: T.tide.toCity, quiet: true }]), ...(pages > 1 ? [{ key: 'KeyQ', cap: 'Q', label: say(T.tide.heroPage, { n: page + 1, all: pages }), quiet: true }] : []), ...(pad || this.g.touch ? [] : [{ key: 'KeyO', cap: 'O', label: T.keys.title, quiet: true }]), { key: 'KeyE', cap: 'E', label: T.tide.heroNext }],
     });
   }
 
@@ -1031,8 +1054,9 @@ export class Tide implements ModeLayer {
       if (over.startsWith('item:')) return this.drawSheet(over.slice(5));
       if (this.keys[over]) return this.keys[over]();
     }
+    if (inp.hit('KeyO')) return this.g.controls();
     for (const code of inp.pressed) {
-      const fn = this.keys[code];
+      const fn = this.keys[code] ?? this.keys[this.g.binds.arrow(code)];
       if (fn) return fn();
     }
   }
@@ -1044,8 +1068,9 @@ export class Tide implements ModeLayer {
     g.time += dt;
     if (this.phase === 'pick' || this.phase === 'shop' || this.phase === 'end') this.screenInput();
     else {
+      if (g.input.hit('KeyO')) return g.controls();
       if (g.input.hit('Escape') || (g.input.clicked && this.ui.onPause(g.input.mouseX, g.input.mouseY))) return g.pauseTide();
-      if (g.input.hit('KeyM')) g.audio.muted = !g.audio.muted;
+      if (g.binds.hit('mute')) g.audio.muted = !g.audio.muted;
       if (this.phase !== 'fall') this.movePlayer(dt);
       if (this.phase === 'fight') this.fight(dt);
       else if ((this.phaseT -= dt) <= 0) {
@@ -1111,15 +1136,15 @@ export class Tide implements ModeLayer {
   }
 
   private movePlayer(dt: number): void {
-    const inp = this.g.input;
+    const { binds } = this.g;
     const p = this.g.player;
-    const push = this.g.hand.walk() ?? inp.push();
-    const side = push ? push.x : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
-    const my = push ? push.y : (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
+    const push = this.g.hand.walk() ?? this.g.input.push();
+    const side = push ? push.x : +binds.down('right') - +binds.down('left');
+    const my = push ? push.y : +binds.down('down') - +binds.down('up');
     const mx = this.phase === 'fight' && this.special.fresh.mixed ? -side : side;
     p.moving = mx !== 0 || my !== 0;
     if (p.moving) {
-      const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, Math.hypot(mx, my));
+      const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, hyp(mx, my));
       p.x += mx * sp * (this.hero === 'crab' ? 1 + SNIP.side : 1) * dt;
       p.y += my * sp * dt;
       p.walk += dt;
@@ -1306,7 +1331,7 @@ export class Tide implements ModeLayer {
         const dy = (b.y - a.y) * 1.3;
         const want = Math.max(30, (rx + light[j].rx) * 0.72);
         if (Math.abs(dx) >= want || Math.abs(dy) >= want) continue;
-        const d = Math.hypot(dx, dy);
+        const d = hyp(dx, dy);
         if (d >= want) continue;
         const push = ((want - d) / 2) * Math.min(1, dt * 12);
         const ux = d > 0.01 ? dx / d : i % 2 ? 1 : -1;
@@ -1344,7 +1369,7 @@ export class Tide implements ModeLayer {
     if (this.hovers) return;
     const w = this.g.world;
     const hit = w.resolve(f, 12);
-    const slow = Math.hypot(f.x - ox, f.y - oy) < way * 0.55;
+    const slow = hyp(f.x - ox, f.y - oy) < way * 0.55;
     if (!hit || !slow) {
       f.stuckT = Math.max(0, f.stuckT - dt * 0.5);
       return;
@@ -1475,7 +1500,7 @@ export class Tide implements ModeLayer {
     f.t -= dt;
     const tx = clamp(p.x, a.x + 120, a.x + a.w - 120);
     const ty = guard ? a.y + this.bossTop() : clamp(p.y - 20, a.y + this.bossTop(), a.y + a.h - 40);
-    const d = Math.hypot(tx - f.x, ty - f.y);
+    const d = hyp(tx - f.x, ty - f.y);
     const step = Math.min(d, (guard ? this.rules.foes.boss.speed : 48) * dt);
     if (d > 4) {
       f.x += ((tx - f.x) / d) * step;
@@ -1655,7 +1680,7 @@ export class Tide implements ModeLayer {
     if (!s.up) return Math.max(0, dist(f.x, f.y, x, y) - s.rx * 0.5);
     const k = f.size || 1;
     let best = 1e9;
-    for (const q of this.special.parts(f)) best = Math.min(best, Math.hypot(Math.max(0, Math.abs(q.x - x) - s.rx * k), y > q.y ? Math.max(0, y - q.y - s.ry) : Math.max(0, q.y - s.up * k - y)));
+    for (const q of this.special.parts(f)) best = Math.min(best, hyp(Math.max(0, Math.abs(q.x - x) - s.rx * k), y > q.y ? Math.max(0, y - q.y - s.ry) : Math.max(0, q.y - s.up * k - y)));
     return best;
   }
 
@@ -1759,7 +1784,7 @@ export class Tide implements ModeLayer {
       const at = foe && this.mark(foe, p.y);
       const tx = at ? at.x : clamp(p.x, block!.x, block!.x + block!.w);
       const ty = at ? at.y : clamp(p.y, block!.y + block!.wall, block!.y + block!.wall + block!.h);
-      const a = Math.hypot(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
+      const a = hyp(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
       p.angle = arm.aim = a;
       arm.fireT = g.time;
       const from = this.armSpot(arm);
@@ -1772,7 +1797,7 @@ export class Tide implements ModeLayer {
         }
         if (own.hold === 'hammer') p.swingT = g.time;
         else p.fireT = g.time;
-        for (const b of this.shots.slice(before)) if (Math.hypot(b.x - p.x, b.y - p.y) < 30) b.off = from;
+        for (const b of this.shots.slice(before)) if (hyp(b.x - p.x, b.y - p.y) < 30) b.off = from;
         if (this.phase !== 'fight') return;
         continue;
       }
@@ -2075,7 +2100,7 @@ export class Tide implements ModeLayer {
     this.number(f.x + (Math.random() - 0.5) * (16 + this.rules.foes[f.kind].up), f.y - 48 - this.rules.foes[f.kind].up * 0.6, Math.round(dmg) + (crit ? '!' : ''), stopped ? '#8ea5d2' : crit ? COLORS.yellow : COLORS.white);
     if (f.hp > 0) {
       if (!this.rules.foes[f.kind].heavy) {
-        const d = Math.hypot(dx, dy) || 1;
+        const d = hyp(dx, dy) || 1;
         f.vx += (dx / d) * push;
         f.vy += (dy / d) * push;
       }

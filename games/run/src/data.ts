@@ -27,7 +27,9 @@ export const LEVELS = {
   normal: { hearts: 3, aims: 3, shot: 1, wait: 1 },
 };
 export type Level = keyof typeof LEVELS;
-export const LIVES = 3;
+export let LIVES = 3;
+/** For a mod, before anything has begun. */
+export const tune = (t: { lives?: number }): void => { LIVES = t.lives ?? LIVES; };
 export const BOMBS = { start: 10, most: 30, more: 5, flying: 2, dmg: 65, blast: 125, vx: 520, vy: -620, g: 1700 };
 export const SAFE = { hurt: 1.5, back: 3 };
 

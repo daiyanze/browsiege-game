@@ -1,6 +1,7 @@
 // The rules of the siege. No drawing and no page in here: the balance tool runs it by itself.
 // The whole state is plain data. Places are in cells, whole numbers being the middle of one.
 import { ANIMALS, CALM, CRUMBS, DARK, EARLY, FED, FOES, GLASS, HOP, LAG, LEVELS, LITTER, LIVES, NOISE, RAISE, REFUND, RICH, SLAM, SPIT, STAND, bonus, growth, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export const HZ = 60;
 const DT = 1 / HZ;
@@ -61,6 +62,9 @@ export interface State {
   stats: { killed: number; fell: number };
 }
 
+/** What somebody may do, as plain data. */
+export type Order = { do: 'place'; kind: Kind; x: number; y: number } | { do: 'move'; id: number; x: number; y: number } | { do: 'turn' | 'raise' | 'sell'; id: number } | { do: 'call' };
+
 /** The cells of a piece. */
 export const cells = (x: number, y: number, w = 1, h = 1): Cell[] => Array.from({ length: w * h }, (_, i): Cell => [x + (i % w), y + Math.floor(i / w)]);
 
@@ -73,10 +77,27 @@ export class Sim {
   constructor(public map: Level = LEVELS[0], private hard = 1, s?: State) {
     let id = 1;
     this.s = s ?? {
-      tick: 0, next: 100, money: map.money, lives: LIVES, wave: 0, phase: 'build',
+      tick: 0, next: 100, money: map.money, lives: map.lives ?? LIVES, wave: 0, phase: 'build',
       blocks: map.blocks.map(([kind, x, y, w, h]) => ({ id: id++, kind, x, y, w, h })), pets: [], bugs: [], dams: [], kept: 0, queue: [], owed: [], stats: { killed: 0, fell: 0 },
     };
     this.dist = this.field();
+  }
+  /** Goes on with a state from elsewhere. */
+  adopt(s: State): void {
+    const key = (o: State) => [...o.blocks, ...o.pets].map((b) => `${b.id},${b.x},${b.y}`).join(' '), same = key(s) === key(this.s);
+    this.s = s;
+    if (!same) this.dist = this.field();
+  }
+  /** Does what was asked for, whoever asked, if it can be done now. */
+  order(o: Order): boolean {
+    if (o.do === 'call') return this.call();
+    if (o.do === 'place') return !!this.place(o.kind, o.x, o.y);
+    const pet = this.s.pets.find((p) => p.id === o.id);
+    if (o.do === 'move') { const it = pet ?? this.s.blocks.find((b) => b.id === o.id); return !!it && this.move(it, o.x, o.y); }
+    if (!pet || this.s.phase === 'won' || this.s.phase === 'lost') return false;
+    if (o.do === 'raise') return this.raise(pet);
+    if (o.do === 'turn') this.turn(pet); else this.sell(pet);
+    return true;
   }
   /** Column that what flies comes from. */
   get airSide(): number { return this.map.home[0] < this.map.cols / 2 - 1 ? this.map.cols - 0.3 : -0.7; }
@@ -214,6 +235,15 @@ export class Sim {
   }
 
   // ---- foes ---------------------------------------------------------------------------------
+  /** For mods: some more foes from the ways in, while a wave is on. */
+  send(kind: FoeKind, n: number): void {
+    const { s } = this;
+    if (s.phase !== 'wave') return;
+    for (let i = 0; i < n && s.queue.length + s.bugs.length < 400; i++) s.queue.push({ at: s.tick + 1 + i * 0.5 * HZ, kind, wave: s.wave - 1, from: i % this.map.starts.length });
+    s.queue.sort((a, b) => a.at - b.at);
+  }
+  /** For mods: a blow for everybody on the map. */
+  strike(dmg: number): void { for (const b of this.s.bugs.slice()) this.hurt(b, dmg, null); }
   private spawn(kind: FoeKind, x: number, y: number, hp: number): Bug {
     const id = this.s.next++;
     const [tx, ty] = kind === 'note' ? this.map.home : [Math.round(x), Math.round(y)];
@@ -314,7 +344,7 @@ export class Sim {
     while (go > 0) {
       const dx = b.tx - b.x;
       const dy = b.ty - b.y;
-      const d = Math.hypot(dx, dy);
+      const d = hyp(dx, dy);
       if (d > go) { b.x += (dx / d) * go; b.y += (dy / d) * go; return; }
       b.x = b.tx;
       b.y = b.ty;
@@ -340,11 +370,11 @@ export class Sim {
   private seen(b: Bug): boolean { return this.inside(Math.round(b.x), Math.round(b.y)); }
   /** Steps left for a foe: the smaller, the more urgent. */
   private left(b: Bug): number {
-    if (b.kind === 'note') return Math.hypot(this.map.home[0] - b.x, this.map.home[1] - b.y);
-    return this.dist[this.at(b.tx, b.ty)] + Math.hypot(b.tx - b.x, b.ty - b.y);
+    if (b.kind === 'note') return hyp(this.map.home[0] - b.x, this.map.home[1] - b.y);
+    return this.dist[this.at(b.tx, b.ty)] + hyp(b.tx - b.x, b.ty - b.y);
   }
   private near(p: Pet, r: number, air: boolean): Bug[] {
-    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && this.seen(b) && Math.hypot(b.x - p.x, b.y - p.y) <= r + 0.25);
+    return this.s.bugs.filter((b) => b.hp > 0 && (air || b.kind !== 'note') && this.seen(b) && hyp(b.x - p.x, b.y - p.y) <= r + 0.25);
   }
   private face(p: Pet, b: Bug): void {
     const dx = b.x - p.x;
@@ -549,14 +579,14 @@ export class Sim {
           hit.add(b.id);
           from = { x: b.x, y: b.y };
           this.hurt(b, dmg, p);
-          b = this.s.bugs.filter((o) => o.hp > 0 && o.kind !== 'note' && !hit.has(o.id) && this.seen(o) && Math.hypot(o.x - from.x, o.y - from.y) < a.wide!)
-            .sort((u, v) => Math.hypot(u.x - from.x, u.y - from.y) - Math.hypot(v.x - from.x, v.y - from.y))[0];
+          b = this.s.bugs.filter((o) => o.hp > 0 && o.kind !== 'note' && !hit.has(o.id) && this.seen(o) && hyp(o.x - from.x, o.y - from.y) < a.wide!)
+            .sort((u, v) => hyp(u.x - from.x, u.y - from.y) - hyp(v.x - from.x, v.y - from.y))[0];
         }
         return true;
       }
       case 'raccoon': case 'gorilla': {
         // Where most of them stand together.
-        const around = (c: Bug) => this.s.bugs.filter((b) => b.hp > 0 && b.kind !== 'note' && this.seen(b) && Math.hypot(b.x - c.x, b.y - c.y) <= a.wide!);
+        const around = (c: Bug) => this.s.bugs.filter((b) => b.hp > 0 && b.kind !== 'note' && this.seen(b) && hyp(b.x - c.x, b.y - c.y) <= a.wide!);
         let b = all[0];
         let hit: Bug[] = [];
         for (const c of all) { const o = around(c); if (o.length > hit.length || (o.length === hit.length && this.left(c) < this.left(b))) { b = c; hit = o; } }
@@ -631,7 +661,7 @@ export class Sim {
           hit.add(b.id);
           from = { x: b.x, y: b.y };
           this.hurt(b, dmg * HOP ** i, p);
-          const near = this.s.bugs.filter((o) => o.hp > 0 && o.kind !== 'note' && this.seen(o) && Math.hypot(o.x - from.x, o.y - from.y) < a.wide!);
+          const near = this.s.bugs.filter((o) => o.hp > 0 && o.kind !== 'note' && this.seen(o) && hyp(o.x - from.x, o.y - from.y) < a.wide!);
           if (!near.length) break;
           b = near.find((o) => !hit.has(o.id)) ?? near[0];
         }
@@ -663,7 +693,7 @@ export class Sim {
         if (how === 0) this.hurt(b, dmg * 2, p);
         else if (how === 1) {
           this.events.push({ t: 'blast', kind, x: b.x, y: b.y, r: a.wide! });
-          for (const o of this.s.bugs.slice()) if (o.hp > 0 && this.seen(o) && Math.hypot(o.x - b.x, o.y - b.y) <= a.wide!) this.hurt(o, dmg, p);
+          for (const o of this.s.bugs.slice()) if (o.hp > 0 && this.seen(o) && hyp(o.x - b.x, o.y - b.y) <= a.wide!) this.hurt(o, dmg, p);
         } else {
           if (how === 2) this.tire(b, a.n![lv]); else this.stop(b, 0.7);
           this.hurt(b, dmg, p);
@@ -711,9 +741,9 @@ export class Sim {
     const noisy = s.bugs.filter((b) => b.kind === 'video');
     const snails = s.pets.filter((p) => p.kind === 'snail');
     for (const b of s.bugs) {
-      b.hot = b.kind !== 'video' && b.kind !== 'boss' && noisy.some((v) => Math.hypot(v.x - b.x, v.y - b.y) < NOISE.range);
+      b.hot = b.kind !== 'video' && b.kind !== 'boss' && noisy.some((v) => hyp(v.x - b.x, v.y - b.y) < NOISE.range);
       b.slow = 0;
-      if (b.kind !== 'note') for (const p of snails) if (Math.hypot(p.x - b.x, p.y - b.y) <= ANIMALS.snail.range[p.lv] + 0.25) b.slow = b.slow ? Math.min(b.slow, ANIMALS.snail.n![p.lv]) : ANIMALS.snail.n![p.lv];
+      if (b.kind !== 'note') for (const p of snails) if (hyp(p.x - b.x, p.y - b.y) <= ANIMALS.snail.range[p.lv] + 0.25) b.slow = b.slow ? Math.min(b.slow, ANIMALS.snail.n![p.lv]) : ANIMALS.snail.n![p.lv];
       if (b.glass > 0) b.glass -= DT;
       if (b.lag > 0) { b.lag -= DT; b.slow = b.slow ? Math.min(b.slow, b.lagBy) : b.lagBy; }
       if (b.sting > 0) {
@@ -727,17 +757,17 @@ export class Sim {
       d.t -= DT;
       const a = ANIMALS[d.kind];
       if (d.kind === 'spider') {
-        for (const b of s.bugs) if (b.hp > 0 && b.kind !== 'note' && !b.air && b.lag <= 0 && Math.hypot(b.x - d.x, b.y - d.y) < 0.6) { this.tire(b, a.n![d.lv]); this.hurt(b, a.dmg[d.lv], this.owner(d)); }
+        for (const b of s.bugs) if (b.hp > 0 && b.kind !== 'note' && !b.air && b.lag <= 0 && hyp(b.x - d.x, b.y - d.y) < 0.6) { this.tire(b, a.n![d.lv]); this.hurt(b, a.dmg[d.lv], this.owner(d)); }
       } else if (d.kind === 'duck' && d.t <= 0) {
         this.events.push({ t: 'blast', kind: 'duck', x: d.x, y: d.y, r: a.wide! });
-        for (const b of s.bugs.slice()) if (b.hp > 0 && b.kind !== 'note' && this.seen(b) && Math.hypot(b.x - d.x, b.y - d.y) <= a.wide!) this.hurt(b, a.dmg[d.lv], this.owner(d));
+        for (const b of s.bugs.slice()) if (b.hp > 0 && b.kind !== 'note' && this.seen(b) && hyp(b.x - d.x, b.y - d.y) <= a.wide!) this.hurt(b, a.dmg[d.lv], this.owner(d));
       }
     }
     s.dams = s.dams.filter((d) => d.t > 0);
     const calmers = s.pets.filter((p) => p.kind === 'capybara');
     for (const p of s.pets) {
       p.haste = 0;
-      if (p.kind !== 'capybara') for (const q of calmers) if (Math.hypot(p.x - q.x, p.y - q.y) <= ANIMALS.capybara.range[q.lv]) p.haste = Math.max(p.haste, ANIMALS.capybara.n![q.lv]);
+      if (p.kind !== 'capybara') for (const q of calmers) if (hyp(p.x - q.x, p.y - q.y) <= ANIMALS.capybara.range[q.lv]) p.haste = Math.max(p.haste, ANIMALS.capybara.n![q.lv]);
     }
     for (const b of s.bugs.slice()) if (b.hp > 0) this.walkBug(b);
     for (const p of s.pets) {

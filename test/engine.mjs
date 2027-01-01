@@ -17,11 +17,21 @@ if (existsSync('lobby')) { const o = outside('lobby', 'shared'); check('the lobb
 { const o = outside('extension', 'games/city', 'shared'); check('the extension only knows the city', !o.length, o.join(' | ')); }
 
 const all = ['games', 'shared', 'extension'].flatMap(files), text = (f) => readFileSync(f, 'utf8');
-const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'@syndroo\/engine/.test(text(f))));
+const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'syndroo\b/.test(text(f))));
 check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
 const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
 check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
-check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from '@syndroo\/engine(\/solid)?';)/.test(l))));
+{ // What the player sets to save power in the lobby has to reach every game, and no canvas may go around it.
+  const without = readdirSync('games').filter((g) => { const f = ['web', 'main'].map((n) => `games/${g}/src/${n}.ts`).find(existsSync); return f && !text(f).includes("import '../../../shared/content/saving';"); });
+  check('every game saves power when it is asked to', !without.length, without.join(' '));
+  const own = all.filter((f) => /^(games|shared)\//.test(f) && text(f).split('\n').some((l) => /devicePixelRatio/.test(l) && !/picture\.scale\(/.test(l)));
+  check('and every canvas is as sharp as it is allowed to be', !own.length, own.join(' '));
+}
+{ // It keeps every number in memory of its own, and cleaning that up is what makes a game stutter now and then.
+  const rough = all.filter((f) => /^(games|shared)\//.test(f) && text(f).split('\n').some((l) => /Math\.hypot\(/.test(l) && !/^\s*(\/\/|\/?\*)/.test(l)));
+  check('games measure with hyp() of shared/content/hyp.ts, not with Math.hypot', !rough.length, rough.join(' '));
+}
+check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from 'syndroo(\/solid|\/lan|\/mods)?';)/.test(l))));
 for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

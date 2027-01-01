@@ -3,6 +3,8 @@
 import { coins, cookies, spend, toCoins, watchCoins } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { COOKIE_SVG } from './bank';
+import { stuff, useUp } from './goods';
+import { say } from './goods-words';
 import { cup } from './hall/art';
 import { prefs } from './prefs';
 import { WORDS } from './words';
@@ -31,6 +33,8 @@ export class Drinks {
     const t = WORDS[prefs.lang], { price } = DRINKS[i];
     if (this.asks.has()) { this.asks.sing('back'); return this.asks.say(t.holding); }
     // A cookie is worth a coin, so whoever pays with cookies changes them on the way.
+    // One that was won at the wheel is paid for.
+    if (!sweet && useUp(`drink${i + 1}`)) { this.asks.sing('win'); return this.asks.got(i + 1); }
     if (!(sweet ? toCoins(price) && spend(price) : spend(price))) { this.asks.sing('back'); return this.asks.say(t.tooFew); }
     this.asks.sing('win');
     this.asks.got(i + 1);
@@ -43,7 +47,9 @@ export class Drinks {
       e.querySelector('b')!.textContent = name;
       e.querySelector('span')!.textContent = t.does.replace('{p}', String(Math.round((d.fast - 1) * 100))).replace('{s}', String(d.secs));
       const [a, b] = Array.from(e.querySelectorAll('button'));
-      a.setAttribute('aria-label', `${name}: ${d.price} ${w.name}`); b.setAttribute('aria-label', `${name}: ${d.price} Cookies`);
+      const won = stuff().bag[`drink${i + 1}`];
+      a.innerHTML = won ? say('free', { n: won }) : `${COIN_SVG}${d.price}`;
+      a.setAttribute('aria-label', won ? `${name}: ${say('free', { n: won })}` : `${name}: ${d.price} ${w.name}`); b.setAttribute('aria-label', `${name}: ${d.price} Cookies`);
     });
   }
 }

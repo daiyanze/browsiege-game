@@ -3,6 +3,7 @@
 //   bun tools/release.mjs apk       the Android app, signed
 //   bun tools/release.mjs pack      the extension from dist/ and the app into dist/release/, with their checksums
 //   bun tools/release.mjs publish   the tag here, the release page in the public repository
+//   bun tools/release.mjs copy      the same release page here, if it is not here yet
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -129,8 +130,30 @@ function publish() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `[Browsiege ${version}](${url})\n`);
 }
 
-const step = { check, apk, pack, publish }[process.argv[2]];
-if (!step) stop('check, apk, pack or publish?');
+/** Takes what is out in the public repository, so both pages have the very same files. That also makes good for a copy that failed before. */
+function copy() {
+  // 0.20.0 and before are only in the public repository, on purpose.
+  if (!newer(version, '0.20.0')) return console.log(`${tag} is from before the copies: nothing to copy`);
+  const out = find(['api', `repos/${PUBLIC}/releases/tags/${tag}`]);
+  if (!out) return console.log(`${tag} is not out: nothing to copy`);
+  if (find(['api', `repos/${SOURCE}/releases/tags/${tag}`])) return console.log(`${tag} is already here too`);
+  if (!find(['api', `repos/${SOURCE}/git/ref/tags/${tag}`])) stop(`${tag} is out in ${PUBLIC}, but marks no commit here`);
+  const drafts = gh(['api', `repos/${SOURCE}/releases?per_page=100`, '--jq', `.[]|select(.draft and .tag_name=="${tag}").id`]);
+  for (const id of drafts.split('\n').filter(Boolean)) gh(['api', '-X', 'DELETE', `repos/${SOURCE}/releases/${id}`]);
+  const dir = 'dist/copy', text = 'dist/copy.md', { name, body } = JSON.parse(out);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(text, body);
+  gh(['release', 'download', tag, '--repo', PUBLIC, '--dir', dir]);
+  execFileSync('sha256sum', ['-c', '--quiet', 'SHA256SUMS.txt'], { cwd: dir });
+  const files = readdirSync(dir).map((f) => `${dir}/${f}`);
+  gh(['release', 'create', tag, '--repo', SOURCE, '--draft', '--verify-tag', '--title', name, '--notes-file', text, ...files]);
+  gh(['release', 'edit', tag, '--repo', SOURCE, '--draft=false', '--latest']);
+  console.log(`https://github.com/${SOURCE}/releases/tag/${tag}`);
+}
+
+const step = { check, apk, pack, publish, copy }[process.argv[2]];
+if (!step) stop('check, apk, pack, publish or copy?');
 try {
   step();
 } catch (e) {

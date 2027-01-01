@@ -6,6 +6,7 @@
 <meta name="claude:search" content="回到顶部是一款往上跳和爬的竞速小游戏。最多 24 只像素动物从网页最底下出发，跳平台、爬滚动条，比谁最先到页面顶部。能选参赛人数、层数、电脑难度和 10 秒倒数，电脑用键盘或手柄，手机竖屏触摸。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:var(--ink);--guide-on:var(--sun)}
 :root{--ink:#1b2440;--paper:#f3f5f9;--line:#c3ccdc;--soft:#55617c;--sun:#ffd43b;--hot:#e8441f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *,::before{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -137,7 +138,9 @@ h2{font-size:28px}#story{font-size:15px}#list{display:grid;grid-template:repeat(
 html:not([lang^=zh]) #b-jump{font-size:23px}html:not([lang^=zh]) #b-up{font-size:17px}
 @media(max-width:860px){html:not([lang^=zh]) .picks button{font-size:14px}html:not([lang^=zh]) #done .plain{font-size:14px;line-height:1.15}}
 @media(max-width:350px){html:not([lang^=zh]) .picks button{font-size:13px;letter-spacing:-.02em}#who b{font-size:18px}html:not([lang^=zh]) #list li{font-size:14px;gap:5px}}
-@media(orientation:landscape) and (max-width:700px) and (max-height:500px){html:not([lang^=zh]) .picks button{font-size:12px;letter-spacing:-.03em}.picks{gap:4px}#set{column-gap:12px}#title{column-gap:14px}#pause .row{gap:8px}#pause .plain{padding:0 10px}#pause .big{padding:0 24px}#list li{grid-template-columns:1.4em 29px 1fr auto;gap:5px;padding:0 6px;font-size:13px}#who{padding:2px 8px}#who b{font-size:15px}}
+@media(orientation:landscape) and (max-width:700px) and (max-height:500px){html:not([lang^=zh]) .picks button{font-size:12px;letter-spacing:-.03em}.picks{gap:4px}#set{column-gap:10px;grid-template-columns:1.12fr 1fr}#floors button{min-width:42px}#levels button{min-width:42px;padding:0 2px}#title{column-gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr)}#pause .row{gap:8px}#pause .plain{padding:0 10px}#pause .big{padding:0 24px}#list li{grid-template-columns:1.4em 29px 1fr auto;gap:5px;padding:0 6px;font-size:13px}#who{padding:2px 8px}#who b{font-size:15px}}
+/* The button for the controls is in that corner. */
+@media(orientation:landscape) and (max-height:500px) and (max-width:700px){#n-best{margin-right:32px}}
 </style>
 </head>
 <body>
@@ -159,11 +162,11 @@ html:not([lang^=zh]) #b-jump{font-size:23px}html:not([lang^=zh]) #b-up{font-size
     <div class="field"><b><i data-t="time"></i></b><div class="picks" id="limit"><button data-t="on"></button><button data-t="off"></button></div><small id="n-limit"></small></div>
     <button id="start" class="big" data-t="start" data-first></button>
   </div>
-  <p class="keys" id="keys"><span class="pc"><kbd>A</kbd> <kbd>D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-t="space"></kbd> <i data-t="twice"></i></span><span class="pc"><kbd>W</kbd> <i data-t="climb"></i></span><span class="pc"><kbd>S</kbd> <i data-t="drop"></i></span><span class="ph" data-t="thumbs"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="climbStick"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="twice"></i></span><span class="gp"><kbd data-cap="menu"></kbd> <i data-t="pause"></i></span></p>
+  <p class="keys" id="keys"><span class="pc"><kbd data-key="A">A</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="twice"></i></span><span class="pc"><kbd data-key="W">W</kbd> <i data-t="climb"></i></span><span class="pc"><kbd data-key="S">S</kbd> <i data-t="drop"></i></span><span class="ph" data-t="thumbs"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="climbStick"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="twice"></i></span><span class="gp"><kbd data-cap="menu"></kbd> <i data-t="pause"></i></span></p>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="pause"></h2>
-  <p class="keys"><span class="pc"><kbd>A</kbd> <kbd>D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-t="space"></kbd> <i data-t="twice"></i></span><span class="pc"><kbd>W</kbd> <i data-t="climb"></i></span><span class="pc"><kbd>S</kbd> <i data-t="drop"></i></span><span class="pc"><kbd>M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="thumbsMore"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="climbStick"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="twice"></i></span></p>
+  <p class="keys"><span class="pc"><kbd data-key="A">A</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="twice"></i></span><span class="pc"><kbd data-key="W">W</kbd> <i data-t="climb"></i></span><span class="pc"><kbd data-key="S">S</kbd> <i data-t="drop"></i></span><span class="pc"><kbd data-key="M">M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="thumbsMore"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="climbStick"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="twice"></i></span></p>
   <div class="row"><button id="on" class="big" data-t="resume"></button><button id="anew" class="plain" data-t="anew"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
 </section>
 <section id="done" class="panel" hidden>

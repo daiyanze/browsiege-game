@@ -1,7 +1,7 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
-import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, placeOf, type Place } from './hall/plan';
-import { FONT, coin, cookie, cup, wheel } from './hall/art';
+import { ATRIUM, CUT, D, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
+import { FONT, region, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
 export interface Mark { name: string; paint: string; ink: string; cover: CanvasImageSource | null }
@@ -13,12 +13,11 @@ export class HallMap {
   at = 'exit';
   private marks: Record<string, Mark> = {};
   private still = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: null as HTMLCanvasElement | null };
+  private art = { coin: coin(), cookie: cookie(), cup: cup(1), wheel: wheel(192) };
 
   /** What the places are called and look like, in the language there is now. */
   set(marks: Record<string, Mark>): void {
     this.marks = marks;
-    this.art.wheel = wheel(PLACES.filter((p) => marks[p.id]?.cover).map((p) => marks[p.id].paint));
     this.still = new WeakMap();
   }
   /** Makes the canvas as sharp as the screen, and as large as fits into `w` by `h`. The hall is drawn up to `most` times longer or wider than it is, so that there is room to touch and for the names. */
@@ -51,18 +50,23 @@ export class HallMap {
     }
   }
   /** The part of the map that stands for a place. */
-  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 8.4), d = p.id === 'exit' ? 2.6 : 6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
+  private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 7.8), d = p.of === 'exit' ? 2.6 : p.of === 'slots' ? 3.2 : 5.6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
   private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
-    box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, WEST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
-    for (const x of [WEST, EAST]) box(GOLD, x - 0.2, TERRACE, 0.4, D - TERRACE);
-    box('#1d5148', 0, 0, W, TERRACE); box(GOLD, 0, TERRACE - 0.3, W, 0.6);
-    for (const s of STAIRS) box('#b72c44', s.x, s.z - 0.4, s.w, s.d + 0.4);
+    // The three parts as they are, with a line of gold along their edges. Around them is the night.
+    g.save(); g.scale(kx, kz);
+    for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
+      // The small games and the sports have a colour of their own, as on the floor itself.
+      if (n === 1) { g.save(); g.clip('evenodd'); [['#1f4c7c', -1], ['#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
+      g.strokeStyle = GOLD; g.lineWidth = large ? 0.5 : 0.8; g.stroke(); }
+    g.fillStyle = '#ecdec5'; g.beginPath(); g.ellipse(ATRIUM.x, ATRIUM.z, 16, 11, 0, 0, 7); g.fill(); g.fillRect(MID - 4.7, MIDZ + 8, 9.4, D - MIDZ - 8.6); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.5, MIDZ + 10.5, 5, D - MIDZ - 11.1);
+    g.restore();
+    for (const s of STAIRS) { box(GOLD, s.x - 0.4, s.z, s.w + 0.8, s.d); for (let i = 0; i < 5; i++) box(i % 2 ? '#b72c44' : '#ecdec5', s.x, s.z + (i * s.d) / 5, s.w, s.d / 5); }
     const round = (c: string, r: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ATRIUM.x * kx, ATRIUM.z * kz, r * kx, r * kz, 0, 0, 7); g.fill(); };
-    round(DARK, 5.4); round(GOLD, 3); round('#6cc6e4', 2.4);
+    round(DARK, 5.4); round(GOLD, 4.4); round('#6cc6e4', 3.6);
     for (const p of VACANT) { const [x, z, w, d] = this.tile(p); box('#0005', x, z, w, d); }
     for (const p of PLACES) {
-      const [x, z, w, d] = this.tile(p), m = this.marks[p.id], e = large ? 0.35 : 0;
+      const [x, z, w, d] = this.tile(p), m = this.marks[p.of], e = large ? 0.35 : 0;
       if (large) box(DARK, x - e, z - e, w + e * 2, d + e * 2);
       box(m?.paint ?? '#a3223a', x, z, w, d);
       if (!large) continue;
@@ -70,15 +74,14 @@ export class HallMap {
       if (m?.cover) { // As much of its picture as fills the tile.
         const i = m.cover as HTMLImageElement, k = Math.max(Y / i.naturalWidth, H / i.naturalHeight), [a, b] = [Y / k, H / k];
         g.drawImage(i, (i.naturalWidth - a) / 2, (i.naturalHeight - b) / 2, a, b, X, Z, Y, H);
-      } else this.sign(g, p.id, X + Y / 2, Z + H / 2, Math.min(Y, H) * 0.42);
+      } else this.sign(g, p.of, X + Y / 2, Z + H / 2, Math.min(Y, H) * 0.42);
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.id === 'exit' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' || p.of === 'mirror' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }
-    g.strokeStyle = GOLD; g.lineWidth = (large ? 4 : 2.5) * px; g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, g.canvas.width - g.lineWidth, g.canvas.height - g.lineWidth);
   }
   /** What stands for a place that is no game. `r` is half as wide as it may be. */
   private sign(g: Ctx, id: string, x: number, y: number, r: number): void {
@@ -89,6 +92,7 @@ export class HallMap {
     else if (id === 'wheel') pic(this.art.wheel);
     else if (id === 'mirror') { g.fillStyle = GOLD; g.beginPath(); g.ellipse(x, y, r * 0.7, r, 0, 0, 7); g.fill(); g.fillStyle = '#d3f1f6'; g.beginPath(); g.ellipse(x, y, r * 0.5, r * 0.8, 0, 0, 7); g.fill(); }
     else if (id === 'scores') { bar('#c9d4e4', -1, -0.1, 0.62, 1); bar('#ffd23f', -0.31, -0.8, 0.62, 1.7); bar('#d99a5b', 0.38, 0.25, 0.62, 0.65); }
+    else if (id === 'gifts') { bar('#fff6e2', -0.8, -0.2, 1.6, 1.1); bar('#ffd23f', -1, -0.5, 2, 0.42); bar('#e8483f', -0.17, -0.5, 0.34, 1.4); bar('#e8483f', -0.5, -0.9, 0.36, 0.4); bar('#e8483f', 0.14, -0.9, 0.36, 0.4); }
     else if (id === 'exit') { bar('#ffe9c7', -1.4, -0.22, 1.6, 0.44); g.beginPath(); g.moveTo(x + r * 1.4, y); g.lineTo(x + r * 0.1, y - r * 0.9); g.lineTo(x + r * 0.1, y + r * 0.9); g.fill(); }
     else { bar('#fff6e2', -1, -0.65, 2, 0.45); bar('#fff6e2', -1, -0.65, 0.45, 1.4); bar('#fff6e2', 0.55, -0.65, 0.45, 1.4); bar(GOLD, -0.25, 0.15, 0.5, 0.35); }
   }

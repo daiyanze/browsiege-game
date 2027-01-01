@@ -3,6 +3,7 @@
 import FACES from 'virtual:faces';
 import { image } from '../../../shared/content/image';
 import { SIZE, STRIPS, type Sym } from './rules';
+import { hyp } from '../../../shared/content/hyp';
 
 /** The dots of a thing of ours, and of an animal's picture, which has some air around it. */
 const OWN = 44, WIDE = 58, HIGH = 68;
@@ -15,10 +16,10 @@ type Dot = (x: number, y: number) => string | undefined;
 const CHIPS = [[14, 11, 3], [27, 9, 2.6], [33, 19, 3.2], [21, 20, 3.4], [9, 22, 2.6], [15, 31, 3.2], [27, 30, 3], [34, 29, 2], [23, 38, 2.2]];
 const CRUMBS = [[20, 6], [8, 15], [22, 13], [28, 15], [15, 18], [27, 23], [15, 25], [9, 29], [21, 28], [21, 33], [32, 34], [38, 23], [33, 13]];
 const cookie: Dot = (x, y) => {
-  const a = x - 21.5, b = y - 21.5, d = Math.hypot(a, b), turn = Math.atan2(b, a);
+  const a = x - 21.5, b = y - 21.5, d = hyp(a, b), turn = Math.atan2(b, a);
   if (d > 20 + 0.55 * Math.sin(turn * 7 + 1)) return undefined;
   for (const [u, v, r] of CHIPS) {
-    const e = Math.hypot(x - u, (y - v) * 1.12);
+    const e = hyp(x - u, (y - v) * 1.12);
     if (e <= r) return x - u + (y - v) < -r * 0.75 ? '#9a5a28' : x - u + (y - v) > r * 0.8 ? '#4a240c' : '#6b3a12';
     // The dough casts a little shade around it.
     if (e <= r + 1 && y > v) return '#c98434';
@@ -49,7 +50,7 @@ const folder: Dot = (x, y) => {
 };
 
 const refresh: Dot = (x, y) => {
-  const a = x - 21, b = y - 22.5, d = Math.hypot(a, b), turn = Math.atan2(b, a) * 180 / Math.PI;
+  const a = x - 21, b = y - 22.5, d = hyp(a, b), turn = Math.atan2(b, a) * 180 / Math.PI;
   const head = inside([[23.5, 17.5], [40.5, 19.5], [38.5, 2.5]], x + 0.5, y + 0.5), ring = d <= 18.4 && d >= 10.6 && !(turn > -40 && turn < 12);
   if (!head && !ring) return undefined;
   if (head) return y >= x - 19 && y > 14 ? '#0e8a4e' : x > 36 ? '#4fdc97' : '#19b56b';

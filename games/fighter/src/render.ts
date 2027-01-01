@@ -1,7 +1,9 @@
 // The ring on a canvas: a video meeting that watches, two animals and everything that flies between them.
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
+import { around } from '../../../shared/content/paint';
 import { CROWD, FACES } from 'virtual:ring';
-import { FONT, Figures, type Pose } from '../../../shared/engine';
+import { FONT, Figures, picture as power, type Pose } from '../../../shared/engine';
+import { door, need } from '../../../shared/mods';
 import { PIXEL, RING, STATS, type HeroId } from './data';
 import { BEATS, KITS, PICS, type Light, type Move } from './kits';
 import { blade, cracks, focus, rnd, shield, spear, star } from './light';
@@ -20,13 +22,14 @@ export const SIDE = ['#3f9bff', '#ff8a3d'];
 const sheets = new Map<HeroId, Figures<HeroId>>();
 const asked = new Map<HeroId, Promise<void>>();
 /** The pictures lie next to the script, wherever the page is: on the website the two are in different folders. */
-const NEXT = new URL('.', (document.currentScript as HTMLScriptElement).src).href;
+const NEXT = document.currentScript ? new URL('.', (document.currentScript as HTMLScriptElement).src).href : '';
 /** A small script and not a picture, so that it also works when the page is opened from a folder. */
 function fetchHero(id: HeroId): Promise<void> {
   const had = asked.get(id);
   if (had) return had;
   const all = ((window as unknown as { fighterPictures?: Partial<Record<HeroId, string[]>> }).fighterPictures ??= {});
-  const file = new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `${NEXT}heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
+  // With a mod there is no way to any file, but the page around has them.
+  const file = door ? need(id).then((got) => { all[id] = got as string[]; }) : new Promise<void>((done, fail) => { if (all[id]) return done(); const s = document.createElement('script'); s.src = `${NEXT}heroes/${id}.js`; s.onload = () => { s.remove(); done(); }; s.onerror = () => { s.remove(); fail(new Error(`no pictures of ${id}`)); }; document.head.append(s); });
   const p = file.then(async () => { const f = new Figures<HeroId>(104, 88, 44, 82, 3); await f.load({ [id]: all[id]! } as Record<HeroId, string[]>); sheets.set(id, f); });
   asked.set(id, p);
   // Whoever did not come can be asked again.
@@ -35,6 +38,8 @@ function fetchHero(id: HeroId): Promise<void> {
 }
 /** Resolves once all of them can be drawn. */
 export async function summon(ids: HeroId[]): Promise<void> { await Promise.all(ids.map(fetchHero)); }
+/** The pictures themselves, for the page's frame. */
+export async function picturesOf(id: string): Promise<string[]> { if (!Object.hasOwn(STATS, id)) throw new Error('nobody'); await fetchHero(id as HeroId); return (window as unknown as { fighterPictures: Record<string, string[]> }).fighterPictures[id]; }
 export const here = (ids: HeroId[]): boolean => ids.every((id) => sheets.has(id));
 /** Lets go of everybody else: with their edges the pictures of one hero take more than ten megabytes. */
 function dismiss(but: HeroId[]): void { for (const id of [...sheets.keys()]) if (!but.includes(id)) { sheets.delete(id); asked.delete(id); } }
@@ -82,7 +87,7 @@ export class Stage {
 
   constructor(private c: HTMLCanvasElement) { this.g = c.getContext('2d', { alpha: false })!; }
   fit(): void {
-    const d = Math.min(2, devicePixelRatio || 1), r = this.c.getBoundingClientRect();
+    const d = power.scale(), r = this.c.getBoundingClientRect();
     const w = Math.max(1, Math.round((r.width || innerWidth) * d)), h = Math.max(1, Math.round((r.height || innerHeight) * d));
     if (w === this.W && h === this.H) return;
     this.c.width = this.W = w; this.c.height = this.H = h;
@@ -180,10 +185,11 @@ export class Stage {
     if (gone) ox += v > 0 ? this.way * this.cam.w * (1 - v) ** 3 : -this.way * this.cam.w * u ** 3;
     g.setTransform(1, 0, 0, 1, 0, 0);
     const tab = TABS[s.tab % TABS.length];
-    g.fillStyle = gone ? INK : tab.wall; g.fillRect(0, 0, this.W, this.H);
     g.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
     this.eye = g.getTransform();
     const x0 = -ox, x1 = x0 + this.cam.w, y0 = -oy, y1 = y0 + this.H / scale;
+    // The floor covers what is below the wall.
+    g.fillStyle = gone ? INK : tab.wall; around(g, -20, -98, RING + 40, y1 + 98 + 4);
     this.room(sim, tab, x0, x1, y0, y1);
     const final = s.bodies.find((b) => b.act.do === 'final'), dim = this.dark(sim);
     if (dim > 0) { g.globalAlpha = dim; g.fillStyle = '#0a0820'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1; }
@@ -225,7 +231,8 @@ export class Stage {
   // ---- the meeting ---------------------------------------------------------------------------------------------
   private room(sim: Sim, tab: (typeof TABS)[number], x0: number, x1: number, y0: number, y1: number): void {
     const { g } = this, TOP = -98;
-    g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0);
+    // Otherwise everything has this colour already.
+    if (sim.s.phase === 'through') { g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0); }
     const shift = this.cam.x * FAR, w = TW + TG, h = TH + TG;
     const c0 = Math.floor((Math.max(x0, -20) - shift) / w), c1 = Math.floor((Math.min(x1, RING + 20) - shift) / w), rows = Math.ceil((TOP - y0) / h);
     const talks = Math.floor(this.clock / 2.3);

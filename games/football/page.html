@@ -6,6 +6,7 @@
 <meta name="claude:search" content="进网是一款 11 对 11 的足球小游戏，转播视角，一场打电脑。22 个像素动物上场，有越位、犯规、红黄牌、角球、任意球、点球和进球回放，四种阵型、三档难度。电脑用键盘，手机用触屏，横屏更好玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:var(--night);--guide-on:var(--sun);--guide-round:5px}
 :root{--ink:#0e1424;--night:#121a30;--line:#33405f;--blue:#2f7bff;--red:#f0322f;--sun:#ffe14d;--chalk:#eefbea;--dim:#c3cde4;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -18,7 +19,7 @@ h1,h2,p{margin:0}
 h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
 .panel{position:fixed;inset:0;display:grid;align-content:safe center;gap:18px;padding:calc(24px + var(--t)) calc(24px + var(--r)) calc(24px + var(--b)) calc(24px + var(--l));overflow:auto;touch-action:pan-y}
 #load{place-content:center;font-size:20px;font-weight:800;color:var(--dim)}
-#title{justify-items:start;padding-left:max(24px,7vw);background:linear-gradient(90deg,#0e1424f5 0,#0e1424e6 min(560px,46vw),#0e142400 min(980px,82vw))}
+#title{justify-items:start;text-align:left;padding-left:max(24px,7vw);background:linear-gradient(90deg,#0e1424f5 0,#0e1424e6 min(560px,46vw),#0e142400 min(980px,82vw))}
 #title h1{font-size:clamp(64px,15vmin,128px)}
 .lead{font-size:18px;font-weight:600;color:var(--dim);max-width:25em;text-wrap:pretty}
 #squad{display:flex;margin:0 0 -4px -8px}
@@ -110,6 +111,14 @@ html:not([lang^=zh]) #pad [data-b]{font-size:13px;padding:0 2px}html:not([lang^=
 @media(max-height:500px) and (max-width:760px){#title{padding-left:calc(16px + var(--l));gap:6px 16px}#squad canvas{width:34px;height:40px}#title h1{font-size:40px}#title .set{gap:3px}.pick{gap:6px}.pick button{padding:0 10px;font-size:14px}}
 @media(max-width:620px){#stick{left:calc(12px + var(--l))}.touch.playing #hold{left:auto;translate:none;right:calc(8px + var(--r))}#title{padding:calc(20px + var(--t)) 20px calc(20px + var(--b));background:#0e1424d9}#squad canvas{width:38px;height:44px;margin-right:-7px}.pick button{padding:0 12px}.set{grid-template-columns:1fr;gap:5px}.big{width:100%}.row{width:100%}.touch #help{left:50%;bottom:calc(270px + var(--b));max-width:92vw}.touch #map{top:calc(46px + var(--t))}td{padding:5px 12px}}
 @media(max-width:1000px) and (min-width:621px){body:not(.touch) #map{width:150px;height:99px}#plan small{display:none}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:340px){
+#title{gap:4px 16px;padding-top:calc(6px + var(--t));padding-bottom:calc(6px + var(--b))}#title h1{font-size:32px}#title .set{gap:0}#title .pick{margin-bottom:2px}#title .big{min-height:44px}
+}
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title[data-tight]{gap:9px}#title[data-tight] h1{font-size:42px}#title[data-tight] .pick button{min-width:44px}
+@media(orientation:portrait) and (max-width:620px){#title[data-tight]{gap:7px;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}#title[data-tight] h1{font-size:34px}#title[data-tight] .lead{font-size:14px}}
+.touch .pick button{min-width:44px}
 </style>
 </head>
 <body>

@@ -74,7 +74,8 @@ a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inheri
 #me{position:absolute;left:50cqw;bottom:10px;translate:-50% 0;z-index:2}
 #my{position:absolute;width:max-content;right:calc(100% + 44px);bottom:12px}
 #line{grid-area:line;display:flex;align-items:center;justify-content:center;gap:16px;min-height:calc(74px + var(--b));padding:8px 14px calc(8px + var(--b));margin:0 calc(-1*var(--r)) 0 calc(-1*var(--l));background:var(--ink)}
-#say{font-weight:700;text-align:center;text-wrap:balance;max-width:34em}
+/* Three lines have room beside the buttons, so that the table keeps its length. */
+#say{font-weight:700;text-align:center;text-wrap:balance;max-width:34em;line-height:1.2}
 #acts{display:flex;gap:10px;flex:none}
 #acts button{min-height:52px;min-width:112px;padding:0 22px;border-radius:13px;background:var(--deep);font-weight:900;font-size:18px;white-space:nowrap}
 #acts .go{background:var(--hot)}#acts button:active{filter:brightness(1.2)}#acts button:disabled{opacity:.42;cursor:default}
@@ -156,7 +157,8 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 /* The others are plates above the table: see plates.css, which comes after this. */
 #pile{gap:6px;top:calc(var(--top) + var(--rim) + 42px);--c:clamp(44px,min(18cqw,15cqh),100px)}#pile .many{--c:min(15cqw,15cqh)}.did .fan:has(.card:nth-child(8)) .card+.card{margin-left:calc(var(--c)*-.76)}#pile em{font-size:16px;padding:2px 12px}#pile p{font-size:16px}
 #me{width:100%}
-#line{flex-direction:column;gap:6px;padding:6px 8px calc(10px + var(--b));min-height:0}#say{min-height:23px;line-height:1.35}#acts{width:100%;justify-content:center;gap:8px;min-height:52px}#acts button{flex:1;min-width:0;max-width:220px;padding:0 6px}
+/* Room for two lines at all times: the table must not get shorter when a longer sentence comes. */
+#line{flex-direction:column;gap:4px;padding:5px 8px calc(10px + var(--b));min-height:0}#say{flex:none;display:grid;align-content:center;width:100%;height:40px;font-size:15px;line-height:20px}#acts{width:100%;justify-content:center;gap:8px;min-height:52px}#acts button{flex:1;min-width:0;max-width:220px;padding:0 6px}
 #hand{flex-direction:column;align-items:center;padding-top:13px}
 #hand>div{display:flex;justify-content:center}#hand>div+div{margin-top:calc(var(--w)*-.72)}
 #hand>div>.card+.card,#hand>div>.card+.card.same{margin-left:calc(var(--w)*-.06)}#hand>div+div>.card:first-child,#hand>div+div>.card.same:first-child{margin-left:0}
@@ -166,6 +168,13 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 #title .big{padding:0 30px}#kinds{grid-template-columns:1fr;gap:6px}#kinds .plain{padding:0 10px;font-size:15px}
 }
 @media(orientation:portrait) and (max-width:700px) and (max-height:700px){#show{--c:58px}}
-@media(orientation:portrait) and (max-width:350px){#bar>button{width:40px}.who b{font-size:13px}.who b.long{font-size:11.500px}.count,.side{font-size:11.500px;letter-spacing:-.02em}.side{padding:0 4px}}
-@media(orientation:portrait) and (max-width:700px) and (max-height:600px){#title h1{font-size:30px}#title .lead{font-size:15px}#title{gap:9px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#hand>div+div{margin-top:calc(var(--w)*-.8)}#table>*{--h:calc(var(--w)*2 + 46px)}}
+@media(orientation:portrait) and (max-width:350px){#say{height:36px;font-size:14px;line-height:18px;letter-spacing:-.01em}#bar>button{width:40px}.who b{font-size:13px}.who b.long{font-size:11.500px}.count,.side{font-size:11.500px;letter-spacing:-.02em}.side{padding:0 4px}}
+@media(orientation:portrait) and (max-width:700px) and (max-height:600px){#say{height:32px;font-size:13px;line-height:16px}#acts,#acts button{min-height:48px}#title h1{font-size:30px}#title .lead{font-size:15px}#title{gap:9px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#hand>div+div{margin-top:calc(var(--w)*-.8)}#table>*{--h:calc(var(--w)*2 + 46px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Phones on their side: how the table looks is chosen on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#look{gap:7px;padding-top:calc(8px + var(--t))}#look h2{font-size:22px}#look #sample{height:clamp(40px,16vh,80px);width:min(300px,100%)}#look #kinds{gap:6px 14px}#look #kinds .plain{min-height:44px;padding:0 10px}#look>.row{padding:5px 0 calc(8px + var(--b))}
+}
+/* Where the title does not fit, see fit.ts. */
+#title[data-tight]{gap:9px 12px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] #show{display:none}#title[data-tight] h1{font-size:32px}#title[data-tight] .lead{font-size:15px}
+#title[data-open]{align-content:safe center}[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}

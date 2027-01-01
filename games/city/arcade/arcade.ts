@@ -3,9 +3,10 @@
 // see this page, its storage or its cookies, and its content policy lets it load nothing. What
 // it needs is written into it. It can only send the few messages in messages.ts.
 import { FILES, GAME, LEVELS } from 'virtual:parts';
-import { bestTideHere, saveTideHere } from '../src/store';
+import { bestTideHere, keysHere, saveKeysHere, saveTideHere } from '../src/store';
 import { Lang, pickLang } from '../i18n/lang';
 import { coins, earn } from '../../../shared/content/coins';
+import { readKeys } from '../src/keys';
 import { FrameConfig, FromFrame } from './messages';
 
 export interface PlayOptions {
@@ -92,6 +93,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   const lang: Lang = pickLang((o.lang || document.documentElement.lang).slice(0, 2));
   const touch = o.touch ?? wantsTouch();
   const place = o.mod ? `mod:${o.mod.key}` : 'arcade';
+  const room = o.mod ? ` ${place}` : '';
   const frame = document.createElement('iframe');
   frame.title = 'Browsiege';
   frame.setAttribute('sandbox', 'allow-scripts');
@@ -99,7 +101,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
   frame.style.cssText = 'position:absolute;left:0;top:0;border:0;transform-origin:0 0';
   frame.srcdoc = page(LEVELS[touch ? 'touch' : 'keys'][lang], {
     fresh: !!o.fresh,
-    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug, coins: coins(),
+    lang, touch, mod: o.mod ? { text: o.mod.text, script: o.mod.script } : null, hall: !!o.onExit, debug: !!o.debug, coins: coins(), keys: keysHere(room) ?? keysHere(),
   }, o.before);
 
   // Keys go to the frame that has the focus. A thumb needs none.
@@ -114,6 +116,7 @@ export function play(box: HTMLElement, o: PlayOptions = {}): { stop(): void } {
       o.onReady?.({ id: typeof m.id === 'string' ? m.id : null, version: String(m.version), name: String(m.name) });
     } else if (m.browsiege === 'result') saveTideHere(place, { waves: count(m.waves), kills: count(m.kills) });
     else if (m.browsiege === 'coins') { if (!o.mod) earn(Math.min(MOST, count(m.n))); }
+    else if (m.browsiege === 'keys') saveKeysHere(readKeys(m.keys), room);
     else if (m.browsiege === 'hall') o.onExit?.();
     else if (m.browsiege === 'error') o.onError?.(String(m.text).slice(0, 2000), !!m.fatal);
   };

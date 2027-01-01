@@ -1,9 +1,9 @@
 // Pictures of the escape, drawn once into canvases: the team, the popups, the blocks of the page
 // and its ground. Sizes are in map pixels; `res` is how many canvas pixels go to one of them.
-import { BRIDGE, CELL, COLS, HOLES, OPEN, PROPS, ROWS, GATES, STEP, VOID, buildGrid, type Prop } from './map';
+import { CELL, COLS, OPEN, STEP, TRAM, VOID, type GameMap, type Prop, type Rect } from './map';
 import { armPic } from '../../../shared/content/arms';
 import { FONT } from '../../../shared/engine';
-import { fromShooter, shooterPic } from './arms';
+import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import type { GunKind } from './guns';
 import { T } from './words';
 
@@ -31,7 +31,6 @@ export const LOOKS: Look[] = [
   { ground: '#e0a458', mark: '#ebb875', edge: '#c1853d', top: '#8a4b34', rim: '#b06a4a', face: '#623023', lit: '#ffe09a' },
   { ground: '#f6dca6', mark: '#e9c684', edge: '#dcb877', top: '#c4744c', rim: '#de9468', face: '#984f33', lit: '#fff3cf' },
 ];
-export const lookAt = (r: number) => (r >= 119 ? 0 : r >= 79 ? 1 : r >= 48 ? 2 : 3);
 export const WALL_H = 44;
 
 // ---- people ---------------------------------------------------------------------
@@ -129,7 +128,7 @@ export function gunArt(kind: GunKind): GunPic {
 }
 
 // ---- the page -----------------------------------------------------------------------
-const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26 };
+const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26, seat: 26 };
 
 export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasElement; h: number } {
   const h = p.up ? p.up * STEP : PROP_H[p.kind];
@@ -167,7 +166,12 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillText(s, x, y, w - 14);
   };
   const bar = (x: number, y: number, bw: number, color: string, bh = 5) => { g.fillStyle = color; g.fillRect(x, y, bw, bh); };
-  if (p.kind === 'image') {
+  if (p.kind === 'seat') {
+    // A bench as in a train: a cushion for each, with a yellow rail.
+    face('#2f7de1', '#1b4a92', 7);
+    for (let i = 0; i < p.w; i++) { g.fillStyle = '#5b9bf0'; g.beginPath(); g.roundRect(i * CELL + 5, 6, CELL - 10, d - 16, 6); g.fill(); }
+    g.fillStyle = '#ffd447'; g.fillRect(3, d - 9, w - 6, 4);
+  } else if (p.kind === 'image') {
     face('#fffdf5', '#c7b8a4');
     const hues = [['#8fd0d8', '#f7f0c8', '#3c8f7c', '#2b6d66'], ['#ffc3a0', '#fff0c0', '#d0566a', '#8f3a5c'], ['#b9c7f2', '#ffffff', '#6a74c9', '#474e97']][n % 3];
     g.save();
@@ -248,21 +252,43 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
   return { img, h };
 }
 
+/** Which of its looks the block with this number has, so that those that look the same need only one picture. */
+export const variant = (p: Prop, n: number): number => n % (({ button: 4, image: 3, comment: 4, chart: 4 } as Partial<Record<Prop['kind'], number>>)[p.kind] ?? 1);
+export const sameAs = (p: Prop, n: number): string => `${p.kind} ${p.w} ${p.h} ${p.up} ${p.label} ${variant(p, n)}`;
+
+/** A tram, or one car after the other of a train, from the side or from above: `d` is how deep and `h` how high it is. */
+export function carArt(look: 'metro' | 'tram', d: number, h: number, res: number): HTMLCanvasElement {
+  const w = TRAM.long, [c, g] = canvas(w * res, (d + h) * res);
+  g.scale(res, res);
+  const [main, dark, band] = look === 'tram' ? ['#e8483f', '#9c2430', '#fff6e2'] : ['#c9d3e2', '#7f8ba3', '#2f7de1'];
+  g.fillStyle = dark; g.beginPath(); g.roundRect(0, 6, w, d + h - 6, 12); g.fill();
+  g.fillStyle = main; g.beginPath(); g.roundRect(0, 0, w, d, 12); g.fill();
+  g.fillStyle = '#0002'; for (let x = 40; x < w - 60; x += 95) { g.beginPath(); g.roundRect(x, d * 0.25, 60, d * 0.5, 6); g.fill(); }
+  g.fillStyle = main; g.fillRect(0, d + 2, w, h - 14);
+  g.fillStyle = band; g.fillRect(0, d + h * 0.6, w, h * 0.16);
+  for (let x = 18, i = 0; x < w - 40; x += 53, i++) {
+    const door = i % 4 === 2;
+    g.fillStyle = '#22304a'; g.fillRect(x, d + 8, 41, door ? h - 20 : h * 0.4);
+    g.fillStyle = '#ffe9a8'; g.fillRect(x + 4, d + 12, door ? 15 : 33, h * 0.4 - 8); if (door) g.fillRect(x + 22, d + 12, 15, h * 0.4 - 8);
+  }
+  g.fillStyle = '#1a0b24'; g.fillRect(6, d + h - 10, w - 12, 8);
+  for (const x of [3, w - 9]) { g.fillStyle = '#fff3b0'; g.fillRect(x, d + h * 0.62, 6, 10); }
+  return c;
+}
+
 export const CHUNK = 12;
-const WORDS: [string, number, number, number][] = [[T.floor[0], 15, 149, 120], [T.floor[1], 15, 125, 130], [T.floor[2], 15, 112, 120], [T.floor[3], 15, 69.5, 130], [T.floor[4], 9.5, 43.5, 90]];
-let still: Uint8Array | null = null;
 
 /** The ground of twelve rows. Walls and blocks are not on it, they stand up. */
-export function groundArt(chunk: number, res: number): HTMLCanvasElement {
-  still ||= buildGrid();
-  const grid = still;
+export function groundArt(map: GameMap, chunk: number, res: number): HTMLCanvasElement {
+  const { rows: ROWS, plan } = map;
+  const grid = map.grid();
   const [c, g] = canvas(COLS * CELL * res, CHUNK * CELL * res);
   g.scale(res, res);
   g.translate(0, -chunk * CHUNK * CELL);
   const solid = (x: number, y: number) => x < 0 || y < 0 || x >= COLS || y >= ROWS || (grid[y * COLS + x] !== OPEN && grid[y * COLS + x] !== VOID);
   for (let r = chunk * CHUNK - 1; r < (chunk + 1) * CHUNK + 1 && r < ROWS; r++) {
     if (r < 0) continue;
-    const k = LOOKS[lookAt(r)];
+    const k = LOOKS[map.look(r)];
     g.fillStyle = k.ground;
     g.fillRect(0, r * CELL, COLS * CELL, CELL);
     // The page's own small print, worn into the floor.
@@ -274,15 +300,33 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
       if (chance(x, r, 3) > 0.5) g.fillRect(x * CELL + 4, y + 9, 10 + chance(x, r, 4) * 20, 4);
     }
   }
+  for (const q of plan.trams ?? []) {
+    // Sleepers and two rails, between yellow lines.
+    const [y, h] = [q.r * CELL, q.h * CELL];
+    g.fillStyle = q.look === 'tram' ? '#5d4a5c' : '#3b3048'; g.fillRect(0, y, COLS * CELL, h);
+    g.fillStyle = '#0004'; for (let x = 6; x < COLS * CELL; x += 32) g.fillRect(x, y + 9, 13, h - 18);
+    g.fillStyle = '#d5dbe6'; for (const e of [18, h - 25]) g.fillRect(0, y + e, COLS * CELL, 6);
+    g.fillStyle = '#ffd447'; for (let x = 0; x < COLS * CELL; x += 48) for (const e of [0, h - 5]) g.fillRect(x, y + e, 30, 5);
+  }
+  for (const st of plan.stages) if (st.look) {
+    // The floor of a train, with a stripe along the middle and doors at both ends.
+    const [x, y, w, h] = [(st.zone.c + 5) * CELL, st.zone.r * CELL, (st.zone.w - 10) * CELL, st.zone.h * CELL];
+    g.fillStyle = st.look === 'tram' ? '#a9794e' : '#8c98ae'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#0001'; for (let i = 0; i < h; i += 40) g.fillRect(x, y + i, w, 20);
+    g.fillStyle = '#ffd44788'; for (const e of [w * 0.32, w * 0.66]) g.fillRect(x + e, y, 8, h);
+    g.fillStyle = st.look === 'tram' ? '#e8483f' : '#2f7de1'; for (const e of [0, w - 10]) g.fillRect(x + e, y, 10, h);
+    // What rides along beside it.
+    for (const c of [st.zone.c, st.zone.c + st.zone.w - 3]) { g.fillStyle = '#6f7a90'; g.fillRect(c * CELL, y, 3 * CELL, h); g.fillStyle = '#8c98ae'; for (let i = 20; i < h; i += 130) { g.beginPath(); g.roundRect(c * CELL + 18, y + i, 3 * CELL - 36, 76, 8); g.fill(); } }
+  }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  for (const [w, x, y, size] of WORDS) {
+  for (const [w, x, y, size] of plan.floor) {
     g.font = `900 ${size}px ${FONT}`;
-    g.fillStyle = LOOKS[lookAt(y)].mark;
-    g.fillText(w, x * CELL, y * CELL, size * 3.4);
+    g.fillStyle = LOOKS[map.look(y)].mark;
+    g.fillText(T.maps.floor[w], x * CELL, y * CELL, size * 3.4);
   }
   // Arrows along the way out.
-  for (const [x, y, a] of [[15, 146.5, 0], [7, 132, 0], [22.5, 132, 0], [15, 116, 0], [8, 95, 0], [22, 95, 0], [15, 76, 0], [15, 60.8, 0], [21.5, 38, 0], [16, 28, -1], [8.5, 22, 0]]) {
+  for (const [x, y, a] of plan.arrows) {
     g.save();
     g.translate(x * CELL, y * CELL);
     g.rotate((a * Math.PI) / 2);
@@ -293,7 +337,7 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
   for (let r = chunk * CHUNK - 1; r < (chunk + 1) * CHUNK + 1 && r < ROWS; r++) for (let x = 0; x < COLS; x++) {
     if (r < 0) continue;
     const v = grid[r * COLS + x];
-    const k = LOOKS[lookAt(r)];
+    const k = LOOKS[map.look(r)];
     if (v === VOID) {
       // Where the picture is missing: the checks of nothing, going down.
       for (let i = 0; i < 4; i++) { g.fillStyle = ((i & 1) ^ (i >> 1)) ? '#2a1638' : '#22112f'; g.fillRect(x * CELL + (i & 1) * 20, r * CELL + (i >> 1) * 20, 20, 20); }
@@ -301,7 +345,7 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
     } else if (v === OPEN) {
       if (solid(x, r - 1)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, CELL, 9); }
       if (solid(x - 1, r)) { g.fillStyle = k.edge; g.fillRect(x * CELL, r * CELL, 6, CELL); }
-      const hole = (q: number) => HOLES.some((o) => q >= o.r && q < o.r + o.h && x >= o.c && x < o.c + o.w);
+      const hole = (q: number) => plan.holes.some((o) => q >= o.r && q < o.r + o.h && x >= o.c && x < o.c + o.w);
       for (const [q, y] of [[r + 1, 34], [r - 1, 0]]) {
         if (grid[q * COLS + x] !== VOID) continue;
         g.fillStyle = hole(q) ? '#ffd447' : '#fff5dc88';
@@ -313,14 +357,8 @@ export function groundArt(chunk: number, res: number): HTMLCanvasElement {
 }
 
 /** One tile of the picture that loads into the gap. The whole of it shows a sunset. */
-export function bridgeColor(c: number, r: number, q: number): string {
-  const v = (BRIDGE.r + BRIDGE.h - r + (q >> 1) * 0.5) / BRIDGE.h;
+export function bridgeColor(of: Rect, c: number, r: number, q: number): string {
+  const v = (of.r + of.h - r + (q >> 1) * 0.5) / of.h;
   const base = ['#ffe08a', '#ffc36b', '#ff9d5c', '#f77a5b', '#dd5a67', '#b8486f'];
   return base[Math.min(5, Math.floor(v * 5.2 + chance(c, r, q) * 0.8))];
 }
-export const PROP_CELLS = (() => {
-  const m = new Uint8Array(COLS * ROWS);
-  for (const p of PROPS) for (let r = p.r; r < p.r + p.h; r++) for (let c = p.c; c < p.c + p.w; c++) m[r * COLS + c] = 1;
-  for (const q of GATES) if (q) for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) m[r * COLS + c] = 1;
-  return m;
-})();

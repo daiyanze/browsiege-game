@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "id": "shift",
+  "version": "1.0.0",
+  "name": { "zh": "加班夜", "en": "Night shift", "fr": "Heures sup", "de": "Nachtschicht", "pt": "Hora extra" },
+  "about": { "zh": "只有三段路，人更多，咖啡更管用，能重来 5 次", "en": "Only three stretches, but bigger crowds, stronger coffee and 5 tries", "fr": "Trois tronçons seulement, plus de monde, un café plus fort et 5 essais", "de": "Nur drei Abschnitte, dafür mehr Gegner, stärkerer Kaffee und 5 Versuche", "pt": "Só três trechos, mais inimigos, café mais forte e 5 tentativas" },
+  "tries": 5,
+  "coffee": 90,
+  "drop": 0.2,
+  "foes": { "popup": { "hp": 40 }, "cookie": { "hp": 30 }, "boss": { "hp": 1500 } },
+  "stretches": [
+    { "waves": [[{ "foe": "popup", "n": 6, "from": "both" }], [{ "foe": "cookie", "n": 5, "from": "right" }, { "foe": "popup", "n": 3, "from": "top" }]], "boxes": [{ "x": 1100, "y": 60, "gives": "coffee" }] },
+    { "waves": [[{ "foe": "timer", "n": 4, "from": "both" }], [{ "foe": "video", "n": 2, "from": "both" }, { "foe": "popup", "n": 6, "from": "both" }], [{ "foe": "cookie", "n": 7, "from": "both" }]], "boxes": [{ "x": 500, "y": 280, "gives": "cut" }, { "x": 1250, "y": 40, "gives": "lag" }] },
+    { "waves": [[{ "foe": "boss", "n": 1 }]], "boxes": [{ "x": 300, "y": 40, "gives": "coffee" }, { "x": 1300, "y": 40, "gives": "coffee" }] }
+  ]
+}

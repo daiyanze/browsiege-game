@@ -1,10 +1,11 @@
 // The table that card games are played at, and the animals that sit at it with their chairs, arms and hands.
 // Everything is drawn on canvases that a game puts under and over its cards. Which things there are, where, and what they do is up to the game.
-import { Rng } from '../engine';
+import { Rng, picture } from '../engine';
 import FACES from 'virtual:faces';
 import type { HeroId } from './cast';
 import { HAND, armOf, handOf } from './hands';
 import type { TableWords } from './table-words';
+import { hyp } from './hyp';
 
 export const CLOTHS = { green: '#1f7d4f', blue: '#2b56c4', red: '#9a2036', violet: '#5a3b9c', grey: '#4a505c', sand: '#b38a56' } as const;
 export type Cloth = keyof typeof CLOTHS;
@@ -49,6 +50,26 @@ function outline(a: number, b: number, r: number, inset: number): P[] {
 }
 const trace = (x: CanvasRenderingContext2D, pts: P[]) => { pts.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); };
 export const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return [c, c.getContext('2d')!]; };
+/** A canvas that lies over all of `root`, wiped and ready to be drawn on. With `only`, nothing outside of these boxes is wiped or drawn: a phone has no time to paint the whole table again for every step of one arm. */
+export function opened(c: HTMLCanvasElement, root: HTMLElement, only?: Box[]): CanvasRenderingContext2D {
+  const d = picture.scale(), w = Math.round(root.clientWidth * d), h = Math.round(root.clientHeight * d), x = c.getContext('2d')!;
+  // Takes away what the last one was held to.
+  x.restore();
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.save();
+  if (only) {
+    x.beginPath();
+    // Whole dots, or the edges would show.
+    for (const b of only) { const l = Math.floor(b.x * d), t = Math.floor(b.y * d); x.rect(l, t, Math.ceil((b.x + b.w) * d) - l, Math.ceil((b.y + b.h) * d) - t); }
+    x.clip();
+  }
+  x.clearRect(0, 0, w, h);
+  x.setTransform(d, 0, 0, d, 0, 0); x.imageSmoothingEnabled = false;
+  return x;
+}
+/** The smallest box around these points, and so much more on every side. */
+export function around(more: number, ...ps: P[]): Box { const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y), x = Math.min(...xs) - more, y = Math.min(...ys) - more; return { x, y, w: Math.max(...xs) + more - x, h: Math.max(...ys) + more - y }; }
 const lines = new Map<string, HTMLCanvasElement>();
 /** Woven threads and a little dust, the same for every colour. */
 function weave(): HTMLCanvasElement {
@@ -195,7 +216,7 @@ export function offCloth(root: HTMLElement, lean: number, things: Iterable<Eleme
     const r = e.getBoundingClientRect(), round = r.width * 0.05;
     if (!r.width) continue;
     // The edge goes round clockwise, so whatever is to the left of one of its pieces is off the cloth.
-    for (const x of [r.left + round, r.right - round]) for (const y of [r.top + round, r.bottom - round]) edge.forEach((p, i) => { const q = edge[(i + 1) % edge.length], n = Math.hypot(q.x - p.x, q.y - p.y); if (n > 0.01) most = Math.max(most, -((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / n); });
+    for (const x of [r.left + round, r.right - round]) for (const y of [r.top + round, r.bottom - round]) edge.forEach((p, i) => { const q = edge[(i + 1) % edge.length], n = hyp(q.x - p.x, q.y - p.y); if (n > 0.01) most = Math.max(most, -((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / n); });
   }
   return most;
 }
@@ -213,7 +234,7 @@ export function resting(home: P, o: number, f: number, front: number, holds: boo
 /** Mine, beside my cards, from below. */
 export const mine = (own: Box, home: P, u: number): Pose[] => { const apart = own.w / 2 + HAND.w * u * 0.16; return [-1, 1].map((k) => ({ x: home.x + k * apart, y: home.y - own.h * 0.08, turn: k * -0.3, root: { x: home.x + k * apart * 1.25, y: own.y + own.h + 30 } })); };
 /** No arm goes further than this, whatever it is after: cards and cookies slide on by themselves. */
-export function stretch(h: Pose, aim: P, k: number, reach: number): void { const far = Math.hypot(aim.x - h.x, aim.y - h.y), q = mix(h, aim, far > reach ? reach / far : 1), at = mix(h, q, k); h.x = at.x; h.y = at.y; if (k > 0.05) { const a = Math.atan2(q.y - h.root.y, q.x - h.root.x) + Math.PI / 2; h.turn += Math.atan2(Math.sin(a - h.turn), Math.cos(a - h.turn)) * Math.min(1, k * 2); } }
+export function stretch(h: Pose, aim: P, k: number, reach: number): void { const far = hyp(aim.x - h.x, aim.y - h.y), q = mix(h, aim, far > reach ? reach / far : 1), at = mix(h, q, k); h.x = at.x; h.y = at.y; if (k > 0.05) { const a = Math.atan2(q.y - h.root.y, q.x - h.root.x) + Math.PI / 2; h.turn += Math.atan2(Math.sin(a - h.turn), Math.cos(a - h.turn)) * Math.min(1, k * 2); } }
 /** The back of a card around this point. */
 export function cardBack(x: CanvasRenderingContext2D, w: number, shine = false): void {
   const h = w * 1.4;
@@ -318,7 +339,7 @@ export class Figures {
   /** From the shoulder to the wrist, always: no hand without an arm. `left` is the left one of the two on the screen. */
   arm(x: CanvasRenderingContext2D, hero: HeroId, h: Pose, u: number, left: boolean, me: boolean, dark: boolean): void {
     const img = dark ? this.dim(handOf(hero)) : handOf(hero), colour = armOf(hero), wrist = { x: h.x - Math.sin(h.turn) * 5 * u, y: h.y + Math.cos(h.turn) * 5 * u };
-    const n = Math.max(1, Math.ceil(Math.hypot(wrist.x - h.root.x, wrist.y - h.root.y) / u)), dx = (wrist.x - h.root.x) / n, dy = (wrist.y - h.root.y) / n;
+    const n = Math.max(1, Math.ceil(hyp(wrist.x - h.root.x, wrist.y - h.root.y) / u)), dx = (wrist.x - h.root.x) / n, dy = (wrist.y - h.root.y) / n;
     // In dots like the animal. The outline is open towards the body.
     for (const [c, w, from] of [[INK, 8, 0], [dark ? shade(colour) : colour, 6, me ? 0 : -1.5]] as const) { x.fillStyle = c; for (let i = from; i <= n; i++) x.fillRect(Math.round((h.root.x + dx * i) / u - w / 2) * u, Math.round((h.root.y + dy * i) / u - w / 2) * u, w * u, w * u); }
     x.save(); x.translate(h.x, h.y); x.rotate(h.turn); if (left !== !me) x.scale(-1, 1);
@@ -349,7 +370,7 @@ export class LookPage {
     const look = this.look;
     for (const b of this.page.querySelectorAll<HTMLElement>('[data-v]')) b.setAttribute('aria-pressed', String([String(look.tilt), look.cloth, look.wood].includes(b.dataset.v!)));
     if (this.page.hidden) return;
-    const c = document.getElementById('sample') as HTMLCanvasElement, d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
+    const c = document.getElementById('sample') as HTMLCanvasElement, d = picture.scale(), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
     c.width = w * d; c.height = h * d;
     x.setTransform(d, 0, 0, d, 0, 0);
     this.art.draw(x, { x: w * 0.06, y: h * 0.07, w: w * 0.88, h: h * 0.72 }, h * 0.5, Math.max(10, h * 0.12), look, +look.tilt, d);

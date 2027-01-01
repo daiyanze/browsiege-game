@@ -95,6 +95,8 @@ export function fits(v: View, cards: readonly Card[]): boolean {
 export const moves = (v: View): Card[][] => combos(v.hand).filter((c) => fits(v, c));
 
 export class Game {
+  /** Only thought of by a computer player. */
+  trial = false;
   constructor(public s: State) {}
   /** `lead` begins. Without it, whoever has the lowest card, and with that card. */
   static deal(seed: number, lead = -1): Game {

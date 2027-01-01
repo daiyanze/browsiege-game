@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "id": "moon",
+  "version": "1.0.0",
+  "name": { "zh": "月球网页", "en": "Moon page", "fr": "Page lunaire", "de": "Mondseite", "pt": "Página lunar" },
+  "about": { "zh": "跳得高、落得慢，平台换了位置，每队 12 条命", "en": "High jumps, slow falls, other platforms, 12 lives a team", "fr": "Sauts hauts, chutes lentes, autres plateformes, 12 vies par équipe", "de": "Hohe Sprünge, langsamer Fall, andere Plattformen, 12 Leben je Team", "pt": "Pulos altos, quedas lentas, outras plataformas, 12 vidas por time" },
+  "lives": 12,
+  "move": { "gravity": 1500, "fall": 620, "fast": 1000 },
+  "plats": [
+    { "x": 310, "y": 860, "w": 1300 },
+    { "x": 180, "y": 640, "w": 260, "h": 120, "look": "picture" },
+    { "x": 1480, "y": 640, "w": 260, "h": 120, "look": "picture" },
+    { "x": 660, "y": 600, "w": 600, "h": 60, "look": "tab" },
+    { "x": 420, "y": 400, "w": 220, "look": "button" },
+    { "x": 1280, "y": 400, "w": 220, "look": "button" }
+  ]
+}

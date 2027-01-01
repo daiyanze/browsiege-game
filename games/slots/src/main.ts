@@ -1,14 +1,26 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:slots';
+import '../../../shared/content/saving';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
 import { coins as purse, cookies, leave, seatAt, setLeft, sitDown, toCoins, topUp, watchCoins } from '../../../shared/content/coins';
+import { scored } from '../../../shared/content/scores';
 import { paint, type Art } from './art';
 import { SKILLS, decide } from './bots';
 import { Machine } from './machine';
-import { Game, HOUSE, PAY, SIZE, STRIPS, chance, returns, type Result, type State, type Sym } from './rules';
+import { Game, HOUSE, PAY, SIZE, STRIPS, chance, returns, type Move, type Result, type State, type Sym } from './rules';
+import { Party, type Deal, type Turns } from '../../../shared/online';
+import { online, type Opts, type Sight, type Table as Round } from './online';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
+import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -56,6 +68,11 @@ let game: Game | null = null;
 let who: HeroId[] = [];
 let skill = 1, seat = 0;
 let machines: Machine[] = [];
+/** Friends at the other machines, when a lobby is around the page, and the match with them. They play for nothing, and only whoever gave it out rolls the dice. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: away, free: true, lang: () => lang });
+let turns: Turns<Round, Move, Sight> | null = null;
+/** I have pulled, and the reels turn as soon as all have. */
+let sent = false;
 let paused = false;
 /** The reels I want to hold, and the one a gamepad is at. */
 let pins = 0, column = 0;
@@ -63,7 +80,7 @@ let pins = 0, column = 0;
 let news = '', good = false;
 let ending = 0;
 /** For how long the key or button to force it has been held. -1: it has to be let go first. */
-let held = 0, keyR = false;
+let held = 0;
 /** How far the lever is down, 0 to 1. */
 let drop = 0;
 let pulling: { y: number; x: number; reel: number; far: number } | null = null;
@@ -75,13 +92,13 @@ const pic = (h: HeroId) => img(art.faces[h]);
 const num = (n: number) => n.toLocaleString(page.lang || lang);
 function coins(n: number): HTMLElement { const e = el('span', 'coins'); e.append(img(art.cookie), num(n)); return e; }
 const percent = (x: number) => (x * 100 < 10 && x ? `${(x * 100).toLocaleString(page.lang || lang, { maximumFractionDigits: 1 })}%` : `${Math.round(x * 100)}%`);
-const nameOf = (p: number) => (p === ME ? T.you : T.name(who[p]));
+const nameOf = (p: number) => (p === ME ? T.you : turns?.names.get(p) ?? T.name(who[p]));
 
 // ---- drawing --------------------------------------------------------------------------------------
-const ready = () => !!game && !game.over && !machines[ME].busy;
+const ready = () => !!game && !sent && !game.over && !machines[ME].busy;
 const mayPin = () => ready() && game!.s.seats[ME].can;
 function drawTabs(): void {
-  const can = mayPin(), now = machines[ME].busy ? machines[ME].pins : pins;
+  const can = mayPin(), now = machines[ME].busy || sent ? machines[ME].pins : pins;
   [...$('tabs').children].forEach((b, i) => {
     const on = !!(now >> i & 1), full = can && !on && (pins | 1 << i) === 7;
     b.className = `${on ? 'on' : ''}${pad.active && can && i === column ? ' at' : ''}`;
@@ -106,7 +123,7 @@ function face(id: string, word: string, bet: number, more = '', cap?: PadCap | '
   small.append(coins(bet));
   if (more) small.append(el('span', '', more));
   b.replaceChildren(el('strong', '', word), small);
-  if (cap && pad.active) b.append(el('kbd', '', pad.cap(cap)));
+  if (cap && pad.active) b.append(el('kbd', '', io.button(cap)));
 }
 function drawActs(): void {
   const me = game!.s.seats[ME];
@@ -148,13 +165,24 @@ function pull(force = false): void {
   const g = game!, me = machines[ME];
   // Once more while they turn: let me see it.
   if (me.busy) { me.hurry(); return; }
-  if (g.over || (force && !g.s.seats[ME].forces)) return;
+  if (g.over || sent || (force && !g.s.seats[ME].forces)) return;
+  if (turns) {
+    sent = true;
+    news = T.others; good = false; drop = 1;
+    turns.act({ pins, force });
+    sound.play('pin');
+    draw();
+    return;
+  }
   for (const m of machines) m.finish();
   const moves = g.s.seats.map((s, p) => (p === ME ? { pins, force } : decide(s, SKILLS[skill], g.s.seed, p, g.s.pull)));
-  const r = g.pull(moves);
+  turning(g.pull(moves), force);
+}
+/** All pull, and this is what comes of it. */
+function turning(r: Result[], force: boolean): void {
+  const g = game!;
   pins = 0; news = ''; good = false; drop = 1;
-  match = { s: g.s, level: skill, who, seat };
-  save();
+  if (!turns) { match = { s: g.s, level: skill, who, seat }; save(); }
   if (seat) setLeft('slots', seat, g.s.seats[ME].cash);
   r.forEach((x, p) => { if (p) tag(p, x.force ? T.forced : ''); machines[p].play(x, calm.matches); });
   sound.play(force ? 'force' : 'pull');
@@ -190,9 +218,25 @@ const theirs = (p: number) => ({
   shown(s: { won: number }) { if (s.won) tag(p, `+${num(s.won)}`, 'plus'); },
   done(r: Result) { if (r.all) tag(p, `+${num(r.all)}`, 'plus'); else tag(p); },
 });
+/** The next thing that happened in a match with friends. False if there is nothing new. */
+function heard(): boolean {
+  const d = turns?.take();
+  if (!d) return false;
+  if (d.seat === -1) { sit(new Game(d.v.s), d.v.who, level); return true; }
+  if (d.late && d.seat === ME) { sent = true; party!.tooLate(party!.table.me); }
+  // Others that have pulled and wait.
+  if (!d.v.last) { d.v.set.forEach((on, p) => { if (p && on && !machines[p].busy) tag(p, '✓'); }); return true; }
+  for (const m of machines) m.finish();
+  game = new Game(d.v.s);
+  sent = false;
+  turning(d.v.last, d.v.last[ME].force);
+  return true;
+}
 let since = 0;
 function tick(dt: number): void {
+  if (turns && !game) heard();
   if (!live()) return;
+  if (turns && (!machines[ME].busy || turns.waits > 6)) heard();
   const g = game!, busy = machines[ME].busy;
   for (const m of machines) m.tick(dt);
   drawCash();
@@ -212,29 +256,43 @@ function holding(on: boolean, dt: number): void {
 }
 
 // ---- a gamepad -------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  tell();
-  if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
+const io = inputs({
+  id: 'slots', lines: () => lines(T), keys: { KeyR: 'force' }, pad: { north: 'force' }, on: () => !!live(),
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    tell();
+    if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (!close() && (!byPad || (game && !$('game').hidden && $('done').hidden))) pause(!paused); },
+  runs: {
+    one: { keys: ['Digit1', 'Numpad1'], run: () => { if (live()) pin(0); } },
+    two: { keys: ['Digit2', 'Numpad2'], run: () => { if (live()) pin(1); } },
+    three: { keys: ['Digit3', 'Numpad3'], run: () => { if (live()) pin(2); } },
+    pin: { pad: ['west'], run: () => { if (live()) pin(column); } },
+    rules: { keys: ['KeyT'], pad: ['up'], run: () => { if (live()) rules(); } },
+    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!close() && paused) pause(false); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!guide.close() && !party?.back() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 /** The right stick has to come back up before it pulls again. */
 let up = true;
 function command(dt: number): void {
-  pad.read();
-  holding(keyR || (pad.active && pad.pull('north') > 0.5), dt);
+  controls.read();
+  holding(!guide.front && (keys.down('force') || pad.down('force')), dt);
+  controls.flush(); keys.flush();
   if (!pad.active) return;
-  if (pad.pressed('menu')) { if (!close() && game && !$('game').hidden && $('done').hidden) pause(!paused); return; }
-  if (!live()) return menu.read(dt);
+  if (pad.pressed('menu')) return;
+  if (!live() || guide.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt), y = pad.right.y;
   if (y < 0.3) up = true;
   if (pad.pressed(pad.yes) || (up && y > 0.8)) { if (y > 0.8) up = false; pull(); return; }
-  if (pad.pressed('west')) pin(column);
-  if (pad.pressed('up')) rules();
-  else if (way?.[0]) { column = (column + way[0] + 3) % 3; drawTabs(); }
+  if (way?.[0]) { column = (column + way[0] + 3) % 3; drawTabs(); }
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); });
 
@@ -248,6 +306,8 @@ function show(id: 'title' | 'game'): void {
 const coin = (text: string) => { const e = el('span', 'coin'); e.innerHTML = COIN_SVG; e.append(text); return e; };
 /** Where the cookies come from: the player's own or the practice table. */
 function drawTable(): void {
+  $('table').hidden = !!party;
+  if (party) { $('purse').textContent = C.practiceHow; return; }
   // What is still on the table from a match left behind comes back first, and counts.
   const more = topUp('slots', HOUSE.stack), left = seatAt('slots')?.left ?? 0, own = cookies() + left, poor = more === null, free = practice || poor;
   const buttons = [C.stake(HOUSE.stack), C.practice].map((text, i) => {
@@ -280,8 +340,13 @@ function sit(g: Game, names: HeroId[], l: number, at = 0): void {
   drawRivals();
   draw();
 }
+/** A match with friends begins on every device at once. */
+function together(_: Deal<HeroId, Opts>): void { game = null; sent = false; turns = party!.playTurns(online); sound.wake(); show('game'); heard(); }
+/** Away from the machines. */
+function away(): void { save(); turns = null; sent = false; party?.done(); game = null; show('title'); }
 /** A new match. A match left behind ends here, and what was left of it goes back to the player. */
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
+  if (party) { away(); sound.wake(); return party.ready(hero, { level }); }
   leave('slots');
   const at = practice ? null : sitDown('slots', HOUSE.stack);
   const others = CAST.filter((h) => h !== hero);
@@ -293,7 +358,8 @@ function begin(seed = (Math.random() * 2 ** 31) | 0): void {
 /** The end of a match. What is left goes to the player, who may change it into byte coins. */
 function finish(): void {
   const g = game!, place = g.place(ME), got = leave('slots', seat || -1);
-  match = null;
+  scored({ g: 'slots', r: place === 1 ? 'won' : 'lost', u: 'place', n: [place, 4], h: who[ME] });
+  if (turns) { turns = null; party!.done(); } else match = null;
   save();
   document.body.classList.remove('playing');
   $('result').textContent = place === 1 ? T.first1 : T.place(place);
@@ -308,14 +374,14 @@ function finish(): void {
     sound.play('pin');
     $('again').focus({ preventScroll: true });
   };
-  $('again').textContent = !practice && topUp('slots', HOUSE.stack) === null ? `${T.again} (${C.practice})` : T.again;
+  $('again').textContent = !party && !practice && topUp('slots', HOUSE.stack) === null ? `${T.again} (${C.practice})` : T.again;
   $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => g.s.seats[b].cash - g.s.seats[a].cash || a - b).map((p) => { const e = el('div', `end${p === ME ? ' mine' : ''}`); e.append(el('i', '', String(g.place(p))), pic(who[p]), el('b', '', nameOf(p)), coins(g.s.seats[p].cash)); return e; }));
   sound.play(place === 1 ? 'won' : 'lost');
   $('done').hidden = false;
   $('done').scrollTop = 0;
   $('again').focus({ preventScroll: true });
 }
-function tell(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; pad.caps(); }
+function tell(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); io.caps(); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
 function drawScene(): void {
   page.dataset.scene = SCENES[scene];
@@ -362,7 +428,7 @@ function rules(): void {
 function close(): boolean { if ($('rules').hidden) return false; $('close').click(); return true; }
 
 // ---- fingers and the mouse ------------------------------------------------------------------------
-function letGo(): void { pulling = null; keyR = false; if (machines[ME]) { machines[ME].drag = 0; if (!machines[ME].busy) machines[ME].draw(); } }
+function letGo(): void { pulling = null; keys.clear(); if (machines[ME]) { machines[ME].drag = 0; if (!machines[ME].busy) machines[ME].draw(); } }
 /** Pull down on the reels or the lever. A touch without a pull holds the reel. */
 function lever(box: HTMLElement): void {
   box.addEventListener('pointerdown', (e) => {
@@ -381,7 +447,7 @@ function lever(box: HTMLElement): void {
     letGo();
     if (!p) return;
     if (p.far >= TUG) pull();
-    else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
+    else if (hyp(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
   });
   box.addEventListener('pointercancel', letGo);
 }
@@ -402,7 +468,7 @@ $('b-force').onclick = () => pull(true);
 $('b-odds').onclick = $('read').onclick = $('m-rules').onclick = rules;
 $('start').onclick = $('again').onclick = () => begin();
 $('resume').onclick = () => { if ((match = left(match))) { sit(new Game(match.s), match.who, match.level, match.seat); } else show('title'); };
-$('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };
+$('home').onclick = $('m-quit').onclick = away;
 $('pause').onclick = () => pause(true);
 $('m-back').onclick = () => pause(false);
 $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); };
@@ -410,22 +476,18 @@ $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.lengt
 $('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('scene').onclick = $('m-scene').onclick = () => { scene = (scene + 1) % SCENES.length; save(); drawScene(); };
 $('m-hints').onclick = () => { hints = !hints; save(); set('m-hints', T.hints, hints); draw(); };
-addEventListener('keyup', (e) => { if (e.code === 'KeyR') keyR = false; });
 addEventListener('blur', letGo);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape') { if (!e.repeat && !close()) pause(!paused); return; }
-  if (!live()) return;
+  if (!live() || guide.front) return;
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
   if (own?.matches(':focus-visible') && (e.code === 'Enter' || e.code === 'Space')) return;
-  const n = ['1', '2', '3'].indexOf(e.key);
-  const on: Record<string, () => void> = { Space: pull, ArrowDown: pull, Enter: pull, KeyR: () => { keyR = true; }, KeyT: rules };
-  if (n < 0 && !on[e.code]) return;
+  if (!['Space', 'ArrowDown', 'Enter'].includes(e.code)) return;
   e.preventDefault();
   if (e.repeat) return;
   sound.wake();
-  if (n >= 0) pin(n); else if (e.code === 'KeyR' || e.code === 'KeyT') on[e.code](); else pull();
+  pull();
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { letGo(); save(); } });
 void paint().then((a) => {
@@ -437,7 +499,12 @@ void paint().then((a) => {
   show('title');
   // Earned or spent in another tab.
   watchCoins(() => { if (!$('title').hidden) show('title'); });
+  ruled(mod, Game, RULES);
+  mods({ id: 'slots', samples, mod, party, loop, sound, keys: ['slots', 'slots-keys'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
+  guideButtons(io, '#m-back');
   loop.start();
   // For the tests and the film.
-  Object.assign(window, { slots: { begin, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
+  Object.assign(window, { slots: { guide, begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
 });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

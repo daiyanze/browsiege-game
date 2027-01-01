@@ -5,6 +5,7 @@ import { H, HOME, Point, SITES, Site, W, clear, coverAt, inside, map, siteAt, st
 import type { Post } from './maps';
 import { Buy, DT, FIRST, GUNS, MAINS, PISTOLS, PRICES, QUIET, RULES, SKILLS, Skill, TossId, forSide, isToss } from './data';
 import { Input, Person, Sim, idle, throwAt } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 interface Mind {
   /** Way that is left, and where it ends. */
@@ -47,8 +48,13 @@ export class Bots {
   private gather = 0;
   /** How far anybody sees. Less when the player looks from above and has only so much on screen. */
   sight = 40;
+  /** The people who look from above while others do not. */
+  low = new Set<number>();
 
   constructor(private sim: Sim, seed: number, private skill: (p: Person) => Skill = () => SKILLS.normal) { this.rng = new Rng(seed); }
+  /** All that they have in mind, to go on from there on another device. */
+  keep() { const { round, site, alarm, gather } = this; return { round, site, alarm, gather, rng: this.rng.state, minds: [...this.minds], low: [...this.low] }; }
+  take({ rng, minds, low, ...o }: ReturnType<Bots['keep']>): void { Object.assign(this, o); this.rng.state = rng; this.minds = new Map(minds); this.low = new Set(low); }
 
   /** Inputs for everybody not in `humans`. */
   think(humans: number[] = []): Record<number, Input> {
@@ -96,7 +102,7 @@ export class Bots {
         const from = s.people[e.id], far = e.t !== 'shot' ? 7 : e.gun === 'hammer' || isToss(e.gun) || sim.quiet(from) ? QUIET.heard : 16;
         for (const p of s.people) {
           const m = this.minds.get(p.id);
-          if (!m || p.team === from.team || p.hp <= 0 || Math.hypot(p.x - from.x, p.z - from.z) > far) continue;
+          if (!m || p.team === from.team || p.hp <= 0 || hyp(p.x - from.x, p.z - from.z) > far) continue;
           // Through walls the direction is only roughly right.
           const blur = clear(p.x, 1, p.z, from.x, 1, from.z) ? 0.4 : 1.6;
           this.tell(m, from.x + this.rng.range(-blur, blur), from.z + this.rng.range(-blur, blur), 2.5);
@@ -110,8 +116,8 @@ export class Bots {
   private tell(m: Mind, x: number, z: number, t: number): void { m.hint = [x, z]; m.hintT = Math.max(m.hintT, t); }
 
   private sees(p: Person, o: Person, view: number): boolean {
-    const d = Math.hypot(o.x - p.x, o.z - p.z);
-    if (d > this.sight || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
+    const d = hyp(o.x - p.x, o.z - p.z);
+    if (d > (this.low.has(o.id) ? 13 : this.sight) || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
     if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
     const y = this.sim.eye(p);
     return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
@@ -128,7 +134,7 @@ export class Bots {
       let best = -1, near = Infinity;
       for (const o of s.people) {
         if (o.hp <= 0 || o.team === p.team || !this.sees(p, o, k.view)) continue;
-        const d = Math.hypot(o.x - p.x, o.z - p.z) * (o.id === m.foe ? 0.7 : 1);
+        const d = hyp(o.x - p.x, o.z - p.z) * (o.id === m.foe ? 0.7 : 1);
         if (d < near) { near = d; best = o.id; }
       }
       if (best !== m.foe) {
@@ -145,7 +151,7 @@ export class Bots {
         const o = s.people[best];
         this.tell(m, o.x, o.z, 3);
         // One call tells the team.
-        for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && Math.hypot(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) this.tell(n, o.x, o.z, 1.5); }
+        for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && hyp(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) this.tell(n, o.x, o.z, 1.5); }
         if (!raid && !this.alarm && b.state !== 'set') { const at = this.near(o.x, o.z); if (at && s.people.filter((q) => q.hp > 0 && q.team !== p.team && this.near(q.x, q.z) === at).length > 1) { this.alarm = at; this.gather = GATHER; } }
       }
     }
@@ -163,10 +169,10 @@ export class Bots {
     const g = GUNS[p.hand], ammo = p.ammo[p.hand];
     if (foe) {
       m.seen += DT;
-      const dx = foe.x - p.x, dz = foe.z - p.z, d = Math.hypot(dx, dz);
+      const dx = foe.x - p.x, dz = foe.z - p.z, d = hyp(dx, dz);
       // The error shrinks while it keeps the enemy in view, and comes back when that one moves.
       const calm = 1 - DT * 2.6;
-      m.ex = m.ex * calm + rng.range(-1, 1) * k.err * (0.12 + 0.05 * Math.hypot(foe.vx, foe.vz));
+      m.ex = m.ex * calm + rng.range(-1, 1) * k.err * (0.12 + 0.05 * hyp(foe.vx, foe.vz));
       m.ey = m.ey * calm + rng.range(-1, 1) * k.err * 0.09;
       const chest = p.hand === 'loadBeam' || g.pellets ? 0.52 : 0.55;
       const hy = clear(p.x, sim.eye(p), p.z, foe.x, foe.y + 0.55, foe.z) ? chest : 1.05;
@@ -194,7 +200,7 @@ export class Bots {
     } else {
       m.seen = 0;
       if (ahead && !work) {
-        const d = Math.hypot(ahead[0] - p.x, ahead[1] - p.z) || 1;
+        const d = hyp(ahead[0] - p.x, ahead[1] - p.z) || 1;
         i.mx = (ahead[0] - p.x) / d;
         i.mz = (ahead[1] - p.z) / d;
         want = toward(p.x, p.z, ahead[0], ahead[1]);
@@ -211,7 +217,7 @@ export class Bots {
     if (p.hand === 'pinMine' && p.cd <= 0.1 && !foe) { i.fire = sim.tick % 4 === 0; tilt = -0.7; }
 
     if (throwing) {
-      const q = m.toss!, d = Math.hypot(q.at[0] - p.x, q.at[1] - p.z);
+      const q = m.toss!, d = hyp(q.at[0] - p.x, q.at[1] - p.z);
       want = toward(p.x, p.z, q.at[0], q.at[1]);
       tilt = throwAt(d, true, sim.eye(p));
       i.mx = i.mz = 0;
@@ -280,16 +286,16 @@ export class Bots {
         to(r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7));
       }
       // Seconds before the bomb goes off, they run.
-      if (b.state === 'set' && b.t < 6 && Math.hypot(p.x - b.x, p.z - b.z) < RULES.blast + 1 && !m.away) { m.away = true; m.post = null; to(HOME.raid.x + HOME.raid.w / 2, HOME.raid.z + 0.7 + (p.id % 4)); }
+      if (b.state === 'set' && b.t < 6 && hyp(p.x - b.x, p.z - b.z) < RULES.blast + 1 && !m.away) { m.away = true; m.post = null; to(HOME.raid.x + HOME.raid.w / 2, HOME.raid.z + 0.7 + (p.id % 4)); }
       return false;
     }
     if (b.state === 'set') {
-      const guards = sim.alive('guard').sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z));
-      const late = b.t < sim.unplugTime(p) + 3, lost = b.t < sim.unplugTime(p) - p.work && Math.hypot(p.x - b.x, p.z - b.z) < 12;
+      const guards = sim.alive('guard').sort((x, y) => hyp(x.x - b.x, x.z - b.z) - hyp(y.x - b.x, y.z - b.z));
+      const late = b.t < sim.unplugTime(p) + 3, lost = b.t < sim.unplugTime(p) - p.work && hyp(p.x - b.x, p.z - b.z) < 12;
       if (lost) { if (!m.away) { m.away = true; to(HOME.guard.x + HOME.guard.w / 2, HOME.guard.z + 0.7 + (p.id % 4)); } return false; }
       const mine = guards[0] === p;
-      if (mine && Math.hypot(p.x - b.x, p.z - b.z) < 0.9 && (!foe || late || p.work > sim.unplugTime(p) * 0.7)) { i.use = true; return true; }
-      if (!goal || (mine ? goal[0] !== b.x : Math.hypot(goal[0] - b.x, goal[1] - b.z) > 6)) {
+      if (mine && hyp(p.x - b.x, p.z - b.z) < 0.9 && (!foe || late || p.work > sim.unplugTime(p) * 0.7)) { i.use = true; return true; }
+      if (!goal || (mine ? goal[0] !== b.x : hyp(goal[0] - b.x, goal[1] - b.z) > 6)) {
         if (mine) to(b.x, b.z);
         else { const at = rng.pick(map.keep[b.site!]); to(at[0], at[1]); m.look = toward(at[0], at[1], b.x, b.z); }
       }
@@ -317,7 +323,7 @@ export class Bots {
     }
     if (m.calm > 0 || foe || work || s.phase !== 'live' || (sim.tick + p.id) % 20 || p.white > 0) return false;
     const go = (what: TossId, x: number, z: number, near: number, far: number): boolean => {
-      const d = Math.hypot(x - p.x, z - p.z);
+      const d = hyp(x - p.x, z - p.z);
       if (!p.bag[what] || d < near || d > far || !clear(p.x, 1.3, p.z, x, 1.3, z)) return false;
       m.toss = { what, at: [x, z], t: 1.6 };
       return true;
@@ -339,14 +345,14 @@ export class Bots {
   }
 
   private steer(p: Person, m: Mind, goal: Point): Point | null {
-    if (Math.hypot(goal[0] - p.x, goal[1] - p.z) < (m.path.length > 1 ? 1 : 0.35)) {
+    if (hyp(goal[0] - p.x, goal[1] - p.z) < (m.path.length > 1 ? 1 : 0.35)) {
       m.path.shift();
       if (!m.path.length) m.look = m.yaw;
       return m.path[0] ?? null;
     }
     // Standing in front of something: a step aside.
     if ((this.sim.tick + p.id) % 30 === 0) {
-      m.stuck = Math.hypot(p.x - m.px, p.z - m.pz) < 0.25 ? m.stuck + 1 : 0;
+      m.stuck = hyp(p.x - m.px, p.z - m.pz) < 0.25 ? m.stuck + 1 : 0;
       m.px = p.x;
       m.pz = p.z;
       if (m.stuck > 6 && m.path.length === 1 && this.sim.s.bomb.state !== 'set') { m.path = []; m.stuck = 0; return null; }

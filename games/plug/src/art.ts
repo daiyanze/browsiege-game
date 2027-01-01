@@ -44,7 +44,7 @@ const around = (x: number, y: number, X: number, Y: number, more: number) => x >
 function trace(g: Ctx, lane: number, dx = 0, dy = 0): void { g.beginPath(); LANES[lane].forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy))); }
 
 /** One square of the floor. Whatever stands is not on it. */
-export function floorArt(cx: number, cy: number, res: number, texts: string[]): HTMLCanvasElement {
+export function floorArt(cx: number, cy: number, res: number, texts: string[], us = 0): HTMLCanvasElement {
   const [c, g] = canvas(TILE * res, TILE * res), X = cx * TILE, Y = cy * TILE;
   g.scale(res, res); g.translate(-X, -Y);
   for (let y = Y; y < Y + TILE; y += CELL) for (let x = X; x < X + TILE; x += CELL) {
@@ -65,8 +65,8 @@ export function floorArt(cx: number, cy: number, res: number, texts: string[]): 
   // Home: a tab of one's own.
   SPAWNS.forEach(([x, y], t) => {
     if (!around(x, y, X, Y, HOME + 20)) return;
-    g.fillStyle = SIDE[t].dark; g.globalAlpha = 0.5; g.beginPath(); g.arc(x, y, HOME, 0, 7); g.fill();
-    g.globalAlpha = 1; g.strokeStyle = SIDE[t].main; g.lineWidth = 7; g.setLineDash([26, 16]); g.stroke(); g.setLineDash([]);
+    g.fillStyle = SIDE[t ^ us].dark; g.globalAlpha = 0.5; g.beginPath(); g.arc(x, y, HOME, 0, 7); g.fill();
+    g.globalAlpha = 1; g.strokeStyle = SIDE[t ^ us].main; g.lineWidth = 7; g.setLineDash([26, 16]); g.stroke(); g.setLineDash([]);
   });
   // The three lanes, a lit strip with a rim.
   g.lineJoin = g.lineCap = 'round';

@@ -1,0 +1,14 @@
+{
+  "api": 1,
+  "id": "quick",
+  "version": "1.0.0",
+  "name": { "zh": "快速对局", "en": "Quick match", "fr": "Partie rapide", "de": "Schnelles Spiel", "pt": "Partida rápida" },
+  "about": { "zh": "钱来得快，防火墙更薄，6 分钟后进入最后阶段", "en": "Money comes fast, firewalls are thin, and the end begins after six minutes", "fr": "L’argent vient vite, les pare-feu sont minces, la fin commence après six minutes", "de": "Geld kommt schnell, Firewalls sind dünn, nach sechs Minuten beginnt das Ende", "pt": "O dinheiro vem rápido, os firewalls são finos e o fim começa após seis minutos" },
+  "late": 240,
+  "final": 360,
+  "recall": 2,
+  "pay": { "every": 4, "start": 800, "xp": 220 },
+  "mob": { "every": 18, "xp": 60, "bytes": 22 },
+  "tower": { "hp": [900, 1200] },
+  "core": { "hp": 2500 }
+}

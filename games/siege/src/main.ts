@@ -1,18 +1,29 @@
 // The page around the siege: the clock, the pointer, the shop and the words.
+import { mod } from './mod';
+import { callIn, mods, sayLine } from '../../../shared/mods';
+import samples from 'mods:siege';
+import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Nudges, Pad, keep, kept, onPress } from '../../../shared/engine';
+import { Fit, Loop, Menu, Nudges, keep, kept, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { Drops, Pay } from '../../../shared/content/pay';
 import { Bot, STYLES } from './bots';
 import { ANIMALS, EARLY, KINDS, LEVELS, LIVES, TEAM, type Kind } from './data';
 import { Board, HEAD, RANK, type Ghost } from './draw';
-import { HZ, Sim, cells, type Block, type Ev, type Pet } from './sim';
+import { HZ, Sim, cells, type Block, type Ev, type Order, type Pet } from './sim';
+import { newMusic } from './music';
 import { newSound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
+import { Party, type Deal, type Live } from '../../../shared/online';
+import { online, type Input, type Opts } from './online';
+import { ModRules } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-const sound = newSound();
+const sound = newSound(), music = newMusic(sound);
 const board$ = $<HTMLCanvasElement>('board');
 let board: Board;
 let level = 0;
@@ -24,6 +35,20 @@ let bot: Bot | null = null;
 let mode: 'title' | 'play' | 'pause' | 'done' = 'title';
 let fast = false;
 let endIn = 0;
+/** Friends at this table, when a lobby is around the page, and the round with them. */
+const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); levels(); } });
+let live: Live<Sim, Input> | null = null;
+/** What one would like to do, one for each step, and what has happened since the last picture. */
+let wishes: Order[] = [];
+let news: Ev[] = [];
+/** With friends an order takes a moment. Else it is done at once. */
+function order(o: Order): boolean {
+  if (!live) return sim.order(o);
+  wishes.push(o);
+  return true;
+}
+/** Where one has just placed somebody who can be turned. */
+let placed: [number, number] | null = null;
 
 /** The kinds taken along, in the order of the bar. */
 let team: Kind[] = KINDS.slice(0, TEAM);
@@ -71,15 +96,16 @@ function why(x: number, y: number, w = 1, h = 1, skip = 0): string {
 }
 function put(kind: Kind, x: number, y: number): boolean {
   if (sim.s.money < ANIMALS[kind].cost) { deny(T.poor); return false; }
-  const p = sim.place(kind, x, y);
-  if (!p) { deny(why(x, y)); return false; }
+  if (typeof sim.fits([[x, y]]) === 'string' || !order({ do: 'place', kind, x, y })) { deny(why(x, y)); return false; }
   sound.play('place');
   // Whoever works along a line shows at once which way it looks, and can be turned.
-  if (ANIMALS[kind].turns) { picked = p.id; shop = null; }
-  if (sim.s.money < ANIMALS[kind].cost) shop = null;
+  if (ANIMALS[kind].turns) { placed = [x, y]; shop = null; here(); }
+  if (sim.s.money < ANIMALS[kind].cost * (live ? 2 : 1)) shop = null;
   used = true;
   return true;
 }
+/** Picks whoever was placed, as soon as they are there. */
+function here(): void { const p = placed && sim.petAt(...placed); if (p) { picked = p.id; placed = null; } }
 let used = false;
 /** Whether the map has been scrolled yet. */
 let looked = false;
@@ -108,7 +134,7 @@ function shift(x: number, y: number): void {
   if (drag.what === 'tap' && drag.moved) { board.scroll(drag.y - y); looked = true; }
   drag.x = x;
   drag.y = y;
-  if (!drag.moved && Math.hypot(x - drag.sx, y - drag.sy) > 9) {
+  if (!drag.moved && hyp(x - drag.sx, y - drag.sy) > 9) {
     drag.moved = true;
     if (drag.thing && sim.locked) { deny(T.locked); drag = null; }
   }
@@ -130,7 +156,7 @@ function up(finger: boolean): void {
     if (d.what === 'pet') { picked = picked === d.thing!.id ? 0 : d.thing!.id; sound.play('pick'); } else picked = 0;
   } else if (g) {
     const o = d.thing!;
-    if (sim.move(o, g.x, g.y)) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1, o.id));
+    if (!sim.locked && typeof sim.fits(cells(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1), o.id) !== 'string' && order({ do: 'move', id: o.id, x: g.x, y: g.y })) { sound.play('place'); used = true; } else if (g.x !== o.x || g.y !== o.y) deny(why(g.x, g.y, 'w' in o ? o.w : 1, 'h' in o ? o.h : 1, o.id));
   }
 }
 const cardOf = (t: EventTarget | null) => ((t as HTMLElement | null)?.closest?.('[data-kind]') as HTMLElement | null)?.dataset.kind as Kind | undefined;
@@ -161,14 +187,42 @@ board$.addEventListener('contextmenu', (e) => { e.preventDefault(); shop = null;
 
 // ---- a gamepad, and the keyboard on its own ----------------------------------------------------
 // It has a frame that goes from cell to cell. What it does there goes the same way as with the mouse.
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  if (!pad.active) { drag = null; hover = null; }
-  text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
-  if (lost) pause();
+const next = (by: number): void => {
+  if (mode !== 'play') return;
+  shop = team[(shop ? team.indexOf(shop) : by < 0 ? team.length : -1) + by] ?? null;
+  drag = null;
+  picked = 0;
+  sound.play('pick');
+};
+const io = inputs({
+  id: 'siege', lines: () => lines(), on: () => mode === 'play',
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    if (!pad.active) { drag = null; hover = null; }
+    text('keys', pad.active ? io.named(T.padKeys) : io.hinted(T.keys));
+    if (lost) pause();
+  },
+  // Escape first lets go of what is chosen.
+  pause: (byPad, e) => {
+    if (byPad && party?.sheet) return;
+    if (e?.code === 'Escape' && mode === 'play' && (shop || picked || (walking && drag))) { shop = null; picked = 0; if (walking) drag = null; } else if (mode === 'play') pause(); else if (mode === 'pause') resume();
+  },
+  runs: {
+    before: { pad: ['l1'], run: () => next(-1) }, after: { pad: ['r1'], run: () => next(1) },
+    turn: { keys: ['KeyR'], pad: ['west'], run: () => { if (mode === 'play') turn(); } },
+    raise: { keys: ['KeyU'], pad: ['north'], run: () => { if (mode === 'play') raise(); } },
+    sell: { keys: ['KeyX'], pad: ['l2'], run: () => { if (mode === 'play') sell(); } },
+    call: { keys: ['Space'], pad: ['r2'], run: () => call() },
+    speed: { keys: ['KeyF'], pad: ['view'], run: () => { if (mode === 'play') speed(); } },
+    mute: { keys: ['KeyM'], run: () => mute() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play' || live) return; pause(); return () => { if (mode === 'pause') resume(); }; },
 });
-const menu = new Menu(pad, () => (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+const { pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : (['title', 'paused', 'done', 'team'].map($).find((el) => !el.hidden) ?? null)), () => {
+  if (guide.close() || party?.back()) return;
   if (mode === 'pause') resume(); else if (!$('team').hidden) ready(); else if (mode === 'done') levels();
 });
 const nudges = new Nudges(pad);
@@ -213,32 +267,19 @@ function follow(): void {
   if (drag) shift(...at);
 }
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) { if (walking && mode === 'play') follow(); return; }
-  if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
-  if (mode !== 'play') return menu.read(dt);
+  if (mode !== 'play' || guide.front) return menu.read(dt);
   const way = nudges.read(dt);
   if (way) go(way);
   // The other stick looks around.
   if (board.slack && pad.right.y) board.scroll(pad.right.y * 700 * dt);
   follow();
-  if (pad.pressed('l1') || pad.pressed('r1')) {
-    const at = shop ? team.indexOf(shop) : pad.pressed('l1') ? team.length : -1;
-    shop = team[at + (pad.pressed('l1') ? -1 : 1)] ?? null;
-    drag = null;
-    picked = 0;
-    sound.play('pick');
-  }
   if (pad.pressed(pad.yes)) act();
   else if (pad.pressed(pad.no)) { drag = null; shop = null; picked = 0; }
-  else if (pad.pressed('west')) turn();
-  else if (pad.pressed('north')) raise();
-  else if (pad.pressed('l2')) sell();
-  else if (pad.pressed('r2')) call();
-  else if (pad.pressed('view')) speed();
 }
 /** The frame, and which button does what. */
-function guide(): void {
+function framed(): void {
   const el = $('cell');
   const on = (pad.active || walking) && mode === 'play';
   if (el.hidden === on) el.hidden = !on;
@@ -255,17 +296,9 @@ function guide(): void {
 }
 
 onPress((e) => {
-  if (e.code === 'KeyM') return mute();
-  if (e.code === 'Escape' && mode === 'play' && (shop || picked || (walking && drag))) { shop = null; picked = 0; if (walking) drag = null; return; }
-  if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
-  if (mode !== 'play') return;
+  if (mode !== 'play' || guide.front) return;
   const n = +e.key;
   if (n >= 1 && n <= team.length) { shop = shop === team[n - 1] ? null : team[n - 1]; picked = 0; }
-  else if (e.code === 'Space') { e.preventDefault(); call(); }
-  else if (e.code === 'KeyF') speed();
-  else if (e.code === 'KeyR') turn();
-  else if (e.code === 'KeyU') raise();
-  else if (e.code === 'KeyX') sell();
   // The keyboard's own way to use the shop.
   else if (e.code === 'Enter') {
     const k = cardOf(document.activeElement);
@@ -276,7 +309,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 // Held down, they go on, at the pace of the keyboard.
 addEventListener('keydown', (e) => {
   const way = ARROWS[e.code];
-  if (!way || mode !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!way || mode !== 'play' || guide.front || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   (document.activeElement as HTMLElement | null)?.blur();
   // The first press only shows where the frame is.
@@ -287,27 +320,32 @@ addEventListener('keydown', (e) => {
 // ---- buttons ----------------------------------------------------------------------------------
 function call(): void {
   if (mode !== 'play') return;
-  if (sim.call()) { shop = null; used = true; hear(sim.events); sim.events = []; }
+  if (!sim.mayCall || !order({ do: 'call' })) return;
+  shop = null;
+  used = true;
+  if (!live) { rules?.heard(sim); hear(sim.events); sim.events = []; }
 }
-function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { sim.turn(p); sound.play('pick'); } }
+function turn(): void { const p = petNow(); if (p && ANIMALS[p.kind].turns) { order({ do: 'turn', id: p.id }); sound.play('pick'); } }
 /** The name of a button before what it does, for whoever plays with a gamepad. */
-const by = (b: 'west' | 'north' | 'l2' | 'r2' | 'view', s: string) => (pad.active ? `${pad.cap(b)} ${s}` : s);
+const by = (b: 'west' | 'north' | 'l2' | 'r2' | 'view', s: string) => (pad.active ? `${io.button(b)} ${s}` : s);
 function raise(): void {
   const p = petNow();
   if (!p || p.lv > 1) return;
-  if (sim.raise(p)) sound.play('raise'); else deny(T.poor);
+  if (sim.s.money >= sim.raiseCost(p) && order({ do: 'raise', id: p.id })) sound.play('raise'); else deny(T.poor);
 }
-function sell(): void { const p = petNow(); if (p) { sim.sell(p); picked = 0; sound.play('pick'); } }
-function speed(): void { fast = !fast; }
+function sell(): void { const p = petNow(); if (p) { order({ do: 'sell', id: p.id }); picked = 0; sound.play('pick'); } }
+function speed(): void { if (!live) fast = !fast; }
 
 // ---- words ---------------------------------------------------------------------------------------
 const text = (id: string, s: string) => { const el = $(id); if (el.textContent !== s) el.textContent = s; };
 const hide = (id: string, on: boolean) => { const el = $(id); if (el.hidden !== on) el.hidden = on; };
 let toastFor = 0;
+/** The mod's own rules. */
+const rules = mod && new ModRules(mod, callIn(mod), sayLine, document.documentElement.lang);
 function toast(s: string, secs = 1.8): void { text('toast', s); $('toast').className = 'on'; toastFor = secs; }
 function hear(events: Ev[]): void {
   for (const e of events) {
-    if (mode !== 'play') return;
+    if (mode !== 'play' && !live) return;
     if (e.t === 'wave') { sound.play('wave'); toast(T.coming(e.n)); }
     else if (e.t === 'clear') { sound.play('clear'); toast(T.clear(e.n, e.pay), 2.4); used = false; }
     else if (e.t === 'won' || e.t === 'lost') { sound.play(e.t); endIn = 1.3; }
@@ -332,10 +370,12 @@ function hud(): void {
   const wave = Math.min(sim.map.waves.length, s.phase === 'build' ? s.wave + 1 : s.wave);
   text('wave', T.wave(wave, sim.map.waves.length));
   text('road', T.road(sim.paths().map((r) => r.length - 1)));
-  text('level', T.level(level + 1, T.levels[sim.map.id][0]));
+  text('level', T.level(LEVELS.indexOf(sim.map) + 1, T.levels[sim.map.id][0]));
+  here();
   const p = petNow();
   if (picked && !p) picked = 0;
   hide('info', !p);
+  hide('fast', !!live);
   if (p) {
     text('who', T.animals[p.kind][0]);
     text('does', T.animals[p.kind][1]);
@@ -383,7 +423,7 @@ function hud(): void {
   go.disabled = !sim.mayCall;
   text('go', s.phase === 'build' ? by('r2', T.start) : sim.mayCall ? by('r2', T.early(EARLY)) : T.running);
   text('fast', by('view', fast ? '2×' : '1×'));
-  const tip = s.phase !== 'build' ? '' : !used ? (pad.active && !s.wave ? pad.fill(T.padTip) : T.tips[sim.map.id][s.wave] || '') : board.slack && !looked && !pad.active ? T.drag : '';
+  const tip = s.phase !== 'build' ? '' : !used ? (pad.active && !s.wave ? io.named(T.padTip) : T.tips[sim.map.id][s.wave] || '') : board.slack && !looked && !pad.active ? T.drag : '';
   if (tip) text('tip', tip);
   $('tip').className = tip && !drag?.moved ? 'on' : '';
 }
@@ -399,14 +439,32 @@ let atEdge = 0;
 function start(n = level): void {
   sound.wake();
   level = n;
+  away();
+  if (party) return party.ready(null, { level });
   sim = new Sim(LEVELS[n]);
+  fresh();
+}
+/** The round with friends is over for this device. */
+function away(): void { live = null; party?.done(); wishes = []; }
+/** A round with friends begins on every device at once. */
+function together({ opts }: Deal<null, Opts>): void {
+  news = [];
+  wishes = [];
+  ({ level } = opts);
+  live = party!.playLive(online, () => ({ o: wishes.shift() ?? null }), (events) => news.push(...events));
+  ({ sim } = live);
+  fresh();
+}
+function fresh(): void {
   pay.begin('normal');
+  placed = null;
   drops.clear();
   board.cam = 0;
   bot = null;
   board.clear();
   shop = drag = null;
   picked = endIn = 0;
+  fast = fast && !live;
   loop.reset();
   used = false;
   shownWave = -1;
@@ -416,6 +474,7 @@ function start(n = level): void {
   show(null);
 }
 function levels(): void {
+  away();
   mode = 'title';
   demo();
   best();
@@ -437,6 +496,8 @@ function best(now = 0): void {
   LEVELS.forEach((l, i) => text(`best${i}`, say(all[l.id])));
 }
 function finish(): void {
+  live = null;
+  party?.done();
   scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
   mode = 'done';
   const { s } = sim;
@@ -456,13 +517,22 @@ function finish(): void {
 
 // ---- the clock -----------------------------------------------------------------------------------------
 function tick(dt: number): void {
-  if (mode === 'play' || mode === 'title') {
-    loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => {
-      sim.step();
+  // With friends the round goes on while one looks at the pause page.
+  if (mode === 'play' || mode === 'title' || (live && !party!.alone && mode === 'pause')) {
+    const happened = () => {
+      if (mode === 'play') rules?.heard(sim);
       board.take(sim, sim.events);
-      if (mode === 'play' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
+      if (mode !== 'title' && (drops.owed += pay.made(value.made(sim.s)))) drops.fall(home(0));
       hear(sim.events);
-    });
+    };
+    if (live) {
+      loop.steps(dt, () => live!.step());
+      live.see(loop.between);
+      sim.events = news.splice(0);
+      happened();
+      // What was dragged may have been moved or sold by somebody else.
+      if (drag?.thing && ![...sim.s.pets, ...sim.s.blocks].some((o) => o.id === drag!.thing!.id)) drag = null;
+    } else loop.steps(dt * (mode === 'title' || fast ? 2 : 1), () => { sim.step(); happened(); });
     if (bot) {
       if (sim.s.phase !== 'wave' || sim.s.tick % 90 === 0) while (!bot.act(sim));
       if (sim.s.phase === 'build') sim.call();
@@ -481,17 +551,18 @@ function tick(dt: number): void {
   atEdge = edge ? atEdge + dt : 0;
   if (atEdge > 0.25) board.scroll(edge * dt * 420);
   const build = sim.s.phase === 'build';
-  board.draw(sim, mode === 'pause' ? 0 : dt, {
+  if (loop.due(mode !== 'pause' || !!live)) board.draw(sim, mode === 'pause' && !live ? 0 : dt, {
     ghost: mode === 'play' ? ghost() : null, picked, drag: drag?.moved && drag.thing ? drag.thing.id : 0, build,
     flyers: mode === 'play' && build && (sim.map.waves[sim.s.wave] ?? []).some((w) => w[0] === 'note'),
   });
   if (mode === 'play') hud();
-  guide();
+  music.scene(mode === 'title' || mode === 'done' || endIn > 0 ? null : build ? 'build' : 'wave', mode === 'pause');
+  framed();
 }
 const loop = new Loop((dt) => { command(dt); tick(dt); }, HZ);
 /** The title plays by itself, and opens in the middle of things. */
 function demo(): void {
-  sim = new Sim(LEVELS[0]);
+  sim = new Sim(LEVELS.find((l) => l.id === 'shop'));
   bot = new Bot(STYLES.both);
   board.clear();
   board.cam = 0;
@@ -609,7 +680,9 @@ img.onload = () => {
     const name = document.createElement('b');
     name.textContent = T.level(i + 1, T.levels[l.id][0]);
     const about = document.createElement('span');
-    about.textContent = `${T.waves(l.waves.length)}${T.comma}${T.levels[l.id][1]}`;
+    const more = document.createElement('em');
+    more.textContent = `${T.comma}${T.levels[l.id][1]}`;
+    about.append(T.waves(l.waves.length), more);
     const mine = document.createElement('i');
     mine.id = `best${i}`;
     b.append(Board.mini(l, 16), name, about, mine);
@@ -620,14 +693,17 @@ img.onload = () => {
   for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['swap', () => pick(false)], ['swap2', () => pick(true)], ['ready', ready], ['resume', resume], ['pause', pause], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   demo();
+  const shelf = mods({ id: 'siege', samples, mod, party, loop, sound, mute, keys: ['siege_team', 'siege_levels', 'siege-keys'], set: () => ({ siege_team: team }), put: (b) => document.querySelector('#title .mute')!.before(b) });
+  guideButtons(io, '#restart');
   show('title');
+  new Fit($('title'));
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !live) pause(); });
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
     get sim() { return sim; }, get mode() { return mode; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
-    byHand() { loop.stop(); }, tick, pick(id: number) { picked = id; },
+    byHand() { loop.stop(); }, music, party, shelf, mod, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
   };
   loop.start();
 };

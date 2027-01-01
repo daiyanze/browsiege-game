@@ -6,6 +6,7 @@
 <meta name="claude:search" content="全员上线是一款一对一到四对四的网页守线小游戏。摆动物守住自己的路，拦下三十波弹窗，雇弹窗塞给对面，先让对面主机关机的一队赢。电脑用鼠标、键盘或手柄，手机用手指。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+[data-guide]{--guide-back:#101a55;--guide-on:#ffd43b}
 :root{--ink:#0d1330;--navy:#17236e;--panel:#101a55;--card:#22307f;--blue:#3f7bff;--hot:#ff3d7f;--sun:#ffd43b;--band:#7fe3ff;--good:#6df0a4;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -154,6 +155,17 @@ html:not(:lang(zh)) .up :is(#shop b,#hires b){font-size:11px;letter-spacing:-.03
 @media(max-width:620px){html:not(:lang(zh)) #title h1{font-size:38px}html:not(:lang(zh)) #levels span{display:none}}
 html:not(:lang(zh)) .up #bank{font-size:15px}html:not(:lang(zh)) .up #bank small{font-size:11px}html:not(:lang(zh)) .flat :is(#eco b,#shop b){font-size:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Phones on their side: all there is to choose is on one screen. */
+@media(orientation:landscape) and (max-height:500px){
+#title{display:flex;flex-wrap:wrap;align-content:safe center;justify-content:center;align-items:center;gap:6px 14px;padding:calc(6px + var(--t)) 14px calc(8px + var(--b))}#title h1,html:not(:lang(zh)) #title h1{font-size:28px;width:100%}#title .pick span{font-size:12px;line-height:1.25}#title #keys{width:100%}
+}
+/* Where the title does not fit, see shared/content/fit.ts. */
+#title .pick button{min-height:42px}#title[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight]>p{display:none}#title[data-tight] h1{font-size:34px}
+@media(orientation:landscape) and (max-height:500px){#title[data-tight],html:not(:lang(zh)) #title[data-tight]{gap:4px 12px;padding-top:calc(5px + var(--t));padding-bottom:calc(5px + var(--b))}#title[data-tight] h1,html:not(:lang(zh)) #title[data-tight] h1{font-size:22px}#title[data-tight] .pick legend{margin-bottom:2px}#title[data-tight] .big{min-height:44px}}
+#title[data-tight] #squads button{align-content:center}@media(max-width:620px){#title[data-tight] #squads span{display:none}#title[data-tight] #squads button{align-items:center;padding:3px 6px}}
+/* Under the button of the controls page in the corner. */
+@media(max-width:480px) and (min-height:600px){html:not(:lang(zh)) #title h1{margin-top:36px}}
+@media(max-width:480px) and (max-height:599px){html:not(:lang(zh)) #title h1{font-size:26px!important;max-width:calc(100% - 76px)}}
 </style>
 </head>
 <body>

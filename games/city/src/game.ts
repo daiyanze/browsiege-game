@@ -4,7 +4,7 @@ import { earn } from '../../../shared/content/coins';
 import { Drops } from '../../../shared/content/pay';
 import { CITY_COINS } from './coins';
 import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
-import { Input, Loop, PageFx, hashStr } from '../../../shared/engine';
+import { Input, Loop, PadButton, PageFx, hashStr } from '../../../shared/engine';
 import { NAME, World, blockLabel } from './world';
 import { HAND_Z, Renderer, View } from './render';
 import { DialogSpec, Hud } from './hud';
@@ -16,13 +16,16 @@ import { Tide, TideHost } from './tide/tide';
 import { Rules, makeRules } from './tide/rules';
 import { PLAYER_ART } from './generated/player-art';
 import { PlayerArt, saveHero, watchArt, watchHero } from './pack';
+import type { Rally } from './rally';
 import { HERO_IDS, Wardrobe } from './wardrobe';
+import { Act, Binds, KeyAct, KeyGrid, PadAct } from './keys';
 import type { HeroId } from './tide/data';
 import { heroArt } from './tide/heroes';
 import type { Dir, PlayerPose } from './sprites';
-import { T, ask, dec, lang, pad, say, setLang } from '../i18n/game';
+import { T, ask, dec, keyName, lang, pad, say, setLang } from '../i18n/game';
 import { Choice, Hand, HandHost } from './hand';
 import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
+import { hyp } from '../../../shared/content/hyp';
 
 /** Hammer, pistol, rocket launcher. Their names are T.weapons. */
 const WEAPONS = [{ cd: 0.3 }, { cd: 0.19 }, { cd: 0.95 }];
@@ -69,6 +72,8 @@ export interface OwnPage {
   /** Coins were earned, for a page that cannot keep them itself. */
   earn?(n: number): void;
   modFailed(text: string): void;
+  /** Friends, where a lobby is around the page. `hush` shuts and opens the ears of the game. */
+  rally?(hush: (on: boolean) => void, news: () => void): Rally | null;
 }
 
 export class Game implements Host, View, TideHost, HandHost {
@@ -93,6 +98,7 @@ export class Game implements Host, View, TideHost, HandHost {
   private renderer = new Renderer();
   private hud: Hud;
   input: Input;
+  readonly binds: Binds;
   readonly hand: Hand;
   audio = makeSfx();
   private missions = new Missions(this);
@@ -148,7 +154,15 @@ export class Game implements Host, View, TideHost, HandHost {
     this.rules = own?.rules || makeRules();
     this.toHall = own?.toHall || null;
     this.hud = new Hud(this.touch);
+    this.hud.news = () => this.cap('news');
     this.input = new Input(this.touch ? { steers: (x, y) => !this.dialogState && !!this.layer?.steers(x, y), wake: () => this.audio.wake() } : null);
+    this.rally = own?.rally?.((on) => { if (on) this.input.detach(); else this.input.attach(); }, () => this.layer?.rallied()) ?? null;
+    this.binds = new Binds(this.input);
+    this.binds.changed = () => {
+      this.hand.rename();
+      this.hud.relabel();
+      this.updateHud();
+    };
     // Before the input is attached, which lets nobody after it hear of the keys.
     this.hand = new Hand(this);
     this.renderer.sprites.wear(art);
@@ -156,6 +170,10 @@ export class Game implements Host, View, TideHost, HandHost {
 
   // ---- a gamepad ------------------------------------------------------------
 
+  /** The key or button for it, as it is called now. */
+  cap(act: KeyAct & PadAct): string {
+    return this.hand.active ? this.hand.cap(this.binds.pad[act]) : keyName(this.binds.keys[act]);
+  }
   get tiding(): boolean {
     return !!this.layer;
   }
@@ -166,15 +184,17 @@ export class Game implements Host, View, TideHost, HandHost {
     return this.npcs.filter((n) => !n.dead && n.kind !== 'visitor' && n.kind !== 'bot');
   }
   choice(): Choice | null {
-    const d = this.dialogState;
+    const d = this.dialogState, sheet = this.rally?.sheet;
+    if (sheet) { const els = [...sheet.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled && b.offsetParent); return { id: 'party', els, first: els.find((b) => b.matches('.go')) ?? els[0], grid: false, shop: false, menu: true }; }
     if (!d) return this.layer?.choice() ?? null;
     const els = this.hud.options();
-    return { id: 'dialog ' + d.spec.title, els: d.spec.extra && this.layer ? [...els, ...this.layer.gearSpots()] : els, first: els[0], grid: 'ArrowLeft' in d.keys, shop: false, menu: true };
+    return { id: 'dialog ' + d.spec.title, els: d.spec.extra && !d.spec.wide && this.layer ? [...els, ...this.layer.gearSpots()] : els, first: els[0], grid: 'ArrowLeft' in d.keys, shop: false, menu: true };
   }
   handChanged(lost: boolean): void {
     if (this.hand.active) this.audio.wake();
     document.documentElement.classList.toggle(`${NAME}-pad`, this.hand.active);
-    this.hud.caps = this.hand.active ? { city: (key) => this.hand.cap(key), screen: (code, shop, grid) => this.hand.screenCap(code, shop, grid) } : null;
+    this.hud.caps = this.hand.active ? { screen: (code, shop, grid) => this.hand.screenCap(code, shop, grid) } : null;
+    this.grab = null;
     this.hud.root.classList.toggle('pads', this.hand.active);
     this.hud.relabel();
     if (this.mode === 'loading') return;
@@ -207,6 +227,7 @@ export class Game implements Host, View, TideHost, HandHost {
 
   // ---- lifecycle ------------------------------------------------------------
 
+  readonly rally: Rally | null;
   readonly solo: boolean;
   readonly touch: boolean;
   readonly rules: Rules;
@@ -248,6 +269,7 @@ export class Game implements Host, View, TideHost, HandHost {
     document.documentElement.appendChild(this.renderer.canvas);
     this.drops = new Drops(this.renderer.canvas, () => [this.player.x - this.camX, this.player.y - this.camY - 30]);
     document.documentElement.appendChild(this.hud.host);
+    this.hand.rename();
     this.input.attach();
     this.audio.muted = this.profile.muted;
     this.player.hp = clamp(this.profile.hp, 20, 100);
@@ -320,7 +342,8 @@ export class Game implements Host, View, TideHost, HandHost {
         if (this.world.scanStep(8)) this.cityReady(true);
       } else {
         if (this.world.scanning && this.world.scanStep(3) && this.cityPending) this.cityReady(false);
-        if (this.dialogState) this.dialogKeys();
+        if (this.rally?.sheet) this.partyKeys();
+        else if (this.dialogState) this.dialogKeys();
         else if (this.layer) this.updateTide(dt);
         else this.update(dt);
       }
@@ -330,6 +353,16 @@ export class Game implements Host, View, TideHost, HandHost {
     }
     this.input.endFrame();
     this.workMs += (performance.now() - t0 - this.workMs) * 0.08;
+  }
+
+  /** The panel of friends is made of ordinary buttons, so only a gamepad needs help there. */
+  private partyKeys(): void {
+    const { input } = this;
+    if (input.hit('Escape')) { this.rally!.back(); return; }
+    if (!this.hand.active) return;
+    const b = document.elementFromPoint(input.mouseX, input.mouseY)?.closest('button');
+    b?.focus();
+    if (input.clicked) b?.click();
   }
 
   /** Called when a scan finishes for a page we have not set up yet. */
@@ -393,7 +426,7 @@ export class Game implements Host, View, TideHost, HandHost {
     return { x: this.player.x, y: this.player.y, inCar: !!this.player.car };
   }
   holding(): boolean {
-    return this.input.down('KeyE');
+    return this.binds.down('use');
   }
   spawnTarget(x: number, y: number, name: string): Npc {
     const n = this.addNpc('target', x, y);
@@ -513,6 +546,8 @@ export class Game implements Host, View, TideHost, HandHost {
         opts: [
           { key: 'E', label: T.tide.resume },
           { key: 'M', label: this.audio.muted ? T.soundOn : T.soundOff },
+          // There is nothing to change for a thumb or a stick.
+          ...(this.touch || pad ? [] : [{ key: 'O', label: T.keys.entry }]),
           { key: 'B', label: this.solo ? T.tide.restart : T.tide.giveUp },
           ...(this.solo ? [] : [{ key: 'X', label: T.quit }]),
           ...(this.toHall ? [{ key: 'X', label: T.tide.toHall }] : []),
@@ -520,6 +555,7 @@ export class Game implements Host, View, TideHost, HandHost {
       },
       {
         KeyE: () => this.close(),
+        KeyO: () => this.controls(() => this.pauseTide()),
         Escape: () => this.close(),
         KeyM: () => {
           this.audio.muted = !this.audio.muted;
@@ -573,7 +609,12 @@ export class Game implements Host, View, TideHost, HandHost {
 
   private dialogKeys(): void {
     const d = this.dialogState!;
-    if (d.spec.extra) this.layer?.point(this.input.mouseX, this.input.mouseY);
+    if (this.grab) {
+      if (this.input.clicked || this.input.pressed.has('Escape')) this.stopGrab();
+      else for (const code of this.input.pressed) if (this.grabKey(code)) return;
+      return;
+    }
+    if (d.spec.extra && !d.spec.wide) this.layer?.point(this.input.mouseX, this.input.mouseY);
     if (this.hand.active) this.hud.mark(this.input.mouseX, this.input.mouseY);
     if ((this.solo || this.hand.active) && this.input.clicked) {
       const cap = this.hud.optionAt(this.input.mouseX, this.input.mouseY);
@@ -582,12 +623,61 @@ export class Game implements Host, View, TideHost, HandHost {
     }
     if (d.click && this.input.clicked) return d.click(this.input.mouseX, this.input.mouseY);
     for (const code of this.input.pressed) {
-      const fn = d.keys[code];
+      const fn = d.keys[code] ?? d.keys[this.binds.arrow(code)];
       if (fn) {
         fn();
         return;
       }
     }
+  }
+
+  // ---- other keys -----------------------------------------------------------
+
+  /** Takes the next button of the gamepad while the page waits for a new one. */
+  grab: ((b: PadButton) => void) | null = null;
+  private grabKey: (code: string) => boolean = () => false;
+  private stopGrab: () => void = () => {};
+
+  /** The page that shows what the keys do and lets players change them. `back` leads to where they came from. */
+  controls(back: () => void = () => this.close(), on = 0, wait = false): void {
+    const inTide = !!this.layer;
+    // In the tide a gamepad only needs its stick.
+    if (pad && inTide) return back();
+    const grid = new KeyGrid(this.binds, inTide, pad ? (b) => this.hand.cap(b) : null, on, wait);
+    const show = (to = on, waits = false) => this.controls(back, to, waits);
+    const act = grid.acts[on];
+    const ask = (i: number) => {
+      if (i < grid.acts.length) return show(i, true);
+      this.binds.reset();
+      show(i);
+    };
+    const go = (x: number, y: number) => () => show(grid.to(x, y));
+    this.grab = !wait ? null : (b) => {
+      if (b === 'menu' || (pad && this.binds.button(act as PadAct, b))) show();
+    };
+    this.grabKey = (code) => {
+      if (pad || !this.binds.key(act as KeyAct, code)) return false;
+      show();
+      return true;
+    };
+    this.stopGrab = () => show();
+    this.open(
+      {
+        tagline: inTide ? T.tide.name : this.city,
+        title: T.keys.title,
+        lines: [wait ? say(pad ? T.keys.pressPad : T.keys.press) : T.keys.change],
+        dim: inTide ? [] : [say(pad ? T.pad.helpLines[0] : T.keys.fixed, { esc: T.esc })],
+        extra: grid.el,
+        wide: true,
+        opts: [{ key: 'E', label: T.keys.entry }, { key: T.esc, label: T.keys.done }],
+      },
+      { ArrowLeft: go(-1, 0), ArrowRight: go(1, 0), ArrowUp: go(0, -1), ArrowDown: go(0, 1), KeyE: () => ask(on), Enter: () => ask(on), KeyO: back, Escape: back },
+      () => show(),
+    );
+    this.dialogState!.click = (x, y) => {
+      const i = grid.at(x, y);
+      if (i >= 0) ask(i);
+    };
   }
 
   private help(): void {
@@ -597,9 +687,9 @@ export class Game implements Host, View, TideHost, HandHost {
         title: T.helpTitle,
         lines: (pad ? [...T.pad.helpLines, T.helpLines[4]] : T.helpLines).map((l) => say(l)),
         dim: [pad ? say(T.pad.helpDim) : T.helpDim],
-        opts: [{ key: 'E', label: T.begin }],
+        opts: [{ key: 'E', label: T.begin }, { key: 'O', label: T.keys.entry }],
       },
-      { KeyE: () => this.close(), Escape: () => this.close(), Enter: () => this.close() },
+      { KeyE: () => this.close(), KeyO: () => this.controls(() => this.help()), KeyH: () => this.close(), Escape: () => this.close(), Enter: () => this.close() },
       () => this.help(),
     );
   }
@@ -662,7 +752,7 @@ export class Game implements Host, View, TideHost, HandHost {
       {
         tagline: T.paused,
         title: T.menuHero,
-        lines: [pad ? say(T.pad.heroNote) : T.heroNote],
+        lines: [say(pad ? T.pad.heroNote : T.heroNote)],
         extra: w.el,
         wide: true,
         opts: [...(w.pages > 1 ? [{ key: 'Q', label: say(T.tide.heroPage, { n: w.page + 1, all: w.pages }) }] : []), { key: 'E', label: T.resume }, { key: T.esc, label: T.back }],
@@ -836,13 +926,16 @@ export class Game implements Host, View, TideHost, HandHost {
     const tm = this.timers;
 
     if (inp.hit('Escape')) return this.menu();
+    const { binds } = this;
     if (inp.hit('KeyH')) return this.help();
-    if (inp.hit('KeyT') && this.missions.offered()) return this.briefing();
-    if (inp.hit('KeyP')) {
+    // As in every game.
+    if (inp.hit('KeyO')) return this.controls();
+    if (binds.hit('news') && this.missions.offered()) return this.briefing();
+    if (binds.hit('perf')) {
       this.showPerf = !this.showPerf;
       if (!this.showPerf) this.hud.perf(null);
     }
-    if (inp.hit('KeyM')) this.audio.muted = !this.audio.muted;
+    if (binds.hit('mute')) this.audio.muted = !this.audio.muted;
 
     const vx0 = window.scrollX;
     const vy0 = window.scrollY;
@@ -937,21 +1030,21 @@ export class Game implements Host, View, TideHost, HandHost {
   }
 
   private walk(dt: number): void {
-    const inp = this.input;
+    const { binds } = this;
     const p = this.player;
-    const mx = (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
-    const my = (inp.down('KeyS', 'ArrowDown') ? 1 : 0) - (inp.down('KeyW', 'ArrowUp') ? 1 : 0);
+    const mx = +binds.down('right') - +binds.down('left');
+    const my = +binds.down('down') - +binds.down('up');
     const push = this.hand.walk();
     p.moving = push ? !!(push.x || push.y) : mx !== 0 || my !== 0;
     if (p.moving && push) {
       // All the way is running.
-      const far = Math.hypot(push.x, push.y);
+      const far = hyp(push.x, push.y);
       const sp = (far > 0.9 ? 240 : 155 * Math.min(1, far / 0.7)) / far;
       p.x += push.x * sp * dt;
       p.y += push.y * sp * dt;
       p.walk += dt;
     } else if (p.moving) {
-      const sp = (inp.down('ShiftLeft', 'ShiftRight') ? 240 : 155) / Math.hypot(mx, my);
+      const sp = (binds.down('run') ? 240 : 155) / hyp(mx, my);
       p.x += mx * sp * dt;
       p.y += my * sp * dt;
       p.walk += dt;
@@ -961,17 +1054,17 @@ export class Game implements Host, View, TideHost, HandHost {
   }
 
   private drive(car: Car, dt: number): void {
-    const inp = this.input;
+    const { binds } = this;
     const p = this.player;
     const hand = this.hand.drive();
-    const thr = hand ? hand.gas : (inp.down('KeyW', 'ArrowUp') ? 1 : 0) - (inp.down('KeyS', 'ArrowDown') ? 1 : 0);
-    const steer = hand ? hand.turn : (inp.down('KeyD', 'ArrowRight') ? 1 : 0) - (inp.down('KeyA', 'ArrowLeft') ? 1 : 0);
+    const thr = hand ? hand.gas : +binds.down('up') - +binds.down('down');
+    const steer = hand ? hand.turn : +binds.down('right') - +binds.down('left');
     if (car.burnT <= 0) {
       if (thr > 0) car.speed += thr * (car.speed < 0 ? 800 : 480) * dt;
       else if (thr < 0) car.speed += thr * (car.speed > 0 ? 800 : 320) * dt;
     }
     if (thr === 0 || car.burnT > 0) car.speed *= Math.max(0, 1 - 1.3 * dt);
-    if (inp.down('Space')) car.speed *= Math.max(0, 1 - 4.5 * dt);
+    if (binds.down('brake')) car.speed *= Math.max(0, 1 - 4.5 * dt);
     car.speed = clamp(car.speed, -180, 440);
     car.angle += steer * 3.1 * clamp(car.speed / 170, -1, 1) * dt;
     this.moveCar(car, dt, true);
@@ -1029,7 +1122,7 @@ export class Game implements Host, View, TideHost, HandHost {
   }
 
   private interact(dt: number): void {
-    const inp = this.input;
+    const { binds } = this;
     const p = this.player;
     const w = this.world;
     this.focus = null;
@@ -1037,7 +1130,7 @@ export class Game implements Host, View, TideHost, HandHost {
     let car: Car | null = null;
 
     if (p.car) {
-      if (inp.hit('KeyF')) {
+      if (binds.hit('car')) {
         const c = p.car;
         const side = w.findFree(c.x - Math.sin(c.angle) * 26, c.y + Math.cos(c.angle) * 26, p.r + 1, 200);
         if (side) {
@@ -1052,9 +1145,9 @@ export class Game implements Host, View, TideHost, HandHost {
       const portal = w.linkAt(p.x, p.y, 14);
       if (portal) {
         this.focus = portal;
-        prompt = ask(T.askDriveRoad, 'E', blockLabel(portal) || T.link);
-        if (inp.hit('KeyE')) this.travel(portal);
-      } else if (Math.abs(p.car.speed) < 30) prompt = ask(T.askLeaveCar, 'F');
+        prompt = ask(T.askDriveRoad, this.cap('use'), blockLabel(portal) || T.link);
+        if (binds.hit('use')) this.travel(portal);
+      } else if (Math.abs(p.car.speed) < 30) prompt = ask(T.askLeaveCar, this.cap('car'));
       this.hud.prompt(prompt);
       this.robT = 0;
       this.holdProg = this.missions.holdProg();
@@ -1069,7 +1162,7 @@ export class Game implements Host, View, TideHost, HandHost {
         car = c;
       }
     }
-    if (car && inp.hit('KeyF')) {
+    if (car && binds.hit('car')) {
       car.driven = true;
       p.car = car;
       this.audio.play('door');
@@ -1079,7 +1172,7 @@ export class Game implements Host, View, TideHost, HandHost {
     const hold = this.missions.wantsHold();
     let robbing = false;
     if (hold) {
-      prompt = ask(T.askCrack, 'E');
+      prompt = ask(T.askCrack, this.cap('use'));
     } else {
       let vault = w.nearest(p.x, p.y, 24, 'field');
       let fac = w.nearest(p.x, p.y, 22, 'button');
@@ -1091,8 +1184,8 @@ export class Game implements Host, View, TideHost, HandHost {
       const portal = vault || fac ? null : w.linkAt(p.x, p.y, 16);
       if (vault && !vault.robbed) {
         this.focus = vault;
-        prompt = ask(T.askVault, 'E', blockLabel(vault));
-        if (inp.down('KeyE')) {
+        prompt = ask(T.askVault, this.cap('use'), blockLabel(vault));
+        if (binds.down('use')) {
           robbing = true;
           this.robT += dt;
           if (this.robT >= 3) {
@@ -1107,16 +1200,16 @@ export class Game implements Host, View, TideHost, HandHost {
         }
       } else if (fac) {
         this.focus = fac;
-        prompt = ask(T.askShop, 'E', blockLabel(fac));
-        if (inp.hit('KeyE')) this.shop(fac);
+        prompt = ask(T.askShop, this.cap('use'), blockLabel(fac));
+        if (binds.hit('use')) this.shop(fac);
       } else if (portal) {
         this.focus = portal;
-        prompt = ask(T.askRoad, 'E', blockLabel(portal) || T.link);
-        if (inp.hit('KeyE')) this.travel(portal);
+        prompt = ask(T.askRoad, this.cap('use'), blockLabel(portal) || T.link);
+        if (binds.hit('use')) this.travel(portal);
       }
     }
     if (!robbing) this.robT = 0;
-    if (!prompt && car) prompt = ask(T.askCar, 'F');
+    if (!prompt && car) prompt = ask(T.askCar, this.cap('car'));
     this.holdProg = Math.max(this.missions.holdProg(), this.robT / 3);
     this.hud.prompt(this.dialogState ? null : prompt);
   }
@@ -1125,10 +1218,11 @@ export class Game implements Host, View, TideHost, HandHost {
     const inp = this.input;
     const p = this.player;
     const pr = this.profile;
-    if (inp.hit('Digit1')) p.weapon = 0;
-    if (inp.hit('Digit2')) p.weapon = 1;
-    if (inp.hit('Digit3')) p.weapon = 2;
-    if (inp.hit('KeyQ') || inp.wheel) p.weapon = (p.weapon + (inp.wheel < 0 ? 2 : 1)) % 3;
+    const { binds } = this;
+    if (binds.hit('one')) p.weapon = 0;
+    if (binds.hit('two')) p.weapon = 1;
+    if (binds.hit('three')) p.weapon = 2;
+    if (binds.hit('swap') || inp.wheel) p.weapon = (p.weapon + (inp.wheel < 0 ? 2 : 1)) % 3;
     p.cd -= dt;
     if (!inp.mouseDown || p.car || p.cd > 0) return;
     const ca = Math.cos(p.angle);
@@ -1441,7 +1535,7 @@ export class Game implements Host, View, TideHost, HandHost {
     const w = this.world;
     const p = this.player;
     const a = rand() * 6.283;
-    const d = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 70;
+    const d = hyp(window.innerWidth, window.innerHeight) / 2 + 70;
     const s = w.findFree(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 10, 260);
     if (!s) return;
     const n = this.addNpc(level >= 5 || (level >= 4 && rand() < 0.5) ? 'admin' : 'mod', s.x, s.y);
@@ -1483,7 +1577,7 @@ export class Game implements Host, View, TideHost, HandHost {
     n.angle += angDiff(ang, n.angle) * Math.min(1, dt * 10);
     n.walk += dt * (speed / 90);
     n.moving = true;
-    return hit !== null && Math.hypot(n.x - ox, n.y - oy) < speed * dt * 0.55;
+    return hit !== null && hyp(n.x - ox, n.y - oy) < speed * dt * 0.55;
   }
 
   private hunt(n: Npc, dt: number, level: number, range: number, dmg: number, rate: number, shoots: boolean): void {
@@ -1728,7 +1822,7 @@ export class Game implements Host, View, TideHost, HandHost {
     }
     if (near < 3 && this.cars.length < 8) {
       const a = rand() * 6.283;
-      const d = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 80 + rand() * 300;
+      const d = hyp(window.innerWidth, window.innerHeight) / 2 + 80 + rand() * 300;
       const s = this.world.findFree(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 26, 300);
       if (s && rectDist(s.x, s.y, window.scrollX, window.scrollY, window.innerWidth, window.innerHeight) > 30) this.addCar(s.x, s.y);
     }
@@ -1749,7 +1843,7 @@ export class Game implements Host, View, TideHost, HandHost {
       }
       if (c.hp <= 0 && c.burnT <= 0) {
         c.burnT = 1.5;
-        if (c.driven) this.hud.toast(pad ? say(T.pad.carBurning) : T.carBurning, 'bad');
+        if (c.driven) this.hud.toast(say(T.carBurning), 'bad');
       }
       if (c.burnT > 0) {
         c.burnT -= dt;
@@ -1774,7 +1868,7 @@ export class Game implements Host, View, TideHost, HandHost {
     const bs = this.bullets;
     for (let i = bs.length - 1; i >= 0; i--) {
       const b = bs[i];
-      const sp = Math.hypot(b.vx, b.vy);
+      const sp = hyp(b.vx, b.vy);
       const steps = Math.max(1, Math.ceil((sp * dt) / 9));
       const sx = (b.vx * dt) / steps;
       const sy = (b.vy * dt) / steps;

@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
-import { uprightWrong } from '../../test/upright.mjs';
+import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -179,6 +179,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, 'end'); await ready(page);
     await page.evaluate(() => { admin.game.s.hands[0] = [40]; admin.act(0, { do: 'play', cards: [40] }); });
     await page.waitForSelector('#done:not([hidden])', { timeout: 6000 }); await shot('end');
+    { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'admin' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
     const end = await page.evaluate(() => [document.body.classList.contains('playing'), document.getElementById('done').scrollWidth > innerWidth, document.querySelectorAll('.end.win').length, ...[...document.querySelectorAll('.end i:nth-of-type(1)')].map((e) => parseInt(e.lastChild.textContent.replace('−', '-')))].join());
     check(`${name}: the end counts the points, doubled for the spring`, end === 'false,false,1,12,-6,-6', end);
     await page.click('#again');
@@ -284,6 +285,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await wide('title'); await page.click('#read'); await wide('rules'); await shot('rules'); await page.click('#close');
     await page.click('#start');
     for (const how of ['bid', 'answer', 'long']) { await stage(page, how); await page.waitForTimeout(250); await page.waitForFunction(() => !document.querySelector('#hand.dealt')); const m = [await mess(page), ...(await uprightWrong(page, 'admin'))].filter(Boolean).join(', '); if (m) bad.push(`${how}: ${m}`); await shot(how); }
+    bad.push(...await steadyWrong(page, 'admin', lang));
     await page.click('#pause'); await wide('pause'); await page.click('#back');
     await stage(page, 'end'); await ready(page);
     await page.evaluate(() => { admin.game.s.hands[0] = [40]; admin.act(0, { do: 'play', cards: [40] }); });

@@ -7,28 +7,30 @@ import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
 import { FOUND, GUNS, NADE, after, bolts, launch, special, type Bolt, type Gun, type GunKind } from './guns';
 import { CAST, HEROES, HZ, RAM, SAVINGS, WINGS, type HeroId } from './heroes';
-import { BRIDGE, CAPTCHA, CELL, COLS, GATE, HOLES, LOW, LURKERS, OPEN, PROPS, PAD, PICKUPS, ROWS, STAGES, START, START_GATE, STEP, TOPS, VOID, WALL, buildGrid, type ItemKind, type Rect } from './map';
+import { BAR, BARRED, CELL, COLS, GATE, LOW, OPEN, STEP, TRAM, VOID, WALL, fill, type GameMap, type ItemKind, type MapId, type Plan, type Rect, type Stage, type Tram } from './map';
+import { WAY_COUNT, mapOf } from './maps';
 
 import { BYTE, DROPS, DROP_TURNED, PREP, PREP_BOTS, buy, type Goods } from './shop';
+import { hyp } from '../../../shared/content/hyp';
 
 export { HZ };
 const DT = 1 / HZ;
 export const TEAM = 12;
 /** Seconds from the opening of the first door until somebody turns. */
-export const FUSE = 14;
-export const BOARDING = 8;
+export let FUSE = 14;
+export let BOARDING = 8;
 export const SHOCK = 300;
 
 export { GUNS, type GunKind };
-export const HUMAN_SPEED = 152;
-export const TURNED_SPEED = 170;
+export let HUMAN_SPEED = 152;
+export let TURNED_SPEED = 170;
 /** What a turned teammate can take before going down. It falls with the number of humans
  * left, or the first bites would decide the round. */
-export const TURNED_HP = 620;
+export let TURNED_HP = 620;
 /** How thick the popups come, on top of the numbers in map.ts; for tuning the whole round at once. */
-export const TIDE = 3;
+export let TIDE = 3;
 /** How much longer teammates wait for their gifts than a player. */
-export const LAG = 2.4;
+export let LAG = 2.4;
 /** The most bytes a teammate brings along. */
 const PURSE = 650;
 /** A jump: how fast it goes up, what pulls it down, and how fast it goes forward at least, so that
@@ -38,9 +40,27 @@ const PULL = 890;
 const FORWARD = 150;
 /** Seconds it takes a zombie to get up a step, by kind of popup; those who have turned are in between. */
 const CLIMB = [1, 0.5, 1.7, 0.8];
-/** Seconds down in a hole. */
-export const PIT = 1.3;
+/** Seconds down in a hole. Zombies climb out of it, and so does everybody who falls in: as a zombie. */
+export let PIT = 1.3;
 export const CLIMB_TURNED = CLIMB[3];
+/** Seconds of getting ready between two chapters, and from the last bite until a chapter begins again. */
+export const REST = 15;
+const WIPE = 2.6;
+
+export type Level = 0 | 1 | 2;
+/** How hard it is. The zombies get tougher and quicker rather than more. */
+export const LEVELS: readonly {
+  /** Shares of the usual: how many come, what popups and turned ones take, how fast they go, how long they need for a step and to strike,
+   * how far shots throw them, how fast they still go when hit, and how long a bite stuns those around. */
+  tide: number; hp: number; tough: number; pace: number; climb: number; wind: number; push: number; slow: number; shock: number;
+  /** Seconds between two leaps of a popup, 0 for never, and of a turned one, how often teammates who have turned dare to, seconds until they
+   * are up again, how long a bite keeps the biter busy, whether a popup lives on after one, and how many more turn at first. */
+  lunge: number; leap: number; dare: number; down: number; full: number; stays: boolean; firsts: number;
+}[] = [
+  { tide: 1, hp: 1, tough: 1, pace: 1, climb: 1, wind: 1, push: 1, slow: 0.62, shock: 1, lunge: 0, leap: 4.5, dare: 0.3, down: 6, full: 2.5, stays: false, firsts: 0 },
+  { tide: 0.68, hp: 1.9, tough: 0.4, pace: 1.2, climb: 0.35, wind: 0.85, push: 0.7, slow: 0.76, shock: 1.6, lunge: 2.4, leap: 4, dare: 0.35, down: 18, full: 6, stays: true, firsts: 0 },
+  { tide: 0.52, hp: 2.3, tough: 0.5, pace: 1.25, climb: 0.2, wind: 0.8, push: 0.55, slow: 0.82, shock: 1.3, lunge: 1.9, leap: 3.4, dare: 0.45, down: 12, full: 3.6, stays: true, firsts: 0 },
+];
 
 export interface Input { mx: number; my: number; aim: number; fire: boolean; use: boolean; reload: boolean; jump: boolean;
   /** While getting ready: something to buy in this step, and being done with it. */
@@ -89,10 +109,10 @@ export interface Person extends Body {
   /** Seconds left of turning into a zombie, of lying knocked down, of a leap and until the next. */
   turn: number; down: number; leap: number; leapCd: number;
   kills: number; bites: number;
-  mind: { skill: number; sx: number; sy: number; post: number; dx: number; dy: number; aim: number; fire: boolean; use: boolean; wait: number; perch: boolean; hop: boolean; leg: Leg };
+  mind: { skill: number; sx: number; sy: number; post: number; dx: number; dy: number; aim: number; fire: boolean; use: boolean; wait: number; perch: boolean; hop: boolean; leg: Leg; /** Which of several rooms it is, or -1. */ room: number };
 }
-export interface Popup extends Body { kind: 0 | 1 | 2; face: number }
-export const POPUPS = [{ hp: 42, speed: 132, r: 14 }, { hp: 26, speed: 176, r: 12 }, { hp: 150, speed: 88, r: 19 }] as const;
+export interface Popup extends Body { kind: 0 | 1 | 2; face: number; /** Seconds until it can leap, and left of a leap. */ lunge: number; leap: number }
+export const POPUPS: readonly { hp: number; speed: number; r: number }[] = [{ hp: 42, speed: 132, r: 14 }, { hp: 26, speed: 176, r: 12 }, { hp: 150, speed: 88, r: 19 }];
 
 /** `half` is half its length. The beaver's dam is one as well. */
 export interface FireWall { x: number; y: number; dx: number; dy: number; t: number; half: number; dam?: boolean }
@@ -103,18 +123,27 @@ export type GameEvent =
   | { t: 'hit'; x: number; y: number }
   | { t: 'pop'; x: number; y: number; kind: number }
   | { t: 'floor'; x: number; y: number }
-  | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'first' }
+  | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'pit' | 'first' }
   | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall' | 'nade' | 'buy' | 'byte'; id: number; x: number; y: number; what?: ItemKind }
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
   | { t: 'jump' | 'land' | 'fell'; id: number; x: number; y: number }
   | { t: 'boom'; x: number; y: number; r: number; id: number }
-  | { t: 'hold' | 'open' | 'board'; stage: number }
-  | { t: 'go' }
+  | { t: 'hold' | 'open' | 'board' | 'barred'; stage: number }
+  | { t: 'bar'; x: number; y: number; broken: boolean }
+  | { t: 'go'; stage: number }
+  | { t: 'plate'; n: number; x: number; y: number }
+  | { t: 'ram'; id: number; x: number; y: number }
+  | { t: 'chapter' | 'again'; n: number }
   | { t: 'over' };
 
 export interface State {
   tick: number; seed: number; rng: number; next: number;
+  /** Where this round is, and which of its ways the end goes. */
+  map: MapId; way: number;
+  level: Level;
+  /** How often a chapter may still be begun again, and seconds left until that happens. */
+  tries: number; wipe: number;
   people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
   /** Bytes on the floor: how many, and seconds left. */
   bytes: { id: number; x: number; y: number; ox: number; oy: number; n: number; t: number }[];
@@ -126,25 +155,34 @@ export interface State {
   /** Everything below this line has crashed. */
   crash: number; crashTo: number; crashIn: number;
   owed: number; lurked: number; bridge: number;
+  /** Clawing left on each bar of this stage; empty as long as none is up. */
+  bars: number[];
+  /** How full each plate of this stage is; empty before the hold. */
+  plates: number[];
   first: boolean; escaped: number;
   /** Seconds left of getting ready and until somebody turns, and the step in which the door opened. */
   prep: number; fuse: number; began: number;
+  /** Where the zombies smelled somebody last, as cells. */
+  smell: number[];
 }
 
-const has = (q: Rect, x: number, y: number) => x >= q.c * CELL && x < (q.c + q.w) * CELL && y >= q.r * CELL && y < (q.r + q.h) * CELL;
+export const has = (q: Rect, x: number, y: number) => x >= q.c * CELL && x < (q.c + q.w) * CELL && y >= q.r * CELL && y < (q.r + q.h) * CELL;
 const mid = (q: Rect): [number, number] => [q.c + (q.w >> 1), q.r + (q.h >> 1)];
 
 /** How the next cell on the way is reached. */
 export type Leg = '' | 'up' | 'gap';
-const stands = (v: number) => v === OPEN || v === LOW;
-const top = (grid: Uint8Array, i: number) => (grid[i] === LOW ? TOPS[i] : 0);
+const stands = (v: number) => v === OPEN || v === LOW || v === BAR;
+/** What takes a jump to get onto. */
+const high = (v: number) => v === LOW || v === BAR;
 
 /** Ways to a set of cells: 10 a step, 14 across a corner, and 14 more for every jump. */
 export class Field {
-  readonly d = new Int32Array(COLS * ROWS);
+  readonly d: Int32Array;
+  constructor(readonly map: GameMap) { this.d = new Int32Array(COLS * map.rows); }
+  top(grid: Uint8Array, i: number): number { return grid[i] === LOW ? this.map.tops[i] : grid[i] === BAR ? STEP : 0; }
   private queue: number[][] = Array.from({ length: 64 }, () => []);
   fill(grid: Uint8Array, from: number[]): void {
-    const { d, queue } = this;
+    const { d, queue } = this, { rows } = this.map;
     d.fill(1e8);
     for (const q of queue) q.length = 0;
     let left = 0;
@@ -160,19 +198,19 @@ export class Field {
           if (dist + cost < d[j]) { d[j] = dist + cost; queue[(dist + cost) & 63].push(j); left++; }
         };
         // Whoever walks here comes from there, so a jump is needed where there is lower.
-        const h = top(grid, i);
+        const h = this.top(grid, i);
         const side = (inside: boolean, by: number, room: number): boolean => {
           if (!inside) return false;
           const j = i + by;
           if (stands(grid[j])) {
-            const rise = h - top(grid, j);
+            const rise = h - this.top(grid, j);
             if (rise <= STEP) go(j, rise > 0 ? 24 : 10);
             return !grid[j];
           }
           if (grid[j] === VOID && stands(grid[i])) for (let n = 2; n <= 3 && n <= room; n++) {
             const k = i + by * n;
             if (grid[k] === VOID) continue;
-            if (stands(grid[k]) && h <= top(grid, k)) go(k, 10 * n + 14);
+            if (stands(grid[k]) && h <= this.top(grid, k)) go(k, 10 * n + 14);
             break;
           }
           return false;
@@ -181,8 +219,8 @@ export class Field {
         const w = side(c > 0, -1, c);
         const e = side(c < COLS - 1, 1, COLS - 1 - c);
         const up = side(r > 0, -COLS, r);
-        const dn = side(r < ROWS - 1, COLS, ROWS - 1 - r);
-        if (grid[i] === LOW) continue;
+        const dn = side(r < rows - 1, COLS, rows - 1 - r);
+        if (high(grid[i])) continue;
         if (w && up && !grid[i - COLS - 1]) go(i - COLS - 1, 14);
         if (e && up && !grid[i - COLS + 1]) go(i - COLS + 1, 14);
         if (w && dn && !grid[i + COLS - 1]) go(i + COLS - 1, 14);
@@ -198,22 +236,25 @@ export class Field {
 
 export class Sim {
   s: State;
-  readonly grid: Uint8Array;
+  map!: GameMap;
+  grid!: Uint8Array;
   events: GameEvent[] = [];
   /** To the current goal, and to the nearest human. */
-  readonly goal = new Field();
-  readonly scents = new Field();
+  goal!: Field;
+  scents!: Field;
+  /** To each of the rooms of this stage. */
+  rooms: Field[] = [];
   readonly rng: Rng;
 
   /** 1 where a cell is solid because of something that stands there, which wings get over. */
-  readonly props = new Uint8Array(COLS * ROWS);
+  props!: Uint8Array;
 
   /** `heroes` says who has chosen whom. The others get what is left, no two alike. `purse` is what players have saved up. */
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS) {
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS, map: MapId = 'page', way = map === 'jump' ? Math.abs(Math.imul(seed, 2654435761) >> 9) % WAY_COUNT : 0, level: Level = 0) {
     this.rng = new Rng(seed);
-    this.grid = buildGrid();
+    this.lay(map, way);
     const rng = this.rng;
-    for (const q of PROPS) for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) this.props[r * COLS + c] = 1;
+    const { start: START, pickups: PICKUPS } = this.plan, foot = this.map.rows * CELL + 400;
     const rest = CAST.filter((h) => !Object.values(heroes).includes(h));
     const people: Person[] = Array.from({ length: TEAM }, (_, id) => {
       const x = (START.c + 1 + (id % 4) * 3) * CELL + 20;
@@ -224,21 +265,22 @@ export class Sim {
         lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [],
         aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false, bytes: purse[id] ?? 0, got: 0, paid: [0, 0], ready: false,
         turn: 0, down: 0, leap: 0, leapCd: 0, kills: 0, bites: 0,
-        mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '' },
+        mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '', room: -1 },
       };
     });
     const guns = [...FOUND];
+    let n = 0;
     for (let i = guns.length - 1; i > 0; i--) { const j = rng.int(i + 1); [guns[i], guns[j]] = [guns[j], guns[i]]; }
     this.s = {
-      tick: 0, seed, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], bytes: [], slime: [],
+      tick: 0, seed, map, way, level, tries: this.plan.tries ?? 0, wipe: 0, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], bytes: [], slime: [],
       // Where which gun lies is different in every round.
-      pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns.pop()! : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
-      stage: 0, phase: 'run', done: 0, board: 0, crash: ROWS * CELL + 400, crashTo: ROWS * CELL + 400, crashIn: 0,
-      owed: 0, lurked: 0, bridge: 0, first: false, escaped: 0, prep, fuse: FUSE, began: 0,
+      pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns[guns.length - 1 - (n++ % guns.length)] : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
+      stage: 0, phase: 'run', done: 0, board: 0, crash: foot, crashTo: foot, crashIn: 0,
+      owed: 0, lurked: 0, bridge: 0, bars: [], plates: [], first: false, escaped: 0, prep, fuse: FUSE, began: 0, smell: [],
     };
     // Teammates have what they have: some a lot, most not much.
     for (const p of people) if (!p.live) p.bytes = Math.round(rng.next() ** 2 * PURSE);
-    if (!prep) this.put(START_GATE, OPEN);
+    if (!prep) this.put(this.plan.startGate, OPEN);
     for (const p of people) if (p.hero === 'bee') for (let n = 0; n < 2; n++) this.addPal('bee', p, p.x, p.y, 1e9, 1);
     this.aimAtGoal();
   }
@@ -246,29 +288,71 @@ export class Sim {
     this.s.pals.push({ id: this.s.next++, kind, owner: p.id, x, y, ox: x, oy: y, t, hp, cd: 0, face: 1 });
   }
 
-  /** The state as text, and back. A guest who joins or falls behind gets this. */
-  save(): string {
-    this.s.rng = this.rng.state;
-    return JSON.stringify(this.s);
+  /** The state with its chance, and going on from one. The map follows from it. */
+  keep(): State { this.s.rng = this.rng.state; return this.s; }
+  take(s: State): void {
+    this.s = s;
+    this.rng.state = s.rng;
+    this.stale = true;
+    if (s.map !== this.plan.id || s.way !== (this.plan.way ?? 0)) { this.lay(s.map, s.way); this.laid = ''; }
+    const { stage, bridge } = s, key = `${!s.prep} ${stage} ${bridge} ${s.phase !== 'run'} ${s.bars.map((v) => +(v > 0))}`;
+    if (key === this.laid) return;
+    this.laid = key;
+    this.relay();
   }
-  static load(text: string): Sim {
-    const sim = new Sim(0);
-    sim.s = JSON.parse(text);
-    sim.rng.state = sim.s.rng;
-    if (!sim.s.prep) sim.put(START_GATE, OPEN);
-    const past = sim.s.stage;
-    for (let i = 0; i < past; i++) sim.openGate(i);
-    sim.openBridge(sim.s.bridge);
-    sim.aimAtGoal();
-    sim.scent();
-    return sim;
+  /** Opens and shuts everything the way the state says. */
+  private relay(): void {
+    const { s } = this, st = this.stage, { stages } = this.plan;
+    this.grid.set(this.map.grid());
+    if (!s.prep || s.stage) this.put(this.plan.startGate, OPEN);
+    for (let i = 0; i < s.stage; i++) if (!(s.prep && i === s.stage - 1)) this.openGate(i);
+    for (let i = 1; i <= s.stage; i++) if (stages[i].kind === 'ride' && (i < s.stage || s.phase !== 'run')) this.shutBehind(i);
+    if (st.bridge) this.openBridge(s.bridge);
+    s.bars.forEach((v, n) => { if (v > 0) this.put(st.bars![n], BAR); });
   }
+  /** What the map was last made for by `take`, and whether the ways on it have to be looked for before the next step. */
+  private laid = '';
+  private stale = false;
+  save(): string { return JSON.stringify(this.keep()); }
+  static load(text: string): Sim { const sim = new Sim(0); sim.take(JSON.parse(text)); sim.aimAtGoal(); sim.scent(); return sim; }
+  /** Somebody has gone, and the computer goes on for them. */
+  leave(id: number): void { const p = this.s.people[id]; p.live = false; p.lag = LAG; }
 
   // ---- the map ----------------------------------------------------------------
+  get plan(): Plan { return this.map.plan; }
+  get stage(): Stage { return this.plan.stages[this.s.stage]; }
+  get hard() { return LEVELS[this.s.level]; }
+  /** How many turn at first. */
+  get firsts(): number { return (this.plan.firsts ?? 1) + this.hard.firsts; }
+  /** The stages that chapters begin with, and which of them this is. */
+  get chapters(): number[] { return [0, ...this.plan.stages.flatMap((q, n) => (q.rest ? [n + 1] : []))]; }
+  get chapter(): number { return this.chapters.filter((n) => n <= this.s.stage).length - 1; }
+  /** Where the front car of a tram begins, from the left, while it is on the map; and how many seconds until it is next at this place. */
+  tram(q: Tram, ahead = 0): number | null {
+    const t = (this.s.tick * DT + q.at + ahead) % q.every - TRAM.warn, x = t * TRAM.speed - TRAM.long;
+    return t < 0 || x > COLS * CELL ? null : q.dir > 0 ? x : COLS * CELL - x - TRAM.long;
+  }
+  /** Whether going on this way would mean stepping in front of a tram. */
+  risky(b: Body, dy: number): boolean {
+    for (const q of this.plan.trams ?? []) {
+      const [y0, y1] = [q.r * CELL - 16, (q.r + q.h) * CELL + 16];
+      if ((b.y > y0 && b.y < y1) || !(b.y + dy * 40 > y0 && b.y + dy * 40 < y1)) continue;
+      for (let t = 0; t < 1.15; t += 0.1) { const x = this.tram(q, t); if (x !== null && b.x > x - 30 && b.x < x + TRAM.long + 30) return true; }
+    }
+    return false;
+  }
+  private lay(id: MapId, way: number): void {
+    this.map = mapOf(id, way);
+    this.grid = this.map.grid();
+    this.props = this.map.blocks;
+    this.goal = new Field(this.map);
+    this.scents = new Field(this.map);
+    this.rooms = [];
+  }
   cell(x: number, y: number): number {
     const c = Math.floor(x / CELL);
     const r = Math.floor(y / CELL);
-    return c < 0 || r < 0 || c >= COLS || r >= ROWS ? WALL : this.grid[r * COLS + c];
+    return c < 0 || r < 0 || c >= COLS || r >= this.map.rows ? WALL : this.grid[r * COLS + c];
   }
   free(x: number, y: number, r: number): boolean {
     return !this.cell(x - r, y - r) && !this.cell(x + r, y - r) && !this.cell(x - r, y + r) && !this.cell(x + r, y + r);
@@ -279,18 +363,18 @@ export class Sim {
   }
   /** How high the ground is here. */
   level(x: number, y: number): number {
-    return this.cell(x, y) === LOW ? TOPS[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)] : 0;
+    const v = this.cell(x, y);
+    return v === LOW ? this.map.tops[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)] : v === BAR ? STEP : 0;
   }
   /** Like free, for feet at this height: low things below them do not count, and in the air neither
    * do holes. Around a hole it is the middle that counts, so one can walk right up to it. */
-  clear(x: number, y: number, r: number, up: number, off: boolean): boolean {
-    for (const [u, v] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
-      const k = this.cell(x + u, y + v);
-      if (k === WALL || k === GATE || (k === LOW && this.level(x + u, y + v) > up + 6)) return false;
+  clear(x: number, y: number, r: number, up: number, off: boolean, tame = true): boolean {
+    // All four corners. This is asked thousands of times a second, so without a list of them.
+    for (let n = 0; n < 4; n++) {
+      const px = n & 1 ? x + r : x - r, py = n & 2 ? y + r : y - r, k = this.cell(px, py);
+      if (k === WALL || k === GATE || (k === BAR && !tame) || ((k === LOW || k === BAR) && this.level(px, py) > up + 6)) return false;
     }
-    if (off) return true;
-    for (const [u, v] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) if (this.cell(x + u, y + v) === VOID) return false;
-    return true;
+    return off || (this.cell(x - 4, y - 4) !== VOID && this.cell(x + 4, y - 4) !== VOID && this.cell(x - 4, y + 4) !== VOID && this.cell(x + 4, y + 4) !== VOID);
   }
   /** What the feet stand on: the highest thing below any part of them. */
   private ground(b: Body): number {
@@ -298,7 +382,7 @@ export class Sim {
   }
   /** Whether a jump this way would lead anywhere: up a step, or over a hole. */
   ahead(b: Body, dx: number, dy: number): Leg {
-    const n = Math.hypot(dx, dy);
+    const n = hyp(dx, dy);
     if (n < 0.2 || b.off || b.pit) return '';
     const [u, v] = [dx / n, dy / n];
     for (const side of [0, -9, 9]) {
@@ -324,7 +408,7 @@ export class Sim {
     if (b.pit) {
       b.pit = Math.max(0, b.pit - DT);
       if (b.pit) return;
-      // Out again where they came from. Holding on costs time, and that is the price.
+      // Out again where they came from.
       b.x = b.ox = b.bx;
       b.y = b.oy = b.by;
       b.up = this.ground(b);
@@ -353,14 +437,14 @@ export class Sim {
     b.pit = PIT;
     b.kx = b.ky = b.claw = 0;
     this.events.push({ t: 'fell', id: b.id, x: b.x, y: b.y });
-    // Popups have nobody to pull them out.
+    // Popups stay down there.
     if ('kind' in b) b.hp = 0;
   }
   /** Like clear, for somebody with wings: blocks do not count, walls and gates do, and holes as for anybody. */
   private open(x: number, y: number, r: number, off: boolean): boolean {
     for (const [u, v] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
       const k = this.cell(x + u, y + v);
-      if (k && k !== LOW && !(off && k === VOID) && !this.over(x + u, y + v)) return false;
+      if (k && k !== LOW && !(k === BAR && off) && !(off && k === VOID) && !this.over(x + u, y + v)) return false;
     }
     return true;
   }
@@ -373,30 +457,40 @@ export class Sim {
     return max;
   }
   sees(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
-    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const d = hyp(b.x - a.x, b.y - a.y) || 1;
     return this.ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d;
   }
   private put(q: Rect, v: number): void {
-    for (let r = q.r; r < q.r + q.h; r++) for (let c = q.c; c < q.c + q.w; c++) this.grid[r * COLS + c] = v;
+    fill(this.grid, q, v);
   }
   private openGate(i: number): void {
-    const g = STAGES[i].gate;
-    if (g) this.put(g, OPEN);
+    const { gate, bridge } = this.plan.stages[i];
+    if (gate) this.put(gate, OPEN);
+    if (bridge) { this.put(bridge, OPEN); this.tear(bridge); }
   }
   private openBridge(rows: number): void {
+    const { bridge } = this.stage;
     this.s.bridge = rows;
-    if (rows) this.put({ ...BRIDGE, r: BRIDGE.r + BRIDGE.h - rows, h: rows }, OPEN);
-    for (const q of HOLES) this.put(q, VOID);
+    if (rows) this.put({ ...bridge!, r: bridge!.r + bridge!.h - rows, h: rows }, OPEN);
+    this.tear(bridge!);
   }
+  /** Holes within this part of the map stay holes. */
+  private tear(q: Rect): void { for (const o of this.plan.holes) if (o.r >= q.r && o.r < q.r + q.h) this.put(o, VOID); }
+  /** The door through which people came into a cabin. */
+  private shutBehind(i: number): void { const g = this.plan.stages[i - 1]?.gate; if (g) this.put(g, GATE); }
   private aimAtGoal(): void {
-    const [c, r] = mid(STAGES[this.s.stage].post);
-    this.goal.fill(this.grid, [r * COLS + c]);
+    const cell = (q: Rect) => { const [c, r] = mid(q); return [r * COLS + c]; };
+    const { post, rooms } = this.stage;
+    this.rooms = (rooms ?? []).map((q) => { const f = new Field(this.map); f.fill(this.grid, cell(q)); return f; });
+    this.goal.fill(this.grid, rooms ? rooms.filter((_, n) => !(this.s.plates[n] >= 1)).flatMap(cell) : cell(post));
   }
   private scent(): void {
-    this.scents.fill(this.grid, this.prey().map((p) => (this.cell(p.x, p.y) === VOID ? Math.floor(p.by / CELL) * COLS + Math.floor(p.bx / CELL) : Math.floor(p.y / CELL) * COLS + Math.floor(p.x / CELL))));
+    this.s.smell = this.prey().map((p) => (this.cell(p.x, p.y) === VOID ? Math.floor(p.by / CELL) * COLS + Math.floor(p.bx / CELL) : Math.floor(p.y / CELL) * COLS + Math.floor(p.x / CELL)));
+    this.scents.fill(this.grid, this.s.smell);
   }
   private slide(b: Body, dx: number, dy: number, r: number, wings = false): void {
-    const free = (x: number, y: number) => (wings ? this.open(x, y, r, b.off) : this.clear(x, y, r, b.up, b.off));
+    const tame = !!(b as Person).human;
+    const free = (x: number, y: number) => (wings ? this.open(x, y, r, b.off) : this.clear(x, y, r, b.up, b.off, tame));
     // Whoever ends up inside something, as when two bodies push each other, may still walk out.
     const stuck = !free(b.x, b.y);
     if (stuck || free(b.x + dx, b.y)) b.x += dx;
@@ -411,7 +505,7 @@ export class Sim {
     for (let r = r0 - 2; r <= r0 + 2; r++) for (let c = c0 - 2; c <= c0 + 2; c++) {
       const x = c * CELL + 20;
       const y = r * CELL + 20;
-      const d = Math.hypot(x - b.x, y - b.y);
+      const d = hyp(x - b.x, y - b.y);
       if (stands(this.cell(x, y)) && this.level(x, y) <= b.up + 6 && d < best) { best = d; to = [x, y]; }
     }
     if (to) { b.x += (to[0] - b.x) * 0.3; b.y += (to[1] - b.y) * 0.3; }
@@ -434,7 +528,7 @@ export class Sim {
     let best: Body | null = null;
     let score = Infinity;
     for (const z of this.zombies()) {
-      const d = Math.hypot(z.x - p.x, z.y - p.y);
+      const d = hyp(z.x - p.x, z.y - p.y);
       if (d > range || d - (z.claw ? 60 : 0) >= score || !this.sees(p, z)) continue;
       score = d - (z.claw ? 60 : 0);
       best = z;
@@ -448,6 +542,7 @@ export class Sim {
     const s = this.s;
     this.events = [];
     if (s.phase === 'over') return;
+    if (this.stale) { this.stale = false; this.laid = ''; this.aimAtGoal(); this.scents.fill(this.grid, s.smell); }
     s.tick++;
     if (s.tick % 12 === 1) this.scent();
     for (const p of s.people) {
@@ -460,6 +555,7 @@ export class Sim {
     bolts(this, DT);
     this.roll();
     this.goo();
+    this.traffic();
     this.crowd();
     for (const w of s.walls) w.t -= DT;
     if (s.walls.some((w) => w.t <= 0)) s.walls = s.walls.filter((w) => w.t > 0);
@@ -481,13 +577,14 @@ export class Sim {
     b.mire = Math.max(0, b.mire - DT);
     b.mark = Math.max(0, b.mark - DT);
     b.clawCd = Math.max(0, b.clawCd - DT);
-    return b.ice || b.daze ? 0 : (b.slow ? 0.62 : 1) * (b.mire ? 0.5 : 1);
+    return b.ice || b.daze ? 0 : (b.slow ? ((b as Person).human ? 0.62 : this.hard.slow) : 1) * (b.mire ? 0.5 : 1);
   }
 
   private act(p: Person, i: Input): void {
     p.cool = Math.max(0, p.cool - DT);
     p.leapCd = Math.max(0, p.leapCd - DT);
     this.fall(p);
+    if (p.pit && p.human) { this.turn(p, -1, 'pit'); p.turn = 0.9; }
     if (p.pit) { p.used = i.use; return; }
     const pace = this.feel(p, 13) * (p.hopCd ? 0.7 : 1);
     p.aim = i.aim;
@@ -503,7 +600,7 @@ export class Sim {
       if (!p.down) p.hp = this.toughness();
       return;
     }
-    const n = Math.max(1, Math.hypot(i.mx, i.my));
+    const n = Math.max(1, hyp(i.mx, i.my));
     p.mx = i.mx / n;
     p.my = i.my / n;
     if (i.jump && !p.busy) this.hop(p, p.mx, p.my);
@@ -516,7 +613,9 @@ export class Sim {
       const wings = !!h.flies && (above ? p.air > 0 : p.air > WINGS / 2);
       if (p.busy && (p.hero === 'opossum' || p.hero === 'shark' || p.hero === 'frog')) {
         // Lying still, or on the way without a say in it.
-        const v = p.hero === 'opossum' ? 0 : p.hero === 'shark' ? 620 : 460;
+        // Somebody who drops dead in the middle of a jump still comes down on the other side.
+        if (p.hero === 'opossum') { if (p.off) this.slide(p, p.hx * FORWARD * DT, p.hy * FORWARD * DT, 13); return; }
+        const v = p.hero === 'shark' ? 620 : 460;
         this.slide(p, p.dx * v * DT, p.dy * v * DT, 13);
         return;
       }
@@ -527,8 +626,8 @@ export class Sim {
       const [x, y] = [p.x, p.y];
       this.slide(p, p.mx * v * DT, p.my * v * DT, 13, wings);
       // Running against a wall is no run-up.
-      if (Math.hypot(p.x - x, p.y - y) < 0.4) p.run = 0;
-      p.walk += Math.hypot(p.mx, p.my) * DT;
+      if (hyp(p.x - x, p.y - y) < 0.4) p.run = 0;
+      p.walk += hyp(p.mx, p.my) * DT;
       if (p.reload) {
         p.reload = Math.max(0, p.reload - DT);
         if (!p.reload) p.ammo = g.mag;
@@ -543,7 +642,7 @@ export class Sim {
     // A zombie: walks into people, and leaps.
     if (press && !p.leapCd && !p.leap && !p.ice && !p.daze) {
       p.leap = 0.34;
-      p.leapCd = 4.5;
+      p.leapCd = this.hard.leap;
       const a = p.mx || p.my ? Math.atan2(p.my, p.mx) : p.aim;
       p.mx = Math.cos(a);
       p.my = Math.sin(a);
@@ -553,9 +652,11 @@ export class Sim {
       this.events.push({ t: 'leap', id: p.id, x: p.x, y: p.y });
     }
     p.leap = Math.max(0, p.leap - DT);
-    const v = p.leap ? 0 : p.off && pace ? TURNED_SPEED : TURNED_SPEED * pace * (p.claw ? 0.55 : 1);
+    this.claws(p, p.mx, p.my);
+    const full = TURNED_SPEED * (1 + (this.hard.pace - 1) * 0.4);
+    const v = p.leap ? 0 : p.off && pace ? full : full * pace * (p.claw ? 0.55 : 1);
     this.slide(p, p.mx * v * DT, p.my * v * DT, 13);
-    p.walk += Math.hypot(p.mx, p.my) * DT;
+    p.walk += hyp(p.mx, p.my) * DT;
     this.scratch(p, 38, 0.22, p);
   }
 
@@ -593,23 +694,24 @@ export class Sim {
   hurt(z: Body, dmg: number, kx: number, ky: number, by: Person): void {
     if (z.hp <= 0) return;
     const heavy = 'kind' in z && (z as Popup).kind === 2 ? 0.45 : 'kind' in z ? 1 : 0.62;
-    z.kx += kx * heavy;
-    z.ky += ky * heavy;
-    const v = Math.hypot(z.kx, z.ky);
+    const { push, climb, down } = this.hard;
+    z.kx += kx * heavy * push;
+    z.ky += ky * heavy * push;
+    const v = hyp(z.kx, z.ky);
     if (v > 420) { z.kx *= 420 / v; z.ky *= 420 / v; }
     z.slow = 0.35;
     // Shooting at whoever is climbing makes them start over, and in the air it takes their swing.
-    z.climb = z.hx = z.hy = 0;
+    if (climb < 1) z.climb *= 0.8; else z.climb = z.hx = z.hy = 0;
     z.hp -= dmg * (z.mark ? 1.6 : 1);
     // A good shove also knocks a raised claw aside.
-    if (z.claw && Math.hypot(z.kx, z.ky) > 150) { z.claw = 0; z.clawCd = 0.25; }
+    if (z.claw && hyp(z.kx, z.ky) > 150) { z.claw = 0; z.clawCd = 0.25; }
     this.events.push({ t: 'hit', x: z.x, y: z.y });
     if (z.hp > 0) return;
     by.kills++;
     this.drop(z, 'kind' in z ? DROPS[(z as Popup).kind] : DROP_TURNED);
     if ('kind' in z) this.events.push({ t: 'pop', x: z.x, y: z.y, kind: (z as Popup).kind });
     else {
-      (z as Person).down = 6;
+      (z as Person).down = down;
       z.claw = 0;
       this.events.push({ t: 'floor', x: z.x, y: z.y });
     }
@@ -633,7 +735,7 @@ export class Sim {
       b.oy = b.y;
       let near: Person | null = null;
       let best = BYTE.magnet;
-      for (const p of who) { const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < best) { best = d; near = p; } }
+      for (const p of who) { const d = hyp(p.x - b.x, p.y - b.y); if (d < best) { best = d; near = p; } }
       if (!near) continue;
       const v = BYTE.speed * DT;
       if (best > v + 12) { b.x += ((near.x - b.x) / best) * v; b.y += ((near.y - b.y) / best) * v; continue; }
@@ -666,7 +768,7 @@ export class Sim {
   private useItem(p: Person): void {
     if (p.item === 'freeze') {
       for (const z of this.zombies()) {
-        const d = Math.hypot(z.x - p.x, z.y - p.y) || 1;
+        const d = hyp(z.x - p.x, z.y - p.y) || 1;
         if (d > 210) continue;
         z.ice = 3.2;
         z.claw = 0;
@@ -689,25 +791,25 @@ export class Sim {
   /** Raises a claw at a human in reach, and turns them if they are still there when it falls. */
   private scratch(z: Body, reach: number, wind: number, by: Person | null): void {
     if (z.ice || z.daze) { z.claw = 0; return; }
-    const bait = this.s.pals.find((q) => q.kind !== 'bee' && Math.hypot(q.x - z.x, q.y - z.y) < reach);
+    const bait = this.s.pals.find((q) => q.kind !== 'bee' && hyp(q.x - z.x, q.y - z.y) < reach);
     if (z.claw) {
       z.claw = Math.max(0, z.claw - DT);
       if (z.claw) return;
       z.clawCd = 0.5;
       this.events.push({ t: 'claw', id: z.id, x: z.x, y: z.y });
       if (bait) { bait.hp--; return; }
-      for (const h of this.prey()) if (Math.hypot(h.x - z.x, h.y - z.y) < reach + 6 && this.evenWith(z, h)) {
+      for (const h of this.prey()) if (hyp(h.x - z.x, h.y - z.y) < reach + 6 && this.evenWith(z, h)) {
         if (dodges(this, h)) return;
         if (by) by.bites++;
         this.turn(h, by ? by.id : -1, 'claw');
         // One bite at a time: a popup is used up by it, a teammate needs a moment.
-        if (by) { z.clawCd = 2.5; z.slow = 1.6; } else z.hp = 0;
+        if (by || this.hard.stays) { z.clawCd = this.hard.full; z.slow = 1.6; } else z.hp = 0;
         return;
       }
       return;
     }
     if (z.clawCd) return;
-    if (bait || this.prey().some((h) => Math.hypot(h.x - z.x, h.y - z.y) < reach && this.evenWith(z, h))) z.claw = wind;
+    if (bait || this.prey().some((h) => hyp(h.x - z.x, h.y - z.y) < reach && this.evenWith(z, h))) z.claw = wind * this.hard.wind;
   }
 
   /** Claws do not reach up a step, zombies have to come up first. What counts is the ground below:
@@ -716,10 +818,10 @@ export class Sim {
     return Math.abs(this.ground(z) - this.ground(h)) < 10;
   }
   private toughness(): number {
-    return TURNED_HP * Math.max(0.16, (this.humans().length / (TEAM - 1)) ** 1.6);
+    return TURNED_HP * this.hard.tough * Math.max(0.16, (this.humans().length / (TEAM - 1)) ** 1.6);
   }
 
-  private turn(p: Person, by: number, how: 'claw' | 'crash' | 'first'): void {
+  private turn(p: Person, by: number, how: 'claw' | 'crash' | 'pit' | 'first'): void {
     if (!p.human || p.escaped) return;
     p.human = false;
     p.turn = 2.2;
@@ -732,9 +834,9 @@ export class Sim {
     // Turning gives off a shock that stuns the zombies around. It gives the others a moment to get
     // away; without it the first hole in the line ends the round for everybody.
     if (how === 'claw') for (const z of this.zombies()) {
-      const d = Math.hypot(z.x - p.x, z.y - p.y) || 1;
+      const d = hyp(z.x - p.x, z.y - p.y) || 1;
       if (d > SHOCK) continue;
-      z.ice = Math.max(z.ice, 1.8);
+      z.ice = Math.max(z.ice, 1.8 * this.hard.shock);
       z.claw = 0;
       z.kx += ((z.x - p.x) / d) * 380;
       z.ky += ((z.y - p.y) / d) * 380;
@@ -746,26 +848,26 @@ export class Sim {
     let near: { x: number; y: number } | null = null;
     let d = 230;
     for (const q of this.s.pals) {
-      const e = Math.hypot(q.x - z.x, q.y - z.y) * 0.5;
+      const e = hyp(q.x - z.x, q.y - z.y) * 0.5;
       if (q.kind !== 'bee' && e < 135 && e < d) { d = e; near = q; }
     }
     for (const h of this.prey()) {
-      const e = Math.hypot(h.x - z.x, h.y - z.y);
+      const e = hyp(h.x - z.x, h.y - z.y);
       if (e < d) { d = e; near = h; }
     }
     if (near && this.plain(z, near)) {
-      const e = Math.hypot(near.x - z.x, near.y - z.y) || 1;
+      const e = hyp(near.x - z.x, near.y - z.y) || 1;
       return [(near.x - z.x) / e, (near.y - z.y) / e];
     }
     return this.along(this.scents, z.x, z.y);
   }
-  /** Whether one can walk straight from here to there, without a wall, a hole or a step up. */
-  plain(z: Body, to: { x: number; y: number }): boolean {
-    const d = Math.hypot(to.x - z.x, to.y - z.y);
+  /** Whether one can walk straight from here to there, without a wall, a hole or a step up; `up` is what a leap would get over. */
+  plain(z: Body, to: { x: number; y: number }, up = 0): boolean {
+    const d = hyp(to.x - z.x, to.y - z.y);
     if (d < 24) return true;
     for (let q = 12; q < d; q += 12) {
-      const [x, y] = [z.x + ((to.x - z.x) * q) / d, z.y + ((to.y - z.y) * q) / d];
-      if (!stands(this.cell(x, y)) || this.level(x, y) > z.up + 6) return false;
+      const x = z.x + ((to.x - z.x) * q) / d, y = z.y + ((to.y - z.y) * q) / d;
+      if (!stands(this.cell(x, y)) || this.level(x, y) > z.up + 6 + up) return false;
     }
     return true;
   }
@@ -777,36 +879,49 @@ export class Sim {
     let to: [number, number] = [0, 0];
     let leg: Leg = '';
     const { grid } = this;
-    const h = top(grid, r * COLS + c);
+    const h = f.top(grid, r * COLS + c);
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
       if (!u && !v) continue;
       const j = (r + v) * COLS + c + u;
-      if (u && v && (grid[r * COLS + c + u] || grid[(r + v) * COLS + c] || grid[j] || grid[r * COLS + c] === LOW)) continue;
+      if (u && v && (grid[r * COLS + c + u] || grid[(r + v) * COLS + c] || grid[j] || high(grid[r * COLS + c]))) continue;
       let n = 1;
       if (!(u && v) && grid[j] === VOID) {
         n = grid[j + v * COLS + u] === VOID ? 3 : 2;
         if (!stands(grid[(r + v * n) * COLS + c + u * n])) continue;
       }
       const at = (r + v * n) * COLS + c + u * n;
-      const rise = top(grid, at) - h;
+      const rise = f.top(grid, at) - h;
       if (rise > (n > 1 ? 0 : STEP)) continue;
       const k = f.d[at];
       if (k < best) { best = k; to = [(c + u * n) * CELL + 20 - x, (r + v * n) * CELL + 20 - y]; leg = n > 1 ? 'gap' : rise > 0 ? 'up' : ''; }
     }
-    const n = Math.hypot(to[0], to[1]) || 1;
+    const n = hyp(to[0], to[1]) || 1;
     return [to[0] / n, to[1] / n, leg];
   }
 
   private shamble(z: Popup): void {
     this.fall(z);
     if (z.pit) return;
-    const k = POPUPS[z.kind];
+    const k = POPUPS[z.kind], { hard } = this;
     const pace = this.feel(z, 13);
+    z.lunge = Math.max(0, z.lunge - DT);
+    z.leap = z.off ? z.leap : 0;
     this.scratch(z, k.r + 22, z.kind === 1 ? 0.32 : 0.42, null);
     if (!pace || z.claw) return;
-    const [dx, dy] = z.off ? [z.hx, z.hy] : this.hunt(z);
-    if (this.toClimb(z, dx, dy, CLIMB[z.kind])) this.hop(z, dx, dy);
-    const v = z.off ? Math.max(FORWARD, k.speed) : k.speed * pace;
+    let [dx, dy] = z.off ? [z.hx, z.hy] : this.hunt(z);
+    // From close by they leap, also up to somebody who thinks they are safe on a box.
+    if (hard.lunge && !z.lunge && !z.off && z.kind < 2) for (const h of this.prey()) {
+      const d = hyp(h.x - z.x, h.y - z.y);
+      if (d < 58 || d > (z.kind ? 170 : 125) || !this.plain(z, h, STEP)) continue;
+      [dx, dy] = [(h.x - z.x) / d, (h.y - z.y) / d];
+      this.hop(z, dx, dy);
+      z.leap = 1;
+      z.lunge = hard.lunge * this.rng.range(0.7, 1.3);
+      break;
+    }
+    if (!this.claws(z, dx, dy) && this.toClimb(z, dx, dy, CLIMB[z.kind])) this.hop(z, dx, dy);
+    const fast = k.speed * hard.pace;
+    const v = z.off ? Math.max(FORWARD, fast) * (z.leap ? 1.45 : 1) : fast * pace;
     this.slide(z, dx * v * DT, dy * v * DT, 13);
     z.walk += DT * pace;
     if (Math.abs(dx) > 0.2) z.face = Math.sign(dx);
@@ -816,7 +931,7 @@ export class Sim {
   toClimb(z: Body, dx: number, dy: number, need: number): boolean {
     const leg = this.ahead(z, dx, dy);
     z.climb = leg ? z.climb + DT * (z.slow || z.mire ? 0.5 : 1) : 0;
-    return !!leg && z.climb >= need * (leg === 'gap' ? 0.4 : 1);
+    return !!leg && z.climb >= need * this.hard.climb * (leg === 'gap' ? 0.4 : 1);
   }
 
   /** Slime and webs. */
@@ -843,7 +958,7 @@ export class Sim {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       if (Math.abs(dx) > 26 || Math.abs(dy) > 26 || Math.abs(a.up - b.up) > 20) continue;
-      const d = Math.hypot(dx, dy) || 0.01;
+      const d = hyp(dx, dy) || 0.01;
       if (d >= 26) continue;
       const m = (26 - d) * 0.16;
       this.slide(a, (-dx / d) * m, (-dy / d) * m, 13);
@@ -868,10 +983,15 @@ export class Sim {
       const live = s.people.filter((p) => p.live);
       s.prep = live.length && live.every((p) => p.ready) ? 0 : Math.max(0, s.prep - DT);
       if (s.prep) return;
-      s.began = s.tick;
-      this.put(START_GATE, OPEN);
+      s.began ||= s.tick;
+      if (s.stage) this.moveOn(s.stage - 1); else this.put(this.plan.startGate, OPEN);
       this.aimAtGoal();
-      this.events.push({ t: 'go' });
+      this.events.push({ t: 'go', stage: s.stage });
+    }
+    if (s.wipe) {
+      s.wipe = Math.max(0, s.wipe - DT);
+      if (!s.wipe) { s.tries--; this.camp(this.chapters[this.chapter], true); this.events.push({ t: 'again', n: this.chapter }); }
+      return;
     }
     if (!s.first) s.fuse = Math.max(0, s.fuse - DT);
     if (!s.first && !s.fuse) {
@@ -879,57 +999,192 @@ export class Sim {
       // Never a player: the first one to turn has the longest wait.
       const pool = s.people.filter((p) => !p.live && p.human);
       const pickFrom = pool.length ? pool : this.humans();
-      this.turn(this.rng.pick(pickFrom), -1, 'first');
+      for (let n = this.firsts; n > 0 && pickFrom.length; n--) {
+        const p = this.rng.pick(pickFrom);
+        pickFrom.splice(pickFrom.indexOf(p), 1);
+        this.turn(p, -1, 'first');
+      }
     }
-    const st = STAGES[s.stage];
+    const st = this.stage;
     const alive = this.humans();
-    if (s.phase === 'run' && alive.some((p) => has(st.zone, p.x, p.y))) {
+    if (s.phase === 'run' && (st.kind === 'ride' ? this.aboard(alive, st) : st.rooms ? alive.some((p) => st.rooms!.some((q) => has(q, p.x, p.y))) : alive.some((p) => has(st.zone, p.x, p.y)))) {
       s.phase = 'hold';
       s.done = 0;
+      s.bridge = 0;
       this.events.push({ t: 'hold', stage: s.stage });
     } else if (s.phase === 'hold') {
       let pace = 1;
       if (st.kind === 'captcha') {
-        const inside = alive.filter((p) => Math.hypot(p.x - CAPTCHA.x, p.y - CAPTCHA.y) < CAPTCHA.r).length;
+        const inside = alive.filter((p) => hyp(p.x - st.ring!.x, p.y - st.ring!.y) < st.ring!.r).length;
         pace = inside ? 0.45 + 0.55 * Math.min(1, inside / Math.max(1, alive.length * 0.6)) : 0;
       }
-      s.done = Math.min(1, s.done + (pace * DT) / st.time);
-      if (st.kind === 'bridge') {
-        const rows = Math.floor(s.done * BRIDGE.h + 1e-6);
+      if (st.kind === 'perch') {
+        // Only from up there one is seen.
+        const up = alive.filter((p) => p.up > STEP - 6 && has(st.zone, p.x, p.y)).length;
+        pace = up ? 0.4 + 0.6 * Math.min(1, up / Math.max(1, alive.length * 0.5)) : 0;
+      }
+      if (st.kind === 'plates') this.press(alive, st);
+      else s.done = Math.min(1, s.done + (pace * DT) / st.time);
+      if (st.bars && !s.bars.length && s.done * st.time >= BARRED.after) {
+        s.bars = st.bars.map(() => BARRED.hp);
+        for (const q of st.bars) this.put(q, BAR);
+        this.scent();
+        this.events.push({ t: 'barred', stage: s.stage });
+      }
+      if (st.bridge) {
+        const rows = Math.floor(s.done * st.bridge.h + 1e-6);
         if (rows > s.bridge) this.openBridge(rows);
       }
       if (s.done >= 1) this.passed();
     } else if (s.phase === 'board') {
       s.board -= DT;
       if (s.board <= 0) {
-        for (const p of alive) if (Math.hypot(p.x - PAD.x, p.y - PAD.y) < PAD.r) { p.escaped = true; s.escaped++; }
+        const pad = this.plan.pad!;
+        for (const p of alive) if (hyp(p.x - pad.x, p.y - pad.y) < pad.r) { p.escaped = true; s.escaped++; }
         this.end();
         return;
       }
     }
     this.climb();
     this.spawn(alive);
-    if (s.first && !this.humans().length) this.end();
+    if (s.first && !this.humans().length) { if (s.tries && s.phase !== 'board') s.wipe = WIPE; else this.end(); }
+  }
+
+  /** Plates fill up under whoever stands on them, a little faster for two or three, and those not yet full run down once nobody is there. */
+  private press(alive: Person[], st: Stage): void {
+    const { s } = this, q = st.rooms!;
+    if (!s.plates.length) s.plates = q.map(() => 0);
+    q.forEach((o, n) => {
+      const v = s.plates[n];
+      if (v >= 1) return;
+      const on = alive.filter((p) => has(o, p.x, p.y)).length;
+      s.plates[n] = on ? Math.min(1, v + ((0.7 + 0.15 * Math.min(3, on)) * DT) / st.time) : Math.max(0, v - (0.3 * DT) / st.time);
+      if (s.plates[n] >= 1) this.events.push({ t: 'plate', n, x: (o.c + o.w / 2) * CELL, y: (o.r + o.h / 2) * CELL });
+    });
+    if (this.events.some((e) => e.t === 'plate')) this.aimAtGoal();
+    s.done = s.plates.every((v) => v >= 1) ? 1 : Math.min(0.999, s.plates.reduce((a, b) => a + b, 0) / q.length);
+  }
+  /** Before a chapter: everybody is human again and gets ready behind the shut door. After a lost one all go back to where it began. */
+  private camp(stage: number, back: boolean): void {
+    const { s } = this, before = this.plan.stages[stage - 1], place = before ? before.zone : this.plan.start;
+    Object.assign(s, { stage, phase: 'run', done: 0, owed: 0, bridge: 0, bars: [], plates: [], first: false, fuse: FUSE, lurked: stage, popups: [], walls: [], bolts: [], slime: [], crashIn: 0 });
+    s.pals = s.pals.filter((q) => q.kind === 'bee');
+    s.crash = s.crashTo = before ? (place.r + place.h + 2) * CELL : this.map.rows * CELL + 400;
+    s.prep = s.people.some((p) => p.live) ? REST : PREP_BOTS;
+    this.relay();
+    const post = before?.post ?? place;
+    for (const p of s.people) {
+      const was = p.human;
+      p.ready = false;
+      Object.assign(p.mind, { post: -1, room: -1, dx: 0, dy: 0, fire: false, perch: false });
+      if (was && !back) continue;
+      let [x, y] = [0, 0];
+      for (let n = 0; n < 40; n++) {
+        x = (post.c + this.rng.next() * post.w) * CELL;
+        y = (post.r + this.rng.next() * post.h) * CELL;
+        if (this.free(x, y, 14)) break;
+      }
+      Object.assign(p, { human: true, x, y, ox: x, oy: y, kx: 0, ky: 0, hp: 1, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, turn: 0, down: 0, leap: 0, leapCd: 0, reload: 0, ammo: GUNS[p.gun].mag, trail: [], ...grounded(x, y) });
+      for (const q of s.pals) if (q.owner === p.id) { q.x = q.ox = x; q.y = q.oy = y; }
+    }
+    this.aimAtGoal();
+    this.scent();
+  }
+  /** Trams throw whoever they hit off the rails. It does people no lasting harm, unlike zombies. */
+  private traffic(): void {
+    for (const q of this.plan.trams ?? []) {
+      const x = this.tram(q);
+      if (x === null) continue;
+      const mid = (q.r + q.h / 2) * CELL, half = (q.h * CELL) / 2;
+      for (const b of [...this.s.people.filter((p) => !p.escaped && !p.down && !p.turn && !p.pit), ...this.s.popups]) {
+        if (b.x < x - 12 || b.x > x + TRAM.long + 12 || Math.abs(b.y - mid) > half + 6) continue;
+        const side = b.y < mid ? -1 : 1;
+        if ('kind' in b) { b.hp = 0; this.events.push({ t: 'pop', x: b.x, y: b.y, kind: b.kind }); continue; }
+        b.kx = q.dir * 240;
+        b.ky = side * 420;
+        if (b.daze) continue;
+        this.events.push({ t: 'ram', id: b.id, x: b.x, y: b.y });
+        if (b.human) b.daze = 0.9; else { b.down = this.hard.down; b.claw = 0; }
+      }
+    }
+  }
+
+  /** Everybody is in the cabin, or whoever is not has been eaten. Then it shuts. */
+  private aboard(alive: Person[], st: Stage): boolean {
+    const { s } = this;
+    if (!alive.length || !((s.crashIn <= 0 && s.crash <= s.crashTo) || alive.every((p) => has(st.zone, p.x, p.y)))) return false;
+    this.shutBehind(s.stage);
+    s.crashIn = 0;
+    s.crash = s.crashTo = Math.min(s.crash, (st.zone.r + st.zone.h + 2) * CELL);
+    for (const p of alive) if (!has(st.zone, p.x, p.y)) this.turn(p, -1, 'crash');
+    for (const p of s.people) if (!p.human && !p.escaped && !has(st.zone, p.x, p.y)) this.rise(p);
+    s.popups = s.popups.filter((z) => has(st.zone, z.x, z.y));
+    return true;
+  }
+  /** Up again behind the others. */
+  private rise(p: Person): void {
+    const v = this.vent();
+    p.x = p.ox = v[0] + this.rng.range(-10, 10);
+    p.y = p.oy = v[1] + this.rng.range(-10, 10);
+    p.kx = p.ky = 0;
+    Object.assign(p, grounded(p.x, p.y));
+  }
+  /** Zombies in front of a bar claw at it. True when there is one in the way. */
+  private claws(z: Body, dx: number, dy: number): boolean {
+    const { s } = this;
+    if (!s.bars.length || (!dx && !dy)) return false;
+    const [x, y] = [z.x + dx * 24, z.y + dy * 24];
+    if (this.cell(x, y) !== BAR && this.cell(z.x, y) !== BAR) return false;
+    const st = this.stage, n = st.bars!.findIndex((q, i) => s.bars[i] > 0 && has({ c: q.c - 1, r: q.r - 1, w: q.w + 2, h: q.h + 2 }, x, y));
+    if (n < 0) return false;
+    if (z.clawCd || z.ice || z.daze) return true;
+    z.clawCd = 0.6;
+    s.bars[n]--;
+    this.events.push({ t: 'bar', x, y, broken: s.bars[n] <= 0 });
+    if (s.bars[n] <= 0) { this.put(st.bars![n], OPEN); this.scent(); }
+    return true;
   }
 
   private passed(): void {
     const s = this.s;
-    const st = STAGES[s.stage];
-    s.crashTo = (st.crash + 1) * CELL;
-    s.crashIn = 9;
+    const st = this.stage;
+    if (!this.plan.pad && s.stage === this.map.last) {
+      // Nothing left to press: everybody who is still themselves has made it.
+      for (const p of this.humans()) { p.escaped = true; s.escaped++; }
+      this.end();
+      return;
+    }
     if (st.kind === 'lift') {
+      s.crashTo = (st.crash + 1) * CELL;
+      s.crashIn = this.plan.chase ?? 9;
       s.phase = 'board';
       s.board = BOARDING;
       this.events.push({ t: 'board', stage: s.stage });
       return;
     }
-    this.events.push({ t: 'open', stage: s.stage });
-    this.openGate(s.stage);
-    s.crash = Math.min(s.crash, (st.zone.r + st.zone.h + 12) * CELL);
+    if (st.rest) {
+      this.camp(s.stage + 1, false);
+      s.tries = this.plan.tries ?? 0;
+      this.events.push({ t: 'chapter', n: this.chapter });
+      return;
+    }
+    s.bars.forEach((v, n) => { if (v > 0) this.put(st.bars![n], OPEN); });
+    s.bars = [];
+    s.plates = [];
     s.stage++;
     s.phase = 'run';
     s.done = 0;
+    this.moveOn(s.stage - 1);
     this.aimAtGoal();
+  }
+  /** The way on from a stage opens, and the crash comes up behind. */
+  private moveOn(n: number): void {
+    const { s } = this, st = this.plan.stages[n];
+    s.crashTo = (st.crash + 1) * CELL;
+    s.crashIn = this.plan.chase ?? 9;
+    this.events.push({ t: 'open', stage: n });
+    this.openGate(n);
+    s.crash = Math.min(s.crash, (st.zone.r + st.zone.h + 12) * CELL);
   }
 
   /** The page crashes from the bottom up, so that nobody can stay behind. */
@@ -941,51 +1196,49 @@ export class Sim {
     for (const p of s.people) if (!p.escaped && p.y > s.crash) {
       this.turn(p, -1, 'crash');
       // Zombies are not lost down there: they come up again behind the others.
-      const v = this.vent();
-      p.x = p.ox = v[0] + this.rng.range(-10, 10);
-      p.y = p.oy = v[1] + this.rng.range(-10, 10);
-      p.kx = p.ky = 0;
-      Object.assign(p, grounded(p.x, p.y));
+      this.rise(p);
     }
     for (const z of s.popups) if (z.y > s.crash) z.hp = 0;
   }
 
   /** A place to come up: one of the vents of this stage, out of reach of any human. */
-  private vent(): [number, number] {
+  vent(): [number, number] {
     const s = this.s;
     const done = s.phase === 'board' ? 1 : s.phase === 'hold' ? s.done : 0;
-    const list = STAGES[s.stage].vents.filter((v) => done >= v[2]).map(([c, r]): [number, number] => [c * CELL + 20, r * CELL + 20]).filter((v) => v[1] < s.crash - 30);
-    const gap = (v: [number, number]) => Math.min(...this.humans().map((h) => Math.hypot(h.x - v[0], h.y - v[1])));
+    const { vents } = this.stage;
+    const list = vents.filter((v) => done >= v[2]).map(([c, r]): [number, number] => [c * CELL + 20, r * CELL + 20]).filter((v) => v[1] < s.crash - 30);
+    const gap = (v: [number, number]) => Math.min(...this.humans().map((h) => hyp(h.x - v[0], h.y - v[1])));
     const far = list.filter((v) => gap(v) > 260);
     if (far.length) return this.rng.pick(far);
-    return list.sort((a, b) => gap(b) - gap(a))[0] || [STAGES[s.stage].vents[0][0] * CELL + 20, STAGES[s.stage].vents[0][1] * CELL + 20];
+    return list.sort((a, b) => gap(b) - gap(a))[0] || [vents[0][0] * CELL + 20, vents[0][1] * CELL + 20];
   }
 
-  private popup(x: number, y: number): void {
+  popup(x: number, y: number): void {
     const n = this.rng.next();
-    const hard = this.s.stage;
+    const hard = (this.s.stage / this.map.last) * 3;
     const kind = n < 0.08 + hard * 0.02 ? 2 : n < 0.2 + hard * 0.06 ? 1 : 0;
-    this.s.popups.push({ id: this.s.next++, kind, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp: POPUPS[kind].hp, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0.4, walk: this.rng.next(), ...grounded(x, y) });
+    this.s.popups.push({ id: this.s.next++, kind, face: 1, x, y, ox: x, oy: y, kx: 0, ky: 0, hp: POPUPS[kind].hp * this.hard.hp, lunge: 0.8, leap: 0, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0.4, walk: this.rng.next(), ...grounded(x, y) });
   }
 
   private spawn(alive: Person[]): void {
     const s = this.s;
-    const st = STAGES[s.stage];
+    const st = this.stage;
+    const tide = this.tide * (this.plan.tide ?? 1) * (this.s.level ? this.plan.more ?? 1 : 1) * this.hard.tide;
     if (s.first && s.lurked <= s.stage) {
-      for (const [c, r] of LURKERS[s.stage]) {
+      for (const [c, r] of this.plan.lurkers[s.stage]) {
         const x = c * CELL + 20;
         const y = r * CELL + 20;
-        if (alive.every((h) => Math.hypot(h.x - x, h.y - y) > 300)) this.popup(x, y);
+        if (alive.every((h) => hyp(h.x - x, h.y - y) > 300)) this.popup(x, y);
       }
       s.lurked = s.stage + 1;
     }
     if (s.phase === 'run') return;
     // Fewer people left to shoot, fewer popups to shoot at.
     const few = 0.12 + 0.88 * Math.min(1, alive.length / 11) ** 1.4;
-    s.owed += this.tide * st.rate * few * (0.7 + 0.6 * s.done) * DT;
+    s.owed += tide * st.rate * few * (0.7 + 0.6 * s.done) * DT;
     if (s.owed < 1) return;
     s.owed -= 1;
-    if (s.popups.length >= this.tide * st.cap * few) return;
+    if (s.popups.length >= tide * st.cap * few) return;
     const v = this.vent();
     this.popup(v[0] + this.rng.range(-8, 8), v[1] + this.rng.range(-8, 8));
   }
@@ -995,3 +1248,6 @@ export class Sim {
     this.events.push({ t: 'over' });
   }
 }
+
+/** For a mod, before anything has begun. */
+export function tune(t: { fuse?: number; boarding?: number; speed?: number; turnedSpeed?: number; turnedHp?: number; tide?: number; lag?: number; pit?: number }): void { FUSE = t.fuse ?? FUSE; BOARDING = t.boarding ?? BOARDING; HUMAN_SPEED = t.speed ?? HUMAN_SPEED; TURNED_SPEED = t.turnedSpeed ?? TURNED_SPEED; TURNED_HP = t.turnedHp ?? TURNED_HP; TIDE = t.tide ?? TIDE; LAG = t.lag ?? LAG; PIT = t.pit ?? PIT; }

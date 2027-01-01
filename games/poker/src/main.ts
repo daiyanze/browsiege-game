@@ -1,5 +1,12 @@
 // The page around the poker table: the seats, my cards and buttons, the pace of the others, and what is kept.
-import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { fitted } from '../../../shared/content/fit';
+import { mod } from './mod';
+import { mods, ruled } from '../../../shared/mods';
+import samples from 'mods:poker';
+import '../../../shared/content/saving';
+import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import FACES from 'virtual:faces';
 import { Scene, type Seat } from '../../../shared/content/betting';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -12,8 +19,11 @@ import { SKILLS, STYLES, better, blind, decide, type StyleId } from './bots';
 import { RANKS, draws, made, rank, suit, type Card } from './hand';
 import { Game, HOUSE, bigBlind, view, type Act, type Said, type State } from './rules';
 import { sound } from './sound';
+import { Party, type Deal, type Turns } from '../../../shared/online';
+import { online, type Opts, type Player, type Sight, type Table as Round } from './online';
 import { SAMPLES, TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
+import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -40,7 +50,7 @@ sound.muted = last.muted === true;
 layCarpet();
 let T = WORDS[lang];
 /** `seat`: which seat of the purse the cookies are from. None at the practice table. */
-interface Table { s: State; level: number; who: { hero: HeroId; style: StyleId | '' }[]; seat?: number }
+interface Table { s: State; level: number; who: Player[]; seat?: number }
 /** A table left behind, if it is whole and somebody can still be asked something. */
 function left(t: unknown): Table | null {
   const { s, level: l, who: w, seat: own } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats;
@@ -64,6 +74,13 @@ let seat: number | undefined;
 /** What is before me counts as soon as it changes, so that leaving in the middle of a hand saves no bet. */
 const bank = () => { if (seat !== undefined && game) setLeft('poker', seat, game.s.stacks[ME]); };
 let skill = 1;
+/** Friends at this table, when a lobby is around the page, and the game with them. They play for nothing, and only whoever gave it out knows all cards. */
+const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: away, free: true, lang: () => lang });
+let turns: Turns<Round, Act, Sight> | null = null;
+/** Something was done and has not come back yet, so it must not be done again. */
+let sent = false;
+/** Nobody plays on, and I have seen how the hand ended. */
+let over = false, went = false;
 /** Seconds until the next thing happens. */
 let wait = 0;
 let paused = false;
@@ -74,7 +91,6 @@ let armed = '';
 let sure = 0;
 /** For how long the key or button for everything has been held. -1: it has to be let go first. */
 let held = 0;
-let keyA = false;
 let odds = { key: '', value: 0 };
 
 // ---- drawing --------------------------------------------------------------------------------------
@@ -83,7 +99,7 @@ function pic(h: HeroId, hit = false): HTMLImageElement { const i = new Image(); 
 const num = (n: number) => n.toLocaleString(page.lang || lang);
 function coins(n: number): HTMLElement { const e = el('span', 'coins'); e.append(el('i', 'ck'), num(n)); return e; }
 const card = (c: Card, cls = '') => { const e = cardFace(RANKS[rank(c)], suit(c), T.card(RANKS[rank(c)], suit(c)), (h) => FACES[h][0]); if (cls) e.classList.add(...cls.split(' ')); return e; };
-const nameOf = (p: number) => (p === ME ? T.you : T.name(who[p].hero));
+const nameOf = (p: number) => (p === ME ? T.you : turns?.names.get(p) ?? T.name(who[p].hero));
 /** The blinds are half of twenty at the least, so every amount is whole. */
 const potNow = () => game!.s.put.reduce((a, b) => a + b, 0);
 /** Whether this button asks a second time. */
@@ -173,11 +189,11 @@ function face(id: string, word: string, amount = 0, cap?: PadCap | 'yes' | 'no')
   const b = $(id);
   b.replaceChildren(el('span', '', word));
   if (amount) b.append(coins(amount));
-  if (cap && pad.active) b.append(el('kbd', '', pad.cap(cap)));
+  if (cap && pad.active) b.append(el('kbd', '', io.button(cap)));
   b.classList.toggle('sure', isArmed(id));
 }
 function drawActs(): void {
-  const g = game!, s = g.s, mine = s.ask === ME && !s.end, foot = $('acts');
+  const g = game!, s = g.s, mine = s.ask === ME && !s.end && !sent, foot = $('acts');
   const skip = !mine && (!!s.end || s.folded[ME]);
   foot.classList.toggle('wait', !mine);
   $('b-go').hidden = !skip;
@@ -222,8 +238,14 @@ function draw(): void {
 }
 
 // ---- what I do ------------------------------------------------------------------------------------
-const mine = () => !!game && !paused && !game.s.end && game.s.ask === ME && !$('game').hidden && $('done').hidden;
-function mineDo(a: Act): void { if (!mine()) return; armed = ''; if (game!.act(ME, a)) { (document.activeElement as HTMLElement | null)?.blur(); after(); save(); } }
+const mine = () => !!game && !sent && !paused && !game.s.end && game.s.ask === ME && !$('game').hidden && $('done').hidden;
+function mineDo(a: Act): void {
+  if (!mine()) return;
+  armed = '';
+  // With friends it only has happened when it comes back.
+  if (turns) { if (!new Game(structuredClone(game!.s)).act(ME, a)) return; (document.activeElement as HTMLElement | null)?.blur(); sent = true; turns.act(a); drawActs(); return; }
+  if (game!.act(ME, a)) { (document.activeElement as HTMLElement | null)?.blur(); after(); save(); }
+}
 /** True on the second press. */
 function twice(id: string): boolean { if (armed === id) { armed = ''; return true; } armed = id; sure = SURE; sound.play('tick'); drawActs(); return false; }
 function fold(): void { if (mine() && (game!.can(ME).call || twice('b-fold'))) mineDo({ do: 'fold' }); }
@@ -234,6 +256,7 @@ function everything(): void { if (!mine()) return; const { most, call } = game!.
 function go(): void {
   const g = game;
   if (!g || paused || $('b-go').hidden || !$('done').hidden) return;
+  if (turns) { if (g.s.end) goOn(); else while (turns.waits && !game!.s.end) heard(); return; }
   if (!g.s.end) { while (!g.s.end) one(); after(); } else wait = 0;
 }
 
@@ -290,13 +313,30 @@ function after(streets = false): void {
   draw();
   perform(streets);
 }
+/** The next thing that happened at a table with friends. False if there is nothing new. */
+function heard(): boolean {
+  const d = turns?.take();
+  if (!d) return false;
+  const street = game?.s.street;
+  game = new Game(d.v.s);
+  ({ who, over } = d.v);
+  if (d.seat === -1 || d.seat === ME) sent = false;
+  if (d.late && d.seat === ME) party!.tooLate(party!.table.me);
+  if (d.seat === -1) { went = false; dealt(); } else after(game.s.street !== street);
+  return true;
+}
+/** I have seen how the hand ended. The next one comes when all have. */
+function goOn(): void { if (over) return finish(); if (went) return; went = true; turns!.next(); $<HTMLButtonElement>('b-go').disabled = true; }
 function tick(dt: number): void {
+  if (turns && !game) heard();
   if (game && !$('game').hidden && $('look').hidden) scene.tick(dt);
-  if (!game || paused || $('game').hidden || !$('done').hidden) return;
+  if (!game || (paused && !turns) || $('game').hidden || !$('done').hidden) return;
   const s = game.s;
   if (armed && (sure -= dt) <= 0) { armed = ''; drawActs(); }
-  if (s.ask === ME && !s.end) return;
-  if ((wait -= dt) > 0) return;
+  if (s.ask === ME && !s.end && !turns?.waits) return;
+  // Somebody who is far behind hurries after the others.
+  if ((wait -= dt) > 0 && !(turns && turns.waits > 6)) return;
+  if (turns) { if (!heard() && s.end) goOn(); return; }
   if (s.end) { if (s.gone.includes(ME) || game.over) finish(); else deal(); return; }
   const was = s.street;
   one();
@@ -312,29 +352,45 @@ function holding(on: boolean, dt: number): void {
 }
 
 // ---- a gamepad -------------------------------------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  hints();
-  if (game) { drawActs(); if (lost && !$('game').hidden && $('done').hidden) pause(true); }
+/** Whether one is at the table with nothing over it. */
+const atTable = (): boolean => !!(game && !paused && !$('game').hidden && $('done').hidden);
+const io = inputs({
+  id: 'poker', lines: () => lines(T), keys: { KeyA: 'all' }, pad: { north: 'all' }, on: atTable,
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    io.caps();
+    hints();
+    if (game) { drawActs(); if (lost && !$('game').hidden && $('done').hidden) pause(true); }
+  },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (!close() && (!byPad || atTable() || paused)) pause(!paused); },
+  runs: {
+    fold: { keys: ['KeyF'], run: () => { if (atTable() && mine()) fold(); } },
+    call: { keys: ['KeyC'], run: () => { if (atTable() && mine()) meet(); } },
+    raise: { keys: ['KeyR'], pad: ['west'], run: () => { if (atTable() && mine()) raise(); } },
+    half: { keys: ['Digit1'], pad: ['l1'], run: () => { if (atTable() && mine()) part(0.5); } },
+    whole: { keys: ['Digit2'], pad: ['r1'], run: () => { if (atTable() && mine()) part(1); } },
+    view: { keys: ['KeyV'], pad: ['view'], run: () => { if (atTable()) turn(); } },
+    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
-const menu = new Menu(pad, () => ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!close() && paused) pause(false); });
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!guide.close() && !party?.back() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
-  pad.read();
-  holding(keyA || (pad.active && pad.pull('north') > 0.5), dt);
+  controls.read();
+  holding(!guide.front && (keys.down('all') || pad.down('all')), dt);
+  controls.flush(); keys.flush();
   if (!pad.active) return;
-  const table = !$('game').hidden && $('done').hidden && !paused;
-  if (pad.pressed('menu')) { if (!close() && (table || paused)) pause(!paused); return; }
-  if (!table) return menu.read(dt);
-  if (pad.pressed('view')) turn();
+  if (pad.pressed('menu')) return;
+  if (!atTable() || guide.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt);
   if (!mine()) { if (pad.pressed(pad.yes)) go(); return; }
   if (way) nudge(way[0] || -way[1] * 4);
-  if (pad.pressed('l1')) part(0.5); else if (pad.pressed('r1')) part(1);
-  if (pad.pressed(pad.no)) fold(); else if (pad.pressed(pad.yes)) meet(); else if (pad.pressed('west')) raise();
+  if (pad.pressed(pad.no)) fold(); else if (pad.pressed(pad.yes)) meet();
 }
 /** So many small steps up or down. They grow with the amount. */
 function nudge(n: number): void { if ($<HTMLInputElement>('range').disabled) return; const unit = game!.s.big / 2; size(to + n * unit * Math.max(1, Math.round(to / unit / 20))); }
@@ -372,8 +428,8 @@ function dealt(): void {
   opened.clear();
   told.hand = '';
   armed = '';
-  table = { s: game!.s, level: skill, who, seat };
-  save();
+  $<HTMLButtonElement>('b-go').disabled = false;
+  if (!turns) { table = { s: game!.s, level: skill, who, seat }; save(); }
   after();
   sound.play('deal');
   $('hand').classList.remove('dealt');
@@ -387,8 +443,13 @@ function shuffled<X>(all: X[]): X[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+/** A game with friends begins on every device at once. The cards come with the first thing that is heard. */
+function together(_: Deal<HeroId, Opts>): void { seat = undefined; odds.key = ''; game = null; turns = party!.playTurns(online); sound.wake(); show('game'); heard(); }
+/** Away from the table. */
+function away(): void { save(); turns = null; sent = false; party?.done(); game = null; show('title'); }
 /** At a cookie table the player brings the cookies, at the practice table they are for nothing. */
 function begin(seed = (Math.random() * 2 ** 31) | 0, practice = false): void {
+  if (party) { away(); sound.wake(); return party.ready(hero, { level }); }
   seat = practice ? undefined : sitDown('poker', HOUSE.stack)?.id;
   if (!practice && seat === undefined) { stakes(); return; }
   // Anybody can come, each with one of the ways to play, and nobody twice.
@@ -408,6 +469,7 @@ function resume(): void {
 /** What the next table costs, on the first and on the last page. */
 function stakes(): void {
   const w = COIN_WORDS[lang], more = topUp('poker', HOUSE.stack);
+  if (party) { $('start').hidden = $('again').hidden = false; $('practice').hidden = $('free').hidden = true; $('stake').textContent = w.practiceHow; return; }
   $('start').hidden = $('again').hidden = more === null;
   $('stake').textContent = more === null ? w.poor(lacking()) : `${w.stake(HOUSE.stack)}${more ? ` (${w.topUp(more)})` : ''}`;
   for (const id of ['practice', 'free']) { $(id).textContent = w.practice; $(id).title = w.practiceHow; $(id).className = more === null ? 'big' : 'plain'; }
@@ -420,7 +482,7 @@ function finish(): void {
   bank();
   const back = seat === undefined ? null : leave('poker', seat);
   seat = undefined;
-  table = null;
+  if (turns) { turns = null; pause(false); party!.done(); } else table = null;
   save();
   document.body.classList.remove('playing');
   $('result').textContent = won ? T.won : T.lost(g.place(ME));
@@ -445,7 +507,7 @@ function finish(): void {
   $($('again').hidden ? 'free' : 'again').focus({ preventScroll: true });
 }
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + 'hdsc'.indexOf(x.slice(-1)));
-function hints(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; }
+function hints(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); }
 function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
 function talk(): void {
   T = WORDS[lang];
@@ -472,8 +534,8 @@ function talk(): void {
   order.classList.add('all');
   const foes = el('article', 'all');
   // Who plays how is only known at the table. Before that, the ways alone.
-  const foe = (st: StyleId, h?: HeroId) => { const d = el('div', 'foe'), p = el('p', '', T.styles[st]); if (h) { p.prepend(el('b', '', T.name(h)), ' '); d.append(pic(h)); } d.append(p); return d; };
-  if (paused) foes.append(el('h3', '', T.table), ...who.slice(1).map((w) => foe(w.style as StyleId, w.hero)));
+  const foe = (st: StyleId | '', h?: HeroId, name = '') => { const d = el('div', 'foe'), p = el('p', '', st && T.styles[st]); if (h) { p.prepend(el('b', '', name), ' '); d.append(pic(h)); } d.append(p); return d; };
+  if (paused) foes.append(el('h3', '', T.table), ...who.slice(1).map((w, i) => foe(w.style, w.hero, nameOf(i + 1))));
   else foes.append(el('h3', '', T.foes), el('p', '', T.anyone), ...(Object.keys(STYLES) as StyleId[]).map((st) => foe(st)));
   $('list').append(foes);
   looksPage.fill(T);
@@ -521,7 +583,7 @@ $('practice').onclick = $('free').onclick = () => begin(undefined, true);
 // Changed at the exchange of the lobby, or in another tab.
 watchCoins(() => { if (!$('title').hidden || !$('done').hidden) stakes(); });
 $('resume').onclick = resume;
-$('home').onclick = $('m-quit').onclick = () => { save(); game = null; show('title'); };
+$('home').onclick = $('m-quit').onclick = away;
 $('pause').onclick = () => pause(true);
 $('m-back').onclick = () => pause(false);
 $('read').onclick = $('m-rules').onclick = rules;
@@ -532,29 +594,31 @@ $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
 $('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('m-help').onclick = () => { helper = !helper; save(); set('m-help', T.helper, helper); draw(); };
-addEventListener('keyup', (e) => { if (e.code === 'KeyA') keyA = false; });
-addEventListener('blur', () => { keyA = false; });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (e.code === 'Escape') { if (!close()) pause(!paused); return; }
-  if (!game || paused || $('game').hidden || !$('done').hidden) return;
+  if (!atTable() || guide.front) return;
   sound.wake();
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
   if (own && (e.code === 'Enter' || e.code === 'Space')) return;
-  const on: Record<string, () => void> = { KeyF: fold, KeyC: meet, Space: () => (mine() ? meet() : go()), KeyR: raise, Enter: () => (mine() ? raise() : go()), Digit1: () => part(0.5), Digit2: () => part(1), KeyA: () => { keyA = true; }, KeyV: turn };
-  if (on[e.code]) { e.preventDefault(); if (mine() || ['Space', 'Enter', 'KeyV'].includes(e.code)) on[e.code](); }
+  const on: Record<string, () => void> = { Space: () => (mine() ? meet() : go()), Enter: () => (mine() ? raise() : go()) };
+  if (on[e.code]) { e.preventDefault(); on[e.code](); }
 });
 // The arrows repeat while they are held.
 addEventListener('keydown', (e) => {
   const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 4, ArrowDown: -4 }[e.code];
-  if (!n || !mine() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!n || guide.front || !mine() || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   nudge(n);
 }, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { keyA = false; save(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 talk();
 show('title');
+ruled(mod, Game, RULES);
+mods({ id: 'poker', samples, mod, party, loop, sound, keys: ['poker', 'poker-keys'], set: () => ({ poker: { lang, level, hero, helper, look } }) });
+guideButtons(io, '#m-back');
 loop.start();
 // For the tests and the film.
-Object.assign(window, { poker: { begin, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get held() { return held; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: (streets = false) => { after(streets); }, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
+Object.assign(window, { poker: { guide, begin, get party() { return party; }, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get paused() { return paused; }, get to() { return to; }, get held() { return held; }, Game, HOUSE, sit(g: Game, names: Table['who'], l = 1) { sit(g, names, l); dealt(); }, redraw: (streets = false) => { after(streets); }, scene, look, dress, hurry() { wait = 0; }, film: () => loop.stop(), frame: tick } });
+/** The animals become a button where the title has no room for them. */
+const folds = fitted('title', { heroes: 'hero' });

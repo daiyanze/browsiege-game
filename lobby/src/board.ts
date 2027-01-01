@@ -31,20 +31,25 @@ export class Board {
   private only = '';
   constructor(private asks: Asks) {
     this.pages = new Pages($('board'), () => (innerHeight < 480 ? { min: 290, max: 420, tall: 0, foot: 62, gap: 6 } : innerWidth < 760 ? { min: 260, max: 560, tall: 0, foot: 66, gap: 6 } : { min: 340, max: 470, tall: 0, foot: 80, gap: 10 }), asks.turned);
-    $('boardAll').onclick = () => { this.only = ''; this.view = 'all'; this.show(); };
-    $('boardLog').onclick = () => { this.only = ''; this.view = 'log'; this.show(); };
+    $('boardAll').onclick = () => this.go('all');
+    $('boardLog').onclick = () => this.go('log');
   }
+  private go(view: 'all' | 'log'): void { const from = view === this.view ? 0 : view === 'log' ? 1 : -1; this.only = ''; this.view = view; this.show(from); }
+  /** The other of the two. */
+  by(): void { this.go(this.view === 'all' ? 'log' : 'all'); $(this.view === 'all' ? 'boardAll' : 'boardLog').focus({ preventScroll: true }); }
   open(): void { this.only = ''; this.view = 'all'; this.show(); $('boardAll').focus({ preventScroll: true }); }
   /** One step back from the rounds of one game. */
   back(): boolean {
     if (!this.only) return false;
     const id = this.only;
-    this.only = ''; this.view = 'all'; this.show();
+    this.only = ''; this.view = 'all'; this.show(-1);
     const e = $('board').querySelector<HTMLElement>(`[data-game="${id}"]`);
     if (e) { this.pages.show(e); e.focus({ preventScroll: true }); }
     return true;
   }
-  show(): void {
+  /** How one game went so far, for the page about it. */
+  told(id: string): string { const t = scores().totals[id]; return t?.n ? this.record(t) : ''; }
+  show(from = 0): void {
     const t = WORDS[prefs.lang], { rounds, totals } = scores(), ids = Object.keys(totals).filter((g) => totals[g].n && GAMES.some((o) => o.id === g));
     const sum = (k: 'n' | 'w'): number => ids.reduce((n, g) => n + totals[g][k], 0);
     $('boardName').textContent = this.only ? nameOf(this.only) : t.scores;
@@ -54,9 +59,10 @@ export class Board {
     const list = this.view === 'all' ? ids.sort((a, b) => last(b) - last(a)).map((g) => this.total(g, totals[g], rounds))
       : rounds.filter((r) => ids.includes(r.g) && (!this.only || r.g === this.only)).reverse().map((r) => this.round(r));
     this.pages.box.replaceChildren(...list);
-    $('board').querySelector<HTMLElement>('.pages')!.hidden = $('board').querySelector<HTMLElement>('.dots')!.hidden = !list.length;
+    $('board').querySelector<HTMLElement>('.pages')!.hidden = $('board').querySelector<HTMLElement>('.leaf')!.hidden = !list.length;
     $('boardNone').hidden = !!list.length;
-    this.pages.set(list);
+    this.pages.set(list, from);
+    $('boardKey').hidden = this.view !== 'all' || !list.length;
   }
   private record(o: Total): string {
     const t = WORDS[prefs.lang];
@@ -70,7 +76,7 @@ export class Board {
     e.children[1].textContent = best ? `${t.best} ${best}` : '';
     e.children[2].textContent = this.record(o);
     e.children[3].textContent = o.top > 1 ? put(t.streak, { n: o.top }) : put(t.rounds, { n: o.n });
-    e.onclick = () => { this.only = id; this.view = 'log'; this.show(); $('boardLog').focus({ preventScroll: true }); };
+    e.onclick = () => { this.only = id; this.view = 'log'; this.show(1); $('boardLog').focus({ preventScroll: true }); };
     return e;
   }
   private round(r: Round): HTMLElement {

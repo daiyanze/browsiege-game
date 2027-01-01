@@ -1,0 +1,7 @@
+{
+  "floor": [["partners", "admin", "hearts", "maximize", "xiangqi", "gomoku", null], ["poker", "blackjack", "patience", "mahjong", "chess", null, null]],
+  "front": [["patch", "pinball", "pairs", "cache", "slide"], ["bubbles", "legion", "pool", "hoops", "football"]],
+  "back": [["escape", "tide", "combo", "closeall", "run", "siege", "history"], ["fighter", "brawl", "climb", "unpack", "busyline", "plug", "blockade"]],
+  "from": [1, 2],
+  "wall": "slots"
+}

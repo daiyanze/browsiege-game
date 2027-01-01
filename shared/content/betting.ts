@@ -1,9 +1,11 @@
 // A table of six that bets, for poker and for twenty-one: what stands and moves around the cards, the cloth and the wooden frame, the animals at the table with their hands, and the cookies.
 // Where things are is up to the page: every place is read from an element, so CSS alone decides about phones. The figures are drawn
 // on a canvas under the cards, the hands on another one over them.
+import { picture } from '../engine';
 import type { HeroId } from './cast';
 import { stack, stacks } from './cookies';
-import { Figures, REACH, TableArt, cardBack, ease, leanOf, mine, mix, offCloth, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
+import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
+import { hyp } from './hyp';
 
 /** Seconds between two cards of the board, as in the page. */
 export const DEAL = 0.16;
@@ -24,7 +26,7 @@ export class Scene {
   private readonly over = document.getElementById('over') as HTMLCanvasElement;
   private readonly root = document.getElementById('table')!;
   private readonly art = new TableArt(true);
-  private readonly figures = new Figures(() => { this.stale = true; });
+  private readonly figures = new Figures(() => { this.stale = true; this.came++; });
   private floor: HTMLCanvasElement | null = null;
   private floorKey = '';
   private boxes = new Map<string, Box>();
@@ -39,6 +41,12 @@ export class Scene {
   private plates = false;
   private clock = 0;
   private beat = -1;
+  /** Who moved in the last picture, and whether they or cookies went all over the table: they have to be wiped away there. */
+  private moved: number[] = [];
+  private wide = true;
+  /** What lay and sat there in the last picture, apart from who moves, and how many pictures of animals have come. */
+  private sat = '';
+  private came = 0;
   private stale = true;
   /** Shorter for the rest of a hand I am out of. */
   haste = 1;
@@ -142,16 +150,14 @@ export class Scene {
   private get grain(): number { return this.box('#s3 .body').h / 50; }
 
   // ---- drawing ----
-  private open(c: HTMLCanvasElement): CanvasRenderingContext2D {
-    const d = Math.min(2, devicePixelRatio || 1), w = Math.round(this.root.clientWidth * d), h = Math.round(this.root.clientHeight * d), x = c.getContext('2d')!;
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
-    return x;
-  }
+  private open(c: HTMLCanvasElement, only?: Box[]): CanvasRenderingContext2D { return opened(c, this.root, only); }
   private draw(): void {
     if (!this.root.clientWidth || !this.seats.length) return;
+    const movers = [...new Set([...this.moved, ...this.going.keys()])], now = !!this.slides.length || [...this.going.values()].some((g) => g.move === 'turn' || g.move === 'fold'), all = this.stale || this.wide || now;
+    this.moved = [...this.going.keys()];
+    this.wide = now;
     this.stale = false;
-    const x = this.open(this.under), W = this.root.clientWidth, H = this.root.clientHeight, d = Math.min(2, devicePixelRatio || 1), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
+    const W = this.root.clientWidth, H = this.root.clientHeight, d = picture.scale(), f = this.box('#felt'), key = [W, H, d, f.x, f.y, f.w, f.h].join();
     if (this.floorKey !== key) {
       this.floorKey = key;
       let y: CanvasRenderingContext2D;
@@ -160,16 +166,22 @@ export class Scene {
       const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth);
       this.art.draw(y, f, parseFloat(css.borderTopLeftRadius), rim, this.look, this.lean, d, this.lean === this.goal);
     }
-    // The room.
-    room(x, W, H);
-    // Only the one opposite sits behind the table. The others are beside it.
-    if (!this.plates) this.animal(x, 3);
-    x.drawImage(this.floor!, 0, 0, W, H);
-    if (!this.plates) for (const p of [2, 4, 1, 5]) this.animal(x, p);
-    const flat = 0.94 - 0.36 * this.lean;
-    this.bets.forEach((n, p) => { this.pile(x, this.spot(p), n, flat, 3); });
-    this.heap(x, flat);
-    const y = this.open(this.over);
+    const flat = 0.94 - 0.36 * this.lean, corners = (b: Box): P[] => [b, { x: b.x + b.w, y: b.y + b.h }];
+    const sat = [key, this.look.cloth, this.look.wood, this.lean, this.plates || this.beat, this.came, this.bets, this.pot, corners(this.box('#pot')).map((c) => [c.x, c.y]), this.seats.map((s, p) => { const a = this.spot(p), b = this.box(`#s${p} .body`); return [s.hero, s.here, !s.cards, !s.won, a.x, a.y, b.x, b.y, b.h]; })].join(), same = sat === this.sat;
+    this.sat = sat;
+    // Plates do not move, so then the table stays as it is.
+    if (!same || !this.plates) {
+      const x = this.open(this.under, same ? movers.filter((p) => p).map((p) => around(this.grain * 12, ...corners(this.box(`#s${p} .body`)))) : undefined);
+      // The room.
+      room(x, W, H);
+      // Only the one opposite sits behind the table. The others are beside it.
+      if (!this.plates) this.animal(x, 3);
+      x.drawImage(this.floor!, 0, 0, W, H);
+      if (!this.plates) for (const p of [2, 4, 1, 5]) this.animal(x, p);
+      this.bets.forEach((n, p) => { this.pile(x, this.spot(p), n, flat, 3); });
+      this.heap(x, flat);
+    }
+    const y = this.open(this.over, all ? undefined : movers.map((p) => around(p ? this.grain * 30 : 130, ...corners(this.box(p ? `#s${p} .body` : '#hand')), this.spot(p), mix(this.home(p), this.middle(), 0.5))));
     for (const s of this.slides) if (s.t >= 0) this.pile(y, mix(s.from, s.to, ease(s.t / s.time)), s.n, flat, 4);
     if (this.plates) for (const p of [1, 2, 3, 4, 5]) this.face(y, p);
     for (const p of [2, 3, 4, 1, 5, 0]) this.hands(y, p, flat);
@@ -245,7 +257,7 @@ export class Scene {
     if (ring && !plate) { const q = right; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(q.x, q.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => {
       if (plate) return;
-      if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o);
+      if (g && !me) this.longest = Math.max(this.longest, hyp(h.x - h.root.x, h.y - h.root.y) / o);
       this.figures.arm(x, s.hero, h, u, h === pose[0], me, !s.cards && !s.won);
     };
     // Cards that lie open are in front of the arms: nothing covers what they are.

@@ -8,12 +8,14 @@
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
+[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
 .card.ten{background:var(--sun);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 calc(var(--c,var(--w))*.05) var(--red)}
 #times{padding:1px 10px;border-radius:9px;background:var(--hot);font-weight:900}
 #tens{display:flex;gap:8px;margin:0 auto;--c:25px}
 #tens>span{display:flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:9px;background:var(--deep);font-size:14px;font-weight:800;white-space:nowrap}
 #tens img{width:26px;height:30px;image-rendering:pixelated}
 #tens .card .pip{display:none}#tens .card>b{font-size:13px;letter-spacing:-.05em;left:0;right:0;text-align:center}#tens .card>.tiny{left:22%;top:48%;width:56%}
+#ruleset{display:flex;gap:8px}#ruleset .plain{padding:0 12px}#ruleset [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 3px var(--hot)}#about{font-size:14px}
 .who.friend{background:#0f7560}.who.foe{background:#9c1246}
 .side.tens{background:var(--sun);color:var(--ink)}
 @media(orientation:landscape) and (max-height:500px){
@@ -21,12 +23,15 @@
 }
 @media(orientation:portrait) and (max-width:800px){
 #tens{margin:0 auto 0 0;gap:6px}#times{margin-right:4px}
+/* The questions take three lines in letters. The room is there all the time, as in cards.css. */
+html:not(:lang(zh)) #say{height:48px}html:not(:lang(zh)) #say.long{font-size:13px;line-height:16px;letter-spacing:0}
 }
 @media(orientation:portrait) and (max-width:350px){#tens>span{padding-right:6px}}
 </style>
 </head>
 <body>
 <main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
+<div class="row"><div id="ruleset" role="group"></div></div><p id="about" class="lead"></p>
 <div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-first data-t="start"></button></div>
 <p id="how" class="lead gp"></p>
 <div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>

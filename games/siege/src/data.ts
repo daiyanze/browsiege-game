@@ -21,6 +21,8 @@ export interface Level {
   /** Health of all foes here, 1 being as in FOES. */
   hard: number;
   waves: Wave[];
+  /** Only levels that a mod has changed have a number of their own here. */
+  lives?: number;
 }
 
 export const LIVES = 20;
@@ -170,7 +172,7 @@ export const LITTER = 5;
  * `i` image, `c` card, `b` button. Neighbours with the same letter are one piece, so the capital letter
  * is there for two that touch.
  */
-function draw(text: string): Pick<Level, 'cols' | 'rows' | 'starts' | 'home' | 'pits' | 'walls' | 'blocks'> {
+export function draw(text: string): Pick<Level, 'cols' | 'rows' | 'starts' | 'home' | 'pits' | 'walls' | 'blocks'> {
   const g = text.trim().split('\n').map((r) => r.trim().split(''));
   const [cols, rows] = [g[0].length, g.length];
   const out: ReturnType<typeof draw> = { cols, rows, starts: [], home: [0, 0], pits: [], walls: [], blocks: [] };

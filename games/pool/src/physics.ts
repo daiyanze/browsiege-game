@@ -3,6 +3,7 @@
 // Balls never leave the cloth except into a pocket.
 import { BOUNCE, CUSHION, JAW, G, GRIP, ROLL, SLIDE, TIP, TWIRL } from './data';
 import type { Table } from './table';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Ball {
   id: number; on: boolean;
@@ -10,9 +11,9 @@ export interface Ball {
   /** Spin around the axes along the table, across it and upright. */
   wx: number; wy: number; wz: number;
 }
-export interface Shot { /** Radians, 0 is along the table. */ angle: number; /** 0 to 1. */ force: number; /** Where the ball is struck, -1 to 1: right and up. */ side: number; high: number }
+export interface Shot { /** Radians, 0 is along the table. */ angle: number; /** 0 to 1. */ force: number; /** Where the ball is struck, -1 to 1: right and up. */ side: number; high: number; /** How far the back of the cue is raised, in radians. None is level. */ lift?: number }
 export type Knock =
-  | { e: 'hit'; t: number; a: number; b: number; v: number; x: number }
+  | { e: 'hit'; t: number; a: number; b: number; v: number; x: number; y: number }
   | { e: 'rail'; t: number; a: number; v: number }
   | { e: 'pot'; t: number; a: number; hole: number; v: number };
 
@@ -39,13 +40,17 @@ export class Physics {
   constructor(readonly table: Table, public balls: Ball[]) {}
 
   shoot(b: Ball, s: Shot): void {
-    const v = speedAt(this.table, s.force), c = Math.cos(s.angle), n = Math.sin(s.angle), k = (2.5 * v) / this.table.r;
+    const hard = speedAt(this.table, s.force), c = Math.cos(s.angle), n = Math.sin(s.angle), k = (2.5 * hard) / this.table.r;
+    // A raised cue pushes partly down into the table, which the table takes, so the ball leaves slower with the same spin.
+    const lift = s.lift ?? 0, flat = Math.cos(lift), down = Math.sin(lift), v = hard * flat;
     // No further out than the tip can go.
-    const far = Math.max(1, Math.hypot(s.side, s.high)), side = (s.side / far) * TIP, high = (s.high / far) * TIP;
+    const far = Math.max(1, hyp(s.side, s.high)), side = (s.side / far) * TIP, high = (s.high / far) * TIP;
     b.vx = v * c; b.vy = v * n;
     b.wx = -n * k * high; b.wy = c * k * high;
     // Struck on its right it turns against the clock, seen from above, with y to the right of x.
-    b.wz = -side * k;
+    b.wz = -side * k * flat;
+    // Struck from above and beside its middle it also rolls sideways, and the cloth bends its way to that side.
+    b.wx -= side * k * down * c; b.wy -= side * k * down * n;
     this.t = 0;
     this.knocks = [];
     this.crossed.clear();
@@ -82,7 +87,7 @@ export class Physics {
     const r = this.table.r;
     if (b.wz) b.wz = Math.abs(b.wz) <= TWIRL * DT ? 0 : b.wz - Math.sign(b.wz) * TWIRL * DT;
     // How fast the lowest point of the ball rubs over the cloth.
-    const ux = b.vx - r * b.wy, uy = b.vy + r * b.wx, u = Math.hypot(ux, uy), slow = SLIDE * G * DT;
+    const ux = b.vx - r * b.wy, uy = b.vy + r * b.wx, u = hyp(ux, uy), slow = SLIDE * G * DT;
     if (u > 3.5 * slow) {
       const ax = (-ux / u) * slow, ay = (-uy / u) * slow;
       b.vx += ax; b.vy += ay;
@@ -90,7 +95,7 @@ export class Physics {
       return;
     }
     if (u > 0) { b.vx -= ux / 3.5; b.vy -= uy / 3.5; }
-    const v = Math.hypot(b.vx, b.vy), k = v - ROLL * G * DT;
+    const v = hyp(b.vx, b.vy), k = v - ROLL * G * DT;
     if (v < STILL || k <= 0) { b.vx = b.vy = b.wx = b.wy = 0; return; }
     b.vx *= k / v; b.vy *= k / v;
     b.wy = b.vx / r; b.wx = -b.vy / r;
@@ -104,13 +109,13 @@ export class Physics {
     for (let i = 0; i < moving.length; i++) {
       const a = moving[i];
       if (!a.on || (!a.vx && !a.vy)) continue;
-      const reach = Math.hypot(a.vx, a.vy) * within + 2 * r + 0.03;
+      const reach = hyp(a.vx, a.vy) * within + 2 * r + 0.03;
       for (const b of balls) {
         if (b === a || !b.on) continue;
         const dx = b.x - a.x, dy = b.y - a.y;
         if (dx > reach || dx < -reach || dy > reach || dy < -reach) {
           if (!b.vx && !b.vy) continue;
-          if (Math.hypot(dx, dy) > reach + Math.hypot(b.vx, b.vy) * within) continue;
+          if (hyp(dx, dy) > reach + hyp(b.vx, b.vy) * within) continue;
         }
         const vx = a.vx - b.vx, vy = a.vy - b.vy, near = dx * vx + dy * vy;
         if (near <= 0) continue;
@@ -150,9 +155,9 @@ export class Physics {
   }
 
   private clash(a: Ball, b: Ball): void {
-    const r = this.table.r, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-9, nx = dx / d, ny = dy / d;
+    const r = this.table.r, dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || 1e-9, nx = dx / d, ny = dy / d;
     const v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-    this.knocks.push({ e: 'hit', t: this.t, a: a.id, b: b.id, v, x: a.x });
+    this.knocks.push({ e: 'hit', t: this.t, a: a.id, b: b.id, v, x: a.x, y: a.y });
     const j = ((1 + BOUNCE) / 2) * v;
     a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
     this.rub(a, b, nx, ny, j);
@@ -162,7 +167,7 @@ export class Physics {
     const r = this.table.r;
     const tx = -ny, ty = nx;
     const side = (a.vx - b.vx) * tx + (a.vy - b.vy) * ty + r * (a.wz + b.wz), up = r * ((a.wx + b.wx) * ny - (a.wy + b.wy) * nx);
-    const s = Math.hypot(side, up);
+    const s = hyp(side, up);
     if (s < 1e-9) return;
     const f = Math.min(GRIP * j, s / 7), fs = (f * side) / s, fu = (f * up) / s, k = 2.5 / r;
     a.vx -= fs * tx; a.vy -= fs * ty; b.vx += fs * tx; b.vy += fs * ty;
@@ -185,7 +190,7 @@ export class Physics {
     let t = 0;
     // Two that lie a hair into each other would be a loaded spring.
     for (let n = 0; n < 4; n++) for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
-      const a = all[i], b = all[k], dx = b.x - a.x, dy = b.y - a.y, far = Math.hypot(dx, dy) || 1e-9, deep = (d - far) / 2;
+      const a = all[i], b = all[k], dx = b.x - a.x, dy = b.y - a.y, far = hyp(dx, dy) || 1e-9, deep = (d - far) / 2;
       if (deep > 1e-9) { a.x -= (dx / far) * deep; a.y -= (dy / far) * deep; b.x += (dx / far) * deep; b.y += (dy / far) * deep; }
     }
     for (let n = 0; n < 700; n++) {
@@ -193,11 +198,11 @@ export class Physics {
       for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
         const a = all[i], b = all[k], dx = b.x - a.x, dy = b.y - a.y;
         if (dx > d || dx < -d || dy > d || dy < -d) continue;
-        const far = Math.hypot(dx, dy), deep = d - far;
+        const far = hyp(dx, dy), deep = d - far;
         const nx = dx / far, ny = dy / far, v = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
         if (deep <= 0) { if (v > 0.001 && deep > -TOUCH) busy = true; continue; }
         busy = true;
-        if (!met.has(i * 32 + k)) { met.add(i * 32 + k); this.knocks.push({ e: 'hit', t: this.t + t, a: a.id, b: b.id, v: Math.max(0, v), x: a.x }); }
+        if (!met.has(i * 32 + k)) { met.add(i * 32 + k); this.knocks.push({ e: 'hit', t: this.t + t, a: a.id, b: b.id, v: Math.max(0, v), x: a.x, y: a.y }); }
         const j = Math.max(0, HARD * deep * Math.sqrt(deep) * (1 + 0.015 * v) * TINY);
         a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
         this.rub(a, b, nx, ny, j);
@@ -220,7 +225,7 @@ export class Physics {
     // It is met above its middle, which takes away most of its forward roll.
     b.wx -= k * C.high * j * ny; b.wy += k * C.high * j * nx;
     const side = b.vx * tx + b.vy * ty - r * b.wz, up = r * (b.wy * nx - b.wx * ny);
-    const s = Math.hypot(side, up);
+    const s = hyp(side, up);
     if (s < 1e-9) return;
     const f = Math.min(C.grip * j, (s * 2) / 7), fs = (f * side) / s, fu = (f * up) / s;
     b.vx -= fs * tx; b.vy -= fs * ty;
@@ -234,9 +239,9 @@ export class Physics {
     if (Math.abs(b.x) < W - T.r && Math.abs(b.y) < H - T.r) return;
     const out = Math.abs(b.x) > W + 0.06 || Math.abs(b.y) > H + 0.09;
     let hole = -1, least = Infinity;
-    T.holes.forEach((h, i) => { const d = Math.hypot(b.x - h.x, b.y - h.y) - h.r; if (d < least) { least = d; hole = i; } });
+    T.holes.forEach((h, i) => { const d = hyp(b.x - h.x, b.y - h.y) - h.r; if (d < least) { least = d; hole = i; } });
     if (least > 0 && !out) return;
-    this.knocks.push({ e: 'pot', t: this.t, a: b.id, hole, v: Math.hypot(b.vx, b.vy) });
+    this.knocks.push({ e: 'pot', t: this.t, a: b.id, hole, v: hyp(b.vx, b.vy) });
     b.on = false;
   }
 }

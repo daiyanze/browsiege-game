@@ -1,1 +1,1 @@
-export * from '@syndroo/engine/solid';
+export * from 'syndroo/solid';

@@ -1,10 +1,10 @@
 // Seven columns, all to be seen: take what is one higher or one lower than the card in hand. Nothing joins king and ace.
 // Piles: columns 0 to 6, stock 7, hand 8.
-import { cards, down, last, range, rank, shuffled, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { HOUSE, cards, down, last, range, rank, shuffled, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
 
 const STOCK = 7, HAND = 8;
 const KINDS: Kind[] = [...Array(7).fill('col'), 'stock', 'waste'];
-const near = (a: Card, b: Card) => Math.abs(rank(a) - rank(b)) === 1;
+const near = (a: Card, b: Card) => { const d = Math.abs(rank(a) - rank(b)); return d === 1 || (HOUSE.golfRound && d === 12); };
 
 export const golf: Rules = {
   id: 'golf', modes: 1, cap: 60_000,

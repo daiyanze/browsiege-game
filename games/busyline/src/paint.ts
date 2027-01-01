@@ -9,7 +9,11 @@ import { H, HOME, NAMES, RUNWAY, Thing, W, WATER, World } from './world';
 /** The player's team is always blue and the other one always red. Nothing else has these two colours. */
 export const TEAM_COLOR = ['#1f7bff', '#ff2b2b'] as const;
 export const FREE = '#e8ecf4', INK = '#0b0f1a';
-export const colorOf = (team: Team | null): string => (team === null ? FREE : TEAM_COLOR[team]);
+/** On whose side one is: that one is blue on this page, whatever its number. */
+let own: Team = 0;
+export const setOwn = (team: Team): void => { own = team; };
+export const hue = (team: Team): Team => (team === own ? 0 : 1);
+export const colorOf = (team: Team | null): string => (team === null ? FREE : TEAM_COLOR[hue(team)]);
 
 export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, read = false): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -217,9 +221,9 @@ export const ground = (px: number, world: World): HTMLCanvasElement => canvas(W 
     for (let z = top + 3; z < top + long - 3; z += 4) g.fillRect((a[0] - 0.12) * px, z * px, 0.24 * px, 2 * px);
   }
   HOME.forEach((r, t) => {
-    g.fillStyle = TEAM_COLOR[t] + '33';
+    g.fillStyle = colorOf(t as Team) + '33';
     g.fillRect(r.x * px, r.z * px, r.w * px, r.d * px);
-    g.strokeStyle = TEAM_COLOR[t];
+    g.strokeStyle = colorOf(t as Team);
     g.lineWidth = px * 0.2;
     g.strokeRect(r.x * px, r.z * px, r.w * px, r.d * px);
     // Where the helicopter stands.
@@ -376,7 +380,7 @@ export const plan = (k: number, world: World): HTMLCanvasElement => canvas(W * k
   g.lineWidth = 3 * k;
   g.lineJoin = 'round';
   for (const p of world.roads) { g.beginPath(); p.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
-  HOME.forEach((r, t) => { g.fillStyle = TEAM_COLOR[t] + '55'; g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k); });
+  HOME.forEach((r, t) => { g.fillStyle = colorOf(t as Team) + '55'; g.fillRect(r.x * k, r.z * k, r.w * k, r.d * k); });
   // The higher a house, the lighter.
   for (const c of world.houses) if (c.floors) { g.fillStyle = ['#6d7b9e', '#8290b2', '#96a3c2', '#abb7d1', '#c2ccdf'][c.floors - 1]; g.fillRect(c.x * k, c.z * k, c.w * k, c.d * k); }
   for (const c of world.pieces) if (!c.gone) { g.fillStyle = c.h > 1.5 ? '#7785a8' : '#4e5c7d'; g.fillRect(c.x * k, c.z * k, c.w * k, c.d * k); }

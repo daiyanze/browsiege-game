@@ -1,10 +1,11 @@
 // The tower defence: the rules on their own, then the page with a mouse and on an emulated phone.
-// Needs `bun build.mjs --siege` first. `rules`, `mouse`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --siege` first. `rules`, `mouse`, `touch`, `mods` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { padIn, plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -140,7 +141,7 @@ if (part('rules')) {
 }
 
 const url = pathToFileURL(resolve('dist/siege/index.html')).href;
-const browser = part('mouse') || part('touch') || part('words') ? await chromium.launch() : null;
+const browser = part('mouse') || part('touch') || part('mods') || part('words') ? await chromium.launch() : null;
 async function open(options, at = url) {
   const page = await (await browser.newContext(options)).newPage();
   page.setDefaultTimeout(5000);
@@ -254,12 +255,12 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   await page.screenshot({ path: `dist/out/siege-${name.replace(' ', '-')}-title.png` });
   const cdp = await page.context().newCDPSession(page);
   const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
-  await send('touchStart', [190, 500]);
-  for (let i = 1; i <= 10; i++) await send('touchMove', [190, 500 - i * 40]);
-  await send('touchEnd');
-  await page.waitForTimeout(500);
-  check(`${name}: a finger scrolls the list of levels`, await page.evaluate(() => __siege.mode !== 'play' && document.getElementById('title').scrollTop > 200));
-  await page.evaluate(() => { document.getElementById('title').scrollTop = 0; });
+  // Upright and on its side, on this phone and on a smaller one, nobody has to scroll to a level.
+  const whole = () => page.evaluate(() => { const t = document.getElementById('title'), all = [...t.querySelectorAll('button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return t.scrollHeight <= t.clientHeight + 1 && all.length >= 11 && all.every((r) => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && r.height >= 40) ? '' : `${innerWidth}x${innerHeight}: ${t.scrollHeight} of ${t.clientHeight}`; });
+  const was = page.viewportSize(), cut = [await whole()];
+  for (const [width, height] of [[was.height, was.width], [667, 325], [375, 547], [360, 560]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); cut.push(await whole()); }
+  await page.setViewportSize(was); await page.waitForTimeout(100);
+  check(`${name}: all nine levels are there without scrolling, however it is held`, !cut.some(Boolean), cut.filter(Boolean).join(' | '));
   await page.tap('#swap');
   await send('touchStart', [160, 400]);
   for (let i = 1; i <= 10; i++) await send('touchMove', [160, 400 - i * 30]);
@@ -309,6 +310,82 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   check(`${name}: nothing sticks out`, await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); const d = document.getElementById('dock').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.bottom <= d.top + 6 && d.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }), `${await page.evaluate(() => __siege.board.c)} px a cell`);
   check(`${name}: no errors`, !page.errors.length, page.errors.join(' | '));
 }
+// With a mod: the same game in a frame, by mouse, keyboard, gamepad and finger, and what is told when a mod is wrong.
+if (part('mods')) {
+  const { fresh, look } = await import('./tools/mod.mjs');
+  const mod = (more) => ({ api: 1, id: 'mine', version: '1.0.0', name: 'Mine', ...more });
+  {
+    const { SIEGE, ANIMALS, LEVELS, Sim, ModRules, apply } = fresh();
+    const waves = [[{ foe: 'popup', n: 3 }]], level = (map) => mod({ levels: { mine: { name: 'Mine', map, waves } } });
+    const wrong = (m) => SIEGE.check(m).map((f) => `${f.at} ${f.text}`).join(' | ');
+    const row = '..........', good = ['>.........', row, '....ii....', row, '.........H'];
+    check('mods: a level drawn with letters is fine', wrong(level(good)) === '', wrong(level(good)));
+    const maps = { 'the first has 10': [...good.slice(0, 4), '........H'], 'row 2 has "x"': [good[0], 'x.........', ...good.slice(2)], 'needs one H': [...good.slice(0, 4), row], 'needs 1 to 4 ways in': [row, ...good.slice(1)], 'not at the edge': [row, '...>......', ...good.slice(2)], 'no way from the > in row 1': [good[0], '##########', ...good.slice(2)] };
+    for (const [what, map] of Object.entries(maps)) check(`mods: a bad map is told, "${what}"`, wrong(level(map)).startsWith('levels.mine.map') && wrong(level(map)).includes(what), wrong(level(map)));
+    check('mods: a number nothing looks at is not taken', /animals.badger.power is not known/.test(wrong(mod({ animals: { badger: { power: [1, 1, 1] } } }))));
+    check('mods: a JSON mod cannot say what is not a number', /foes.popup.hp needs a number/.test(wrong(mod({ foes: { popup: { hp: 'lots' } } }))));
+    const was = JSON.stringify(ANIMALS.fox), heard = [], T = { animals: { badger: ['', ''] }, foes: {}, levels: {}, tips: {} };
+    const m = mod({ lives: 7, animals: { badger: { cost: 5 } }, on: { wave: (g, n) => { heard.push(n); g.give(NaN); g.give(50); g.heal(-1000); g.send('timer', 2); g.send('nobody'); }, died: (g) => g.hit(1e9) } });
+    apply(m, T, 'en');
+    check('mods: only what the mod names is changed', ANIMALS.badger.cost === 5 && ANIMALS.badger.dmg[0] === 15 && JSON.stringify(ANIMALS.fox) === was);
+    const sim = new Sim(LEVELS[0]), rules = new ModRules(m, (at, fn) => fn(), () => {}, 'en'), had = sim.s.money, lives = sim.s.lives;
+    sim.call(); const queue = sim.s.queue.length; rules.heard(sim);
+    check('mods: its rules give, take and send, within limits', lives === 7 && heard.join() === '1' && sim.s.money === had + 50 && sim.s.lives === 1 && sim.s.queue.length === queue + 2);
+    for (let i = 0; i < 200; i++) { sim.step(); rules.heard(sim); }
+    const there = sim.s.bugs.length; sim.strike(1e9); rules.heard(sim); sim.step();
+    check('mods: a rule that sets itself off comes to an end', there > 0 && sim.s.stats.killed >= there);
+    const r = look('games/siege/mods/signup.json');
+    check('mods: the new level of the sample can be won, but not by everybody', !r.faults.length && r.rounds.filter((x) => x.won).length === 2, r.rounds.map((x) => `${x.style} ${x.won ? x.lives : 'lost'}`).join(', '));
+    for (const f of ['rush.json', 'streak.js']) { const x = look(`games/siege/mods/${f}`, 'forum'); check(`mods: ${f} can be won too`, !x.faults.length && x.rounds.some((y) => y.won), x.faults.map((y) => y.text).join()); }
+  }
+  const inside = async (page) => { const f = await (await page.waitForSelector('#modframe iframe')).contentFrame(); await f.waitForFunction(() => window.__siege); return f; };
+  const bring = (page, name, text) => page.setInputFiles('#modfile', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  // The list and the frame are the same for all games: test/mods.mjs tries them. Here is what this game makes of a mod.
+  // An endless loop in a browser of its own: the next frame could land where it still runs.
+  const stuck = (async () => {
+    const own = await chromium.launch({ args: ['--site-per-process'] }), page = await own.newPage();
+    await page.goto(url); await page.waitForFunction('window.__siege');
+    await page.click('#modgo'); await bring(page, 'loop.js', 'for (;;);');
+    await page.waitForFunction(() => !__siege.shelf.playing && !document.querySelector('#modbad').hidden, null, { timeout: 20000 });
+    const s = await page.innerText('#modbad'); await own.close(); return s;
+  })();
+  {
+    const page = await open({ viewport: { width: 1280, height: 800 } });
+    await page.click('#modgo'); await page.click('[data-mod="signup.json"]');
+    let f = await inside(page);
+    check('mods: its level is the first, and the page itself has none of it', await f.evaluate(() => __siege.LEVELS.length === 10 && __siege.LEVELS[0].id === 'signup') && await page.evaluate(() => __siege.LEVELS.length === 9));
+    await f.click('[data-level=signup]');
+    for (const k of ['1', 'ArrowDown', 'ArrowLeft', 'Enter']) { await page.keyboard.press(k); await page.waitForTimeout(40); }
+    check('mods: the keyboard plays it at once', await f.evaluate(() => __siege.sim.s.pets.length === 1), JSON.stringify(await f.evaluate(() => [__siege.mode, __siege.cell, __siege.sim.s.pets.length])));
+    await f.evaluate(() => { __siege.byHand(); const { sim } = __siege; sim.s.wave = 7; sim.call(); sim.s.queue = []; for (let i = 0; i < 120; i++) __siege.tick(1 / 30); });
+    await page.waitForFunction(() => /signup\\":120/.test(localStorage.siege_mods_kept));
+    check('mods: the page keeps the result, but no score and no coins', await page.evaluate(() => !localStorage.scores && !localStorage['byte-coins'] && !localStorage.siege_levels) && !(await f.$('.coins-got')));
+    await f.click('#list2'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
+    await page.click('[data-mod="signup.json"]'); f = await inside(page);
+    check('mods: and gives it back the next time', (await f.textContent('#best0')).includes('20'));
+    await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
+    await bring(page, 'mine.js', `Siege.mod({ api: 1, id: 'mine', version: '1.0.0', name: 'My <b>own</b>', on: {\n  wave(game) {\n    game.nothing();\n  },\n} });`);
+    f = await inside(page);
+    await f.click('[data-level=shop]'); await f.click('#go');
+    await page.waitForSelector('#modoops:visible');
+    check('mods: a rule that fails is told with its line, and the game goes on', /mine.js 第 3 行.*on.wave/.test(await page.textContent('#modoops')) && await f.evaluate(() => __siege.mode === 'play' && __siege.sim.s.phase === 'wave'), await page.textContent('#modoops'));
+    await f.click('#pause'); await f.click('#list'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
+    await page.click('#modback'); await page.click('[data-level=shop]');
+    check('mods: the game itself is as it was', await page.state((s, g) => s.lives === 20 && s.money === 220 && g.mode === 'play'));
+    check('mods: no errors with a mouse', !page.errors.length, page.errors.join(' | '));
+  }
+  for (const name of ['iPhone 14', 'iPhone SE']) {
+    const page = await open({ ...devices[name], defaultBrowserType: undefined });
+    await page.tap('#modgo'); await page.tap('[data-mod="signup.json"]');
+    const f = await inside(page);
+    await f.tap('[data-level=signup]'); await f.tap('#shop [data-kind=badger]');
+    const box = await (await page.$('#modframe iframe')).boundingBox(), at = await f.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(), [u, v] = __siege.board.toPicture(3, 1); return [r.left + u, r.top + v]; });
+    await page.touchscreen.tap(box.x + at[0], box.y + at[1]);
+    check(`mods, ${name}: a finger places an animal`, await f.evaluate(() => __siege.sim.s.pets.length === 1));
+    check(`mods, ${name}: no errors`, !page.errors.length, page.errors.join(' | '));
+  }
+  check('mods: one that never ends is closed', /停住/.test(await stuck), await stuck);
+}
 // Every language: nothing is missing, cut off or left in Chinese.
 if (part('words')) {
   const { readFileSync, rmSync, writeFileSync } = await import('node:fs');
@@ -337,6 +414,10 @@ if (part('words')) {
         }, [what, lang === 'zh-CN']))); 
       };
       await look('title');
+      await page.click('#modgo');
+      await page.evaluate(() => { const b = document.getElementById('modbad'); b.innerHTML = '<li>signup.json : levels.signup.map has no way from the > in row 1 to the H</li>'; b.hidden = false; });
+      await look('mods');
+      await page.click('#modback');
       await page.evaluate(() => document.getElementById('swap').click());
       // The longest line about an animal, and the longest line about the team.
       for (const k of ['llama', 'croc']) { await page.evaluate((k) => { document.querySelector(`#all [data-kind=${k}]`).focus(); }, k); await look(`team-${k}`); }

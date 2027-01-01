@@ -13,5 +13,16 @@
 - 调电脑难度看 `LEVELS`，再跑 `bun games/pool/tools/balance.mjs [nine|eight|snooker|snooker6] [局数] [难度 0-2] [难度 0-2]`，电脑互打，不代表真人。
 - 五种语言，文字在 `words.ts`，按页面的 `lang` 选；带名字的句子里，名字传 `null` 就是“你”。外文名 Empty Trash。没做：练习、回放、联机。
 - 官网卡片的录像：`bun games/pool/tools/film.mjs <文件夹>`，八秒，每种语言一份。官网用 `<html data-hall>` 写“返回列表”去的地址。
-- 测试：`bun games/pool/test.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。`sizes` 用五种语言在十种屏幕尺寸上检查，改界面或文字后要跑。真手机、Safari 和真手柄没测过。
+- 微调：触屏和手柄时屏幕上有一对弯箭头（`#fine`），点一下转 `HAIR`（0.0008 弧度，约 0.05 度），按住 0.3 秒后慢慢连续转。手柄十字键左右、键盘 Shift 加左右方向键走同一段代码（`main.ts` 的 `fine`）。只用鼠标时不显示这对按钮，因为鼠标移回球桌就会重新瞄准。手柄的键名直接标在按钮、力度条和白球上，小屏幕也看得到。
+- 球杆角度：`Shot.lift` 是杆尾抬高的弧度，0 是放平，最多 `STEEP`（60 度）。抬高后白球变慢；同时打左边或右边，白球走弧线（`physics.ts` 的 `shoot`）。白球不会跳起来。辅助线照物理算，会画成弧线。屏幕上是力度条下面的小球杆（`#lift`），点开后拖杆尾；手柄用十字键上下，键盘用 Q、E，X 清零。换人或打完自动放平。电脑对手不用它。
+- 测试：`bun games/pool/test.mjs`，加 `rules`、`mouse`、`camera`、`games`、`touch`、`pad` 或 `sizes` 只跑一部分，几部分可以同时跑。`sizes` 用五种语言在十二种屏幕尺寸上检查，改界面或文字后要跑。真手机、Safari 和真手柄没测过。
 - 手机和平板：竖屏、横屏都能玩。触屏时点一下“爬”就抓住并自己往上爬，按“跳”松手；旁边有东西可爬时“爬”变蓝。触摸监听必须装在 `document.body` 上，只装在 `window` 上时 iPhone 不会把触摸送进 iframe。改界面或文字后跑 `page`，它用五种语言在八种屏幕尺寸上检查按钮有没有出屏或被挡住。
+
+## Mod
+
+标题页点“Mod”，可以玩样例，也可以打开自己的 `.js` 或 `.json` 文件。怎么写、怎么接见根目录 README 的“每款游戏都能加 Mod”。
+
+- 样例在 `games/pool/mods/`：`ice.json`（冰面球桌：球滚得更远，库边更弹，袋口也大一些），`second.js`（再来一杆：没进球也没犯规时可以再打一杆，两边都一样）。
+- 能改的数值：桌布和库边的摩擦和弹性、袋口多大、力气上限、电脑水平。每一项的范围写在 `src/mods.ts` 的 `KIND`，超出范围的文件会被退回，并说明哪里不对。
+- 能写的规则：用 `Pool.mod({ … })` 交出去，函数放在 `on` 里，有 `start`、`shot`、`pot`、`foul`、`frame`。每个函数第一个参数是 `game`，能读什么、能做什么写在同一个文件的 `RULES`。
+- 测试：`bun build.mjs --pool && bun test/mods.mjs pool`。

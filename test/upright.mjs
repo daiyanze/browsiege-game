@@ -1,3 +1,5 @@
+import { build } from 'esbuild';
+
 /** What is wrong with a card table on an upright phone: the others are plates with their faces above it, the cloth is nearly as wide as the screen, and every card lies on it, seen from above and at a slant. Nothing on other screens. */
 export const uprightWrong = async (page, id) => {
   const { width, height } = page.viewportSize();
@@ -22,4 +24,29 @@ export const uprightWrong = async (page, id) => {
     }
     return bad;
   }, id);
+};
+/** Everything a game may write over its buttons, with the longest name of an animal where one is told. */
+export const SAID = {
+  partners: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.yourLead, ...Object.values(T.asks).map((a) => (typeof a === 'function' ? a('10') : a))],
+  maximize: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.yourLead, T.opens, T.pressed, T.count(5), ...Object.values(T.kinds)],
+  admin: (T, n) => [T.waiting(n), T.nothing, T.wrong, T.small, T.yourTurn, T.askBid, T.mate(n)],
+  mahjong: (T, n) => { const long = [0, 13, 22, 27, 31, 32, 33].map((k) => T.tile(k)).sort((a, b) => b.length - a.length)[0]; return [T.waiting(n), `${T.pickSwap(3)}. ${T.swapWay(n)}`, T.waitSwap, `${T.got}. ${T.pickVoid}`, T.waitVoid, T.yourTurn, ...T.suits.map(T.clear), T.take(n, long), T.rob(n, T.tile(13)), T.out, T.cannot, T.hintDrop(long), ...Object.values(T.hintDo)]; },
+  hearts: (T, n) => [T.waiting(n), T.waitPass, T.ready, T.more(3), T.closed, T.yourLead, T.cannot, T.takes(n, false, 26), T.takes(n, false, 0), ...Object.values(T.why), ...T.suits.flatMap((s) => [T.follow(s), T.any(s), T.noLikes(s)].flatMap((a) => [`${a}, ${T.taking(n, false)}`, `${a}, ${T.taking(n, true)}`]))],
+};
+const wordsOf = async (id) => import('data:text/javascript;base64,' + Buffer.from((await build({ stdin: { contents: `export { WORDS } from './games/${id}/src/words'; export { CAST } from './shared/content/cast';`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
+/** What is wrong with the room for these sentences on phones, tablets and computers: whichever comes, or none, the table stays as long as it is and the sentence is seen whole. */
+export const steadyWrong = async (page, id, lang, sizes = [[320, 568], [360, 720], [390, 780], [430, 860], [801, 600], [820, 1180], [1024, 768], [1280, 760]]) => {
+  const { WORDS, CAST } = await wordsOf(id), T = WORDS[lang.slice(0, 2)], was = page.viewportSize(), bad = [], n = CAST.map((h) => T.name(h)).sort((a, b) => b.length - a.length)[0];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    bad.push(...await page.evaluate(({ id, all, long, width }) => {
+      const say = document.getElementById('say'), table = document.getElementById('table'), acts = document.getElementById('acts'), was = say.textContent, tall = () => table.getBoundingClientRect().height, out = [];
+      say.textContent = ''; const none = tall();
+      for (const t of all) { say.classList.toggle('long', long.includes(t)); say.textContent = t; const r = document.createRange(); r.selectNodeContents(say); const w = r.getBoundingClientRect(), s = say.getBoundingClientRect(); if (Math.abs(tall() - none) > 0.5) out.push(`${width}: “${t}” makes the table ${(tall() - none).toFixed()} longer`); if (w.height > s.height + 5 || w.right > innerWidth || w.left < 0) out.push(`${width}: “${t}” is ${Math.round(w.height)} high, the room ${Math.round(s.height)}`); }
+      // “Maximize” always shows its buttons. In the others they come and go.
+      say.textContent = ''; const kept = [...acts.childNodes]; if (id !== 'maximize') acts.replaceChildren(); if (Math.abs(tall() - none) > 0.5) out.push(`${width}: the table is ${(tall() - none).toFixed()} longer without buttons`); acts.replaceChildren(...kept);
+      say.classList.remove('long'); say.textContent = was; return out;
+    }, { id, all: SAID[id](T, n), long: Object.values(T.asks ?? {}).map((a) => (typeof a === 'function' ? a('10') : a)), width }));
+  }
+  await page.setViewportSize(was); return bad;
 };

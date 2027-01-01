@@ -68,6 +68,8 @@ if (want.has('web') || desktop.length) {
   if (want.has('web')) zip('dist/site', 'browsiege-web', `browsiege-${version}-web.zip`);
 }
 if (desktop.length) {
+  // Friends meet in the lobby, which the website does not have: a browser cannot find them.
+  run('.', 'bun', ['build.mjs', '--lobby', '--hall']);
   say(`Computer: ${desktop.join(', ')}`);
   rmSync('dist/desktop', { recursive: true, force: true });
   run('desktop', 'bun', ['--bun', 'electron-builder', '--config', 'electron-builder.config.mjs', ...desktop.map((d) => `--${d}`)]);

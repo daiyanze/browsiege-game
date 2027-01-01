@@ -4,15 +4,16 @@
 // on top whatever is easier to draw flat, such as names.
 import { FONT, fillWindow } from '../../../shared/engine';
 import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Stage, type Spot } from '../../../shared/engine/solid';
-import { LOOKS, PROP_CELLS, SHEET, canvas, chance, groundArt, lookAt, propArt, CHUNK } from './art';
+import { LOOKS, SHEET, canvas, chance, groundArt, propArt, sameAs, variant, CHUNK } from './art';
 import { aura, flash, mail, missile, signs } from './gift-art';
 import { ORBIT, orbit, type GunKind } from './guns';
 import { CAST, HEROES } from './heroes';
-import { CAPTCHA, CELL, COLS, GATE, GATES, LOW, OPEN, PAD, PROPS, ROWS, STEP, TOPS, VOID, WALL, buildGrid } from './map';
+import { BAR, BARRED, CELL, COLS, GATE, LOW, OPEN, STEP, TRAM, VOID, WALL, type GameMap } from './map';
 import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from './render';
 import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 /** One cell is one unit. */
 const U = 1 / CELL;
@@ -78,6 +79,8 @@ export class Deep {
   private dpr = 1;
   private back = BACK;
   private shake = 0;
+  private map!: GameMap;
+  private still: { dispose(): void }[] = [];
   private cells: [number, number][][] = [];
   private grounds: (Ground | null)[] = [];
   private gates: (Gate | null)[] = [];
@@ -106,7 +109,7 @@ export class Deep {
     const stage = (this.stage = new Stage(el, undefined, 0));
     this.over = top.getContext('2d')!;
     stage.light({ sky: '#ffffff', ground: '#b9a4c4', soft: 2.3, sun: '#fff1d6', hard: 1.5, from: [-5, 12, 8], over: [0, 0], reach: 1 });
-    this.build();
+    this.build(art.map!);
 
     const [w, h] = [SHEET.w * 12, SHEET.h * CAST.length];
     this.folk = new Atlas(w * 2, h + 48, true, 0);
@@ -161,17 +164,25 @@ export class Deep {
     this.crash.weld();
   }
 
-  private build(): void {
-    const grid = buildGrid();
+  /** What stands still on a map. Whatever stood here before goes. */
+  private build(map: GameMap): void {
+    for (const q of this.still) q.dispose();
+    this.still = [];
+    for (const g of this.grounds) if (g) { g.piece.dispose(); g.art.dispose(); }
+    this.cells = [];
+    this.grounds = [];
+    this.map = map;
+    const { rows: ROWS, inner, plan: { props: PROPS } } = map;
+    const grid = map.grid();
     const at = (c: number, r: number) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? WALL : grid[r * COLS + c]);
-    const isWall = (c: number, r: number) => at(c, r) === WALL && !(c >= 0 && r >= 0 && c < COLS && r < ROWS && PROP_CELLS[r * COLS + c]);
+    const isWall = (c: number, r: number) => at(c, r) === WALL && !(c >= 0 && r >= 0 && c < COLS && r < ROWS && inner[r * COLS + c]);
     for (let chunk = 0; chunk < ROWS / CHUNK; chunk++) {
       const walls = new Shapes(this.stage, null, false);
       const q = new Quads(walls);
       const free: [number, number][] = [];
       for (let r = chunk * CHUNK; r < (chunk + 1) * CHUNK; r++) for (let c = 0; c < COLS; c++) {
         const [x, z] = [c * CELL, r * CELL];
-        const k = LOOKS[lookAt(r)];
+        const k = LOOKS[map.look(r)];
         const near: [number, number][] = [[c, r + 1], [c + 1, r], [c, r - 1], [c - 1, r]];
         if (isWall(c, r)) {
           const open = near.map(([a, b]) => !isWall(a, b));
@@ -204,6 +215,7 @@ export class Deep {
         } else free.push([c, r]);
       }
       walls.weld();
+      this.still.push(walls);
       this.cells.push(free);
       this.grounds.push(null);
     }
@@ -211,25 +223,40 @@ export class Deep {
     // The blocks of the page. The low ones look as they do from above, the tall ones stand up like billboards.
     const part = (img: HTMLCanvasElement, x: number, y: number, w: number, h: number) => { const [c, g] = canvas(w, h); g.drawImage(img, x, y, w, h, 0, 0, w, h); return c; };
     const pics: HTMLCanvasElement[] = [];
-    const boxes = PROPS.map((p, n) => {
+    const seen = new Map<string, { side: number; lid?: number; end?: number; plain?: string }>();
+    const boxes = PROPS.map((p, i) => {
+      const n = variant(p, i), had = seen.get(sameAs(p, i));
+      if (had) return { p, high: p.up ? p.up * STEP : TALL_UP, ...had };
       const [w, d] = [p.w * CELL, p.h * CELL];
       const high = p.up ? p.up * STEP : TALL_UP;
       const take = (...a: Parameters<typeof part>) => pics.push(part(...a)) - 1;
-      if (!p.up) return { p, high, side: take(propArt({ ...p, h: 2 }, n, 2).img, 2, 2, w * 2 - 4, 2 * CELL * 2 - 6), plain: p.kind === 'video' ? '#1d1722' : p.kind === 'ad' ? '#c9542a' : '#d8c8b0' };
+      const keep = <Q extends { side: number }>(q: Q) => { seen.set(sameAs(p, i), q); return { p, high, ...q }; };
+      if (!p.up) return keep({ side: take(propArt({ ...p, h: 2 }, n, 2).img, 2, 2, w * 2 - 4, 2 * CELL * 2 - 6), plain: p.kind === 'video' ? '#1d1722' : p.kind === 'ad' ? '#c9542a' : '#d8c8b0' });
       const { img, h } = propArt(p, n, 2);
-      return { p, high, side: take(img, 4, d * 2, w * 2 - 8, h * 2 - 4), lid: take(img, 4, 4, w * 2 - 8, d * 2 - 8), end: take(img, 4, d * 2, Math.min(w, d) * 2 - 8, h * 2 - 4) };
+      return keep({ side: take(img, 4, d * 2, w * 2 - 8, h * 2 - 4), lid: take(img, 4, 4, w * 2 - 8, d * 2 - 8), end: take(img, 4, d * 2, Math.min(w, d) * 2 - 8, h * 2 - 4) });
     });
     // The high ones first, that way they take the least room.
-    const all = new Atlas(4096, 2048, false, 16);
-    const spots: Spot[] = [];
-    for (const n of pics.map((_, n) => n).sort((a, b) => pics[b].height - pics[a].height)) spots[n] = all.add(pics[n]);
+    // A long map has more of them than fit, so there they are a little smaller.
+    const pack = (size: number): [Atlas, Spot[]] => {
+      const all = new Atlas(4096, 2048, false, 16), spots: Spot[] = [];
+      try {
+        for (const n of pics.map((_, n) => n).sort((a, b) => pics[b].height - pics[a].height)) {
+          let pic = pics[n];
+          if (size < 1) { const [c, g] = canvas(Math.ceil(pic.width * size), Math.ceil(pic.height * size)); g.drawImage(pic, 0, 0, c.width, c.height); pic = c; }
+          spots[n] = all.add(pic);
+        }
+      } catch (e) { all.dispose(); if (size < 0.3) throw e; return pack(size * 0.8); }
+      return [all, spots];
+    };
+    const [all, spots] = pack(1);
     const blocks = new Shapes(this.stage, all, false);
-    for (const { p, high, side, lid, end, plain } of boxes) {
+    for (const { p, high, side, lid, end, plain } of boxes as { p: (typeof PROPS)[0]; high: number; side: number; lid?: number; end?: number; plain?: string }[]) {
       const [s, e, t] = [spots[side], plain ?? spots[end!], plain ?? spots[lid!]];
       blocks.box(p.c + 0.02, 0, p.r + 0.02, p.w - 0.04, high * U, p.h - 0.04, s, e, s, e, t);
     }
     blocks.weld();
-    this.gates = GATES.map((q) => {
+    this.still.push(blocks, all);
+    this.gates = map.gates.map((q) => {
       if (!q) return null;
       const [c, g] = canvas(q.w * 80, GATE_UP * 2);
       const art = new Atlas(q.w * 80 + 32, GATE_UP * 2 + 24, false, 8);
@@ -237,12 +264,13 @@ export class Deep {
       const piece = new Shapes(this.stage, art, false);
       piece.box(q.c, -GATE_UP * U, q.r + q.h * 0.75 - 0.5, q.w, GATE_UP * U, q.h * 0.5, spot, '#cfd8e8', spot, '#cfd8e8', '#cfd8e8');
       piece.weld();
+      this.still.push(piece, art);
       return { piece, art, spot, c: g, at: -1 };
     });
   }
   /** The ground where one can stand. Where there is a hole, there is none. */
   private lay(n: number): Ground {
-    const pic = groundArt(n, 1);
+    const pic = groundArt(this.map, n, 1);
     const art = new Atlas(pic.width + 32, pic.height + 32, false, 8);
     const { l, t, r, b } = art.add(pic);
     const piece = new Shapes(this.stage, art, false, { lit: false });
@@ -279,7 +307,7 @@ export class Deep {
     const v = sim.cell(x, y);
     if (v === OPEN || v === VOID) return 0;
     const i = Math.floor(y / CELL) * COLS + Math.floor(x / CELL);
-    return v === LOW ? TOPS[i] : v === GATE ? GATE_UP : sim.props[i] ? TALL_UP : WALL_UP;
+    return v === LOW ? sim.map.tops[i] : v === BAR ? STEP : v === GATE ? GATE_UP : sim.props[i] ? TALL_UP : WALL_UP;
   }
   private place(sim: Sim, me: Person, x: number, y: number, dt: number): void {
     const [fx, fy] = [Math.cos(this.yaw), Math.sin(this.yaw)];
@@ -330,12 +358,12 @@ export class Deep {
       const [ax, ay, ah] = [z.x - x, z.y - y, z.up + 28 - h];
       const t = ax * dx + ay * dy + ah * dh;
       if (t < past || t > best) continue;
-      if (Math.hypot(ax - dx * t, ay - dy * t) < 20 && Math.abs(ah - dh * t) < 36) best = t;
+      if (hyp(ax - dx * t, ay - dy * t) < 20 && Math.abs(ah - dh * t) < 36) best = t;
     }
     for (let t = past; t < best; t += 12) if (this.solidUp(sim, x + dx * t, y + dy * t) > h + dh * t) best = t;
     const [tx, ty] = [x + dx * best - me.x, y + dy * best - me.y];
     // At one's own feet there is no direction.
-    return Math.hypot(tx, ty) < 70 ? this.yaw : Math.atan2(ty, tx);
+    return hyp(tx, ty) < 70 ? this.yaw : Math.atan2(ty, tx);
   }
 
   // ---- a frame ------------------------------------------------------------------------
@@ -384,7 +412,7 @@ export class Deep {
     const p = this.cam;
     const [dx, dy] = [x - p.x * CELL, y - p.z * CELL];
     const ahead = dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw);
-    if (this.eyes || this.back < 60) return Math.hypot(dx, dy) < 52;
+    if (this.eyes || this.back < 60) return hyp(dx, dy) < 52;
     return ahead < this.back * Math.cos(this.pitch) - 14;
   }
   private turned(x: number, y: number): number { return -this.look(x, y) - Math.PI / 2; }
@@ -394,6 +422,7 @@ export class Deep {
     const { s } = sim;
     const me = s.people[art.me];
     art.age(sim, dt);
+    if (this.map !== sim.map) this.build(sim.map);
     const at = (b: { x: number; y: number; ox: number; oy: number }): [number, number] => [b.ox + (b.x - b.ox) * mix, b.oy + (b.y - b.oy) * mix];
     const [mx, my] = me.pit ? [me.bx, me.by] : at(me);
     art.cam.x = mx;
@@ -405,7 +434,7 @@ export class Deep {
     const t = art.t;
 
     // Light and haze of this part of the page.
-    const haze = this.tint.to(LOOKS[lookAt(my / CELL)].rim, 1 - Math.exp(-dt * 2));
+    const haze = this.tint.to(my > art.dark(sim) ? '#0b0618' : LOOKS[sim.map.look(my / CELL)].rim, 1 - Math.exp(-dt * 2));
     this.stage.air(haze, [haze, 12, 34]);
     const near = Math.floor(my / CELL / CHUNK);
     this.grounds.forEach((g, n) => {
@@ -413,20 +442,46 @@ export class Deep {
       else if (g) { g.piece.dispose(); g.art.dispose(); this.grounds[n] = null; }
     });
     this.floor(sim, dt, mx, my);
-    GATES.forEach((q, n) => {
+    sim.map.gates.forEach((q, n) => {
       const g = this.gates[n];
       if (!g || !q) return;
       const h = 1 - art.sunk[n];
       g.piece.visible = h > 0.01;
       g.piece.at(0, h * GATE_UP * U, 0);
-      const done = Math.floor(gateDone(s, n) * 100);
-      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, T.gates[n] || T.shop.shop, done / 100); g.art.swap(g.spot, g.c.canvas); }
+      const done = Math.floor(gateDone(sim, n) * 100);
+      if (done !== g.at) { g.at = done; this.gateFace(g.c, q.w * CELL, sim.plan.stages[n] ? T.maps.say[sim.plan.stages[n].say][4] : T.shop.shop, done / 100); g.art.swap(g.spot, g.c.canvas); }
     });
     const fallen = s.crash < my + 1400;
     this.crash.visible = fallen;
     this.crash.at(0, 0, s.crash * U);
     if (fallen) for (let c = 0; c < COLS * 2; c++) if (chance(c, Math.floor(t * 10), 1) < 0.5) this.cube(chance(c, Math.floor(t * 10), 2) < 0.5 ? '#fff' : '#7fc4ff', c * 20 + 10, s.crash - 6, chance(c, Math.floor(t * 10), 3) * 170, 18, 8, 8);
-    if (s.stage === 3 && (s.phase !== 'run' || !!art.click)) {
+    s.bars.forEach((hp, n) => {
+      if (hp <= 0) return;
+      const q = sim.stage.bars![n], [w, x, y] = [q.w * CELL, (q.c + q.w / 2) * CELL, (q.r + q.h / 2) * CELL];
+      const share = hp / BARRED.hp;
+      for (const e of [-1, 1]) this.cube('#6b3d22', x + e * (w / 2 - 5), y, 24, 10, 48, 10);
+      this.cube('#d8995e', x, y, 12 - (1 - share) * 3, w, 10, 7, (1 - share) * 0.12);
+      this.cube(share > 0.4 ? '#e6b06f' : '#e8703a', x, y, 32 - (1 - share) * 6, w, 10, 7, (share - 1) * 0.12);
+    });
+    art.shafts(sim, (x, y, a) => { for (let r = 1; r < sim.stage.zone.h; r += sim.stage.look ? 5 : 4) this.cube('#ffd447', x, y + r * CELL, WALL_UP - a * (WALL_UP + DEPTH), 26, 7, 60); });
+    for (const q of sim.plan.trams ?? []) {
+      const x = sim.tram(q), y = (q.r + q.h / 2) * CELL;
+      if (x === null || Math.abs(y - my) > 1300) continue;
+      const [main, dark, band] = q.look === 'tram' ? ['#e8483f', '#9c2430', '#fff6e2'] : ['#c9d3e2', '#7f8ba3', '#2f7de1'], w = TRAM.long, d = q.h * CELL - 6;
+      this.cube(dark, x + w / 2, y, 8, w - 14, 16, d - 8); this.cube(main, x + w / 2, y, 58, w, 84, d); this.cube(band, x + w / 2, y, 32, w + 2, 12, d + 2); this.cube(dark, x + w / 2, y, 104, w - 40, 8, d - 24);
+      for (let i = 0; i < 8; i++) this.cube('#ffe9a8', x + 34 + i * 56, y, 66, 38, 30, d + 3);
+      this.cube('#22304a', x + w / 2, y, 68, w + 3, 30, d - 14);
+    }
+    const PAD = sim.plan.pad;
+    if (PAD && sim.plan.exit === 'heli' && s.stage === sim.map.last && (s.phase !== 'run' || !!art.click)) {
+      const up = s.phase === 'hold' ? 900 * (1 - s.done) ** 1.3 + 74 : s.escaped ? 74 + art.click * 420 : 74, { x, y } = PAD;
+      const part = (c: string, dx: number, h: number, w: number, high: number, d: number) => this.cube(c, x + dx, y - 40, up + h, w, high, d);
+      part('#e8483f', -6, 46, 160, 66, 74); part('#9c2430', -6, 20, 156, 16, 70); part('#a9dcf5', -72, 52, 40, 36, 76); part('#ffe9a8', 24, 48, 44, 44, 76); part('#e8483f', 118, 60, 120, 16, 18); part('#ffd447', 172, 76, 22, 46, 8);
+      for (const e of [-34, 34]) this.cube('#2b1a30', x - 6, y - 40 + e, up, 170, 7, 7);
+      part('#2b1a30', -6, 88, 12, 20, 12);
+      this.cube('#2b1a30', x - 6, y - 40, up + 99, 340, 5, 14, t * 23); this.cube('#2b1a30', x - 6, y - 40, up + 99, 340, 5, 14, t * 23 + Math.PI / 2);
+      this.shade(x, y - 40, 1, Math.max(40, 120 - up * 0.06));
+    } else if (PAD && s.stage === sim.map.last && (s.phase !== 'run' || !!art.click)) {
       let lift = 1000 * (1 - (s.phase === 'hold' ? s.done : 1)) ** 1.6 + 150 + Math.sin(t * 2.4) * 7;
       if (s.phase === 'board' && s.board < 0.35) lift *= s.board / 0.35;
       if (s.phase === 'over' && s.escaped) lift = 0;
@@ -444,7 +499,7 @@ export class Deep {
     for (const p of s.people) if (!p.escaped) this.person(sim, p, at(p), p === me, mix);
     for (const z of s.popups) {
       const [x, y] = at(z);
-      if (Math.hypot(x - mx, y - my) > 1350) continue;
+      if (hyp(x - mx, y - my) > 1350) continue;
       const k = z.kind === 2 ? 1.75 : 1.35;
       const f = z.off ? 1 : z.climb ? Math.floor(z.climb * 12) % 2 : z.claw ? 2 : Math.floor(z.walk * (z.kind === 1 ? 9 : 6)) % 2;
       // They look to the right of their picture; on this side of the camera that is the way they walk.
@@ -477,19 +532,19 @@ export class Deep {
     }
     for (const b of s.bytes) {
       const [x, y] = at(b);
-      if (Math.hypot(x - mx, y - my) > 900 || (b.t < 3 && Math.floor(b.t * 8) % 2)) continue;
+      if (hyp(x - mx, y - my) > 900 || (b.t < 3 && Math.floor(b.t * 8) % 2)) continue;
       const z = b.n > 10 ? 20 : 14;
       const up = sim.level(x, y);
       this.shade(x, y, up, z * 0.5);
       this.icon('byte', x, y, up + z * 0.6 + 3 + Math.abs(Math.sin(t * 4 + b.id)) * 5, z * U);
     }
     for (const k of s.pickups) {
-      if (k.back > s.tick || Math.hypot(k.x - mx, k.y - my) > 1200) continue;
+      if (k.back > s.tick || hyp(k.x - mx, k.y - my) > 1200) continue;
       const lift = 24 + Math.sin(t * 3 + k.x) * 3;
       this.shade(k.x, k.y, 0, 16);
       if (isItem(k.kind)) this.icon(k.kind, k.x, k.y, lift, 0.85);
       else this.arm(k.kind, k.x, k.y, lift, t * 1.4, 1.6);
-      if (Math.hypot(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
+      if (hyp(k.x - mx, k.y - my) < 230 && sim.sees(me, k)) this.name(isItem(k.kind) ? T.items[k.kind] : T.guns[k.kind], k.x, k.y, 56, '#ffd447', 14);
     }
     for (const w of s.walls) {
       if (w.dam) { this.dam(w); continue; }
@@ -506,7 +561,7 @@ export class Deep {
       const life = q.t / (beam ? 0.22 : 0.07);
       const h = q.up + 26;
       // One's own shots come out of the gun in one's hands.
-      const own = this.eyes && Math.hypot(q.x - me.x, from - me.y) < 40;
+      const own = this.eyes && hyp(q.x - me.x, from - me.y) < 40;
       for (const [x, y] of q.to) {
         const a = beam ? 0 : 0.6 * (1 - life);
         this.line(q.x + (x - q.x) * a + (own ? -Math.sin(this.yaw) * 7 : 0), from + (y - from) * a + (own ? Math.cos(this.yaw) * 7 : 0), own ? h + 10 : h, x, y, 26, beam ? '#5dff8f' : traceColor(q.gun), beam ? 12 * life : 1.6, Math.min(1, life));
@@ -568,7 +623,7 @@ export class Deep {
 
   private person(sim: Sim, p: Person, [x, y]: [number, number], mine: boolean, mix: number): void {
     const { art, over: g } = this;
-    if (Math.hypot(x - art.cam.x, y - art.cam.y) > 1350) return;
+    if (hyp(x - art.cam.x, y - art.cam.y) > 1350) return;
     const t = art.t;
     const row = CAST.indexOf(p.hero);
     const sick = !p.human && (!p.turn || Math.floor(p.turn * 12) % 2 === 0);
@@ -577,7 +632,7 @@ export class Deep {
       return;
     }
     const k = 1.22 * (p.hero === 'pig' && p.human ? 1 + Math.min(0.2, p.kills * 0.005) : 1);
-    const moving = Math.hypot(p.mx, p.my) > 0.1 && !p.down && !p.turn;
+    const moving = hyp(p.mx, p.my) > 0.1 && !p.down && !p.turn;
     const a = p.human ? p.aim : moving ? Math.atan2(p.my, p.mx) : p.aim;
     const posing = art.pose.has(p.id) && p.human;
     const step = posing ? 3 : moving ? [1, 0, 2, 0][Math.floor(p.walk * 9) % 4] : 0;
@@ -610,8 +665,8 @@ export class Deep {
     if (mine) return;
     if (!p.human) this.on(x, y, up + 66, (g) => signs(g, 0, 0, p.daze, p.mark, t));
     if (p.claw) this.on(x, y, up + 34, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 3; for (let i = -1; i < 2; i++) { g.beginPath(); g.arc(i * 6, 0, 15, -1.2, 0.8); g.stroke(); } });
-    if (p.down || Math.hypot(x - art.cam.x, y - art.cam.y) > (p.human ? 330 : 620) || !sim.sees(sim.s.people[art.me], p)) return;
-    this.name(T.names[p.id], x, y, up + 80, p.human ? '#fff' : '#c8ff4a', 12);
+    if (p.down || hyp(x - art.cam.x, y - art.cam.y) > (p.human ? 330 : 620) || !sim.sees(sim.s.people[art.me], p)) return;
+    this.name(art.called(p.id), x, y, up + 80, p.human ? '#fff' : '#c8ff4a', 12);
     g.globalAlpha = 1;
   }
 
@@ -658,9 +713,8 @@ export class Deep {
     if (me.escaped || me.turn || me.down || me.pit) v = null;
     else if (!me.human) v = sim.along(sim.scents, me.x, me.y);
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
-    else if (s.phase === 'board' && Math.hypot(PAD.x - me.x, PAD.y - me.y) > PAD.r) v = [PAD.x - me.x, PAD.y - me.y];
-    else if (s.stage === 1 && s.phase === 'hold' && Math.hypot(CAPTCHA.x - me.x, CAPTCHA.y - me.y) > CAPTCHA.r) v = [CAPTCHA.x - me.x, CAPTCHA.y - me.y];
-    if (!v || !Math.hypot(v[0], v[1])) return;
+    else v = this.art.spotToBe(sim, me);
+    if (!v || !hyp(v[0], v[1])) return;
     this.art.turnTo(Math.atan2(v[1], v[0]));
     const a = this.art.way;
     const d = (this.eyes ? 92 : 62) + Math.sin(this.art.t * 6) * 4;
@@ -671,7 +725,7 @@ export class Deep {
   private hand(me: Person, dt: number): void {
     const { arms, art } = this;
     arms.hold(me.gun, null, 0, { size: 0.0122 * Math.min(1, 30 / art.guns[me.gun].img.width), rim: true });
-    this.bob += Math.hypot(me.mx, me.my) * dt * 9;
+    this.bob += hyp(me.mx, me.my) * dt * 9;
     const kick = art.flash.has(me.id) && me.gun !== 'shield' ? 1 : 0;
     const swing = (art.swings.get(me.id) || 0) / 0.22;
     // The hammer goes in the left hand, where one can read it.
@@ -691,7 +745,7 @@ export class Deep {
     const [x, y] = [this.w / 2, this.h / 2];
     if (!me.human) { g.fillStyle = '#7fb83222'; g.fillRect(0, 0, this.w, this.h); }
     if (me.human && !me.escaped) for (const z of sim.zombies()) {
-      const d = Math.hypot(z.x - me.x, z.y - me.y);
+      const d = hyp(z.x - me.x, z.y - me.y);
       if (d > 190 || z.ice) continue;
       const off = Math.atan2(z.y - me.y, z.x - me.x) - this.yaw;
       if (Math.cos(off) > 0.62) continue;

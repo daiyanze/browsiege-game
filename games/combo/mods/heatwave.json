@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "id": "heatwave",
+  "version": "1.0.0",
+  "name": { "zh": "满屏弹窗", "en": "Popup flood", "fr": "Déluge de pop-ups", "de": "Popup-Flut", "pt": "Enxurrada de pop-ups" },
+  "about": { "zh": "小弹窗多得多，但技能更快，键帽也更多", "en": "Far more small popups, but quicker skills and more keycaps", "fr": "Bien plus de petits pop-ups, mais des compétences plus rapides et plus de touches", "de": "Viel mehr kleine Popups, dafür schnellere Fähigkeiten und mehr Tasten", "pt": "Muito mais pop-ups pequenos, mas habilidades mais rápidas e mais teclas" },
+  "foes": { "popup": { "hp": 30 } },
+  "shot": { "every": 0.35 },
+  "skills": { "HHH": { "cd": 8 }, "HFR": { "cd": 8 }, "EEE": { "cd": 9 }, "HHF": { "cd": 4 }, "HFF": { "cd": 3 } },
+  "waves": [
+    { "foes": { "popup": 40 }, "keys": 18 },
+    { "foes": { "popup": 48, "video": 1 }, "keys": 16 },
+    { "foes": { "popup": 54, "video": 2, "banner": 1 }, "keys": 16 },
+    { "foes": { "popup": 60, "video": 3, "banner": 1 }, "keys": 16 }
+  ]
+}

@@ -4,7 +4,7 @@
 // extension with access to every site granted up front, for automated browser tests.
 // `bun build.mjs --web` writes dist/arcade/, the popup tide on pages of our own, with mods.
 // `bun build.mjs --brawl`, or any other folder of games/, writes only that game, into dist/brawl/.
-// `bun build.mjs --app` writes only app/www/, the games that the phone app carries. See app/README.md.
+// `bun build.mjs --app` writes only app/www/, the hall of the phone app with the games that it carries. See app/README.md.
 // `bun build.mjs --lobby` writes only dist/lobby/, the page from which every game is opened, with all of them. See lobby/README.md.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -269,14 +269,16 @@ async function makeWorkshop(out, common) {
 genPlayerArt();
 genHeroArt();
 if (process.argv.includes('--lobby')) {
-  const { makeLobby } = await import('./lobby/build.mjs');
-  console.log('built', await makeLobby({ level, web: makeWeb, make }));
+  const { makeLobby, makeServer } = await import('./lobby/build.mjs');
+  console.log('built', await makeLobby({ level, web: makeWeb, make, edit: process.argv.includes('--edit') }));
+  // As the program for the computer has it, for tools/package.mjs.
+  if (process.argv.includes('--hall')) { (await import('./app/tools/web.mjs')).addLobby('dist/hall'); console.log('built', await makeServer('dist/server')); }
   process.exit();
 }
 const site = process.argv.includes('--site');
 if (site || process.argv.includes('--app')) {
-  const { makeApp } = await import('./app/tools/web.mjs');
-  console.log('built', await makeApp({ site, level, make }));
+  const { makeApp, makeSite } = await import('./app/tools/web.mjs');
+  console.log('built', await (site ? makeSite : makeApp)({ level, make, web: makeWeb }));
   process.exit();
 }
 await makeExtension('dist/extension', true);

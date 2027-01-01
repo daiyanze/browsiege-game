@@ -9,6 +9,8 @@ export interface Pad {
   early: Record<string, number>;
   /** Up or down at the moment of each press: by the time it counts, the thumb may be elsewhere. */
   aim: Record<string, number>;
+  /** For how many ticks each button has been down. */
+  held: Record<string, number>;
   /** The last directions, and when each began. */
   dirs: [x: number, y: number, tick: number][];
   /** The side pressed last, and when. */
@@ -20,12 +22,14 @@ export interface Pad {
 const EARLY = 8;
 const TWICE = 15;
 
-export const newPad = (): Pad => ({ was: [], early: {}, aim: {}, dirs: [[0, 0, -99]], tap: [0, -99], run: 0 });
+export const newPad = (): Pad => ({ was: [], early: {}, aim: {}, held: {}, dirs: [[0, 0, -99]], tap: [0, -99], run: 0 });
 
 /** Call once a tick, also while nobody may act, so that no press is lost. While both stand still at a hit, `still`, presses do not grow old. */
 export function feed(pad: Pad, press: Press, tick: number, still = false): void {
   if (!still) for (const b of Object.keys(pad.early)) if (--pad.early[b] <= 0) delete pad.early[b];
   for (const b of press.down) if (!pad.was.includes(b)) { pad.early[b] = EARLY; pad.aim[b] = Math.abs(press.y) > 0.35 ? Math.sign(press.y) : 0; }
+  for (const b of Object.keys(pad.held)) if (!press.down.includes(b)) delete pad.held[b];
+  for (const b of press.down) pad.held[b] = (pad.held[b] ?? 0) + 1;
   pad.was = press.down;
   const x = Math.abs(press.x) > 0.35 ? Math.sign(press.x) : 0;
   const y = Math.abs(press.y) > 0.35 ? Math.sign(press.y) : 0;

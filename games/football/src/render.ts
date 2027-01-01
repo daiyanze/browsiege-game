@@ -4,6 +4,7 @@ import { image } from '../../../shared/content/image';
 import { Figures, GroundView, clamp, fillWindow, words, type Spot } from '../../../shared/engine';
 import { BALL, BOX, D, GH, GW, HZ, L, LOOKS, RING, SHIRTS, SIX, SPOT, TEAMS, type AnimalId, type Look } from './data';
 import type { Move, Player, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 const MID = D / 2;
@@ -24,11 +25,11 @@ const at = Object.fromEntries(LOOKS.map((l, i) => [l, i])) as Record<Look, numbe
 
 // ---- what one step looked like ----------------------------------------------------------------------
 interface Man { x: number; y: number; z: number; face: number; move: Move | null; since: number; my: number; off: boolean }
-export interface Shot { men: Man[]; x: number; y: number; z: number; cut: boolean; goal: -1 | 0 | 1 }
-export function shot(sim: Sim, cut: boolean): Shot {
+export interface Shot { men: Man[]; x: number; y: number; z: number; cut: boolean; goal: -1 | 0 | 1; /** How many of these there are in a second. */ rate: number }
+export function shot(sim: Sim, cut: boolean, rate = HZ): Shot {
   const s = sim.s;
   const man = (p: Player): Man => ({ x: p.x, y: p.y, z: p.z, face: p.face, move: p.move, since: p.since, my: p.my, off: p.off });
-  return { men: s.players.map(man), x: s.ball.x, y: s.ball.y, z: s.ball.z, cut, goal: s.phase === 'goal' ? s.scored.at(-1)!.team : -1 };
+  return { men: s.players.map(man), x: s.ball.x, y: s.ball.y, z: s.ball.z, cut, goal: s.phase === 'goal' ? s.scored.at(-1)!.team : -1, rate };
 }
 
 // ---- the animals' pictures -----------------------------------------------------------------------------
@@ -112,6 +113,12 @@ const crowd = Array.from({ length: ROWS }, (_, r) => paint(ROW * SEAT * 14, 34, 
   g.fillRect(0, 12, ROW * SEAT * 14, 22);
   for (let i = 0; i < ROW; i++) if ((i * 7 + r * 13) % 11) g.drawImage(heads[(i * 5 + r * 3 + ((i * i) % 7)) % 7], (i + 0.5) * SEAT * 14 - 11, 3 + ((i * 3 + r) % 3), 22, 22);
 }));
+const tags = new Map<string, HTMLCanvasElement>();
+/** The name of a friend, over whom they steer. */
+function tag(name: string): HTMLCanvasElement {
+  if (!tags.has(name)) tags.set(name, paint(220, 34, (g) => { g.font = '700 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.lineJoin = 'round'; g.strokeStyle = '#0a1020e6'; g.strokeText(name, 110, 18, 210); g.fillStyle = '#ffffff'; g.fillText(name, 110, 18, 210); }));
+  return tags.get(name)!;
+}
 const numbers = new Map<string, HTMLCanvasElement>();
 function number(n: number): HTMLCanvasElement {
   const k = `${n}`;
@@ -119,7 +126,7 @@ function number(n: number): HTMLCanvasElement {
   return numbers.get(k)!;
 }
 
-export interface Hud { me: number; charge: number; aim: { id: number } | null; target: number }
+export interface Hud { me: number; charge: number; aim: { id: number } | null; target: number; /** Whom friends steer. */ mates?: { id: number; name: string }[] }
 
 export class Stage {
   private g: CanvasRenderingContext2D;
@@ -172,11 +179,31 @@ export class Stage {
     const g = this.g;
     g.fillStyle = color;
     g.beginPath();
-    for (const [x, y, z] of a) { const p = this.view.at(x, y, z); if (!p.k) return; g.lineTo(p.x, p.y); }
+    for (let i = 0; i < a.length; i++) { const q = a[i], p = this.view.at(q[0], q[1], q[2]); if (!p.k) return; g.lineTo(p.x, p.y); }
     g.closePath();
     g.fill();
   }
-  private flat(x0: number, y0: number, x1: number, y1: number, color: string): void { this.quad([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], color); }
+  /** A board that stands between two places, from one height to another. */
+  private stand(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: string): void {
+    const { g, view } = this, a = view.at(x0, y0, z0), b = view.at(x1, y1, z0), c = view.at(x1, y1, z1), d = view.at(x0, y0, z1);
+    g.fillStyle = color;
+    if (!a.k || !b.k || !c.k || !d.k) return;
+    g.beginPath();
+    g.lineTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);
+    g.closePath();
+    g.fill();
+  }
+  private flat(x0: number, y0: number, x1: number, y1: number, color: string): void { this.level(x0, y0, x1, y1, 0, color); }
+  /** A level stretch at a height. Hundreds of these are in a picture, so no lists are made for their corners. */
+  private level(x0: number, y0: number, x1: number, y1: number, z: number, color: string): void {
+    const { g, view } = this, a = view.at(x0, y0, z), b = view.at(x1, y0, z), c = view.at(x1, y1, z), d = view.at(x0, y1, z);
+    g.fillStyle = color;
+    if (!a.k || !b.k || !c.k || !d.k) return;
+    g.beginPath();
+    g.lineTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);
+    g.closePath();
+    g.fill();
+  }
   private ground(): void {
     const { g, view } = this;
     g.fillStyle = '#2f6f35';
@@ -257,8 +284,8 @@ export class Stage {
     for (let r = 6; r >= 0; r--) {
       const a = x + out * (2.5 + r * 2.2);
       const z = r * 1.5;
-      this.quad([[a, y0, z - 1.5], [a, y1, z - 1.5], [a, y1, z + 0.9], [a, y0, z + 0.9]], r % 2 ? '#232a3d' : '#2b334a');
-      this.quad([[a, y0, z + 0.9], [a, y1, z + 0.9], [a + out * 2.2, y1, z + 0.9], [a + out * 2.2, y0, z + 0.9]], r % 2 ? '#1c2233' : '#242b40');
+      this.stand(a, y0, z - 1.5, a, y1, z + 0.9, r % 2 ? '#232a3d' : '#2b334a');
+      this.level(a, y0, a + out * 2.2, y1, z + 0.9, r % 2 ? '#1c2233' : '#242b40');
       for (let i = 0; i < (y1 - y0) / SEAT; i++) {
         if (!((i * 7 + r * 5) % 9)) continue;
         const hop = shot.goal >= 0 ? Math.abs(Math.sin(this.time * 9 + i * 1.3 + r)) * 0.6 : 0;
@@ -268,12 +295,12 @@ export class Stage {
         g.drawImage(heads[(i * 3 + r * 5) % 7], p.x - d / 2, p.y - d / 2, d, d);
       }
     }
-    for (let i = 0; i < 6; i++) { const y = -4 + i * AD; this.quad([[x, y, 0], [x, y + AD, 0], [x, y + AD, 1.7], [x, y, 1.7]], ADS[(i + (out > 0 ? 3 : 0)) % 6][0]); }
+    for (let i = 0; i < 6; i++) { const y = -4 + i * AD; this.stand(x, y, 0, x, y + AD, 1.7, ADS[(i + (out > 0 ? 3 : 0)) % 6][0]); }
   }
-  private bar(a: [number, number, number], b: [number, number, number], w: number, color: string): void {
+  private bar(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number, color: string): void {
     const g = this.g;
-    const p = this.view.at(...a);
-    const q = this.view.at(...b);
+    const p = this.view.at(x0, y0, z0);
+    const q = this.view.at(x1, y1, z1);
     g.strokeStyle = color;
     g.lineWidth = Math.max(1, w * p.k);
     g.lineCap = 'round';
@@ -289,18 +316,18 @@ export class Stage {
     const back = x + out * 3.2;
     const roof = x + out * 1.4;
     const net = 'rgba(255,255,255,.42)';
-    const wall = (y: number) => { for (let i = 0; i <= 5; i++) { const z = (GH * i) / 5; const e = back + (roof - back) * (i / 5); this.bar([x, y, z], [e, y, z], 0.05, net); } for (let i = 1; i < 4; i++) { const f = i / 4; this.bar([x + (back - x) * f, y, 0], [x + (roof - x) * f, y, GH], 0.05, net); } };
+    const wall = (y: number) => { for (let i = 0; i <= 5; i++) { const z = (GH * i) / 5; const e = back + (roof - back) * (i / 5); this.bar(x, y, z, e, y, z, 0.05, net); } for (let i = 1; i < 4; i++) { const f = i / 4; this.bar(x + (back - x) * f, y, 0, x + (roof - x) * f, y, GH, 0.05, net); } };
     if (!near) {
       wall(y0);
-      for (let i = 0; i <= 10; i++) { const y = y0 + ((y1 - y0) * i) / 10; this.bar([back, y, 0], [roof, y, GH], 0.05, net); }
-      for (let i = 0; i <= 5; i++) { const e = back + (roof - back) * (i / 5); this.bar([e, y0, (GH * i) / 5], [e, y1, (GH * i) / 5], 0.05, net); }
-      this.bar([x, y0, 0], [x, y0, GH], 0.32, '#ffffff');
+      for (let i = 0; i <= 10; i++) { const y = y0 + ((y1 - y0) * i) / 10; this.bar(back, y, 0, roof, y, GH, 0.05, net); }
+      for (let i = 0; i <= 5; i++) { const e = back + (roof - back) * (i / 5); this.bar(e, y0, (GH * i) / 5, e, y1, (GH * i) / 5, 0.05, net); }
+      this.bar(x, y0, 0, x, y0, GH, 0.32, '#ffffff');
       return;
     }
-    for (let i = 0; i <= 10; i++) { const y = y0 + ((y1 - y0) * i) / 10; this.bar([x, y, GH], [roof, y, GH], 0.05, net); }
+    for (let i = 0; i <= 10; i++) { const y = y0 + ((y1 - y0) * i) / 10; this.bar(x, y, GH, roof, y, GH, 0.05, net); }
     wall(y1);
-    this.bar([x, y0, GH], [x, y1, GH], 0.32, '#ffffff');
-    this.bar([x, y1, 0], [x, y1, GH], 0.32, '#ffffff');
+    this.bar(x, y0, GH, x, y1, GH, 0.32, '#ffffff');
+    this.bar(x, y1, 0, x, y1, GH, 0.32, '#ffffff');
   }
 
   // ---- the players --------------------------------------------------------------------------------------------------
@@ -310,8 +337,9 @@ export class Stage {
     const p = view.at(m.x, m.y, m.z);
     if (p.x < -90 * this.dpr || p.x > view.w + 90 * this.dpr) return;
     const me = live && id === hud.me;
-    if (me) {
-      g.strokeStyle = SUN;
+    const mate = live ? hud.mates?.find((x) => x.id === id) : undefined;
+    if (me || mate) {
+      g.strokeStyle = me ? SUN : '#ffffff';
       g.lineWidth = 0.17 * ground.k;
       g.beginPath();
       g.ellipse(ground.x, ground.y, 1.65 * ground.k, 1.65 * ground.k * view.flat(ground), 0, 0, TAU);
@@ -350,8 +378,9 @@ export class Stage {
     const size = PX * p.k;
     figures.draw(g, ANIMALS[id], at[look], edges.get(ANIMALS[id])!, { x: p.x, y: p.y - up * p.k, face, turn, tall, size });
     if (!lying) { const w = 2.05 * p.k; const n = number(SHIRTS[id % 11]); g.drawImage(n, p.x - w / 2 + face * Math.sin(turn) * 0.9 * p.k, p.y - (up + 0.98) * p.k - (w * 44) / 56 / 2, w, (w * 44) / 56); }
-    if (!me) return;
     const head = p.y - 4.25 * p.k;
+    if (mate && !me) { const w = 7.4 * p.k; g.drawImage(tag(mate.name), p.x - w / 2, head - (w * 34) / 220, w, (w * 34) / 220); }
+    if (!me) return;
     g.fillStyle = SUN;
     g.strokeStyle = INK;
     g.lineWidth = 0.1 * p.k;
@@ -414,7 +443,7 @@ export class Stage {
     if (hud.aim && !replay) this.arrow(b.men[hud.aim.id]);
     if (hud.target >= 0 && !replay && !b.men[hud.target].off) { const m = b.men[hud.target]; const p = this.view.at(m.x, m.y); g.strokeStyle = 'rgba(255,225,77,.6)'; g.lineWidth = 0.1 * p.k; g.setLineDash([0.6 * p.k, 0.5 * p.k]); g.beginPath(); g.ellipse(p.x, p.y, 1.6 * p.k, 1.6 * p.k * this.view.flat(p), 0, 0, TAU); g.stroke(); g.setLineDash([]); }
     const things: { y: number; draw: () => void }[] = [];
-    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : Math.hypot(q.x - p.x, q.y - p.y) * HZ);
+    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : hyp(q.x - p.x, q.y - p.y) * b.rate);
     b.men.forEach((m, i) => {
       if (m.off) return;
       const p = a.men[i];
@@ -436,7 +465,7 @@ export class Stage {
 }
 
 /** The whole pitch from above. */
-export function map(c: HTMLCanvasElement, b: Shot, me: number): void {
+export function map(c: HTMLCanvasElement, b: Shot, me: number, mates: number[] = []): void {
   const g = c.getContext('2d')!;
   const k = c.width / (L + 6);
   const X = (x: number) => (x + 3) * k;
@@ -457,7 +486,7 @@ export function map(c: HTMLCanvasElement, b: Shot, me: number): void {
     g.arc(X(m.x), X(m.y), (i === me ? 2.7 : 2) * k, 0, TAU);
     g.fillStyle = kitOf(i);
     g.fill();
-    if (i === me) { g.strokeStyle = SUN; g.lineWidth = 1.1 * k; g.stroke(); }
+    if (i === me || mates.includes(i)) { g.strokeStyle = i === me ? SUN : '#ffffff'; g.lineWidth = 1.1 * k; g.stroke(); }
   });
   g.beginPath();
   g.arc(X(b.x), X(b.y), 1.4 * k, 0, TAU);

@@ -1,5 +1,5 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
-// phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch` or `deep` runs one part.
+// phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch`, `maps`, `looks`, `looks2` or `deep` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
@@ -18,7 +18,8 @@ const { Sim: Whole, HZ, idle, grounded, PIT } = await load('games/escape/src/sim
 // Without the time to get ready, which has its own part.
 const Sim = class extends Whole { constructor(seed, live, heroes, tide) { super(seed, live, heroes, tide, {}, 0); } };
 const { CAST, HEROES } = await load('games/escape/src/heroes.ts');
-const { STAGES, PAD, STEP } = await load('games/escape/src/map.ts');
+const { STAGES, PAD, STEP, MAP_IDS, BARRED } = await load('games/escape/src/map.ts');
+const { mapOf, WAY_COUNT, LENGTH } = await load('games/escape/src/maps.ts');
 
 // ---- rules ----
 if (part('rules')) {
@@ -139,9 +140,30 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   sim.step({ 0: { ...idle(), jump: true } });
   p.y = p.oy = 148 * 40 + 20;
   go(sim, 0.7, {});
-  const fell = p.pit > 0;
+  const fell = p.pit > 0 && !p.human;
   go(sim, PIT, {});
-  check('who falls in climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  check('who falls in turns, and climbs out where they were', fell && !p.pit && p.y > 149 * 40, `${fell} ${p.y.toFixed(0)}`);
+  go(sim, 1, {});
+  const dug = p.y;
+  go(sim, 0.5, { my: 1 });
+  check('and then is up and about', !p.turn && p.y > dug + 20);
+  // Before the first one turns by themselves it is no different, and the last one down ends the round.
+  const [early, e] = alone(600, 148 * 40 + 20);
+  early.s.first = false;
+  delete early.direct;
+  for (const o of early.s.people) o.human = o === e;
+  early.s.fuse = 0.5;
+  early.step({});
+  const how = early.events.find((q) => q.t === 'turned')?.how;
+  go(early, 1, {});
+  check('falling in before the first one turns ends well too', how === 'pit' && !e.human && early.s.phase === 'over', `${how} ${early.s.phase}`);
+  // Playing dead halfway over still ends on the other side, and no gift dashes off during a jump.
+  const [over, o] = alone(600, 149 * 40 + 6, 'opossum');
+  go(over, 0.5, () => ({ my: -1, jump: over.ahead(o, 0, -1) === 'gap' }));
+  const air = o.off;
+  o.busy = o.hid = 1.3;
+  go(over, 0.6, { my: -1 });
+  check('dropping dead in a jump is no way into a hole', air && o.human && !o.off && o.y < 148 * 40, `${air} ${o.y.toFixed(0)}`);
   [sim, p] = alone(440, 127 * 40);
   go(sim, 1, { my: -1 });
   const below = p.y;
@@ -305,6 +327,175 @@ if (part('shop')) {
   check('the grenade blows up a crowd', !p.item && sim.s.popups.length === 0, sim.s.popups.length);
 }
 
+// ---- the maps ----
+if (part('maps')) {
+  const on = (map, way, seed = 1, live = []) => new Whole(seed, live, {}, undefined, {}, 0, map, way);
+  const inside = (q, x, y) => x >= q.c * 40 && x < (q.c + q.w) * 40 && y >= q.r * 40 && y < (q.r + q.h) * 40;
+  const at = (q) => [(q.c + q.w / 2) * 40, (q.r + q.h / 2) * 40];
+  const put = (o, [x, y]) => Object.assign(o, { x, y, ox: x, oy: y, ...grounded(x, y) });
+  const all = MAP_IDS.flatMap((id) => (id === 'jump' ? Array.from({ length: WAY_COUNT }, (_, w) => [id, w]) : [[id, 0]]));
+  for (const [id, way] of all) {
+    const name = `${id}${id === 'jump' ? way : ''}`, { plan, last } = mapOf(id, way), sim = on(id, way);
+    const spots = [...plan.pickups.map(([, c, r]) => [c, r]), ...plan.lurkers.flat(), ...plan.stages.flatMap((s) => s.vents.map(([c, r]) => [c, r]))];
+    const bad = spots.filter(([c, r]) => mapOf(id, way).grid()[r * 30 + c] !== 0);
+    check(`${name}: things lie and zombies come up on free ground`, !bad.length, bad.join(' '));
+    // From one hold to the next there is a way once the gate is open, and none before.
+    let shut = true, open = true;
+    const spot = (n) => { const st = plan.stages[n]; return st.rooms && st.kind !== 'plates' ? at(st.rooms[1]) : at(st.zone).map((v, i) => (i ? (st.zone.r + st.zone.h - 1) * 40 + 20 : v)); };
+    for (let n = 0; n <= last; n++) {
+      const s = JSON.parse(sim.save()), from = n ? spot(n - 1) : at(plan.start);
+      if (Whole.load(JSON.stringify({ ...s, stage: n })).goal.at(...from) >= 1e8) open = false;
+      if (n && Whole.load(JSON.stringify({ ...s, stage: n - 1 })).goal.at(...at((plan.stages[n].kind !== 'plates' && plan.stages[n].rooms?.[1]) || plan.stages[n].post)) < 1e8) shut = false;
+    }
+    check(`${name}: every gate shuts the way, and opens it`, shut && open, `${shut} ${open}`);
+    let ended = 0, out = 0;
+    const rounds = LENGTH[id].mins > 6 ? 2 : 4;
+    for (let seed = 1; seed <= rounds; seed++) { const r = new Whole(seed * 7919, [], {}, undefined, undefined, undefined, id, way, 1); while (r.s.phase !== 'over' && r.s.tick < 4800 * HZ) r.step({}); ended += r.s.phase === 'over'; out += r.s.escaped; }
+    check(`${name}: bots bring every round to an end, and some get away`, ended === rounds && out > 0, `${out} of ${12 * rounds}`);
+  }
+  check('long maps take longer than short ones', MAP_IDS.every((id) => LENGTH[id].long === mapOf(id).plan.stages.reduce((n, s) => n + s.time, 0) > 150));
+  {
+    // Switches: each needs somebody, it runs down when left, and stays once it is full.
+    const sim = on('offline', 0, 5, [0, 1, 2]), { rooms } = sim.stage, n = sim.s.people.length;
+    check('the first hold there is for switches', sim.stage.kind === 'plates' && rooms.length === 3);
+    sim.s.first = true; sim.s.fuse = 0; sim.turn = () => {};
+    const stand = (where) => { sim.s.popups = []; sim.s.people.forEach((p, i) => { p.live = true; put(p, at(rooms[where[i % where.length]])); }); sim.step({}); };
+    for (let i = 0; i < 4 * HZ; i++) stand([0, 1]);
+    const [a, , c] = sim.s.plates;
+    check('a switch fills under somebody, and one with nobody on it does not', a > 0.05 && c === 0 && sim.s.phase === 'hold', sim.s.plates.join(' '));
+    for (let i = 0; i < HZ; i++) stand([1, 2]);
+    check('left alone it runs down again', sim.s.plates[0] < a);
+    sim.s.plates = [0.9999, 0.5, 0.5]; stand([0, 1, 2]);
+    const rang = sim.events.some((e) => e.t === 'plate' && e.n === 0);
+    for (let i = 0; i < HZ; i++) stand([1, 2]);
+    check('a full one stays down', rang && sim.s.plates[0] === 1);
+    const copy = Whole.load(sim.save());
+    check('and a copy of the round knows of it', copy.s.plates.join() === sim.s.plates.join());
+    sim.s.plates = [1, 0.9999, 0.9999]; stand([1, 2]); stand([1, 2]);
+    check('with all of them full the gate opens', sim.s.stage === 1 && n === 12);
+    // Up on the crates: the floor does not count.
+    const { zone, post } = sim.stage;
+    check('then one has to stand high', sim.stage.kind === 'perch');
+    const low = []; for (let r = zone.r; r < zone.r + zone.h; r++) for (let q = zone.c; q < zone.c + zone.w; q++) low.push([q * 40 + 20, r * 40 + 20]);
+    const [flat, high] = [low.find(([x, y]) => sim.cell(x, y) === 0 && !grounded(x, y).up && sim.lie?.(x, y) !== 1 && mapOf('offline').tops[((y / 40) | 0) * 30 + ((x / 40) | 0)] === 0), low.find(([x, y]) => mapOf('offline').tops[((y / 40) | 0) * 30 + ((x / 40) | 0)] > 0 && mapOf('offline').tops[((y / 40) | 0) * 30 + ((x / 40) | 0)] < 60)];
+    const wait = (spot, up) => { for (let i = 0; i < 2 * HZ; i++) { sim.s.popups = []; sim.s.owed = 0; sim.s.people.forEach((p) => { put(p, spot); p.up = up; }); sim.step({}); } return sim.s.done; };
+    sim.s.phase = 'hold';
+    const down = wait(flat, 0), top = wait(high, mapOf('offline').tops[((high[1] / 40) | 0) * 30 + ((high[0] / 40) | 0)]);
+    check('and only that counts', down === 0 && top > 0.02, `${down} ${top.toFixed(3)} ${post}`);
+  }
+  {
+    // A tram throws whoever stands on its rails aside, and takes zombies with it.
+    const sim = on('offline', 0, 5, [0]), q = sim.plan.trams[0], y = (q.r + q.h / 2) * 40;
+    sim.s.first = true;
+    while (sim.tram(q) !== null) sim.s.tick++;
+    while (sim.tram(q) === null) sim.s.tick++;
+    const front = () => sim.tram(q) + (q.dir > 0 ? 440 : 20);
+    while (front() < 200 || front() > 1000) sim.s.tick++;
+    const p = sim.s.people[0]; put(p, [front(), y - 10]);
+    sim.s.popups = [{ id: 500, kind: 0, face: 1, x: front(), y, ox: front(), oy: y, kx: 0, ky: 0, hp: 9999, lunge: 0, leap: 0, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(front(), y) }];
+    sim.step({});
+    check('a tram hits people and zombies on its rails', sim.events.some((e) => e.t === 'ram' && e.id === 0) && !sim.s.popups.some((z) => z.id === 500) && p.human && p.daze > 0.5);
+    for (let i = 0; i < HZ; i++) sim.step({});
+    check('and throws people off them', Math.abs(p.y - y) > (q.h * 40) / 2, (p.y - y).toFixed(0));
+  }
+  {
+    // Chapters: everybody is human again at the next one, and one that is lost begins again as often as there are tries.
+    const sim = on('offline', 0, 5, [0]), { chapters } = sim;
+    check('long ones come in chapters', chapters.length === 2 && mapOf('metro').plan.stages.filter((q) => q.rest).length === 2 && mapOf('cloud').plan.stages.filter((q) => q.rest).length === 3);
+    const next = chapters[1], last = sim.plan.stages[next - 1];
+    Object.assign(sim.s, { stage: next - 1, phase: 'hold', done: 0.99999, first: true, fuse: 0 });
+    sim.s.popups = []; sim.s.people.forEach((p, i) => { p.live = true; put(p, at(last.zone)); if (i > 5) { p.human = false; p.down = 99; } });
+    let said = false;
+    for (let i = 0; i < 5 && !said; i++) { sim.step({}); said = sim.events.some((e) => e.t === 'chapter' && e.n === 1); }
+    check('at a new chapter all are human again and get ready', said && sim.humans().length === 12 && sim.s.prep > 10 && sim.s.stage === next);
+    const copy = Whole.load(sim.save());
+    check('a copy taken then has the gate shut too', copy.cell(...at(last.gate)) === 3 && sim.cell(...at(last.gate)) === 3);
+    while (sim.s.prep) sim.step({ 0: { ...idle(), ready: true } });
+    check('and then it opens', sim.cell(...at(last.gate)) === 0);
+    const tries = sim.s.tries, lose = () => { while (sim.s.prep) sim.step({ 0: { ...idle(), ready: true } }); sim.s.first = true; sim.s.fuse = 0; for (const p of sim.s.people) p.human = false; let again = false; for (let i = 0; i < 6 * HZ && !again && sim.s.phase !== 'over'; i++) { sim.step({}); again = sim.events.some((e) => e.t === 'again'); } return again; };
+    check('with nobody left the chapter begins again', tries > 0 && lose() && sim.humans().length === 12 && sim.s.stage === next && sim.s.tries === tries - 1, tries);
+    for (let i = 1; i < tries; i++) lose();
+    check('until there is no try left', !lose() && sim.s.phase === 'over' && !sim.s.escaped);
+  }
+  {
+    const hard = (level) => new Whole(3, [], {}, undefined, {}, 0, 'page', 0, level);
+    check('zombies take more from step to step, and come up on crates sooner', [0, 1].every((l) => hard(l).hard.hp < hard(l + 1).hard.hp && hard(l).hard.climb > hard(l + 1).hard.climb) && !hard(0).hard.lunge && hard(2).hard.lunge < hard(1).hard.lunge);
+    check('a copy has the same level', Whole.load(hard(2).save()).s.level === 2);
+    // One on a crate, a popup next to it: on the easy level it stays below for longer.
+    const up = (level) => {
+      const sim = hard(level); sim.s.first = true; sim.s.fuse = 0; sim.turn = () => { sim.bit = true; };
+      const tops = sim.map.tops, k = tops.findIndex((t, i) => t === 26 && tops[i + 30] === 0 && sim.map.grid()[i + 30] === 0), [x, y] = [(k % 30) * 40 + 20, ((k / 30) | 0) * 40 + 24];
+      const p = sim.s.people[0]; p.live = true; sim.s.people.forEach((o) => { o.live = true; if (o !== p) { o.escaped = true; } });
+      sim.s.popups = [{ id: 500, kind: 0, face: 1, x, y: y + 60, ox: x, oy: y + 60, kx: 0, ky: 0, hp: 9999, lunge: 0, leap: 0, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y + 60) }];
+      let t = 0; for (; t < 8 * HZ && !sim.bit; t++) { put(p, [x, y]); p.up = 26; sim.s.owed = 0; sim.step({}); }
+      return t / HZ;
+    };
+    const [easy, normal] = [up(0), up(1)];
+    check('a zombie jumps onto the crate after people', normal < 4 && normal < easy, `${normal.toFixed(1)} s, on the easy level ${easy.toFixed(1)} s`);
+  }
+  {
+    const seen = new Set(Array.from({ length: 60 }, (_, n) => on('jump', undefined, n * 7919 + 3).s.way));
+    check('after the redirect it goes on in one of four ways', seen.size === WAY_COUNT);
+  }
+  {
+    const sim = on('power', 0, 5, [0]);
+    let first = [];
+    while (!sim.s.first) { sim.step({}); first = sim.events.filter((e) => e.t === 'turned'); }
+    check('where there is nothing but holding, three turn at first, and never the player', first.length === 3 && first.every((e) => e.how === 'first' && e.id), first.map((e) => e.id).join());
+    const few = on('power', 0, 5, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    while (!few.s.first) few.step({});
+    check('with friends at the table they come out of the bots first, as far as there are any', !few.s.people[11].human);
+    Object.assign(sim.s, { stage: 2, phase: 'hold', done: 0.9999 }); sim.s.popups = [];
+    const n = sim.humans().length;
+    for (let i = 0; i < 9 && sim.s.phase !== 'over'; i++) sim.step({});
+    check('whoever is still human when it is charged has won', sim.s.phase === 'over' && sim.s.escaped === n, sim.s.escaped);
+  }
+  {
+    // The cabin: it waits for everybody, and leaves without whoever the crash has caught up with.
+    const make = () => { const s = on('lift', 0, 3, [0, 1]); const o = JSON.parse(s.save()); Object.assign(o, { stage: 1, first: true }); const sim = Whole.load(JSON.stringify(o)); sim.s.people.forEach((p, i) => { p.live = true; put(p, at(sim.stage.post)); }); return sim; };
+    let sim = make();
+    const { stage } = sim, behind = sim.plan.stages[0].gate, late = sim.s.people[1];
+    put(late, [600, (stage.zone.r + stage.zone.h + 9) * 40]);
+    sim.s.crash = sim.s.crashTo + 9000; sim.s.crashIn = 9;
+    sim.step({});
+    check('the cabin waits for the last one', sim.s.phase === 'run');
+    sim.s.crashIn = 0; sim.s.crash = sim.s.crashTo;
+    sim.step({});
+    check('and leaves without them once the page behind has crashed', sim.s.phase === 'hold' && !late.human && sim.cell(...at(behind)) === 3);
+    const copy = Whole.load(sim.save());
+    check('a copy of the round has the door shut as well', copy.cell(...at(behind)) === 3);
+    sim = make(); sim.step({});
+    check('with everybody in it goes at once', sim.s.phase === 'hold');
+    for (let i = 0; i < 6 * HZ; i++) sim.step({});
+    check('zombies get in from the shafts', sim.s.popups.length > 0 && sim.s.popups.some((z) => inside({ c: 7, r: stage.zone.r, w: 16, h: stage.zone.h }, z.x, z.y)));
+    sim.s.done = 0.9999; sim.step({});
+    check('and then the door opens', sim.s.stage === 2 && sim.cell(...at(sim.plan.stages[1].gate)) === 0);
+  }
+  {
+    const sim = on('tabs', 0, 3, [0]), { rooms, bars } = sim.stage, p = sim.s.people[0];
+    sim.s.first = true; sim.s.people.forEach((o) => { o.live = true; put(o, at(rooms[2])); });
+    sim.step({});
+    check('one in any of the rooms starts the hold', sim.s.phase === 'hold');
+    while (!sim.s.bars.length) { sim.s.popups = []; sim.step({}); }
+    check('a little later every door is barred', Math.abs(sim.s.done * sim.stage.time - BARRED.after) < 0.1 && bars.every((q) => sim.cell(...at(q)) === 5));
+    const [x, y] = at(bars[0]);
+    put(p, [x, y + 60]);
+    for (let i = 0; i < 2 * HZ; i++) { sim.s.popups = []; sim.s.owed = 0; sim.step({ 0: { ...idle(), my: -1, jump: true } }); }
+    check('a jump takes people over it', p.y < y - 30, `${p.y.toFixed(0)} ${y}`);
+    put(p, at(rooms[0]));
+    sim.s.popups = [{ id: 500, kind: 0, face: 1, x, y: y + 60, ox: x, oy: y + 60, kx: 0, ky: 0, hp: 1e6, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y + 60) }];
+    const z = sim.s.popups[0], calm = () => { sim.s.owed = 0; for (const o of sim.s.people) { o.ammo = 0; o.reload = 9; } };
+    for (let i = 0; i < 3 * HZ; i++) { calm(); sim.step({}); }
+    check('a zombie has to claw at it', z.y > y && sim.s.bars[0] < BARRED.hp && sim.s.bars[1] === BARRED.hp, `${sim.s.bars}`);
+    const copy = Whole.load(sim.save());
+    check('a copy of the round has the bars as well', copy.cell(x, y) === 5 && copy.s.bars[0] === sim.s.bars[0]);
+    sim.s.bars[0] = 1;
+    for (let i = 0; i < 2 * HZ; i++) { calm(); sim.step({}); }
+    check('until it is down and the way is free', sim.cell(x, y) === 0 && z.y < y, `${z.y.toFixed(0)}`);
+    check('the copy takes the bar away too', (copy.take(JSON.parse(sim.save())), copy.cell(x, y) === 0));
+  }
+}
+
 // ---- the page, in a frame as strict as any it will be shown in ----
 const server = createServer((q, r) => {
   const f = q.url.split('?')[0];
@@ -404,6 +595,13 @@ try {
     await page.keyboard.press('Space', { delay: 60 });
     check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'dist/out/90-escape-play.png' });
+    // The first hole on the way comes with a warning.
+    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
+    await page.keyboard.down('w');
+    await sleep(250);
+    await page.keyboard.up('w');
+    const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
+    check('the first hole says what falling in does', said === '按空格跳 掉进缺口会直接变成丧尸', said);
     await page.keyboard.press('Escape');
     a = await me();
     await sleep(250);
@@ -480,17 +678,68 @@ try {
     await touch('touchEnd', []);
     // Thumbs have no key to jump: walking on does it.
     const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
+    // Whatever was said since, as the next hold may begin at any time and say something else.
+    await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
     await jumped(600, 149 * 40 + 30);
     await touch('touchStart', [[150, 300, 3]]);
     await touch('touchMove', [[150, 240, 3]]);
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    const said = await game.evaluate(() => window.said);
+    check(`${name}: and says what falling in does`, said.includes('掉进缺口会直接变成丧尸'), said.join(' '));
     await jumped(440, 126 * 40 + 24);
     await sleep(450);
     check(`${name}: walking against a box jumps onto it`, (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 20);
     await touch('touchEnd', []);
     check(`${name}: nothing scrolls`, await game.evaluate(() => scrollY === 0 && document.documentElement.scrollWidth <= innerWidth));
+    await context.close();
+  }
+  if (part('maps')) {
+    const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
+    const on = () => game.evaluate(() => ({ mode: window.__escape.mode, name: document.getElementById('map-name').textContent, map: window.__escape.sim.s.map, goal: document.getElementById('goal').textContent }));
+    await game.click('#start');
+    await page.keyboard.press('n');
+    check('N opens the maps', (await on()).mode === 'maps' && (await game.locator('#plans button').count()) === MAP_IDS.length);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('3');
+    const hard = await game.evaluate(() => document.querySelector('#levels [aria-pressed=true]').textContent);
+    await page.screenshot({ path: 'dist/out/90-escape-maps.png' });
+    await page.keyboard.press('Enter');
+    check('arrows choose one, and Enter goes back to the heroes', (await on()).mode === 'pick' && (await on()).name === '滚动条电梯', (await on()).name);
+    await page.keyboard.press('Enter');
+    check('the round is on that map', (await on()).mode === 'play' && (await on()).map === 'lift');
+    check('3 chose the hardest level, and the round has it', hard === '噩梦' && (await game.evaluate(() => window.__escape.sim.s.level)) === 2, hard);
+    await page.keyboard.press('Enter'); await sleep(150);
+    check('and says where to go there', /秒后有人变异/.test((await on()).goal), (await on()).goal);
+    await context.close();
+    for (const name of ['iPhone 13', 'iPhone 13 landscape']) {
+      const { page, game, context } = await open(devices[name]);
+      const tap = async (q) => { const [x, y] = await game.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, q); await page.touchscreen.tap(x, y); await sleep(120); };
+      await tap('#start'); await tap('#map');
+      check(`${name}: all maps fit on the screen`, await game.evaluate(() => { const c = document.getElementById('maps'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth; }));
+      check(`${name}: and there is no word of keys`, await game.evaluate(() => getComputedStyle(document.getElementById('map'), '::after').content === 'none'));
+      await tap('#plans button:nth-child(3)'); await page.screenshot({ path: `dist/out/90-escape-maps-${name.length > 9 ? 'wide' : 'tall'}.png` });
+      await tap('#levels button:nth-child(1)');
+      await tap('#chosen'); await tap('#leave');
+      check(`${name}: taps choose a map`, (await game.evaluate(() => window.__escape.sim.s.map)) === 'power');
+      check(`${name}: and a level`, (await game.evaluate(() => window.__escape.sim.s.level)) === 0);
+      await context.close();
+    }
+  }
+  // Two parts, as it takes a while: the first five maps, and the rest.
+  for (const [name, ids] of [['looks', MAP_IDS.slice(0, 5)], ['looks2', MAP_IDS.slice(5)]]) if (part(name)) {
+    const { page, game, context } = await open({ viewport: { width: 1200, height: 750 } });
+    // A look at each of them in the middle of a hold, from above and in depth.
+    const seen = [];
+    for (const id of ids) for (const v of ['above', 'behind']) {
+      await game.evaluate(([id, v]) => { const e = window.__escape; e.go(id, v); document.querySelector('#ready').click(); const s = e.sim.s; s.people[0].live = false; for (let i = 0; i < 20000 && !(s.phase === 'hold' && s.done > 0.3) && s.phase !== 'over'; i++) e.sim.step({}); }, [id, v]);
+      await sleep(v === 'above' ? 200 : 900);
+      if (v !== 'above' && !(await game.evaluate(() => window.__escape.deep))) seen.push(false);
+      seen.push(await game.evaluate(() => { const { sim, art } = window.__escape; return sim.s.map && art.map === sim.map; }));
+      await page.screenshot({ path: `dist/out/90-escape-${id}-${v}.png` });
+    }
+    check(`${name}: every map can be drawn, one after the other`, seen.every(Boolean) && seen.length === ids.length * 2);
     await context.close();
   }
   if (part('deep')) {

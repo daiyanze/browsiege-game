@@ -18,8 +18,10 @@ export const HOUSE = {
   run: 3, runs: 3,
   /** So many shuffles are made and the plainest is dealt. 1 is pure chance, in which half of all hands hold three of a kind. */
   shuffles: 5,
-  /** What every player still holding cards at the end is worth. */
+  /** Points for every opponent who is caught: who still holds cards when it is over. */
   each: 1,
+  /** So many times that when the holder of both red tens is out before anybody else. */
+  spring: 2,
 };
 
 export type Kind = 'single' | 'pair' | 'run' | 'runs' | 'bomb' | 'four' | 'reds';
@@ -99,11 +101,31 @@ export type Act =
 export interface Said { seat: number; act: Act['do'] | 'lead'; phase: Phase; cards?: Card[] }
 /** Whether everybody may know. Who could have shown, doubled or cut in and did not is nobody's business. */
 export const isPublic = (e: Said) => e.act !== 'no' || e.phase === 'play';
+/**
+ * How the places of the red tens decide a hand.
+ * classic: as it is played where the game comes from. They lose only third and fourth, or alone only as the very last. They have the better of it.
+ * bounty:  the same, but who beats them gets so much more that in the long run nobody is ahead.
+ * even:    their places added up: less than five wins, five is a draw, more loses. Alone, first wins, second is a draw, third and fourth lose.
+ */
+export const RULES = ['classic', 'bounty', 'even'] as const;
+export type Rule = (typeof RULES)[number];
+
+/** How a hand ended. Nobody has won a draw. */
+export interface End {
+  won: number[];
+  /** Who was caught by the side that won. */
+  caught: number[];
+  gave: boolean; spring: boolean;
+  /** By how much the points were doubled in all. */
+  times: number;
+  points: number[];
+}
 export interface State {
   seed: number;
   hands: Card[][];
   /** Who was dealt the red ten of hearts and of diamonds. Nobody may look here before they are out. */
   reds: [number, number];
+  rule: Rule;
   phase: Phase;
   /** Whose decision it is. */
   ask: number;
@@ -125,15 +147,17 @@ export interface State {
   /** How often one seat has beaten another. */
   beat: number[][];
   log: Said[];
-  end: { won: number[]; left: number; gave: boolean; points: number[] } | null;
+  end: End | null;
 }
 
 const SEATS = [0, 1, 2, 3];
 export class Game {
+  /** Only thought of by a computer player. */
+  trial = false;
   constructor(public s: State) {}
 
   /** `first` leads. Without it, whoever has the three of hearts. */
-  static deal(seed: number, first = -1): Game {
+  static deal(seed: number, first = -1, rule: Rule = 'classic'): Game {
     const rng = new Rng(seed);
     let best: Card[][] = [];
     let least = Infinity;
@@ -144,13 +168,13 @@ export class Game {
       const v = hands.reduce((sum, h) => sum + splendour(h) ** 2, 0);
       if (v < least) { least = v; best = hands; }
     }
-    return Game.of(best.map((h) => h.sort((a, b) => b - a)), first, seed);
+    return Game.of(best.map((h) => h.sort((a, b) => b - a)), first, seed, rule);
   }
-  static of(hands: Card[][], first = -1, seed = 0): Game {
+  static of(hands: Card[][], first = -1, seed = 0, rule: Rule = 'classic'): Game {
     const has = (c: Card) => hands.findIndex((h) => h.includes(c));
     const lead = first >= 0 ? first : has(HEART3);
     const g = new Game({
-      seed, hands: hands.map((h) => [...h]), reds: [has(REDS[0]), has(REDS[1])], phase: 'show', ask: 0, queue: [], first: lead, top: null, passes: 0, out: [],
+      seed, hands: hands.map((h) => [...h]), reds: [has(REDS[0]), has(REDS[1])], rule, phase: 'show', ask: 0, queue: [], first: lead, top: null, passes: 0, out: [],
       open: false, times: 1, bold: -1, called: null, played: [], seen: [false, false], beat: SEATS.map(() => [0, 0, 0, 0]), log: [], end: null,
     });
     g.askAll('show', SEATS.map((i) => (lead + i) % 4).filter((p) => g.canShow(p) || g.bombs(p).length));
@@ -276,6 +300,7 @@ export class Game {
     if (s.hands[seat].length) return;
     s.out.push(seat);
     const t = this.team(seat);
+    // Then all is decided: the others can only take the places that are left.
     if (SEATS.every((p) => this.team(p) !== t || !s.hands[p].length)) this.finish(t, false);
   }
   /** On to the next with cards, or a fresh start when nobody wanted to beat what lies there. */
@@ -296,21 +321,35 @@ export class Game {
     s.ask = p;
     s.log.push({ seat: p, act: 'lead', phase: 'play' });
   }
-  private finish(won: number, gave: boolean): void {
-    const s = this.s;
-    const mine = SEATS.filter((p) => this.team(p) === won);
-    const left = gave ? 1 : SEATS.filter((p) => this.team(p) !== won && s.hands[p].length).length;
-    const each = HOUSE.each * left * s.times;
-    // A side of one plays for as many as it faces.
-    const points = SEATS.map((p) => (mine.includes(p) ? 1 : -1) * each * (this.solo && this.team(p) ? 3 : 1));
-    s.end = { won: mine, left, gave, points };
+  /** In which places the holders of the red tens went out, or will: whoever still has cards comes after the others. */
+  places(): number[] {
+    const { hands, out, reds } = this.s, order = [...out, ...SEATS.filter((p) => hands[p].length).sort((a, b) => this.team(a) - this.team(b))];
+    return [...new Set(reds)].map((p) => order.indexOf(p) + 1).sort();
+  }
+  /** The order in which the players went out decides, see `Rule`. `done` is the side that is out of cards, so all places are known. */
+  private finish(done: number, gave: boolean): void {
+    const s = this.s, solo = this.solo, left = SEATS.filter((p) => this.team(p) !== done && s.hands[p].length);
+    /** What each holder of a red ten gets from the others: above 0 they win, 0 is a draw. */
+    const at = gave ? [4] : this.places(), last = at[at.length - 1] === 4, both = at[0] + at[1];
+    let n: number;
+    if (solo) n = at[0] === 1 ? 3 : s.rule === 'even' ? 2 - at[0] : last ? (s.rule === 'bounty' ? -4 : -1) : left.length;
+    else if (s.rule === 'even') n = both < 5 ? 5 - both : 5 - Math.max(5, both);
+    else n = !last ? left.length : at[0] === 3 ? (s.rule === 'bounty' ? -4 : -2) : 0;
+    const side = n > 0 ? 1 : 0, spring = solo && at[0] === 1, times = s.times * (spring ? HOUSE.spring : 1), k = HOUSE.each * times;
+    const caught = !n ? [] : side ? left : SEATS.filter((p) => this.team(p) === 1);
+    const points = SEATS.map((p) => {
+      if (!solo) return (this.team(p) ? n : -n) * k;
+      // Alone, one plays against each of the three by itself: whoever got away owes nothing.
+      return (this.team(p) ? (side ? n : 3 * n) : side ? -Number(left.includes(p)) : -n) * k;
+    });
+    s.end = { won: n ? SEATS.filter((p) => this.team(p) === side) : [], caught, gave, spring, times, points: points.map((x) => x || 0) };
     s.phase = 'over';
   }
 }
 
 /** What one seat may know. The computer players and, one day, the other devices get nothing else. */
 export interface View {
-  me: number; hand: Card[]; count: number[]; phase: Phase; first: number;
+  me: number; rule: Rule; hand: Card[]; count: number[]; phase: Phase; first: number; out: number[];
   top: State['top']; passes: number; played: Card[]; beat: number[][]; open: boolean; times: number; bold: number; called: State['called'];
   /** Holder of each red ten, or -1 while this seat cannot know. */
   reds: [number, number];
@@ -318,7 +357,7 @@ export interface View {
 export function view(g: Game, me: number): View {
   const s = g.s;
   return {
-    me, hand: s.hands[me], count: s.hands.map((h) => h.length), phase: s.phase, first: s.first, top: s.top, passes: s.passes, played: s.played, beat: s.beat, open: s.open, times: s.times, bold: s.bold, called: s.called,
+    me, rule: s.rule, out: s.out, hand: s.hands[me], count: s.hands.map((h) => h.length), phase: s.phase, first: s.first, top: s.top, passes: s.passes, played: s.played, beat: s.beat, open: s.open, times: s.times, bold: s.bold, called: s.called,
     reds: s.reds.map((p, i) => (p === me || s.open || s.seen[i] ? p : -1)) as [number, number],
   };
 }

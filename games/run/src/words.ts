@@ -5,7 +5,7 @@ import type { GunId, HeroId } from './data';
 export const NAME = { zh: '滚到底', other: 'Scroll to End' };
 
 type Friend = 'panda' | 'frog' | 'rabbit' | 'owl';
-/** In all of these, [A] is the key where a US keyboard has its A. `caps` puts in what is printed on it. */
+/** In all of these, [A] is the key where a US keyboard has its A. What is printed on it, or what the player has chosen instead, is put in later. */
 export interface Words {
   intro: string; heroes: Record<HeroId, [name: string, about: string]>; guns: Record<GunId, string>; friends: Record<Friend, string>;
   easy: string; normal: string; start: string; colon: string; comma: string;
@@ -14,7 +14,7 @@ export interface Words {
   /** On the round buttons of a phone, so as short as can be. */
   fire: string; jump: string; bomb: string; enter: string; leave: string;
   place: string; boss: string; go: string; jam: string; jammed: string; ready: string; saved(n: number): string;
-  freed: Record<Friend, string>; lost: string; empty: string; enterKey: string; leaveKey: string;
+  freed: Record<Friend, string>; lost: string; /** With friends: out of lives for now. */ friendsGo: string; empty: string; enterKey: string; leaveKey: string;
   high: string; low: string; bombs: string; heart: string; lives(n: number): string; gap: string;
   won: string; over: string; score(n: number): string;
   time: string; took(min: number, sec: number): string; beaten: string; foes(n: number): string; fell: string; times(n: number): string; rescued: string; nobody: string;
@@ -35,7 +35,7 @@ const zh: Words = {
   thumbs: '横过来玩。左手推着走和瞄准，右手按住“开火”。', moreThumbs: ['推到底是走，轻推只瞄准', '往下推蹲下', '往下推再按“跳”，跳下平台', '走到鼠标车旁边会出现“上车”'], turn: '把手机横过来玩',
   fire: '开火', jump: '跳', bomb: '弹', enter: '上车', leave: '下车',
   place: '第 1 关　键盘平原', boss: '卡纸打印机', go: '往前走 →', jam: '卡纸了！快打它的嘴', jammed: '卡纸了！', ready: '打印中', saved: (n) => `救出 ${n} / 4`,
-  freed: { panda: '熊猫得救了', frog: '青蛙得救了', rabbit: '兔子得救了', owl: '猫头鹰得救了' }, lost: '跑丢了一只', empty: '子弹打完，换回 Ping 手枪', enterKey: '按 [E] 上车', leaveKey: '按 [E] 下车',
+  freed: { panda: '熊猫得救了', frog: '青蛙得救了', rabbit: '兔子得救了', owl: '猫头鹰得救了' }, friendsGo: '没命了，朋友打赢下一场你就回来', lost: '跑丢了一只', empty: '子弹打完，换回 Ping 手枪', enterKey: '按 [E] 上车', leaveKey: '按 [E] 下车',
   high: '↗ 上路：有动物等着救', low: '下路：怪多，补给多 →', bombs: '刷新弹 +5', heart: '+1 心', lives: (n) => `还能再来 ${n} 次`, gap: '车过不去，下车跳过去',
   won: '过关！', over: '没站起来', score: (n) => `${n} 分`,
   time: '用时', took: (m, s) => `${m} 分 ${s} 秒`, beaten: '打掉', foes: (n) => `${n} 只怪`, fell: '倒下', times: (n) => `${n} 次`, rescued: '救出', nobody: '还没有',
@@ -60,7 +60,7 @@ const en: Words = {
   thumbs: 'Turn your phone sideways. Walk and aim on the left, hold “Fire” on the right.', moreThumbs: ['Push all the way to walk, lightly to aim', 'Push down to crouch', 'Push down and tap “Jump” to drop off a ledge', '“Ride” shows up beside the mouse car'], turn: 'Turn your phone sideways',
   fire: 'Fire', jump: 'Jump', bomb: 'Bomb', enter: 'Ride', leave: 'Exit',
   place: 'Level 1: Keyboard Plains', boss: 'Paper-Jam Printer', go: 'Move on →', jam: 'Paper jam! Shoot its mouth', jammed: 'JAMMED!', ready: 'PRINTING', saved: (n) => `Rescued ${n} / 4`,
-  freed: { panda: 'The panda is free', frog: 'The frog is free', rabbit: 'The rabbit is free', owl: 'The owl is free' }, lost: 'One of them ran off', empty: 'Out of ammo, back to the Ping Pistol', enterKey: '[E] to get in', leaveKey: '[E] to get out',
+  freed: { panda: 'The panda is free', frog: 'The frog is free', rabbit: 'The rabbit is free', owl: 'The owl is free' }, friendsGo: 'Out of lives. You are back when your friends win the next fight', lost: 'One of them ran off', empty: 'Out of ammo, back to the Ping Pistol', enterKey: '[E] to get in', leaveKey: '[E] to get out',
   high: '↗ High road: someone needs help', low: 'Low road: more foes, more supplies →', bombs: 'F5 bombs +5', heart: '+1 heart', lives: (n) => `Lives left: ${n}`, gap: 'Too wide to drive. Get out and jump',
   won: 'Level clear!', over: 'Down and out', score: (n) => `${n} points`,
   time: 'Time', took: (m, s) => `${m} min ${s} s`, beaten: 'Foes beaten', foes: (n) => `${n}`, fell: 'Knocked out', times: (n) => (n === 1 ? 'once' : `${n} times`), rescued: 'Rescued', nobody: 'nobody yet',
@@ -85,7 +85,7 @@ const fr: Words = {
   thumbs: 'Tournez le téléphone à l’horizontale. À gauche, marchez et visez\u00a0; à droite, maintenez «\u00a0Tir\u00a0».', moreThumbs: ['Poussez à fond pour marcher, un peu pour viser', 'Vers le bas pour s’accroupir', 'Vers le bas puis «\u00a0Saut\u00a0» pour descendre', '«\u00a0Monter\u00a0» apparaît près de la voiture-souris'], turn: 'Tournez le téléphone à l’horizontale',
   fire: 'Tir', jump: 'Saut', bomb: 'Bombe', enter: 'Monter', leave: 'Sortir',
   place: 'Niveau 1\u00a0: la plaine du clavier', boss: 'Imprimante en bourrage', go: 'En avant →', jam: 'Bourrage\u00a0! Tirez dans sa bouche', jammed: 'BOURRAGE\u00a0!', ready: 'IMPRESSION', saved: (n) => `Sauvés ${n} / 4`,
-  freed: { panda: 'Le panda est libre', frog: 'La grenouille est libre', rabbit: 'Le lapin est libre', owl: 'Le hibou est libre' }, lost: 'L’un d’eux s’est enfui', empty: 'Plus de munitions, retour au pistolet Ping', enterKey: '[E] pour monter', leaveKey: '[E] pour descendre',
+  freed: { panda: 'Le panda est libre', frog: 'La grenouille est libre', rabbit: 'Le lapin est libre', owl: 'Le hibou est libre' }, friendsGo: 'Plus de vies. Vous revenez quand vos amis gagnent le prochain combat', lost: 'L’un d’eux s’est enfui', empty: 'Plus de munitions, retour au pistolet Ping', enterKey: '[E] pour monter', leaveKey: '[E] pour descendre',
   high: '↗ En haut\u00a0: quelqu’un attend de l’aide', low: 'En bas\u00a0: plus d’ennemis, plus de bonus →', bombs: 'Bombes F5 +5', heart: '+1 cœur', lives: (n) => `Vies restantes\u00a0: ${n}`, gap: 'La voiture ne passe pas. Descendez et sautez',
   won: 'Niveau réussi\u00a0!', over: 'À terre', score: (n) => `${n} points`,
   time: 'Temps', took: (m, s) => `${m} min ${s} s`, beaten: 'Ennemis vaincus', foes: (n) => `${n}`, fell: 'Mis à terre', times: (n) => `${n} fois`, rescued: 'Sauvés', nobody: 'personne pour l’instant',
@@ -110,7 +110,7 @@ const de: Words = {
   thumbs: 'Dreh das Handy quer. Links laufen und zielen, rechts „Feuer“ halten.', moreThumbs: ['Ganz drücken zum Laufen, leicht zum Zielen', 'Nach unten zum Ducken', 'Nach unten und „Sprung“, um herunterzufallen', '„Rein“ erscheint neben dem Mausauto'], turn: 'Dreh das Handy quer',
   fire: 'Feuer', jump: 'Sprung', bomb: 'Bombe', enter: 'Rein', leave: 'Raus',
   place: 'Level 1: Tastaturebene', boss: 'Papierstau-Drucker', go: 'Weiter →', jam: 'Papierstau! Schieß ihm ins Maul', jammed: 'PAPIERSTAU!', ready: 'DRUCKT …', saved: (n) => `Gerettet ${n} / 4`,
-  freed: { panda: 'Der Panda ist frei', frog: 'Der Frosch ist frei', rabbit: 'Der Hase ist frei', owl: 'Die Eule ist frei' }, lost: 'Ein Tier ist weggelaufen', empty: 'Munition leer, zurück zur Ping-Pistole', enterKey: '[E] zum Einsteigen', leaveKey: '[E] zum Aussteigen',
+  freed: { panda: 'Der Panda ist frei', frog: 'Der Frosch ist frei', rabbit: 'Der Hase ist frei', owl: 'Die Eule ist frei' }, friendsGo: 'Keine Leben mehr. Du bist zurück, wenn deine Freunde den nächsten Kampf gewinnen', lost: 'Ein Tier ist weggelaufen', empty: 'Munition leer, zurück zur Ping-Pistole', enterKey: '[E] zum Einsteigen', leaveKey: '[E] zum Aussteigen',
   high: '↗ Oben: Da braucht jemand Hilfe', low: 'Unten: mehr Gegner, mehr Vorräte →', bombs: 'F5-Bomben +5', heart: '+1 Herz', lives: (n) => `Leben übrig: ${n}`, gap: 'Zu breit fürs Auto. Aussteigen und springen',
   won: 'Geschafft!', over: 'K. o.', score: (n) => `${n} Punkte`,
   time: 'Zeit', took: (m, s) => `${m} min ${s} s`, beaten: 'Gegner besiegt', foes: (n) => `${n}`, fell: 'Umgefallen', times: (n) => `${n}-mal`, rescued: 'Gerettet', nobody: 'noch niemand',
@@ -135,7 +135,7 @@ const pt: Words = {
   thumbs: 'Vire o celular de lado. Ande e mire à esquerda, segure “Fogo” à direita.', moreThumbs: ['Empurre até o fim para andar, de leve para mirar', 'Para baixo, agacha', 'Para baixo e “Pulo” para descer da plataforma', '“Entrar” aparece ao lado do carro-mouse'], turn: 'Vire o celular de lado',
   fire: 'Fogo', jump: 'Pulo', bomb: 'Bomba', enter: 'Entrar', leave: 'Sair',
   place: 'Fase 1: Planície do Teclado', boss: 'Impressora Atolada', go: 'Em frente →', jam: 'Papel atolado! Atire na boca', jammed: 'ATOLOU!', ready: 'IMPRIMINDO', saved: (n) => `Salvos ${n} / 4`,
-  freed: { panda: 'O panda está livre', frog: 'O sapo está livre', rabbit: 'O coelho está livre', owl: 'A coruja está livre' }, lost: 'Um deles fugiu', empty: 'Acabou a munição, de volta à Pistola Ping', enterKey: '[E] para entrar', leaveKey: '[E] para sair',
+  freed: { panda: 'O panda está livre', frog: 'O sapo está livre', rabbit: 'O coelho está livre', owl: 'A coruja está livre' }, friendsGo: 'Sem vidas. Você volta quando seus amigos vencerem a próxima luta', lost: 'Um deles fugiu', empty: 'Acabou a munição, de volta à Pistola Ping', enterKey: '[E] para entrar', leaveKey: '[E] para sair',
   high: '↗ Por cima: alguém precisa de ajuda', low: 'Por baixo: mais inimigos, mais suprimentos →', bombs: 'Bombas F5 +5', heart: '+1 coração', lives: (n) => `Vidas restantes: ${n}`, gap: 'O carro não passa. Saia e pule',
   won: 'Fase concluída!', over: 'Nocaute', score: (n) => `${n} pontos`,
   time: 'Tempo', took: (m, s) => `${m} min ${s} s`, beaten: 'Inimigos derrotados', foes: (n) => `${n}`, fell: 'Quedas', times: (n) => `${n}`, rescued: 'Salvos', nobody: 'ninguém ainda',
@@ -154,17 +154,6 @@ const lang = document.documentElement.lang.slice(0, 2).toLowerCase();
 export const T: Words = ALL[lang as 'zh'] || en;
 export const name = lang === 'zh' ? NAME.zh : NAME.other;
 
-// The keys go by where they are, not by what is printed on them. A French keyboard has other letters there.
-const printed = new Map<string, string>(lang === 'fr' ? [['A', 'Q'], ['W', 'Z'], ['M', ',']] : []);
-/** Asks the browser what is really printed on the keys. Only Chromium knows. */
-export async function readCaps(): Promise<void> {
-  const board = (navigator as { keyboard?: { getLayoutMap?(): Promise<ReadonlyMap<string, string>> } }).keyboard;
-  try { const map = await board?.getLayoutMap?.(); if (map?.size) for (const k of 'ADWSJKEM') { const c = map.get(`Key${k}`); if (c && /^[a-z,;.]$/i.test(c)) printed.set(k, c.toUpperCase()); } } catch { /* A frame may not ask. */ }
-}
-/** What is printed on a key. */
-export const cap = (k: string): string => printed.get(k) ?? k;
-/** A line with the keys put in. */
-export const caps = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => cap(k));
 const BUTTONS: Record<string, string> = { W: 'up', S: 'down', J: 'r2', K: 'east', E: 'north', M: 'view', 空格: 'south', Space: 'south', Espace: 'south', Leertaste: 'south', Espaço: 'south', Shift: 'l2', Maj: 'l2', Umschalt: 'l2' };
 /** The same line for a gamepad, with its buttons as `Pad.fill` wants them. */
 export const forPad = (s: string): string => s.replace('[A] [D]', '{lstick}').replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k]}}`);
