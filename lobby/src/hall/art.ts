@@ -127,6 +127,17 @@ export const lines = (ground: string, line: string, n: number): HTMLCanvasElemen
 });
 /** A sign on a light ground, for what lies or stands there: a piece or a tile. */
 export const mark = (s: string, color: string, ground: string): HTMLCanvasElement => canvas(64, 64, (g) => { g.fillStyle = ground; g.fillRect(0, 0, 64, 64); write(g, s, 32, 33, 50, color, 58); });
+/** A cut stone in its cell: the side to the light is bright, and the middle mirrors a window. */
+export const gem = (n: number): HTMLCanvasElement => canvas(80, 80, (g) => {
+  const [dark, mid, light, high] = [['#7a0022', '#e81040', '#ff5a70', '#ffd0cc'], ['#b04a00', '#ffb000', '#ffe040', '#fffbc4'], ['#00563a', '#00b455', '#4df090', '#d6ffe2'], ['#0a2a9c', '#1a70f5', '#5cbcff', '#d2f1ff'], ['#4a0fa3', '#9a3cff', '#cc84ff', '#f6e2ff']][n];
+  const ring = (k: number, far: (i: number) => number): [number, number][] => Array.from({ length: k }, (_, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / k; return [Math.cos(a) * far(i), Math.sin(a) * far(i)]; });
+  const p = [[[0, -15], [9, -27], [22, -27], [30, -17], [30, -4], [0, 27], [-30, -4], [-30, -17], [-22, -27], [-9, -27]], ring(10, (i) => (i % 2 ? 17 : 32)), [[-18, -26], [18, -26], [26, -18], [26, 18], [18, 26], [-18, 26], [-26, 18], [-26, -18]], [[-22, -26], [22, -26], [30, -18], [30, 8], [22, 16], [0, 16], [-16, 29], [-16, 16], [-22, 16], [-30, 8], [-30, -18]], [[-17, -26], [17, -26], [31, -8], [0, 28], [-31, -8]]][n] as [number, number][];
+  const way = (f: number, x = 0, y = 0): void => { g.beginPath(); for (const [a, b] of p) g.lineTo(x + a * f, y - 2 + (b + 2) * f); g.closePath(); };
+  g.fillStyle = '#3c1a5a'; g.fillRect(0, 0, 80, 80); g.fillStyle = '#6a2f95'; g.fillRect(3, 3, 74, 74); g.fillStyle = '#552b78'; g.fillRect(6, 6, 71, 71);
+  g.translate(40, 39); g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = '#1a0b24'; g.lineWidth = 6; way(1, 0, 4); g.fill(); g.stroke(); way(1); g.stroke(); g.fillStyle = dark; way(1, 0, 4); g.fill();
+  p.forEach((a, i) => { const b = p[(i + 1) % p.length], x = b[1] - a[1], y = a[0] - b[0], lit = (-x * 0.55 - y * 0.83) / Math.hypot(x, y); g.fillStyle = lit > 0.6 ? high : lit > 0.1 ? light : lit > -0.4 ? mid : dark; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(b[0] * 0.7, b[1] * 0.7); g.lineTo(a[0] * 0.7, a[1] * 0.7); g.fill(); });
+  g.fillStyle = mid; way(0.72); g.fill(); g.save(); way(0.72); g.clip(); g.fillStyle = light; g.beginPath(); g.moveTo(-26, 16); g.lineTo(0, -30); g.lineTo(14, -30); g.lineTo(-12, 16); g.fill(); g.restore();
+});
 /** A tab with a plain shape on it. */
 export const tab = (n: number): HTMLCanvasElement => canvas(72, 72, (g) => {
   g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 72, 72); g.fillStyle = ['#e8483f', '#2f9e77', '#4f6fe0', '#f0a020', '#8a5bd0'][n]; g.beginPath();
