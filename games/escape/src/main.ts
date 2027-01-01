@@ -11,12 +11,15 @@ import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
 import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
-import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input } from './sim';
+import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
 import { sound } from './sound';
 import { T } from './words';
 import { scored } from '../../../shared/content/scores';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { online, type Pick } from './online';
+import { online, type Opts, type Pick } from './online';
+import { MAP_IDS, type MapId } from './map';
+import { LENGTH, mapOf } from './maps';
+import { drawMap } from './map-art';
 import { RULES } from './mods';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -25,12 +28,12 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 
 let art: Renderer;
 let sim: Sim;
-let mode: 'title' | 'pick' | 'play' | 'pause' | 'done' = 'title';
+let mode: 'title' | 'pick' | 'maps' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
 /** Which of the twelve the player is: the first, but for a round with friends. */
 let who = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, null>({ game: online, begin: together, back: () => { over(); mode = 'title'; show('title'); if (sim.s.people.some((p) => p.live)) { sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); } } });
+const party = Party.here<Pick, Opts>({ game: online, begin: together, back: () => { over(); mode = 'title'; show('title'); if (sim.s.people.some((p) => p.live)) { sim = demo(); art.reset(sim); } } });
 let live: Live<Sim, Input> | null = null;
 /** With friends the round goes on while one looks at the pause page. */
 const still = () => mode === 'pause' && !(live && !party!.alone);
@@ -43,6 +46,14 @@ let muted = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
 { const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
+/** Which map to play, also the next time. With friends it is the one of whoever gives out the round. */
+let map: MapId = 'page';
+{ const m = keptText('exit404-map') as MapId; if (MAP_IDS.includes(m)) map = m; }
+/** How hard it is, kept and shared in the same way. */
+let level: Level = 1;
+{ const l = keptText('exit404-level'); if (l && '012'.includes(l)) level = +l as Level; }
+/** A round that the bots play among themselves. */
+const demo = () => new Sim((Math.random() * 1e9) | 0, [], {}, undefined, undefined, undefined, map, undefined, level);
 /** Bytes saved up. What is spent before a round only counts once the door opens, so leaving before that costs nothing. */
 let purse = coins();
 const save = () => {
@@ -88,7 +99,18 @@ onPress((e) => {
     }
   }
   if (e.code === 'Escape' || e.code === 'KeyP') mode === 'play' ? pause() : mode === 'pause' && resume();
+  if (mode === 'maps') {
+    const by = ARROWS(getComputedStyle($('plans')).gridTemplateColumns.split(' ').length)[e.code];
+    const to = MAP_IDS[MAP_IDS.indexOf(map) + (by || 0)];
+    if (by && to) { e.preventDefault(); chart(to); $('plans').children[MAP_IDS.indexOf(to)].scrollIntoView({ block: 'nearest' }); }
+    if (/^(Digit|Numpad)[123]$/.test(e.code)) grade((+e.code.slice(-1) - 1) as Level);
+    if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); toPick(); }
+    return;
+  }
   if (mode === 'pick') {
+    if (e.code === 'Tab' && !e.shiftKey && document.activeElement === document.body) { e.preventDefault(); $('map').focus(); return; }
+    if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === $('map')) { e.preventDefault(); maps(); return; }
+    if (e.code === 'KeyN') { maps(); return; }
     const cols = getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
     const by = ARROWS(cols)[e.code];
     const to = CAST.indexOf(hero) + (by || 0);
@@ -151,9 +173,9 @@ $('use').addEventListener('mousedown', () => (using = true));
 addEventListener('mouseup', () => (using = false));
 
 // ---- a gamepad ------------------------------------------------------------------------
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'pause' ? 'paused' : mode)), () => {
+const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'maps' ? 'maps' : mode === 'pause' ? 'paused' : mode)), () => {
   if (party?.back()) return;
-  if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick();
+  if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick(); else if (mode === 'maps') toPick();
 });
 /** Where the right stick last pointed, for the view from above. */
 let pointed: number | null = null;
@@ -174,6 +196,7 @@ function command(dt: number): void {
   pad.read();
   if (!pad.active) return;
   if (pad.pressed('menu')) return mode === 'play' ? pause() : mode === 'pause' ? resume() : mode === 'pick' && !party?.sheet ? start() : undefined;
+  if (mode === 'pick' && !party?.sheet && pad.pressed('north')) return maps();
   if (mode === 'play' && sim.s.prep) {
     if (pad.pressed('north')) return shop(!shopping);
     if (pad.pressed('view')) return ready();
@@ -282,7 +305,7 @@ function labels(): void {
   document.body.classList.toggle('gamepad', pad.active);
   if (!pad.active) return;
   // Which button of the gamepad does the same as these.
-  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes'], ['leave', 'menu']] as const) $(id).dataset.key = pad.cap(b);
+  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes'], ['leave', 'menu'], ['map', 'north']] as const) $(id).dataset.key = pad.cap(b);
   Array.from(document.querySelectorAll('#how .gp b')).forEach((b, n) => (b.textContent = pad.fill(T.padKeys[n][0])));
 }
 
@@ -295,18 +318,26 @@ function hear(events: GameEvent[]): void {
     else if (e.t === 'gift' || e.t === 'dart') {
       // Those that go off all the time would be nothing but noise.
       if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
-    } else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.id === who ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
+    } else if (e.t === 'bar') sound.play(e.broken ? 'broken' : 'bar', near(e.x, e.y));
+    else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.t === 'plate' || e.id === who ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
     if (mode !== 'play' && !(live && mode === 'pause')) continue;
     const s = sim.s;
     if (e.t === 'jump' && e.id === who) jumps = true;
     else if (e.t === 'byte' && e.id === who) save();
     else if (e.t === 'buy' && e.id === who) shelves();
-    else if (e.t === 'go') { save(); shop(false); sound.play('open'); banner(T.go, T.goSub(FUSE), '', 4.5); }
+    else if (e.t === 'chapter' || e.t === 'again') {
+      sound.play(e.t === 'chapter' ? 'open' : 'lose');
+      turnedAt = null;
+      banner(e.t === 'chapter' ? T.maps.chapter(e.n + 1, sim.chapters.length) : T.maps.again, e.t === 'chapter' ? T.maps.rested : T.maps.tries(s.tries), e.t === 'chapter' ? 'good' : 'bad', 5);
+      done = false;
+      letGo();
+    }
+    else if (e.t === 'go') { save(); shop(false); sound.play('open'); const n = sim.firsts; banner(e.stage ? lines(e.stage)[0] : T.go, n > 1 ? T.maps.goSubs(n, FUSE) : T.goSub(FUSE), '', 4.5); }
     else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
       const name = art.called(p.id);
-      if (e.how === 'first') { feed(T.fed.first, [name, 'z']); banner(T.first(name), T.firstSub, 'bad'); }
+      if (e.how === 'first') { feed(T.fed.first, [name, 'z']); const n = sim.firsts; banner(n > 1 ? T.maps.firsts(n) : T.first(name), T.firstSub, 'bad'); }
       else if (e.how === 'crash' || e.how === 'pit') feed(T.fed[e.how], [name, 'z']);
       else feed(T.fed.bite, [e.by < 0 ? T.popup : art.called(e.by), 'z'], [name, 'h']);
       if (p.id === who) {
@@ -314,8 +345,9 @@ function hear(events: GameEvent[]): void {
         banner(T.youTurned, pad.active ? pad.fill(T.padTurned) : touch ? T.youTurnedTouch : T.youTurnedKeys, 'bad', 4);
         navigator.vibrate?.(200);
       }
-    } else if (e.t === 'hold') { sound.play('hold'); banner(T.holds[e.stage][0], T.holds[e.stage][1]); }
-    else if (e.t === 'open') { sound.play('open'); banner(T.opened[e.stage], T.hurry, 'good'); }
+    } else if (e.t === 'hold') { sound.play('hold'); const [, big, small] = lines(e.stage); banner(big, small); }
+    else if (e.t === 'barred') sound.play('broken');
+    else if (e.t === 'open') { sound.play('open'); banner(lines(e.stage)[3], T.hurry, 'good'); }
     else if (e.t === 'board') { sound.play('open'); banner(T.board, T.boardSub(BOARDING), 'good', 4); }
     else if (e.t === 'pick' && e.id === who && e.what) {
       feed(T.fed.got, [isItem(e.what) ? T.items[e.what as 'wall'] : T.guns[e.what as 'smg'], 'y']);
@@ -323,6 +355,8 @@ function hear(events: GameEvent[]): void {
   }
 }
 
+/** What there is to say about a stage of this round. */
+const lines = (n: number) => T.maps.say[sim.plan.stages[n].say];
 let drawnItem = '';
 function hud(): void {
   const s = sim.s;
@@ -340,10 +374,10 @@ function hud(): void {
   let share = -1;
   if (!me.human && s.phase !== 'over') goal = T.hunt(humans);
   else if (wait) goal = T.shop.wait(wait);
-  else if (!s.first) goal = T.fuse(left);
-  else if (holding) goal = T.holds[s.stage][0];
+  else if (!s.first) goal = sim.firsts > 1 ? T.maps.fuses(sim.firsts, left) : T.fuse(left);
+  else if (holding) goal = lines(s.stage)[1];
   else if (s.phase === 'board') goal = T.boardLeft(Math.max(0, Math.ceil(s.board)));
-  else goal = T.runs[s.stage];
+  else goal = lines(s.stage)[0];
   if (holding) share = s.done;
   if (s.phase === 'board') share = Math.max(0, s.board / BOARDING);
   text('goal', goal);
@@ -371,12 +405,12 @@ function hud(): void {
     $('use').className = item ? (item === 'leap' ? 'leap' : 'full') : '';
     text('what', item === 'leap' ? T.leap : item ? T.items[item as 'wall'] : T.noItem);
   }
-  $('use').style.setProperty('--wait', me.human ? '0' : String(Math.min(1, me.leapCd / 4.5)));
+  $('use').style.setProperty('--wait', me.human ? '0' : String(Math.min(1, me.leapCd / sim.hard.leap)));
 }
 
 // ---- rounds -----------------------------------------------------------------------------------
 const show = (id: string | null) => {
-  for (const p of ['title', 'cast', 'paused', 'done']) $(p).hidden = p !== id;
+  for (const p of ['title', 'cast', 'maps', 'paused', 'done']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === null || id === 'paused');
   $('shop').hidden = id !== null || !shopping;
   document.body.classList.toggle('shopping', shopping);
@@ -485,9 +519,55 @@ function pick(): void {
   }
   mode = 'pick';
   setView(view);
+  chart(map);
   choose(hero);
   show('cast');
   if (pad.active) ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus();
+}
+/** The maps to choose from, each with a picture of its way. All of them have the same scale, so a long one looks long. */
+function maps(): void {
+  if (!$('plans').children.length) for (const id of MAP_IDS) {
+    const b = document.createElement('button');
+    b.append(drawMap(mapOf(id), id === 'jump'));
+    for (const [tag, s] of [['b', T.maps.maps[id][0]], ['i', far(id)], ['span', T.maps.maps[id][1]]]) { const el = document.createElement(tag); el.textContent = s; b.append(el); }
+    b.className = LENGTH[id].long ? 'long' : '';
+    b.addEventListener('click', () => { if (map === id) toPick(); else chart(id); });
+    b.addEventListener('focus', () => { if (pad.active) chart(id); });
+    $('plans').append(b);
+  }
+  if (!$('levels').children.length) T.maps.levels.forEach((name, n) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.dataset.key = String(n + 1);
+    b.addEventListener('click', () => grade(n as Level));
+    $('levels').append(b);
+  });
+  mode = 'maps';
+  chart(map);
+  grade(level);
+  show('maps');
+  if (pad.active) ($('plans').children[MAP_IDS.indexOf(map)] as HTMLElement).focus(); else (document.activeElement as HTMLElement | null)?.blur();
+}
+const far = (id: MapId) => T.maps[LENGTH[id].long ? 'long' : 'short'](String(LENGTH[id].mins));
+function grade(l: Level): void {
+  level = l;
+  Array.from($('levels').children).forEach((b, n) => b.setAttribute('aria-pressed', String(n === l)));
+  text('map-level', T.maps.levels[l]);
+}
+/** Marks the map that is chosen. */
+function chart(id: MapId): void {
+  map = id;
+  Array.from($('plans').children).forEach((b, n) => { b.setAttribute('aria-pressed', String(MAP_IDS[n] === id)); b.toggleAttribute('data-first', MAP_IDS[n] === id); });
+  text('map-name', T.maps.maps[id][0]);
+  text('map-long', far(id));
+  text('map-level', T.maps.levels[level]);
+}
+function toPick(): void {
+  keepText('exit404-map', map);
+  keepText('exit404-level', String(level));
+  mode = 'pick';
+  show('cast');
+  if (pad.active) $('map').focus();
 }
 function setView(v: View): void {
   view = v;
@@ -518,15 +598,17 @@ function leavePick(): void {
 function start(): void {
   keepText('exit404-hero', hero);
   keepText('exit404-view', view);
+  keepText('exit404-map', map);
+  keepText('exit404-level', String(level));
   sound.wake();
-  if (party) { over(); return party.ready({ hero, purse: coins() }, null); }
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) });
+  if (party) { over(); return party.ready({ hero, purse: coins() }, { map, level }); }
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) }, undefined, map, undefined, level);
   fresh();
 }
 /** Whatever round there was with friends is over for this player. */
 function over(): void { live = null; party?.done(); art.me = who = 0; art.names.clear(); }
 /** A round with friends begins on every device at once. */
-function together(deal: Deal<Pick, null>): void {
+function together(deal: Deal<Pick, Opts>): void {
   live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
   ({ sim, mine: who } = live);
   art.me = who;
@@ -595,7 +677,7 @@ function finish(): void {
   const gap = T.title === 'Exit 404' ? ' ' : '';
   text('story', won ? T.wonStory(s.escaped, T.time(Math.floor(sec / 60), sec % 60))
     : s.escaped ? T.leftStory(s.escaped) + gap + (mine || T.late)
-      : T.lostStory(s.stage + 1) + gap + mine);
+      : T.lostStory(s.stage + 1, sim.map.last + 1) + gap + mine);
   const row = $('faces');
   row.textContent = '';
   for (const p of s.people) {
@@ -638,7 +720,7 @@ function tickFrame(dt: number): void {
     // Faster towards the end of a hold.
     if (mode === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
-    if ((mode === 'title' || mode === 'pick') && sim.s.phase === 'over') { over(); sim = new Sim((Math.random() * 1e9) | 0, []); art.reset(sim); }
+    if ((mode === 'title' || mode === 'pick' || mode === 'maps') && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   if (!loop.due(!still())) return;
@@ -648,7 +730,7 @@ function tickFrame(dt: number): void {
     return;
   }
   let focus: { x: number; y: number } | null = null;
-  if (mode === 'title' || mode === 'pick') {
+  if (mode === 'title' || mode === 'pick' || mode === 'maps') {
     const h = sim.humans().sort((a, b) => a.y - b.y);
     const p = h[h.length >> 1];
     if (p) { drift.x = p.x; drift.y = p.y; }
@@ -674,6 +756,7 @@ function say(): void {
   }
   $('views').setAttribute('aria-label', T.view);
   VIEWS.forEach((v, n) => { document.querySelector(`#views [data-view=${v}]`)!.textContent = T.views[n]; });
+  for (const [id, s] of [['map-label', T.maps.map], ['choose', T.maps.choose], ['chosen', T.maps.done], ['level', T.maps.level]]) text(id, s);
   $('use').setAttribute('aria-label', T.useIt);
   for (const [id, s] of [['shop-title', T.shop.shop], ['ready', T.shop.ready], ['walk', T.shop.walk], ['tip', T.shop.tip], ['reopen', T.shop.tap], ['set', T.shop.ready]]) text(id, s);
   for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('.byte'))) byteIcon(c.getContext('2d')!, 16, 16, 31);
@@ -688,7 +771,7 @@ say();
 const img = new Image();
 img.onload = () => {
   art = new Renderer(stage, img);
-  sim = new Sim((Math.random() * 1e9) | 0, []);
+  sim = demo();
   // The title opens in the middle of things.
   for (let i = 0; i < HZ * 24; i++) sim.step({});
   const fit = () => { art.size(innerWidth, innerHeight); deep?.size(innerWidth, innerHeight); };
@@ -697,16 +780,16 @@ img.onload = () => {
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
   labels();
-  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['map', maps], ['chosen', toPick], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
     party, get live() { return live; }, get me() { return who; },
-    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
+    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, go: (m: MapId, v: View) => { map = m; view = v; start(); }, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
   ruled(mod, Sim, RULES);
-  mods({ id: 'escape', samples, mod, party, loop, sound, mute, keys: ['exit404', 'exit404-hero', 'exit404-view'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view }) });
+  mods({ id: 'escape', samples, mod, party, loop, sound, mute, keys: ['exit404', 'exit404-hero', 'exit404-view', 'exit404-map', 'exit404-level'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view, 'exit404-map': map, 'exit404-level': String(level) }) });
   loop.start();
 };
 img.src = SHEET_URL;

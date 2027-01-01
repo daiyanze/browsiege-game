@@ -144,8 +144,8 @@ if (part('games')) {
     else {
       // The patiences ask first which one.
       if (id === 'patience') { await game.waitForSelector('#games button'); await game.click('#games button'); }
-      // With too few coins for a seat, a card game offers its practice table instead. The levels of `slide` are only chosen.
-      const start = id === 'slide' ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
+      // With too few coins for a seat, a card game offers its practice table instead. The levels of these two are only chosen.
+      const start = ['slide', 'pairs'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice';
       await game.waitForFunction((s) => document.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await game.evaluate((s) => document.querySelector(s).click(), start);
@@ -153,10 +153,10 @@ if (part('games')) {
       await game.evaluate((b) => b && document.getElementById(b).click(), { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id]);
       await page.waitForTimeout(800);
       const stopped = () => game.evaluate(() => [document.getElementById('paused'), document.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
-      check(`${id} runs`, await game.evaluate((i) => (['partners', 'hearts', 'maximize'].includes(i) ? !document.getElementById('game').hidden : ['playing', 'on'].some((c) => document.body.classList.contains(c))), id) && !(await stopped()));
+      check(`${id} runs`, await game.evaluate((i) => (['partners', 'hearts', 'maximize', 'mahjong'].includes(i) ? !document.getElementById('game').hidden : ['playing', 'on'].some((c) => document.body.classList.contains(c))), id) && !(await stopped()));
       const touch = () => game.evaluate(() => document.body.classList.contains('touch')), fingers = await touch();
-      // These two keep every card that is played, so there is nothing to stop.
-      const keeps = ['hearts', 'maximize'].includes(id);
+      // These keep every card that is played, so there is nothing to stop.
+      const keeps = ['hearts', 'maximize', 'mahjong'].includes(id);
       if (!keeps) await page.evaluate(() => appBack());
       await page.waitForTimeout(400);
       if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await game.locator('[role=status][style*=fixed]').count() === 1 : await stopped());

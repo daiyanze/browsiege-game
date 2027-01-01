@@ -31,7 +31,8 @@ const write = (g: Ctx, s: string, x: number, y: number, size: number, color: str
 };
 
 /** The sign over a place: its name in lights. */
-export const nameSign = (name: string, paint: string, ink: string): HTMLCanvasElement => canvas(420, 78, (g) => {
+export const nameSign = (name: string, paint: string, ink: string): HTMLCanvasElement => canvas(384, 71, (g) => {
+  g.scale(384 / 420, 71 / 78);
   g.fillStyle = shade(paint, -0.35); g.fillRect(0, 0, 420, 78);
   g.fillStyle = paint; g.fillRect(7, 7, 406, 64);
   write(g, name, 210, 41, 52, ink, 380);
@@ -98,6 +99,39 @@ export const key = (s: string, color: string): HTMLCanvasElement => canvas(128, 
   g.fillStyle = shade(color, -0.12); g.fillRect(0, 0, 128, 128);
   g.fillStyle = color; g.beginPath(); g.roundRect(9, 6, 110, 108, 14); g.fill();
   write(g, s, 64, 62, s.length > 2 ? 46 : 72, color === '#fffdf5' ? '#2b2238' : '#fff', 100);
+});
+/** The field of a pinball table, seen from above. */
+export const pinfield = (ground: string, ray: string, hot: string): HTMLCanvasElement => canvas(144, 208, (g) => {
+  g.fillStyle = ground; g.fillRect(0, 0, 144, 208);
+  g.fillStyle = ray; for (let i = 0; i < 12; i += 2) { const a = (i * Math.PI) / 6; g.beginPath(); g.moveTo(72, 150); g.lineTo(72 + Math.cos(a) * 260, 150 + Math.sin(a) * 260); g.lineTo(72 + Math.cos(a + 0.4) * 260, 150 + Math.sin(a + 0.4) * 260); g.fill(); }
+  g.strokeStyle = '#fff5dc'; g.lineWidth = 5; g.lineCap = 'round';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(72 + s * 58, 140); g.lineTo(72 + s * 58, 166); g.lineTo(72 + s * 36, 182); g.stroke(); g.fillStyle = hot; g.beginPath(); g.moveTo(72 + s * 46, 134); g.lineTo(72 + s * 46, 158); g.lineTo(72 + s * 32, 166); g.fill(); }
+  // A ramp round the top, and lights.
+  g.lineWidth = 3; for (const r of [50, 60]) { g.beginPath(); g.moveTo(72 - r, 112); g.lineTo(72 - r, 66); g.arc(72, 66, r, Math.PI, 0); g.lineTo(72 + r, 84); g.stroke(); }
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#ffd447' : hot; const a = (i / 10) * Math.PI * 2; g.beginPath(); g.arc(72 + Math.cos(a) * 17, 134 + Math.sin(a) * 17, 3.4, 0, 7); g.fill(); }
+});
+/** Boards to play on, seen from above: one with a river in the middle, one of squares, and one of lines. */
+export const river = (): HTMLCanvasElement => canvas(144, 168, (g) => {
+  const X = (c: number): number => 16 + c * 14, Y = (r: number): number => 21 + r * 14;
+  g.fillStyle = '#f0dcb0'; g.fillRect(0, 0, 144, 168); g.fillStyle = '#7fb6c9'; g.fillRect(0, Y(4) + 2, 144, 10);
+  g.strokeStyle = '#6b4a2c'; g.lineWidth = 1.6; g.beginPath();
+  for (let r = 0; r < 10; r++) { g.moveTo(X(0), Y(r)); g.lineTo(X(8), Y(r)); }
+  for (let c = 0; c < 9; c++) for (const r of [0, 5]) { g.moveTo(X(c), Y(r)); g.lineTo(X(c), Y(r + 4)); }
+  for (const r of [0, 7]) { g.moveTo(X(3), Y(r)); g.lineTo(X(5), Y(r + 2)); g.moveTo(X(5), Y(r)); g.lineTo(X(3), Y(r + 2)); }
+  g.stroke();
+});
+export const squares = (light: string, dark: string): HTMLCanvasElement => canvas(128, 128, (g) => { for (let i = 0; i < 64; i++) { g.fillStyle = (i + (i >> 3)) % 2 ? dark : light; g.fillRect((i % 8) * 16, (i >> 3) * 16, 16, 16); } });
+export const lines = (ground: string, line: string, n: number): HTMLCanvasElement => canvas(144, 144, (g) => {
+  const at = (i: number): number => 10 + (i * 124) / (n - 1);
+  g.fillStyle = ground; g.fillRect(0, 0, 144, 144); g.strokeStyle = line; g.lineWidth = 1.6; g.beginPath(); for (let i = 0; i < n; i++) { g.moveTo(at(0), at(i)); g.lineTo(at(n - 1), at(i)); g.moveTo(at(i), at(0)); g.lineTo(at(i), at(n - 1)); } g.stroke();
+});
+/** A sign on a light ground, for what lies or stands there: a piece or a tile. */
+export const mark = (s: string, color: string, ground: string): HTMLCanvasElement => canvas(64, 64, (g) => { g.fillStyle = ground; g.fillRect(0, 0, 64, 64); write(g, s, 32, 33, 50, color, 58); });
+/** A tab with a plain shape on it. */
+export const tab = (n: number): HTMLCanvasElement => canvas(72, 72, (g) => {
+  g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 72, 72); g.fillStyle = ['#e8483f', '#2f9e77', '#4f6fe0', '#f0a020', '#8a5bd0'][n]; g.beginPath();
+  if (n === 0) g.arc(36, 36, 21, 0, 7); else if (n === 1) { g.moveTo(36, 12); g.lineTo(60, 56); g.lineTo(12, 56); } else if (n === 2) g.rect(16, 16, 40, 40); else if (n === 3) { g.moveTo(36, 9); g.lineTo(61, 36); g.lineTo(36, 63); g.lineTo(11, 36); } else { g.rect(28, 12, 16, 48); g.rect(12, 28, 48, 16); }
+  g.fill();
 });
 export const cross = (): HTMLCanvasElement => canvas(96, 96, (g) => {
   g.fillStyle = '#e8483f'; g.fillRect(0, 0, 96, 96);
