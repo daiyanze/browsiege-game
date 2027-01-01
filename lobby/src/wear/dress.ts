@@ -4,7 +4,7 @@
 import { FITS, type Fit } from './fits';
 
 export const CELL = { w: 58, h: 68 };
-export const SLOTS = ['hat', 'face', 'neck', 'coat', 'back', 'pal'] as const;
+export const SLOTS = ['hat', 'face', 'neck', 'coat', 'back', 'charm', 'pal'] as const;
 export type Slot = (typeof SLOTS)[number];
 export type Outfit = Partial<Record<Slot, string>>;
 type View = 'front' | 'side' | 'behind';
@@ -189,6 +189,21 @@ function jet(o: On, x: number, y: number): void {
   put(o.g, ['..rr..', '.rrrR.', '.wwwg.', 'wwwwgg', 'wcwwgg', 'wcwwgg', 'wwwwgg', 'wwwwgg', 'rrrrRR', '.GGGG.'], x, y);
 }
 
+/** What hangs at one's side, so small that one has to look twice. */
+const CHARMS: Record<string, Art> = {
+  cactus: ['..n..', '..n.n', 'n.nnn', 'nnn..', '..n..', 'TtttT', '.TTT.'],
+  pinwheel: ['rr.bb', '.rrb.', 'yywnn', '.ynn.', 'yy.nn', '..T..', '..T..'],
+  clock: ['.yyy.', 'ywkwy', 'ywkkY', 'ywwwY', '.YYY.'],
+  marble: ['.ccc.', 'cwvcC', 'cvpvC', 'ccvcC', '.CCC.'],
+  clover: ['.n.n.', 'nnnnn', '.nNn.', 'nnnnn', '.nNn.', '...N.'],
+};
+/** On a short string from the hip: in front on the right, and from behind on the left, as one turns round. */
+const charm = (o: On, a: Art): void => {
+  const { l, r, b } = o.f.body, x = o.view === 'behind' ? l + 2 : o.view === 'side' ? Math.round((l + r) / 2) - 1 : r - 2, y = Math.min(CELL.h - 12, b - 5), sway = o.step === 1 ? -1 : o.step === 2 ? 1 : 0;
+  dot(o.g, INK, x - 1, y - 1, 3, 3); dot(o.g, 'y', x, y, 1, 2);
+  put(o.g, a, x + sway + 0.5, y + 1 + a.length);
+};
+
 /** Little ones that run after whoever has them. All look to the right. */
 export const PALS: Record<string, Art> = {
   cursor: ['w.........', 'ww........', 'www.......', 'wwww......', 'wwwww.....', 'wwwwww....', 'wkwwkww...', 'wkwwkwww..', 'wwwwwwwww.', 'wpwkwpw...', 'www.www...', 'ww...www..', '......ww..'],
@@ -206,6 +221,16 @@ export const PROPS: Record<string, Art> = {
 };
 /** Pictures of what is used up in the hall, and of the two things that only the wheel shows. */
 const TOOLS: Record<string, Art> = {
+  // What one takes along into a game: to eat, and to use.
+  burger: ['.....tttttt.....', '...tttttsttttt..', '..ttsttttttsttt.', '.tttttttttttttt.', '.nnNnnnnNnnnnNn.', 'nnnnNnnnnnNnnnnn', '.yyyyyyyyyyyyyy.', '.rrrrRrrrrrRrrr.', '.pppppppppppppp.', '.ssssssssssssss.', '.tttttttttttttt.', '..TTTTTTTTTTTT..'],
+  fries: ['..y..y....y.y..', '..y.yy.y..y.yy.', '.yy.yY.yy.yYyy.', '.yYyyYyyYyyYyY.', '.yYyyYyyYyyYyY.', '.rryYyyYyyYyrr.', '.rrrrrrrrrrrrr.', '.rrrwwwwwwwrrR.', '.rrrwrrwrrwrrR.', '..rrwwwwwwwrR..', '..rrrrrrrrrrR..', '..rrrrrrrrrrR..', '...RRRRRRRRR...'],
+  granola: ['.nnnnnn.........', '.nwnnnnn........', '.nnwnnnnnt......', '.nnnwnnnttst....', '..nnnwntttttt...', '..nnnntttrttst..', '...nnttsttttttt.', '....ttttttsttTt.', '.....tttrtttttT.', '......ttttttrtT.', '.......tsttttT..', '........tttTT...'],
+  popcorn: ['....ww..yy......', '..wwwwwwwww.ww..', '.wwywwywwwwwwww.', '.wwwwwwwwywwwyw.', '..wywwwwwwwwww..', '..rrwwrrwwrrww..', '..rrwwrrwwrrww..', '..rrwwrrwwrrww..', '..rrwwrrwwrrww..', '...rwwrrwwrrw...', '...rwwrrwwrrw...', '...rwwrrwwrrw...', '...RRRRRRRRRR...'],
+  fortune: ['..........wwww..', '.........wwrww..', '........wwwww...', '...ttttwwww.....', '..tttsttwtttt...', '.ttstttttttttt..', '.ttttttYttttttt.', 'tttttttYYtttttt.', 'ttttttY.YYttttT.', '.ttttT...YtttT..', '..TTT.....TTT...'],
+  plaster: ['...........ttt..', '.........ttsttt.', '........ttttsttt', '.......ttttttstt', '......sssttttttt', '.....ssTsstttttt', '....ssssTstttt..', '..ttssTsssttt...', '.ttttssssstt....', 'ttstttsssttt....', 'tttstttttt......', 'ttttsttt........', '.ttttt..........', '..ttt...........'],
+  battery: ['.....GGGG.....', '....gggggg....', '..kkkkkkkkkk..', '..kkkkkkkkkG..', '..nnnnnynnnN..', '..nnnnyynnnN..', '..nnnyyynnnN..', '..nnyyyyyynN..', '..nnnnyyynnN..', '..nnnnyynnnN..', '..nnnnynnnnN..', '..kkkkkkkkkG..', '..GGGGGGGGGG..'],
+  magnet: ['.rrrr....rrrr.', '.rrrrr..rrrrR.', '.wwwwg..wwwwg.', '.rrrrr..rrrrR.', '.rrrrr..rrrrR.', '.rrrrr..rrrrR.', '.rrrrr..rrrrR.', '.rrrrrrrrrrrR.', '..rrrrrrrrrR..', '...rrrrrrrR...', '....RRRRRR....'],
+  dice: ['....wwwwwwwwwww.', '...wwwkwwwwwkwg.', '..wwwwwwwkwwwgg.', '.wwwkwwwwwkwggg.', 'vvvvvvvvvvvVgkg.', 'vwwvvvvvwwvVggg.', 'vwwvvvvvwwvVggk.', 'vvvvvwwvvvvVgkg.', 'vvvvvwwvvvvVggg.', 'vwwvvvvvwwvVgg..', 'vwwvvvvvwwvVg...', 'VVVVVVVVVVVV....'],
   // The tabs next to the mirror.
   paw: ['...oo..oo...', '..ooo..ooo..', '..ooo..ooo..', 'oo.oo..oo.oo', 'ooo......ooo', 'ooo.oooo.ooo', '...oooooo...', '..oooooooo..', '.oooooooooo.', '.oooooooooo.', '..ooo..ooo..'],
   glasses: ['kkkkkkk.kkkkkkk', 'kGGkkkkkkGGkkkk', 'kGkkkkkkkGkkkkk', 'kkkkkkk.kkkkkkk', '.kkkkk...kkkkk.', '..kkk.....kkk..'],
@@ -224,7 +249,7 @@ const canvas = (w: number, h: number): [HTMLCanvasElement, Ctx] => { const c = d
 /** One of them alone, in the middle of a picture or standing on its lower edge. */
 export function alone(a: Art, w = a[0].length + 2, h = a.length + 2, stands = false): HTMLCanvasElement { const [c, g] = canvas(w, h); put(g, a, w / 2, stands ? h - 2 : (h + a.length) / 2 - 1); return c; }
 /** One of the things of the bag or the wheel, for the page. */
-export const icon = (id: string): HTMLCanvasElement => alone(TOOLS[id] ?? HATS[id]?.front ?? (id === 'balloon' ? PROPS.balloon.slice(0, 27) : PALS[id] ?? PROPS[id]));
+export const icon = (id: string): HTMLCanvasElement => alone(TOOLS[id] ?? CHARMS[id] ?? HATS[id]?.front ?? (id === 'balloon' ? PROPS.balloon.slice(0, 27) : PALS[id] ?? PROPS[id]));
 /** A row of nine pictures for the hall: the little ones, and then what is carried. */
 export const EXTRAS = [...Object.keys(PALS), ...Object.keys(PROPS)];
 export function extras(): HTMLCanvasElement { const [c, g] = canvas(CELL.w * 9, CELL.h); EXTRAS.forEach((id, i) => put(g, PALS[id] ?? PROPS[id], i * CELL.w + CELL.w / 2, CELL.h - 2)); return c; }
@@ -267,6 +292,7 @@ export function dress(cast: CanvasImageSource, row: number, id: string, on: Outf
     if (view === 'side') pack?.high?.(o);
     if (on.neck) NECKS[on.neck]?.(o);
     if (view !== 'side') pack?.high?.(o);
+    if (on.charm && CHARMS[on.charm]) charm(o, CHARMS[on.charm]);
     if (on.face) FACES[on.face]?.(o);
     if (hat) put(g, hat.steps?.[step] ?? (view === 'side' ? hat.side : view === 'behind' ? hat.behind : undefined) ?? hat.front, f.hat[0] + (view === 'side' && hat.side ? 4.5 : 0.5), f.hat[1] - (hat.up ?? 0));
     g.restore();
@@ -274,4 +300,4 @@ export function dress(cast: CanvasImageSource, row: number, id: string, on: Outf
   return out;
 }
 /** Everything there is to wear, for the list in goods.ts to be checked against. */
-export const DRAWN: Record<Slot, string[]> = { hat: Object.keys(HATS), face: Object.keys(FACES), neck: Object.keys(NECKS), coat: Object.keys(COATS), back: Object.keys(BACKS), pal: Object.keys(PALS) };
+export const DRAWN: Record<Slot, string[]> = { hat: Object.keys(HATS), face: Object.keys(FACES), neck: Object.keys(NECKS), coat: Object.keys(COATS), back: Object.keys(BACKS), charm: Object.keys(CHARMS), pal: Object.keys(PALS) };

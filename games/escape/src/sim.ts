@@ -2,6 +2,7 @@
 // second on. Everybody, bots included, acts only through an Input, and the whole state is plain
 // data. That is what playing over a network will need: one machine runs this and the others send
 // their Input and draw the state and events they get back.
+import { times, type Boosts } from '../../../shared/boosts';
 import { Rng } from '../../../shared/engine';
 import { think } from './bots';
 import { dodges, gift, pals } from './gifts';
@@ -99,6 +100,8 @@ export interface Person extends Body {
   run: number; still: number; air: number; dx: number; dy: number; mode: number; trail: [number, number][];
   /** Played by a person. Without an Input for this step they stand still. */
   live: boolean;
+  /** What they have brought along from the lobby, if anything. */
+  boosts?: Boosts;
   human: boolean; escaped: boolean;
   aim: number; mx: number; my: number;
   gun: GunKind; ammo: number; reload: number; cool: number;
@@ -116,8 +119,8 @@ export const POPUPS: readonly { hp: number; speed: number; r: number }[] = [{ hp
 
 /** `half` is half its length. The beaver's dam is one as well. */
 export interface FireWall { x: number; y: number; dx: number; dy: number; t: number; half: number; dam?: boolean }
-/** Helpers and baits of heroes. Zombies go for all but the bees. */
-export interface Pal { id: number; kind: 'mail' | 'clone' | 'bee' | 'duck'; owner: number; x: number; y: number; ox: number; oy: number; t: number; hp: number; cd: number; face: number }
+/** Helpers and baits of heroes. Zombies go for all but the small squirrels. */
+export interface Pal { id: number; kind: 'mail' | 'clone' | 'squirrel' | 'duck'; owner: number; x: number; y: number; ox: number; oy: number; t: number; hp: number; cd: number; face: number }
 export type GameEvent =
   | { t: 'shot'; x: number; y: number; to: [number, number][]; gun: GunKind; id: number }
   | { t: 'hit'; x: number; y: number }
@@ -126,6 +129,8 @@ export type GameEvent =
   | { t: 'turned'; id: number; by: number; how: 'claw' | 'crash' | 'pit' | 'first' }
   | { t: 'reload' | 'leap' | 'claw' | 'pick' | 'freeze' | 'wall' | 'nade' | 'buy' | 'byte'; id: number; x: number; y: number; what?: ItemKind }
   | { t: 'gift'; id: number; hero: HeroId; x: number; y: number; a: number; end?: boolean }
+  /** Something from the lobby went off. */
+  | { t: 'used'; what: 'again'; id: number; x: number; y: number }
   | { t: 'dart'; look: string; x: number; y: number; to: [number, number][]; id: number }
   | { t: 'jump' | 'land' | 'fell'; id: number; x: number; y: number }
   | { t: 'boom'; x: number; y: number; r: number; id: number }
@@ -147,7 +152,7 @@ export interface State {
   people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
   /** Bytes on the floor: how many, and seconds left. */
   bytes: { id: number; x: number; y: number; ox: number; oy: number; n: number; t: number }[];
-  slime: { x: number; y: number; t: number; web?: boolean }[];
+  slime: { x: number; y: number; t: number; net?: boolean }[];
   pickups: { kind: ItemKind; x: number; y: number; back: number }[];
   stage: number; phase: 'run' | 'hold' | 'board' | 'over';
   /** Share of the current hold that is done, and seconds left of boarding. */
@@ -250,7 +255,7 @@ export class Sim {
   props!: Uint8Array;
 
   /** `heroes` says who has chosen whom. The others get what is left, no two alike. `purse` is what players have saved up. */
-  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS, map: MapId = 'page', way = map === 'jump' ? Math.abs(Math.imul(seed, 2654435761) >> 9) % WAY_COUNT : 0, level: Level = 0) {
+  constructor(seed: number, live: number[] = [0], heroes: Record<number, HeroId> = {}, private tide = TIDE, purse: Record<number, number> = {}, prep = live.length ? PREP : PREP_BOTS, map: MapId = 'page', way = map === 'jump' ? Math.abs(Math.imul(seed, 2654435761) >> 9) % WAY_COUNT : 0, level: Level = 0, boosts: Record<number, Boosts> = {}) {
     this.rng = new Rng(seed);
     this.lay(map, way);
     const rng = this.rng;
@@ -262,7 +267,7 @@ export class Sim {
       return {
         id, hero: heroes[id] || rest.splice(rng.int(rest.length), 1)[0], live: live.includes(id), human: true, escaped: false,
         x, y, ox: x, oy: y, kx: 0, ky: 0, hp: 1, slow: 0, ice: 0, daze: 0, mire: 0, mark: 0, claw: 0, clawCd: 0, walk: 0, ...grounded(x, y),
-        lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [],
+        lag: live.includes(id) ? 1 : LAG, gift: 0, busy: 0, hid: 0, run: 0, still: 0, air: WINGS, dx: 0, dy: 0, mode: 0, trail: [], ...(boosts[id] && Object.keys(boosts[id]).length ? { boosts: { ...boosts[id] } } : {}),
         aim: -Math.PI / 2, mx: 0, my: 0, gun: 'rifle', ammo: 30, reload: 0, cool: 0, item: null, used: false, bytes: purse[id] ?? 0, got: 0, paid: [0, 0], ready: false,
         turn: 0, down: 0, leap: 0, leapCd: 0, kills: 0, bites: 0,
         mind: { skill: rng.range(0.35, 1), sx: 0, sy: 0, post: -1, dx: 0, dy: 0, aim: -Math.PI / 2, fire: false, use: false, wait: rng.int(20), perch: false, hop: false, leg: '', room: -1 },
@@ -281,7 +286,7 @@ export class Sim {
     // Teammates have what they have: some a lot, most not much.
     for (const p of people) if (!p.live) p.bytes = Math.round(rng.next() ** 2 * PURSE);
     if (!prep) this.put(this.plan.startGate, OPEN);
-    for (const p of people) if (p.hero === 'bee') for (let n = 0; n < 2; n++) this.addPal('bee', p, p.x, p.y, 1e9, 1);
+    for (const p of people) if (p.hero === 'squirrel') for (let n = 0; n < 2; n++) this.addPal('squirrel', p, p.x, p.y, 1e9, 1);
     this.aimAtGoal();
   }
   addPal(kind: Pal['kind'], p: Person, x: number, y: number, t: number, hp: number): void {
@@ -619,7 +624,7 @@ export class Sim {
         this.slide(p, p.dx * v * DT, p.dy * v * DT, 13);
         return;
       }
-      let v = HUMAN_SPEED * g.pace * pace * h.speed;
+      let v = HUMAN_SPEED * g.pace * pace * h.speed * times(p.boosts, 'speed');
       if (p.hero === 'goat' && p.run > RAM.after) v *= RAM.speed;
       if (p.off && pace) v = Math.max(v, FORWARD);
       if (p.hero === 'crab') v *= 1 + 0.14 * Math.abs(p.mx);
@@ -662,7 +667,7 @@ export class Sim {
 
   /** What a hero makes of the damage of a gun. */
   power(p: Person): number {
-    return HEROES[p.hero].dmg * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
+    return HEROES[p.hero].dmg * times(p.boosts, 'damage') * (p.hero === 'panda' && p.mode ? 1.3 : p.hero === 'pig' ? 1 + Math.min(SAVINGS.most, p.kills * SAVINGS.each) : 1);
   }
   private shoot(p: Person, g: Gun): void {
     p.cool = 1 / g.rate / (p.hero === 'panda' && !p.mode ? 1.3 : 1);
@@ -791,7 +796,7 @@ export class Sim {
   /** Raises a claw at a human in reach, and turns them if they are still there when it falls. */
   private scratch(z: Body, reach: number, wind: number, by: Person | null): void {
     if (z.ice || z.daze) { z.claw = 0; return; }
-    const bait = this.s.pals.find((q) => q.kind !== 'bee' && hyp(q.x - z.x, q.y - z.y) < reach);
+    const bait = this.s.pals.find((q) => q.kind !== 'squirrel' && hyp(q.x - z.x, q.y - z.y) < reach);
     if (z.claw) {
       z.claw = Math.max(0, z.claw - DT);
       if (z.claw) return;
@@ -849,7 +854,7 @@ export class Sim {
     let d = 230;
     for (const q of this.s.pals) {
       const e = hyp(q.x - z.x, q.y - z.y) * 0.5;
-      if (q.kind !== 'bee' && e < 135 && e < d) { d = e; near = q; }
+      if (q.kind !== 'squirrel' && e < 135 && e < d) { d = e; near = q; }
     }
     for (const h of this.prey()) {
       const e = hyp(h.x - z.x, h.y - z.y);
@@ -941,10 +946,10 @@ export class Sim {
     for (const q of s.slime) q.t -= DT;
     s.slime = s.slime.filter((q) => q.t > 0);
     for (const z of this.zombies()) for (const q of s.slime) {
-      const r = q.web ? 66 : 26;
+      const r = q.net ? 66 : 26;
       if (Math.abs(z.x - q.x) > r || Math.abs(z.y - q.y) > r) continue;
       z.mire = Math.max(z.mire, 0.4);
-      if (q.web) z.slow = 0.3;
+      if (q.net) z.slow = 0.3;
       break;
     }
   }
@@ -1068,7 +1073,7 @@ export class Sim {
   private camp(stage: number, back: boolean): void {
     const { s } = this, before = this.plan.stages[stage - 1], place = before ? before.zone : this.plan.start;
     Object.assign(s, { stage, phase: 'run', done: 0, owed: 0, bridge: 0, bars: [], plates: [], first: false, fuse: FUSE, lurked: stage, popups: [], walls: [], bolts: [], slime: [], crashIn: 0 });
-    s.pals = s.pals.filter((q) => q.kind === 'bee');
+    s.pals = s.pals.filter((q) => q.kind === 'squirrel');
     s.crash = s.crashTo = before ? (place.r + place.h + 2) * CELL : this.map.rows * CELL + 400;
     s.prep = s.people.some((p) => p.live) ? REST : PREP_BOTS;
     this.relay();

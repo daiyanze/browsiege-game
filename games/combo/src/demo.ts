@@ -12,7 +12,7 @@ const LONG = 4.2;
 /** How much of the floor is to be seen, and where its middle is. */
 const VIEW = 430;
 const MID = { x: W / 2, y: H / 2 };
-const ACTOR: Record<string, HeroId> = { H: 'badger', F: 'penguin', R: 'capybara', E: 'bee', W: 'turtle', mix: 'fox' };
+const ACTOR: Record<string, HeroId> = { H: 'badger', F: 'penguin', R: 'capybara', E: 'squirrel', W: 'turtle', mix: 'fox' };
 
 type Spot = [kind: FoeKind, x: number, y: number];
 interface Scene {

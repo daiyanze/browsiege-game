@@ -20,7 +20,7 @@ if (part('rules')) {
   const res = await build({ stdin: { contents: "export * from './games/siege/src/sim';export * from './games/siege/src/bots';export * from './games/siege/src/data'", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const { Sim, Bot, STYLES, HZ, FOES, LIVES, LEVELS, KINDS, ANIMALS, cells } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   const rich = () => { const sim = new Sim(); sim.s.money = 9999; return sim; };
-  const bug = (sim, kind, x, y, hp) => { const b = { id: sim.s.next++, kind, x, y, hp: hp ?? FOES[kind].hp, max: FOES[kind].hp, tx: x, ty: y, slow: 0, stun: 0, lag: 0, lagBy: 1, calm: 0, sting: 0, stung: 0, bee: 0, glass: 0, seen: 0, back: false, from: 0, hot: false, lane: 0, walk: 0, litter: 5, air: null }; sim.s.bugs.push(b); return b; };
+  const bug = (sim, kind, x, y, hp) => { const b = { id: sim.s.next++, kind, x, y, hp: hp ?? FOES[kind].hp, max: FOES[kind].hp, tx: x, ty: y, slow: 0, stun: 0, lag: 0, lagBy: 1, calm: 0, sting: 0, stung: 0, squirrel: 0, glass: 0, seen: 0, back: false, from: 0, hot: false, lane: 0, walk: 0, litter: 5, air: null }; sim.s.bugs.push(b); return b; };
   const open = (sim) => { sim.s.phase = 'wave'; sim.s.queue = [{ at: 1e9, kind: 'popup', wave: 0 }]; };
   for (const map of LEVELS) {
     const sim = new Sim(map);
@@ -33,7 +33,7 @@ if (part('rules')) {
     const n = sim.path().length;
     check('a block can be dragged, and the road gets longer', sim.move(sim.s.blocks[1], 4, 3) && sim.path().length > n, `${n - 1} -> ${sim.path().length - 1}`);
     for (let y = 0; y < 9; y++) if (!sim.blockAt(10, y)) sim.place('badger', 10, y);
-    check('the last gap cannot be closed', sim.fits([[10, 9]]) === 'closed' && !sim.place('snail', 10, 9));
+    check('the last gap cannot be closed', sim.fits([[10, 9]]) === 'closed' && !sim.place('armadillo', 10, 9));
     check('nothing stands on a pit, the way in or the home page', ['12,8', '0,4', '17,5'].every((c) => sim.fits([c.split(',').map(Number)]) === 'taken'));
     const m = sim.s.money;
     sim.sell(sim.s.pets[0]);
@@ -85,7 +85,7 @@ if (part('rules')) {
       const p = sim.place(kind, 14, 4, 0);
       open(sim);
       const b = bug(sim, foe, foe === 'note' ? 13 : 14, foe === 'note' ? 4 : 5, 4000);
-      if (foe === 'note') [b.tx, b.ty] = sim.map.home; else if (kind === 'fox' || kind === 'elephant' || kind === 'beaver' || kind === 'spider' || kind === 'duck') { b.x = b.tx = 13; b.y = b.ty = 5; }
+      if (foe === 'note') [b.tx, b.ty] = sim.map.home; else if (kind === 'fox' || kind === 'elephant' || kind === 'beaver' || kind === 'otter' || kind === 'duck') { b.x = b.tx = 13; b.y = b.ty = 5; }
       b.max = 4000 * (foe === 'cookie' ? 4 : 1);
       if (kind === 'fox') { b.x = b.tx = 14; b.y = b.ty = 6; }
       for (let i = 0; i < HZ * 3.5; i++) sim.step();
@@ -99,7 +99,7 @@ if (part('rules')) {
   }
   {
     const after = (kind, foe, at, secs, change = () => {}) => { const sim = rich(); const p = sim.place(kind, 14, 4); open(sim); const b = bug(sim, foe, ...at, 4000); change(sim, b, p); for (let i = 0; i < HZ * secs; i++) sim.step(); return { sim, b, p }; };
-    for (const [kind, what] of [['beaver', 'a dam stops'], ['spider', 'a web slows'], ['rooster', 'a crow stops'], ['sloth', 'a lash slows'], ['bat', 'a cry slows'], ['lion', 'a pin holds']]) { const x = after(kind, 'popup', [12, 4], 2.5).b; const y = after('capybara', 'popup', [12, 4], 2.5).b; const gone = (b) => Math.hypot(b.x - 12, b.y - 4); check(what, gone(x) < gone(y) - 0.3, `${gone(x).toFixed(1)} < ${gone(y).toFixed(1)}`); }
+    for (const [kind, what] of [['beaver', 'a dam stops'], ['otter', 'a net slows'], ['rooster', 'a crow stops'], ['sloth', 'a lash slows'], ['bat', 'a cry slows'], ['lion', 'a pin holds']]) { const x = after(kind, 'popup', [12, 4], 2.5).b; const y = after('capybara', 'popup', [12, 4], 2.5).b; const gone = (b) => Math.hypot(b.x - 12, b.y - 4); check(what, gone(x) < gone(y) - 0.3, `${gone(x).toFixed(1)} < ${gone(y).toFixed(1)}`); }
     const r = after('rabbit', 'video', [13, 4], 0.5);
     check('a rabbit sends one back to the way in, once', r.b.back && r.b.x < 1.5, r.b.x.toFixed(1));
     check('and never the boss', !after('rabbit', 'boss', [13, 4], 0.5).b.back);
@@ -166,14 +166,14 @@ if (part('mouse')) {
   check('all 36 fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('#all button')].map((e) => e.getBoundingClientRect()); const f = document.getElementById('foot').getBoundingClientRect(); return c.length === 36 && c.every((r) => r.top >= 0 && r.bottom <= f.top) && f.bottom <= innerHeight; }));
   await page.click('#all [data-kind=lion]');
   check('a seventh has no room', (await page.textContent('#told')).includes('满了') && await page.evaluate(() => !__siege.team.includes('lion')));
-  await page.click('#all [data-kind=snail]');
+  await page.click('#all [data-kind=armadillo]');
   await page.click('#all [data-kind=lion]');
   await page.screenshot({ path: 'dist/out/siege-team.png' });
   await page.click('#ready');
   check('the bar shows the new team', await page.evaluate(() => [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.dataset.kind).join()) === 'badger,kangaroo,fox,flamingo,puffer,lion');
   await page.reload();
   await page.waitForFunction('window.__siege');
-  check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('snail')));
+  check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('armadillo')));
   await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
   await page.click('[data-level=shop]');
   await page.click('#shop [data-kind=badger]');
@@ -219,7 +219,7 @@ if (part('mouse')) {
   await page.evaluate(() => {
     const { sim } = __siege;
     sim.s.money = 9999; sim.s.wave = 8;
-    for (const [k, x, y, n] of [['flamingo', 9, 3, 1], ['kangaroo', 10, 8, 2], ['snail', 6, 5, 1], ['badger', 3, 5, 2], ['puffer', 13, 4, 1], ['badger', 14, 4, 0]]) { const p = sim.place(k, x, y); while (p && n > p.lv) sim.raise(p); }
+    for (const [k, x, y, n] of [['flamingo', 9, 3, 1], ['kangaroo', 10, 8, 2], ['armadillo', 6, 5, 1], ['badger', 3, 5, 2], ['puffer', 13, 4, 1], ['badger', 14, 4, 0]]) { const p = sim.place(k, x, y); while (p && n > p.lv) sim.raise(p); }
     sim.call();
     for (let i = 0; i < 60 * 15; i++) { sim.step(); __siege.board.take(sim, sim.events); }
   });

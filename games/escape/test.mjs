@@ -35,6 +35,16 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   for (let i = 0; i < 40 * HZ; i++) { a.step({}); c.step({}); }
   check('a round goes on from its saved text', a.save() === c.save(), `${a.save().length} bytes`);
 }
+{ // What is brought along from the lobby.
+  const made = (kit) => new Whole(5, [0], { 0: 'shark' }, undefined, {}, 0, 'page', 0, 1, kit), plain = made(), bare = made({ 0: {} }), some = made({ 0: { speed: 0.04, damage: 0.02, again: 1 } });
+  for (let i = 0; i < 20 * HZ; i++) { plain.step({}); bare.step({}); }
+  check('kit: with nothing everything is as before', plain.save() === bare.save());
+  check('kit: only for the one who has it', some.s.people.filter((p) => p.boosts).length === 1 && some.power(some.s.people[0]) / made().power(made().s.people[0]) > 1.019);
+  const walk = (sim) => { const p = sim.s.people[0], y = p.y; for (let i = 0; i < 20; i++) sim.step({ 0: { ...idle(), my: -1 } }); return y - p.y; };
+  const a = walk(made()), b = walk(some); check('kit: a little faster', b / a > 1.03 && b / a < 1.05, `${a.toFixed(1)} ${b.toFixed(1)}`);
+  const wait = (kit) => { const sim = made({ 0: kit }), p = sim.s.people[0], waits = [], used = []; for (let i = 0, was = 0; i < 90 * HZ && waits.length < 2; i++) { p.hp = 1; if (!sim.s.popups.length || i % 60 === 0) { sim.popup?.(p.x + 90, p.y); } sim.step({}); used.push(...sim.events.filter((e) => e.t === 'used')); if (p.gift > was + 1) waits.push(p.gift); was = p.gift; p.human = true; p.turn = 0; } return { waits, used: used.length }; };
+  const w = wait({}), x = wait({ again: 1 }); check('kit: the first gift comes back in half the time, once', x.used === 1 && w.used === 0 && Math.abs(x.waits[0] / w.waits[0] - 0.5) < 0.03 && Math.abs(x.waits[1] / w.waits[1] - 1) < 0.03, JSON.stringify([w, x]));
+}
 {
   const sim = new Sim(9, [0, 3]);
   const [p, q] = [sim.s.people[0], sim.s.people[3]];
@@ -85,7 +95,7 @@ check('the numbers of the heroes are in the order of the sheet', Object.keys(HER
   check('the chosen hero plays, among eleven others', same);
   check('gifts keep the numbers whole', whole);
   // These have gifts that are always on and say nothing, or that answer a bite.
-  const quiet = ['badger', 'snail', 'snake', 'pig', 'bee', 'opossum', 'rabbit', 'goat'];
+  const quiet = ['badger', 'armadillo', 'lemur', 'pig', 'squirrel', 'opossum', 'rabbit', 'goat'];
   const idle = CAST.filter((h) => !used.has(h) && !quiet.includes(h));
   check('gifts go off by themselves', !idle.length, idle.join(' '));
 }

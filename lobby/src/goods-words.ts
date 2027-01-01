@@ -1,5 +1,6 @@
 // The names of everything in goods.ts and what the wheel, the bag and the dressing mirror say, in the five languages side by
 // side: Chinese, English, French, German, Portuguese.
+import { goodOf, type StatId } from '../../shared/content/kit';
 import { prefs } from './prefs';
 
 const ORDER = ['zh', 'en', 'fr', 'de', 'pt'] as const;
@@ -49,6 +50,20 @@ const NAMES: Record<string, Five> = {
   crumb: ['小饼干', 'Little cookie', 'Petit cookie', 'Kleiner Cookie', 'Cookiezinho'],
   cloud: ['小云盘', 'Little cloud', 'Petit nuage', 'Kleine Cloud', 'Nuvenzinha'],
   sweeper: ['清缓存机器人', 'Cache sweeper', 'Nettoyeur de cache', 'Cache-Putzer', 'Limpador de cache'],
+  burger: ['汉堡', 'Burger', 'Burger', 'Burger', 'Hambúrguer'],
+  fries: ['薯条', 'Fries', 'Frites', 'Pommes', 'Batata frita'],
+  granola: ['能量棒', 'Energy bar', 'Barre énergétique', 'Energieriegel', 'Barra de energia'],
+  popcorn: ['爆米花', 'Popcorn', 'Pop-corn', 'Popcorn', 'Pipoca'],
+  fortune: ['签语饼', 'Fortune cookie', 'Biscuit chinois', 'Glückskeks', 'Biscoito da sorte'],
+  plaster: ['创可贴', 'Plaster', 'Pansement', 'Pflaster', 'Curativo'],
+  battery: ['备用电池', 'Spare battery', 'Pile de rechange', 'Ersatzbatterie', 'Pilha reserva'],
+  magnet: ['吸铁石', 'Magnet', 'Aimant', 'Magnet', 'Ímã'],
+  dice: ['换一批骰子', 'Second-chance die', 'Dé de la deuxième chance', 'Würfel für neue Wahl', 'Dado da segunda chance'],
+  cactus: ['仙人掌挂件', 'Cactus charm', 'Breloque cactus', 'Kaktus-Anhänger', 'Pingente de cacto'],
+  pinwheel: ['风车挂件', 'Pinwheel charm', 'Breloque moulin', 'Windrad-Anhänger', 'Pingente de cata-vento'],
+  clock: ['小闹钟挂件', 'Clock charm', 'Breloque réveil', 'Wecker-Anhänger', 'Pingente de relógio'],
+  marble: ['玻璃珠挂件', 'Marble charm', 'Breloque bille', 'Murmel-Anhänger', 'Pingente de bolinha'],
+  clover: ['四叶草挂件', 'Clover charm', 'Breloque trèfle', 'Kleeblatt-Anhänger', 'Pingente de trevo'],
   confetti: ['彩纸筒', 'Confetti popper', 'Lance-confettis', 'Konfettikanone', 'Lança-confete'],
   rocket: ['全屏烟花', 'Full-screen fireworks', 'Feu d’artifice', 'Vollbild-Feuerwerk', 'Fogos em tela cheia'],
   soap: ['泡泡机', 'Bubble blower', 'Machine à bulles', 'Seifenblasen', 'Bolhas de sabão'],
@@ -68,7 +83,26 @@ const DOES: Record<string, Five> = {
   big: ['变成大块头', 'You become a giant', 'Vous devenez un géant', 'Du wirst riesig', 'Você vira um gigante'],
   small: ['变成小不点', 'You become tiny', 'Vous devenez minuscule', 'Du wirst winzig', 'Você fica minúsculo'],
 };
+/** What each thing that a game counts is called. `{n}` is by how many hundredths. */
+const STATS: Record<StatId, Five> = {
+  health: ['生命 +{n}%', 'Health +{n}%', 'Vie +{n} %', 'Leben +{n} %', 'Vida +{n}%'], speed: ['移动 +{n}%', 'Speed +{n}%', 'Vitesse +{n} %', 'Tempo +{n} %', 'Velocidade +{n}%'],
+  damage: ['伤害 +{n}%', 'Damage +{n}%', 'Dégâts +{n} %', 'Schaden +{n} %', 'Dano +{n}%'], cooldown: ['技能恢复快 {n}%', 'Skills recharge {n}% faster', 'Recharge {n} % plus rapide', 'Fähigkeiten laden {n} % schneller', 'Recarga {n}% mais rápida'],
+  reach: ['捡东西的范围 +{n}%', 'Pick-up range +{n}%', 'Portée de ramassage +{n} %', 'Sammelweite +{n} %', 'Alcance de coleta +{n}%'],
+  drop: ['掉落机会 +{n}%', 'Drop chance +{n}%', 'Chance de butin +{n} %', 'Beutechance +{n} %', 'Chance de itens +{n}%'], rare: ['好东西的机会 +{n}%', 'Chance of rare finds +{n}%', 'Chance de trouvailles rares +{n} %', 'Chance auf Seltenes +{n} %', 'Chance de raros +{n}%'],
+  heal: ['快倒下时自动贴上，回一点生命', 'Sticks on by itself when you are nearly down and heals a little', 'Se colle tout seul quand la vie est basse et soigne un peu', 'Klebt sich an, wenn es knapp wird, und heilt etwas', 'Cola sozinho quando a vida acaba e cura um pouco'],
+  again: ['第一次用技能后，下一次恢复快一倍', 'After your first skill, the next one is ready twice as fast', 'Après la première compétence, la suivante revient deux fois plus vite', 'Nach der ersten Fähigkeit lädt die nächste doppelt so schnell', 'Depois da primeira habilidade, a próxima volta duas vezes mais rápido'],
+  reroll: ['升级时多换一批', 'One more redraw when you level up', 'Un tirage de plus à la montée de niveau', 'Beim Aufstieg einmal mehr neu ziehen', 'Mais uma troca ao subir de nível'],
+};
 const SAYS = {
+  food: ['食品', 'Food', 'À manger', 'Essen', 'Comida'], item: ['物品', 'Supplies', 'Matériel', 'Ausrüstung', 'Equipamento'], charm: ['挂件', 'Charm', 'Breloque', 'Anhänger', 'Pingente'], charms: ['挂件', 'Charms', 'Breloques', 'Anhänger', 'Pingentes'],
+  pack: ['带什么', 'Take along', 'À emporter', 'Mitnehmen', 'Levar'], packFor: ['带去 {name}', 'For {name}', 'Pour {name}', 'Für {name}', 'Para {name}'], nothing: ['不带', 'Nothing', 'Rien', 'Nichts', 'Nada'], noUse: ['这款用不上', 'No use in this game', 'Inutile dans ce jeu', 'Hier ohne Wirkung', 'Sem efeito neste jogo'],
+  oneRound: ['管一局', 'for one round', 'pour une partie', 'für eine Runde', 'por uma partida'], worn: ['戴着就有用，不会用掉', 'works while you wear it, never used up', 'actif tant que vous la portez', 'wirkt, solange du ihn trägst', 'vale enquanto você usa'],
+  helped: ['带了东西打的', 'Played with something from the shop', 'Joué avec un objet de la boutique', 'Mit etwas aus dem Laden gespielt', 'Jogado com algo da loja'],
+  room: ['房间', 'Room', 'Salon', 'Raum', 'Sala'],
+  countsOn: ['算', 'Counts', 'Compte', 'Zählt', 'Vale'],
+  countsOff: ['不算', 'Does not count', 'Ne compte pas', 'Zählt nicht', 'Não vale'],
+  roomLine: ['由你开局时，大家带的东西算不算', 'Whether what everybody brings counts when you start the round', 'Ce que chacun apporte compte-t-il quand vous lancez la partie ?', 'Ob zählt, was alle mitbringen, wenn du die Runde startest', 'Se vale o que cada um traz quando você começa a partida'],
+  packLine: ['食品和物品用一局少一个，和朋友对打时不算', 'Food and supplies are used up in a round. Nothing counts when friends play against each other', 'Nourriture et matériel servent une partie. Rien ne compte entre amis adverses', 'Essen und Ausrüstung halten eine Runde. Gegeneinander zählt nichts davon', 'Comida e equipamento duram uma partida. Nada vale em duelos entre amigos'], toShop: ['去买', 'Buy more', 'Acheter', 'Kaufen', 'Comprar'], eats: ['吃的', 'Food', 'À manger', 'Essen', 'Comida'],
   coins: ['{n} 字节币', '{n} Bytes', '{n} Bytes', '{n} Bytes', '{n} Bytes'], cookies: ['{n} Cookie', '{n} Cookies', '{n} Cookies', '{n} Cookies', '{n} Cookies'],
   tool: ['道具两个', 'Two gadgets', 'Deux gadgets', 'Zwei Gadgets', 'Dois itens'], drink: ['饮料一杯', 'A drink', 'Une boisson', 'Ein Getränk', 'Uma bebida'], wear: ['一件新装扮', 'Something new to wear', 'Une nouvelle tenue', 'Etwas Neues zum Anziehen', 'Uma peça nova'],
   jackpot: ['大奖：珍稀装扮加 {n} 字节币', 'Jackpot: a rare item and {n} Bytes', 'Gros lot : une pièce rare et {n} Bytes', 'Hauptgewinn: ein seltenes Stück und {n} Bytes', 'Prêmio máximo: peça rara e {n} Bytes'],
@@ -102,6 +136,11 @@ const at = (f: Five): string => f[ORDER.indexOf(prefs.lang)];
 const fill = (text: string, what: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k) => String(what[k] ?? all));
 export const say = (k: Says, what: Record<string, string | number> = {}): string => fill(at(SAYS[k]), what);
 export const nameOf = (id: string): string => (NAMES[id] ? at(NAMES[id]) : id);
-export const doesOf = (id: string): string => (DOES[id] ? at(DOES[id]) : '');
+/** What it does, in the hall or in a game. */
+export function doesOf(id: string): string {
+  if (DOES[id]) return at(DOES[id]);
+  const gives = Object.entries(goodOf(id)?.gives ?? {}) as [StatId, number][];
+  return gives.map(([k, n]) => fill(at(STATS[k]), { n: Math.round(n * 100) })).join(prefs.lang === 'zh' ? '，' : ', ');
+}
 /** For the tests: whatever has no name, or not in all languages. */
 export const nameless = (ids: string[]): string[] => ids.filter((id) => NAMES[id]?.length !== 5 || NAMES[id].some((n) => !n));
