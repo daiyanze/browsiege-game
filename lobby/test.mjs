@@ -973,9 +973,11 @@ if (part('walk')) {
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     /** From somewhere, some way, with a jump at once or none, and where that leads. */
     const run = (x, z, dx, dz, jump, n = 60, y = 0) => page.evaluate(([x, z, dx, dz, jump, n, y]) => { const h = window.__hall; h.stand('exit'); Object.assign(h.me, { x, z, y }); if (jump) h.leap(); let top = 0, seen = 0; for (let i = 0; i < n; i++) { h.walk(0.02, dx, dz); top = Math.max(top, h.me.y); if (i === 24) seen = h.me.y; } return { x: h.me.x, z: h.me.z, y: h.me.y, top, seen }; }, [x, z, dx, dz, jump, n, y]);
-    const bar = (await page.evaluate(() => window.__hall.where('bar')))[1];
-    let r = await run(57.5, bar + 1, 0, -1, false); const stays = r.z > bar - 2.5; r = await run(57.5, bar + 1, 0, -1, true);
-    check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.z < bar - 3 && r.y === 0, JSON.stringify(r));
+    const [bx, bz] = await page.evaluate(() => window.__hall.where('bar'));
+    let r = await run(bx + 1, bz + 5, -1, 0, false); const stays = r.x > bx - 2.5; r = await run(bx + 1, bz + 5, -1, 0, true);
+    check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.x < bx - 3 && r.y === 0, JSON.stringify(r));
+    const shut = []; for (let x = 58; x <= 67; x++) if ((await run(x, 34.5, 0, -1, false, 50)).y < 0.5) shut.push(x);
+    check('stairs: nothing stands in front of the great ones, over their whole width', !shut.length, shut.join());
     // The galleries: up by the stairs, and by nothing else. A rail holds whoever walks or jumps.
     r = await run(62.5, 30, 0, -1, false, 130); check('stairs: one walks up to the first gallery and on to the second', r.y > 5.1 && r.z < 13, JSON.stringify(r));
     r = await run(62.5, 10, 0, 1, false, 220, 5.2); check('stairs: and down again', r.y === 0, JSON.stringify(r));

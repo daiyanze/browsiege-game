@@ -2,7 +2,7 @@ import BAYS_OF from './bays.json';
 import OWN from './layout.json';
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
-// It is one wide hall: the fountain in the middle with the bar, the shop and the desks around it, the tables beyond them, and
+// It is one wide hall: the fountain in the middle with the shop and the desks around it, the bar beside the way from the door, the tables beyond them, and
 // around all of that two galleries, each higher than the one before, which are open towards the camera. Over every spot
 // there is only one floor, so a spot is always just its `x` and `z`.
 /**
@@ -83,19 +83,19 @@ const RULES: Place[] = (() => {
     const court = id === 'hoops' || id === 'football';
     return [id, place(id ?? '', MID + (s ? 1 : -1) * spots[i][0], MIDZ + spots[i][1], court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
   }); }));
-  const at = (id: string, x: number, z: number, w: number, d: number, of = id): Place => place(id, MID + x, MIDZ + z, w, d, of);
+  const at = (id: string, x: number, z: number, w: number, d: number, of = id, turn: Turn = 0): Place => place(id, MID + x, MIDZ + z, w, d, of, turn);
   return [
     ...game.filter(([id]) => id).map(([, p]) => p),
     at('wheel', 0, -38, 9, 7),
     // Around the fountain. Hall 1 had them in this order too, and who sits says on which chair.
-    at('sofa', -11.2, 15.4, 7.4, 6.4), at('sofa2', 11.2, 15.4, 7.4, 6.4),
-    at('bar', 0, -8.6, 13.4, 5), at('gifts', 11.4, 1.4, 8, 8), at('mirror', 12.6, 26, 4.8, 6),
-    at('bank', -11.6, 1.6, 8, 6), at('scores', -12.6, 26, 7.4, 6),
+    at('sofa', -12, -7.4, 7.4, 6.4), at('sofa2', 11.2, 15.4, 7.4, 6.4),
+    /* Beside the way from the door, not at the foot of the great stairs. */ at('bar', -11.8, 14.2, 13.4, 5, 'bar', 1), at('gifts', 11.4, 1.4, 8, 8), at('mirror', 12.6, 27.5, 4.8, 6),
+    at('bank', -11.6, 1.6, 8, 6), at('scores', -12.6, 27.5, 7.4, 6),
     ...(BAYS.wall ? [at(BAYS.wall, -11.8, -14.3, 10, 4.4), at(`${BAYS.wall}2`, 11.8, -14.3, 10, 4.4, BAYS.wall)] : []),
     ...game.filter(([id]) => !id).map(([, p], i) => ({ ...p, id: `free${i}`, of: 'free' })),
   ];
 })();
-const SIZES = new Map(RULES.map((p) => [p.of, [p.w, p.d]]));
+const SIZES = new Map<string, [number, number]>(RULES.map(upright).map((p) => [p.of, [p.w, p.d]]));
 SIZES.set('free', [7.4, 6.4]);
 /** Everything one can go to. The way out, back to the title, is the last one, where guests do not go. */
 export const PLACES: Place[] = [];
@@ -150,7 +150,7 @@ export function arrange(l: Layout): void {
   for (const p of RULES) {
     if (l.gone?.includes(p.id)) continue;
     const [x, z, turn] = l.move?.[p.id] ?? usual([p.x, p.z]);
-    all.push(place(p.id, x, z, p.w, p.d, p.of, quarter(turn)));
+    all.push(place(p.id, x, z, ...SIZES.get(p.of)!, p.of, turn === undefined ? p.turn : quarter(turn)));
   }
   (l.more ?? []).forEach(([of, x, z, turn], i) => { const size = SIZES.get(of); if (size) all.push(place(`${of}~${i}`, x, z, size[0], size[1], of, quarter(turn))); });
   PLACES.splice(0, PLACES.length, ...all.filter((p) => p.of !== 'free'), { ...place('exit', MID, D - 2, 4.6, 2.6), at: [MID, D - 2.4] });

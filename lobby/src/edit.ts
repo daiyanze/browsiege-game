@@ -138,7 +138,7 @@ export class Edit {
     if (t.kind === 'decor') this.decor()[t.n] = [t.of, x, z, turn, t.k];
     else if (t.kind === 'pillar') this.pillars()[t.n] = [x, z];
     else if (t.id.includes('~')) l.more![+t.id.split('~')[1]] = [t.of, x, z, turn];
-    else (l.move ??= {})[t.id] = turn ? [x, z, turn] : [x, z];
+    else (l.move ??= {})[t.id] = [x, z, turn];
   }
 
   // ---- changes ----
@@ -306,7 +306,7 @@ export class Edit {
     if (shift[0] || shift[1]) out.push(`（左边或上边动过，下面的旧位置已按新场地换算）`);
     for (const t of now) {
       if (t.kind !== 'place' && t.kind !== 'fountain') continue;
-      const o = old.find((p) => p.id === t.id), look = t.turn ? `，${LOOKS[t.turn]}` : '';
+      const o = old.find((p) => p.id === t.id), look = t.turn || o?.turn ? `，${LOOKS[t.turn]}` : '';
       if (!o || t.id.includes('~')) { if (!o) out.push(`新增 ${t.name}（${t.id}）：${round(t.x)}, ${round(t.z)}${look}`); continue; }
       const [x, z] = [o.x + shift[0], o.z + shift[1]];
       if (Math.hypot(x - t.x, z - t.z) > 0.01 || o.turn !== t.turn) out.push(`${t.name}（${t.id}）：${round(x)}, ${round(z)} → ${round(t.x)}, ${round(t.z)}${look}`);

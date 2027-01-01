@@ -117,11 +117,14 @@ const parts = { quick: async () => {
   check('everything in the menu can be added, where there is room', names.length === 19 && l.more.length === 3 && l.decor.length === PLANTS + 15 && !(await warned(page)), `${names.length} ${JSON.stringify(l.more)} ${l.decor.length} ${await warned(page)}`);
   await shot(page, 'added');
   // Every place turned all the way round: it goes with what one can bump into, and one can still get there.
-  const [x, z] = await where(page, 'bar');
-  await page.mouse.click(...await spot(page, x, z - 2)); check('the bar is taken hold of', await page.locator('#editCard b').innerText() === '吧台');
-  await page.keyboard.press('r'); check('R turns it', (await kept(page)).move.bar[2] === 1); await page.waitForTimeout(100);
-  const at = await where(page, 'bar'); check('and one stands at its new front', near(at[0], x + 2, 0.1) && near(at[1], z - 2, 0.1), String(at));
-  await page.click('#editTurn'); await page.click('#editTurn'); await page.click('#editTurn'); check('four turns are none', !(await kept(page)).move.bar[2]);
+  const [x, z] = await where(page, 'bank');
+  await page.mouse.click(...await spot(page, x, z - 2)); check('the desk is taken hold of', await page.locator('#editCard b').innerText() === '服务台');
+  await page.keyboard.press('r'); check('R turns it', (await kept(page)).move.bank[2] === 1); await page.waitForTimeout(100);
+  const at = await where(page, 'bank'); check('and one stands at its new front', near(at[0], x + 2.5, 0.1) && near(at[1], z - 2.5, 0.1), String(at));
+  await page.click('#editTurn'); await page.click('#editTurn'); await page.click('#editTurn'); check('four turns are none', !(await kept(page)).move.bank[2]);
+  // The bar is turned to begin with.
+  const [bx, bz] = await where(page, 'bar'); await page.mouse.click(...await spot(page, bx - 1, bz)); const ways = [];
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('r'); ways.push((await kept(page)).move.bar[2] ?? 0); } check('and so does the bar, from the way it looks', ways.join() === '2,3,0,1', ways.join());
   const all = await page.evaluate(() => { const l = JSON.parse(localStorage['hall-layout']); return l.more.length; }); check('nothing else has changed', all === 3);
   await page.click('#editCopy'); const base = JSON.parse((await page.locator('#editText textarea').inputValue()).split('\n').pop());
   await page.click('#editShut');
@@ -161,9 +164,9 @@ const parts = { quick: async () => {
   const page = await open(devices['iPhone 13']), touch = await page.context().newCDPSession(page);
   const send = (type, ...at) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
   await shot(page, 'phone');
-  const [x, z] = await where(page, 'bar'), a = await spot(page, x, z - 2), b = await spot(page, x, z + 4);
+  const [x, z] = await where(page, 'bank'), a = await spot(page, x, z - 2), b = await spot(page, x, z + 4);
   await send('touchStart', a); for (let i = 1; i <= 6; i++) await send('touchMove', [a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6]); await send('touchEnd'); await page.waitForTimeout(300);
-  check('touch: a finger drags a place', near((await kept(page)).move?.bar?.[1], z + 4, 1), JSON.stringify(await kept(page)));
+  check('touch: a finger drags a place', near((await kept(page)).move?.bank?.[1], z + 4, 1), JSON.stringify(await kept(page)));
   const d = await page.evaluate(() => window.__hall.free.d);
   await send('touchStart', [150, 400], [240, 400]); for (let i = 1; i <= 6; i++) await send('touchMove', [150 - i * 12, 400], [240 + i * 12, 400]); await send('touchEnd'); await page.waitForTimeout(300);
   check('touch: two fingers zoom', await page.evaluate(() => window.__hall.free.d) < d * 0.6);
