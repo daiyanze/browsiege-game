@@ -104,8 +104,8 @@ function stand(g: CanvasRenderingContext2D, white: boolean, tower: number, steps
   box(m - 19, FLOOR - 5, 38, 2, top); box(m - 21, FLOOR - 3, 42, 3, trim); box(m - 21, FLOOR, 42, 1, side);
 }
 const pictures = new Map<number, HTMLCanvasElement>();
-function make(piece: number, white: boolean, face: HTMLImageElement): HTMLCanvasElement {
-  const { eyes, off = [], hat, tower = 0, steps = 0, up = steps * 4 } = MADE[piece], [a, ag] = canvas(58, 68);
+function make(made: Made, white: boolean, face: HTMLImageElement): HTMLCanvasElement {
+  const { eyes, off = [], hat, tower = 0, steps = 0, up = steps * 4 } = made, [a, ag] = canvas(58, 68);
   ag.drawImage(face, 0, 0);
   for (const [x, y, w, h] of off) ag.clearRect(x, y, w, h);
   if (!white) { const d = ag.getImageData(0, 0, 58, 68); night(d.data, eyes); ag.putImageData(d, 0, 0); }
@@ -124,13 +124,44 @@ function make(piece: number, white: boolean, face: HTMLImageElement): HTMLCanvas
   og.drawImage(c, 3 * k, 3 * k, c.width * k, c.height * k);
   return o;
 }
+const pieces = [PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING];
+/** Who stands in where the usual animal is the king already. */
+const SPARE: Record<number, string> = { [PAWN]: 'hamster', [KNIGHT]: 'llama', [BISHOP]: 'owl', [ROOK]: 'gorilla', [QUEEN]: 'peacock' };
+const faces = new Map<string, HTMLImageElement>();
 /** Waits until all animals are put together. */
-export const animals = Promise.all([PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING].map((p) => new Promise<void>((done) => {
+export const animals = Promise.all([...pieces.map((p) => MADE[p].who), ...Object.values(SPARE)].map((who) => new Promise<void>((done) => {
   const i = new Image();
-  i.onload = () => { pictures.set(p, make(p, true, i)); pictures.set(-p, make(p, false, i)); done(); };
+  i.onload = () => { faces.set(who, i); done(); };
   i.onerror = () => done();
-  i.src = FACES[MADE[p].who][0];
-})));
+  i.src = FACES[who][0];
+}))).then(() => { for (const p of pieces) for (const s of [1, -1]) put(p, s > 0, MADE[p].who); });
+/** Where the middle of a head and its upper edge are: the first row that is wide enough around the middle. */
+function head(face: HTMLImageElement): [number, number] {
+  const [, g] = canvas(58, 68);
+  g.drawImage(face, 0, 0);
+  const px = g.getImageData(0, 0, 58, 68).data, full = (x: number, y: number) => px[(y * 58 + x) * 4 + 3] > 0;
+  const span = (y: number): [number, number] => { let l = 29, r = 29; while (l > 0 && full(l, y)) l--; while (r < 57 && full(r, y)) r++; return [l, r]; };
+  let top = 12;
+  while (top < 40 && span(top)[1] - span(top)[0] < 16) top++;
+  const [l, r] = span(Math.min(60, top + 9));
+  return [Math.max(26, Math.min(32, Math.round((l + r) / 2))), top];
+}
+/** Puts one piece of one side together from any animal. */
+function put(piece: number, white: boolean, who: string, face = faces.get(who)): void {
+  if (!face) return;
+  const usual = MADE[piece];
+  let made = usual;
+  if (who !== usual.who) {
+    const [mid, top] = head(face);
+    made = { ...usual, who, eyes: [], off: [], hat: usual.hat && [usual.hat[0], mid, Math.max(usual.hat[0].length + 9, top + 5)] };
+  }
+  pictures.set(white ? piece : -piece, make(made, white, face));
+}
+/** The king of a side is the animal that plays it, and no other piece of that side is the same animal. */
+export function crown(who: string, white: boolean, face: HTMLImageElement): void {
+  put(KING, white, who, face);
+  for (const p of pieces) if (p !== KING) put(p, white, MADE[p].who === who ? SPARE[p] : MADE[p].who);
+}
 /** One animal with the middle of its cell at 0, 0. */
 export function animal(g: CanvasRenderingContext2D, code: number, u: number): void {
   const c = pictures.get(code);

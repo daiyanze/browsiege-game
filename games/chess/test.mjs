@@ -97,10 +97,18 @@ if (pages.length) {
   const run = {
     async page() {
       const [page] = await open();
+      /** Every piece as it is drawn now. */
+      const drawn = () => page.evaluate(() => [1, 2, 3, 4, 5, 6].flatMap((p) => [p, -p]).map((p) => chess.view.icon(p, 64).toDataURL()));
+      const badger = await drawn(); check('all twelve pieces look different', new Set(badger).size === 12);
+      await page.click('#heroes button:nth-child(23)'); await page.waitForTimeout(200); const bee = await drawn();
+      check('the king is the animal that was chosen, and then no other piece is', bee[10] !== badger[10] && bee[8] !== badger[8] && bee[0] === badger[0]);
+      await page.click('#skins button:nth-child(2)'); const old = await drawn(); check('the old shapes can be chosen', old.every((x, i) => x !== bee[i]) && new Set(old).size === 12); await page.click('#skins button:nth-child(1)');
       await page.click('#start'); await still(page);
+      check('the board fills the window', await page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return !r.left && !r.top && r.width === innerWidth && r.height === innerHeight && chess.view.u * 8 > innerHeight * 0.93; }));
       await page.mouse.click(...await spot(page, 52));
       check('mouse: a pawn shows its two squares', await page.evaluate(() => chess.view.marks.may.join()) === '44,36' || await page.evaluate(() => [...chess.view.marks.may].sort().join()) === '36,44');
       await page.mouse.click(...await spot(page, 36)); check('mouse: and goes there', await page.evaluate(() => chess.match.p.at(36)) === 1);
+      for (const side of [0, 1]) check(`the hand of side ${side} moves its piece`, await page.waitForFunction((side) => chess.view.grip?.side === side, side, { timeout: 9000 }).then(() => true, () => false));
       await mine(page); check('mouse: the computer answers, in a worker', await count(page) === 2 && await page.evaluate(() => !chess.thinker.broken));
       const [a, b] = [await spot(page, 62), await spot(page, 45)];
       await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await page.mouse.move(...b, { steps: 3 }); await page.mouse.up();

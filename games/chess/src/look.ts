@@ -1,6 +1,6 @@
 // How the board looks: squares in the colours of a browser window, with letters and numbers in the corners of those at the edge.
 import type { Look } from '../../../shared/board/view';
-import { animal, animals } from './animals';
+import { animal, animals, crown } from './animals';
 import { draw } from './art';
 
 const LIGHT = '#dfe3ff', DARK = '#7683d6', FRAME = '#1b1740';
@@ -18,9 +18,14 @@ export const ready = Promise.all([animals, ...[1, 2, 3, 4, 5, 6].flatMap((p) => 
 })]);
 
 export const look: Look = {
-  edge: 0.14, size: 0.96,
-  board(g, u, flip) {
-    const w = u * 8, e = u * 0.14;
+  edge: 0.1, size: 0.98, reach: 1.2, stretch: 1,
+  sides(who, faces) { for (const s of [0, 1]) crown(who[s], !s, faces[s][0]); },
+  board(g, u, flip, f) {
+    const w = u * 8, e = u * 0.1;
+    // The squares go on to every edge of the window, only darker.
+    g.fillStyle = '#2c2766'; g.fillRect(f!.left, f!.top, f!.right - f!.left, f!.bottom - f!.top);
+    g.fillStyle = '#332e73';
+    for (let y = Math.floor(f!.top / u); y * u < f!.bottom; y++) for (let x = Math.floor(f!.left / u); x * u < f!.right; x++) if (!((x + y) & 1)) g.fillRect(x * u, y * u, u, u);
     g.fillStyle = FRAME; g.beginPath(); g.roundRect(-e, -e, w + e * 2, w + e * 2, u * 0.16); g.fill();
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? DARK : LIGHT; g.fillRect(x * u, y * u, u + 0.5, u + 0.5); }
     g.font = `800 ${Math.max(9, u * 0.19)}px system-ui,sans-serif`;
