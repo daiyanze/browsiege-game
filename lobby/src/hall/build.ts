@@ -4,7 +4,7 @@ import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/sol
 import * as art from './art';
 import type { Area } from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAILS, RINGS, STAIRS, VACANT, W, block as solid, brink, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
+import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS, RINGS, STAIRS, VACANT, W, block as solid, brink, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -222,15 +222,15 @@ export class Room {
     });
     // What lies on a floor is this much higher. With less, a phone cannot tell which of the two is above, and they flicker.
     const LIP = 0.025;
-    // The galleries: a wall of dark panels up to each, a light under its edge, and an edge of gold.
-    for (const n of [0, 1] as const) {
-      const way = rim(n), [y0, y1] = [LEVELS[n], LEVELS[n + 1]];
+    // The gallery: a low wall of dark panels up to it, a light under its edge, and an edge of gold.
+    {
+      const n = 0, way = rim(n), [y0, y1] = [LEVELS[0], LEVELS[1]];
       rise(way, y0, y1, (i) => (i % 4 ? '#5a1d2e' : '#70283a')); rise(rim(n, 1.2, -0.06), y1 - 0.62, y1 - 0.48, '#ffdf9a', true); rise(rim(n, 1.2, -0.1), y1 - 0.3, y1 + LIP, bright); rise(rim(n, 1.2, -0.04), y0, y0 + 0.22, gold); strip(way, y1 + LIP, -0.1, 0.55, gold);
-      // Their near ends, which one sees from the door.
+      // Its near ends, which one sees from the door.
       for (const s of [-1, 1]) {
-        const a = MID + s * RINGS[n].x, b = MID + s * RINGS[n + 1].x, [l, r] = [Math.min(a, b), Math.max(a, b)], z = MIDZ + END, m = (l + r) / 2;
+        const a = MID + s * RINGS[n].x, b = MID + s * RINGS[2].x, [l, r] = [Math.min(a, b), Math.max(a, b)], z = MIDZ + END, m = (l + r) / 2;
         lit.face([l, 0, z], [r, 0, z], [r, y1, z], [l, y1, z], [0, 0, 1], '#5a1d2e');
-        for (let i = 0; i < 5; i++) this.box('#70283a', l + ((i + 0.5) / 5) * (r - l), 0.35, z, (r - l) / 5 - 0.5, y1 - 1, 0.08);
+        for (let i = 0; i < 10; i++) this.box('#70283a', l + ((i + 0.5) / 10) * (r - l), 0.28, z, (r - l) / 10 - 0.5, y1 - 0.95, 0.08);
         this.box(gold, m, y1 - 0.24, z, r - l + 0.2, 0.25 + LIP * 1.5, 0.3, bright); this.neon('#ffdf9a', m, y1 - 0.5, z + 0.03, r - l, 0.12, 0.06); this.box(gold, m, 0, z, r - l, 0.2, 0.16, bright);
       }
     }
@@ -240,9 +240,9 @@ export class Room {
       way.forEach((b, i) => {
         if (!i) return; const a = way[i - 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
         const [nx, nz] = [(-dz / l) * 0.13, (dx / l) * 0.13], at = (p: [number, number], k: number, h: number): V => [p[0] + nx * k, h, p[1] + nz * k];
-        lit.face(at(b, -1, y + 0.8), at(a, -1, y + 0.8), at(a, 1, y + 0.8), at(b, 1, y + 0.8), [0, 1, 0], bright);
-        for (const k of [-1, 1]) lit.face(...(k < 0 ? [at(b, k, y + 0.67), at(a, k, y + 0.67), at(a, k, y + 0.8), at(b, k, y + 0.8)] : [at(a, k, y + 0.67), at(b, k, y + 0.67), at(b, k, y + 0.8), at(a, k, y + 0.8)]) as [V, V, V, V], [(nx / 0.13) * k, 0, (nz / 0.13) * k], gold);
-        for (; gone < l; gone += 0.85) { const t = gone / l, big = n++ % 6 === 0; this.box(big ? stone : '#c9963f', a[0] + dx * t, y, a[1] + dz * t, big ? 0.34 : 0.1, big ? 0.98 : 0.68, big ? 0.34 : 0.1, bright); }
+        lit.face(at(b, -1, y + RAIL), at(a, -1, y + RAIL), at(a, 1, y + RAIL), at(b, 1, y + RAIL), [0, 1, 0], bright);
+        for (const k of [-1, 1]) lit.face(...(k < 0 ? [at(b, k, y + RAIL - 0.13), at(a, k, y + RAIL - 0.13), at(a, k, y + RAIL), at(b, k, y + RAIL)] : [at(a, k, y + RAIL - 0.13), at(b, k, y + RAIL - 0.13), at(b, k, y + RAIL), at(a, k, y + RAIL)]) as [V, V, V, V], [(nx / 0.13) * k, 0, (nz / 0.13) * k], gold);
+        for (; gone < l; gone += 0.85) { const t = gone / l, big = n++ % 6 === 0; this.box(big ? stone : '#c9963f', a[0] + dx * t, y, a[1] + dz * t, big ? 0.34 : 0.1, big ? RAIL + 0.18 : RAIL - 0.12, big ? 0.34 : 0.1, bright); }
         gone -= l;
       });
     }

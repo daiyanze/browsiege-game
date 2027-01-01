@@ -3,6 +3,7 @@ import { FOE, INK, ME, SUN, drawHero, drawUnit, fieldPic, stonePic, wallPic } fr
 import type { Battle, Event, Fx, Stack } from './battle';
 import { CAPS, UNITS, type KeyId, type UnitId } from './data';
 import { CELLS, COLS, cell, near, qOf, rOf, real } from './hex';
+import { hyp } from '../../../shared/content/hyp';
 
 interface Seen { at: number; from: number; to: number; t: number; walking: boolean; n: number; hp: number; gone: number; hit: number; lunge: number; dx: number; dy: number; wide: boolean; fx: Partial<Record<Fx, number>> }
 interface Float { text: string; x: number; y: number; t: number; color: string; big: boolean }
@@ -51,9 +52,9 @@ export class Arena {
   /** The human is always on the left or below. */
   private turn(c: number): number { return this.human === 0 ? c : cell(COLS - 1 - (rOf(c) & 1) - qOf(c), rOf(c)); }
   pos(c: number): { x: number; y: number } { const k = this.turn(c), q = qOf(k) + (rOf(k) & 1) / 2, r = rOf(k); return this.tall ? { x: this.x0 + r * 1.5 * this.s, y: this.y0 - q * 1.732 * this.s * 0.86 } : { x: this.x0 + q * 1.732 * this.s, y: this.y0 + r * 1.2 * this.s }; }
-  pick(x: number, y: number): number { let best = -1, least = this.s * 1.05; for (let c = 0; c < CELLS; c++) if (real(c)) { const p = this.pos(c), d = Math.hypot(p.x - x, (p.y - y) / 0.85); if (d < least) { least = d; best = c; } } return best; }
+  pick(x: number, y: number): number { let best = -1, least = this.s * 1.05; for (let c = 0; c < CELLS; c++) if (real(c)) { const p = this.pos(c), d = hyp(p.x - x, (p.y - y) / 0.85); if (d < least) { least = d; best = c; } } return best; }
   /** The cell beside, in a direction on the screen. */
-  beside(c: number, [dx, dy]: [number, number]): number { const a = this.pos(c); let best = c, most = 0.3; for (const n of near(c)) { const b = this.pos(n), d = Math.hypot(b.x - a.x, b.y - a.y), v = ((b.x - a.x) * dx + (b.y - a.y) * dy) / d + (n % 2 === rOf(c) % 2 ? 0.01 : 0); if (v > most) { most = v; best = n; } } return best; }
+  beside(c: number, [dx, dy]: [number, number]): number { const a = this.pos(c); let best = c, most = 0.3; for (const n of near(c)) { const b = this.pos(n), d = hyp(b.x - a.x, b.y - a.y), v = ((b.x - a.x) * dx + (b.y - a.y) * dy) / d + (n % 2 === rOf(c) % 2 ? 0.01 : 0); if (v > most) { most = v; best = n; } } return best; }
 
   // ---- time ---------------------------------------------------------------------------------------
   update(dt: number, pace = 1): void {
@@ -87,7 +88,7 @@ export class Arena {
         const a = this.views.get(e.by), b = this.views.get(e.to);
         if (!b) return;
         const far = e.how === 'shot' || e.how === 'tower';
-        if (a && (far || e.how === 'melee' || e.how === 'reply')) { const p = this.pos(a.at), q = this.pos(b.at), d = Math.hypot(q.x - p.x, q.y - p.y) || 1; a.lunge = 1; a.dx = (q.x - p.x) / d; a.dy = (q.y - p.y) / d; if (far) this.shot = { a: a.at, b: b.at, t: 0 }; }
+        if (a && (far || e.how === 'melee' || e.how === 'reply')) { const p = this.pos(a.at), q = this.pos(b.at), d = hyp(q.x - p.x, q.y - p.y) || 1; a.lunge = 1; a.dx = (q.x - p.x) / d; a.dy = (q.y - p.y) / d; if (far) this.shot = { a: a.at, b: b.at, t: 0 }; }
         b.hit = 1; b.n = e.left; if (!e.left) b.gone = 0.01;
         up(e.to, e.dead ? `-${e.dead}` : `${e.dmg}`, e.luck ? SUN : '#fff', e.dead > 0 || e.luck);
         this.hear(e);

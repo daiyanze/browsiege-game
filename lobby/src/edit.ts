@@ -3,7 +3,7 @@
 // hall and only in Chinese; none of it is in the lobby that people play.
 import OWN from './hall/layout.json';
 import { TILT, type Hall } from './hall/hall';
-import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, level, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
 
 type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
 /** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of, `n` its number among its like. */
@@ -23,7 +23,7 @@ const SIDES: Side[] = ['west', 'east', 'north', 'south'];
 /** What of it is in the way of others, a little less than it looks. */
 const LEAN = 0.4;
 /** Whether all of something stands on one floor, and inside. */
-const even = (t: Rect, less = 0): boolean => { const all = [-1, 1].flatMap((i) => [-1, 1].map((j): [number, number] => [t.x + i * (t.w / 2 - less), t.z + j * (t.d / 2 - less)])); return all.every(([x, z]) => indoors(x, z) && level(x, z) === level(t.x, t.z)); };
+const even = (t: Rect, less = 0): boolean => { const all = [-1, 1].flatMap((i) => [-1, 1].map((j): [number, number] => [t.x + i * (t.w / 2 - less), t.z + j * (t.d / 2 - less)])); return all.every(([x, z]) => indoors(x, z) && LEVELS[part(x, z)] === LEVELS[part(t.x, t.z)]); };
 /** How high the foot of a side of the house is. */
 const foot = (side: Side): number => (side === 'south' ? 0 : LEVELS[2]);
 const meets = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - LEAN && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - LEAN;
@@ -200,13 +200,13 @@ export class Edit {
   }
 
   // ---- the size of the house ----
-  /** How far a side can go. It is never smaller than usual, or there is no room for all that the galleries carry. */
+  /** How far a side can go. It is never smaller than usual, or there is no room for all that the gallery carries. */
   private reach(side: Side, to: number): number {
     const wide = (W - BASE.w) / 2, far = MIDZ - (BASE.d - BASE.near), near = D - MIDZ - BASE.near;
     const [a, b] = { west: [(W - MOST) / 2, wide], east: [W - wide, W + (MOST - W) / 2], north: [D - MOST, far], south: [D - near, MOST] }[side];
     return Math.round(Math.max(a, Math.min(b, to)) * 2) / 2;
   }
-  /** The hall is the same on both sides of its middle, so both grow when one of them is dragged, and the galleries go with the wall. */
+  /** The hall is the same on both sides of its middle, so both grow when one of them is dragged, and the gallery goes with the wall. */
   private resize(side: Side, to: number): void {
     const by = { west: -to, north: -to, east: to - W, south: to - D }[side];
     if (Math.abs(by) < 0.25) return;
@@ -214,7 +214,7 @@ export class Edit {
       const across = side === 'west' || side === 'east', h: House = { w: W + (across ? by * 2 : 0), d: D + (across ? 0 : by), near: D - MIDZ + (side === 'south' ? by : 0) }, all = this.things();
       this.decor(); this.pillars();
       for (const t of all) {
-        const up = level(t.x, t.z) > 0, u = t.x - MID, v = t.z - MIDZ; const aside = t.kind !== 'place' && Math.abs(u) > RINGS[0].x; // By the stairs at the sides, which go with the galleries.
+        const up = part(t.x, t.z) > 0, u = t.x - MID, v = t.z - MIDZ; const aside = t.kind !== 'place' && Math.abs(u) > RINGS[0].x; // By the stairs at the sides, which go with the gallery.
         // Plants near the wall with the door go with it, everything else on the floor stays where it is.
         const x = t.x + (across ? by + ((up && Math.abs(u) > 6) || aside ? Math.sign(u) * by : 0) : 0), z = t.z + (side === 'north' && !(up && v < -6) ? by : 0) + (side === 'south' && t.kind !== 'place' && D - t.z < 4 ? by : 0);
         this.set2(t, round(x), round(z));

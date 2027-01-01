@@ -2,6 +2,7 @@
 import { Rng } from '../../../shared/engine';
 import { AGAIN, ARM, ARROW, BEAST, BELT, DISC, FLIP, GUN, HARD, HOLD, HZ, KICK, MOST, PLUNGE, POST, PULL, PUSH, R, RING, SPRING, SUB, TOP_SPEED, WORTH, type Level, type TableId, type Tag } from './data';
 import { EDGE, table, type Bump, type Flip, type P, type Table, type Target } from './tables';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input { left: boolean; right: boolean; /** Pulls the plunger while held, and lets go when it is not. */ pull: boolean; /** Pushes the table, to the left, up or to the right. */ push: -1 | 0 | 1 | null }
 export const idle = (): Input => ({ left: false, right: false, pull: false, push: null });
@@ -102,14 +103,14 @@ export class Sim {
     if (i.push !== null) this.push(i.push);
     s.post = Math.max(0, s.post - dt);
     if (t.arrows.length && s.tick % (ARROW * HZ) === 0) s.arrow = (s.arrow + 1) % t.arrows.length;
-    for (const [n, q] of s.beast.entries()) if (q.open > 0 && (q.open -= dt) <= 0) {
+    for (let n = 0, q = s.beast[0]; n < s.beast.length; q = s.beast[++n]) if (q.open > 0 && (q.open -= dt) <= 0) {
       const k = t.beasts[n];
       if (s.balls.some((b) => Math.abs(b.x - k.x) < k.w / 2 && b.y < k.y + R + 1 && b.y > k.y - k.h)) q.open = 0.2; else { q.open = 0; q.hp = BEAST.hits; }
     }
-    for (const [n, f] of t.flips.entries()) { const up = !s.tilt && (f.side < 0 ? i.left : i.right); if (up && !s.held[n] && !this.events.some((e) => e.e === 'flip' && e.side === f.side)) { this.events.push({ e: 'flip', side: f.side }); this.shift(f.side); this.fire = true; } s.held[n] = up; }
+    for (let n = 0, f = t.flips[0]; n < t.flips.length; f = t.flips[++n]) { const up = !s.tilt && (f.side < 0 ? i.left : i.right); if (up && !s.held[n] && !this.events.some((e) => e.e === 'flip' && e.side === f.side)) { this.events.push({ e: 'flip', side: f.side }); this.shift(f.side); this.fire = true; } s.held[n] = up; }
     this.plunge(i.pull);
-    for (const [g, v] of s.again.entries()) if (v > 0 && (s.again[g] = v - dt) <= 0) this.rise(g);
-    for (const n of s.spin.keys()) if (s.spin[n] > 0) {
+    for (let g = 0, v = s.again[0]; g < s.again.length; v = s.again[++g]) if (v > 0 && (s.again[g] = v - dt) <= 0) this.rise(g);
+    for (let n = 0; n < s.spin.length; n++) if (s.spin[n] > 0) {
       const was = Math.ceil(s.spin[n]); s.spin[n] = Math.max(0, s.spin[n] - (1.2 + s.spin[n] * 1.5) * dt);
       const k = t.spins[n]; if (k.tag === 'spin') for (let j = was - Math.ceil(s.spin[n]); j > 0; j--) this.hit('spin', (k.x1 + k.x2) / 2, k.y1, n);
     }
@@ -177,9 +178,9 @@ export class Sim {
 
   private move(dt: number): void {
     const { s, t } = this;
-    for (const i of t.flips.keys()) { const a = s.angle[i]; s.angle[i] = s.held[i] ? Math.max(-FLIP.high, a - FLIP.up * dt) : Math.min(FLIP.rest, a + FLIP.back * dt); }
-    for (const i of t.rings.keys()) s.turn[i] = (s.turn[i] + RING.turn * dt) % (2 * Math.PI);
-    for (const [i, c] of s.cage.entries()) {
+    for (let i = 0; i < t.flips.length; i++) { const a = s.angle[i]; s.angle[i] = s.held[i] ? Math.max(-FLIP.high, a - FLIP.up * dt) : Math.min(FLIP.rest, a + FLIP.back * dt); }
+    for (let i = 0; i < t.rings.length; i++) s.turn[i] = (s.turn[i] + RING.turn * dt) % (2 * Math.PI);
+    for (let i = 0, c = s.cage[0]; i < s.cage.length; c = s.cage[++i]) {
       const k = t.captives[i];
       if (c.at > 0 || c.v > 0) { c.v -= 95 * dt; c.at += c.v * dt; }
       if (c.at <= 0) { c.at = 0; c.v = Math.max(0, -c.v * 0.2 - 4); } else if (c.at >= k.long) { c.at = k.long; if (c.v > 25) this.hit('captive', k.x + k.ux * k.long, k.y + k.uy * k.long, i); c.v *= -0.4; }
@@ -190,14 +191,14 @@ export class Sim {
       b.vy += this.pull * dt;
       const slow = 1 - 0.05 * dt; b.vx *= slow; b.vy *= slow;
       if (!b.deck) for (const k of t.belts) if (b.x > k.x && b.x < k.x + k.w && b.y > k.y && b.y < k.y + k.h && !s.tilt) { const f = this.flow * BELT.push * dt; b.vx += k.ux * f; b.vy += k.uy * f; }
-      if (!b.deck) for (const [i, m] of t.magnets.entries()) if (this.magnetOn(i) && !s.tilt) {
-        const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy);
+      if (!b.deck) for (let i = 0, m = t.magnets[0]; i < t.magnets.length; m = t.magnets[++i]) if (this.magnetOn(i) && !s.tilt) {
+        const dx = m.x - b.x, dy = m.y - b.y, d = hyp(dx, dy);
         if (d < m.r && d > 0.5) { const f = (PULL.force * (1 - d / m.r) * dt) / d; b.vx += dx * f; b.vy += dy * f; if (b.free <= 0 && d < m.r * 0.7) { b.free = 0.8; this.hit('magnet', m.x, m.y, i); } }
       }
-      const on = b.deck ? -1 : t.discs.findIndex((k) => Math.hypot(b.x - k.x, b.y - k.y) < k.r);
+      const on = b.deck ? -1 : t.discs.findIndex((k) => hyp(b.x - k.x, b.y - k.y) < k.r);
       if (on >= 0 && !s.tilt) { const k = t.discs[on], w = this.whirl(on) * DISC.turn, g = Math.min(1, DISC.grip * dt); b.vx += (-(b.y - k.y) * w - b.vx) * g; b.vy += ((b.x - k.x) * w - b.vy) * g; }
       if (on !== b.disc && (b.disc = on) >= 0 && !s.tilt) this.hit('disc', b.x, b.y, on);
-      const v = Math.hypot(b.vx, b.vy);
+      const v = hyp(b.vx, b.vy);
       if (v > TOP_SPEED) { b.vx *= TOP_SPEED / v; b.vy *= TOP_SPEED / v; }
       const px = b.x, py = b.y;
       b.x += b.vx * dt; b.y += b.vy * dt;
@@ -217,7 +218,7 @@ export class Sim {
     if (b.x < Math.min(x1, x2) - far || b.x > Math.max(x1, x2) + far || b.y < Math.min(y1, y2) - far || b.y > Math.max(y1, y2) + far) return -1;
     const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, ((b.x - x1) * dx + (b.y - y1) * dy) / l)) : 0;
     let nx = b.x - x1 - dx * u, ny = b.y - y1 - dy * u;
-    const d = Math.hypot(nx, ny);
+    const d = hyp(nx, ny);
     if (d >= far) return -1;
     if (d < 1e-6) { nx = 0; ny = -1; } else { nx /= d; ny /= d; }
     const vn = b.vx * nx + b.vy * ny;
@@ -235,47 +236,47 @@ export class Sim {
     const { s, t } = this;
     for (const w of t.walls) { if (!!w.deck !== b.deck) continue; const hard = this.off(b, w.x1, w.y1, w.x2, w.y2, w.r, w.kind === 'pin' ? SPRING.pin : SPRING.wall, w.only); if (hard > 0 && w.kind === 'pin') this.peg(b, w.x1, w.y1, hard); if (hard > 60) this.events.push({ e: 'knock', hard: Math.min(1, hard / 260), x: b.x, y: b.y }); }
     if (b.x > EDGE) return;
-    if (!b.deck) for (const [i, k] of t.slings.entries()) if (this.off(b, k.a[0], k.a[1], k.b[0], k.b[1], 1, SPRING.pin, undefined, s.tilt ? 0 : KICK.sling) > 12) { this.stray(b, 0.16); this.hit('sling', (k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2, i); }
-    for (const [i, k] of t.bumps.entries()) { if (!!k.deck !== b.deck) continue; const [x, y] = where(k, this.secs); if (this.off(b, x, y, x, y, k.r, SPRING.pin, undefined, s.tilt ? 0 : k.tag === 'core' ? KICK.core : KICK.bump) > 12) { this.stray(b, 0.12); this.hit(k.tag, x, y, i); } }
+    if (!b.deck) for (let i = 0, k = t.slings[0]; i < t.slings.length; k = t.slings[++i]) if (this.off(b, k.a[0], k.a[1], k.b[0], k.b[1], 1, SPRING.pin, undefined, s.tilt ? 0 : KICK.sling) > 12) { this.stray(b, 0.16); this.hit('sling', (k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2, i); }
+    for (let i = 0, k = t.bumps[0]; i < t.bumps.length; k = t.bumps[++i]) { if (!!k.deck !== b.deck) continue; const [x, y] = where(k, this.secs); if (this.off(b, x, y, x, y, k.r, SPRING.pin, undefined, s.tilt ? 0 : k.tag === 'core' ? KICK.core : KICK.bump) > 12) { this.stray(b, 0.12); this.hit(k.tag, x, y, i); } }
     if (b.deck) { this.upstairs(b); return; }
     if (s.post > 0) for (const [x, y] of t.posts) if (this.off(b, x, y, x, y, 1.6, SPRING.pin, undefined, KICK.post) > 0) this.events.push({ e: 'knock', hard: 1, x: b.x, y: b.y });
-    for (const [i, k] of t.beasts.entries()) if (!s.beast[i].open && this.off(b, k.x - k.w / 2, k.y, k.x + k.w / 2, k.y, 1.4, SPRING.target) > 15 && !s.tilt) { const q = s.beast[i]; q.hp--; this.hit('beast', k.x, k.y, i); if (q.hp <= 0) { q.open = BEAST.open; this.events.push({ e: 'open', n: i }); } }
-    for (const i of t.captives.keys()) this.cage(b, i);
-    for (const [i, k] of t.doors.entries()) if (this.shut(i)) this.off(b, k.x1, k.y1, k.x2, k.y2, 0.9, SPRING.wall);
-    for (const i of t.arms.keys()) this.paddle(b, i);
-    for (const [i, k] of t.targets.entries()) if (s.hp[i] > 0 && !!k.deck === b.deck) { const [x, y] = moved(k, this.secs); if (this.off(b, k.x1 + x, k.y1 + y, k.x2 + x, k.y2 + y, k.brick ? 2.1 : 1.1, SPRING.target) > 8) this.struck(i, b); }
-    for (const [i, k] of t.rings.entries()) this.ring(b, k, s.turn[i]);
-    for (const [i, f] of t.flips.entries()) if (!f.deck) this.flipper(b, f, i);
-    for (const [i, k] of t.spins.entries()) {
-      const up = k.x1 === k.x2, [p, q, line, from, to, along] = up ? [px, b.x, k.x1, k.y1, k.y2, b.y] : [py, b.y, k.y1, k.x1, k.x2, b.x];
+    for (let i = 0, k = t.beasts[0]; i < t.beasts.length; k = t.beasts[++i]) if (!s.beast[i].open && this.off(b, k.x - k.w / 2, k.y, k.x + k.w / 2, k.y, 1.4, SPRING.target) > 15 && !s.tilt) { const q = s.beast[i]; q.hp--; this.hit('beast', k.x, k.y, i); if (q.hp <= 0) { q.open = BEAST.open; this.events.push({ e: 'open', n: i }); } }
+    for (let i = 0; i < t.captives.length; i++) this.cage(b, i);
+    for (let i = 0, k = t.doors[0]; i < t.doors.length; k = t.doors[++i]) if (this.shut(i)) this.off(b, k.x1, k.y1, k.x2, k.y2, 0.9, SPRING.wall);
+    for (let i = 0; i < t.arms.length; i++) this.paddle(b, i);
+    for (let i = 0, k = t.targets[0]; i < t.targets.length; k = t.targets[++i]) if (s.hp[i] > 0 && !!k.deck === b.deck) { const [x, y] = moved(k, this.secs); if (this.off(b, k.x1 + x, k.y1 + y, k.x2 + x, k.y2 + y, k.brick ? 2.1 : 1.1, SPRING.target) > 8) this.struck(i, b); }
+    for (let i = 0, k = t.rings[0]; i < t.rings.length; k = t.rings[++i]) this.ring(b, k, s.turn[i]);
+    for (let i = 0, f = t.flips[0]; i < t.flips.length; f = t.flips[++i]) if (!f.deck) this.flipper(b, f, i);
+    for (let i = 0, k = t.spins[0]; i < t.spins.length; k = t.spins[++i]) {
+      const up = k.x1 === k.x2, p = up ? px : py, q = up ? b.x : b.y, line = up ? k.x1 : k.y1, from = up ? k.y1 : k.x1, to = up ? k.y2 : k.x2, along = up ? b.y : b.x;
       if ((p < line) !== (q < line) && along > from && along < to) { s.spin[i] = Math.min(24, s.spin[i] + Math.abs(up ? b.vx : b.vy) * (up ? 0.03 : 0.055)); if (k.tag === 'cross') this.hit('cross', k.x1, (k.y1 + k.y2) / 2, i); }
     }
-    const on = t.lamps.findIndex((l) => Math.hypot(b.x - l.x, b.y - l.y) < 4);
+    const on = t.lamps.findIndex((l) => hyp(b.x - l.x, b.y - l.y) < 4);
     if (on !== b.lamp && (b.lamp = on) >= 0 && !s.lit[on] && !s.tilt) this.light(on);
     if (b.free > 0) return;
     if (this.drop(b)) return;
-    for (const [i, k] of t.rails.entries()) {
+    for (let i = 0, k = t.rails[0]; i < t.rails.length; k = t.rails[++i]) {
       if (k.fork !== undefined && k.fork !== s.fork) continue;
-      const [a, c] = k.at, l = Math.hypot(c[0] - a[0], c[1] - a[1]), v = (b.vx * (c[0] - a[0]) + b.vy * (c[1] - a[1])) / l;
-      if (Math.hypot(b.x - a[0], b.y - a[1]) < 4.6 && v > 40) { b.rail = i; b.at = 0; b.v = v; return; }
+      const [a, c] = k.at, l = hyp(c[0] - a[0], c[1] - a[1]), v = (b.vx * (c[0] - a[0]) + b.vy * (c[1] - a[1])) / l;
+      if (hyp(b.x - a[0], b.y - a[1]) < 4.6 && v > 40) { b.rail = i; b.at = 0; b.v = v; return; }
     }
   }
   private drop(b: Ball): boolean {
     const { s, t } = this;
-    for (const [i, h] of t.holes.entries()) if (!!h.deck === b.deck && (h.beast === undefined || s.beast[h.beast].open > 0) && Math.hypot(b.x - h.x, b.y - h.y) < h.r * 0.8) { b.hole = i; b.wait = h.gun ? GUN.waits : h.beast !== undefined ? BEAST.chew : HOLD; b.x = h.x; b.y = h.y; b.vx = b.vy = 0; if (h.beast !== undefined) s.beast[h.beast].open = BEAST.chew + 1; if (h.gun) this.events.push({ e: 'caught' }); else this.hit(h.tag, h.x, h.y, i); if (h.lock) this.lock(b); return true; }
+    for (let i = 0, h = t.holes[0]; i < t.holes.length; h = t.holes[++i]) if (!!h.deck === b.deck && (h.beast === undefined || s.beast[h.beast].open > 0) && hyp(b.x - h.x, b.y - h.y) < h.r * 0.8) { b.hole = i; b.wait = h.gun ? GUN.waits : h.beast !== undefined ? BEAST.chew : HOLD; b.x = h.x; b.y = h.y; b.vx = b.vy = 0; if (h.beast !== undefined) s.beast[h.beast].open = BEAST.chew + 1; if (h.gun) this.events.push({ e: 'caught' }); else this.hit(h.tag, h.x, h.y, i); if (h.lock) this.lock(b); return true; }
     return false;
   }
   /** On the deck there are only walls, bumpers, targets, holes and its own flippers. Past those it goes down. */
   private upstairs(b: Ball): void {
     const { t } = this;
-    for (const [i, f] of t.flips.entries()) if (f.deck) this.flipper(b, f, i);
+    for (let i = 0, f = t.flips[0]; i < t.flips.length; f = t.flips[++i]) if (f.deck) this.flipper(b, f, i);
     const k = t.decks.find((q) => b.x > q.x0 - 1 && b.x < q.x1 + 1 && b.y > q.y0 - 3 && b.y < q.y1 + 3);
     if (!k) { b.deck = false; b.free = 0.1; b.vy = Math.min(b.vy, 60); return; }
     if (b.free <= 0) this.drop(b);
   }
   /** Paddles that turn: they give way to nobody and take the ball along. */
   private paddle(b: Ball, i: number): void {
-    const { s, t } = this, k = t.arms[i], d0 = Math.hypot(b.x - k.x, b.y - k.y);
+    const { s, t } = this, k = t.arms[i], d0 = hyp(b.x - k.x, b.y - k.y);
     if (d0 > k.len + R + 1.2) return;
     const w = s.tilt ? 0 : ARM.turn * k.way, a = this.turned(i);
     for (let n = 0; n < k.n; n++) {
@@ -339,7 +340,7 @@ export class Sim {
     if (out) { const n = this.t.rails.indexOf(k); if (k.fork !== undefined) this.s.fork = k.fork ? 0 : 1; this.hit(k.tag, b.x, b.y, n); }
   }
   private ring(b: Ball, k: Table['rings'][number], turn: number): void {
-    const dx = b.x - k.x, dy = b.y - k.y, d = Math.hypot(dx, dy), thick = 0.9 + R;
+    const dx = b.x - k.x, dy = b.y - k.y, d = hyp(dx, dy), thick = 0.9 + R;
     if (Math.abs(d - k.r) > thick || d < 1) return;
     const each = (2 * Math.PI) / k.gaps, a = (((Math.atan2(dy, dx) - turn) % each) + each) % each;
     // A door goes from 0 to `wide`. Its posts are pins that move.
@@ -356,7 +357,7 @@ export class Sim {
     if (Math.abs(b.x - f.x) > f.len + 6 || Math.abs(b.y - f.y) > f.len + 6) return;
     const u = Math.max(0, Math.min(1, ((b.x - f.x) * dx + (b.y - f.y) * dy) / l)), thick = 2.1 - 0.6 * u + R;
     let nx = b.x - f.x - dx * u, ny = b.y - f.y - dy * u;
-    const d = Math.hypot(nx, ny);
+    const d = hyp(nx, ny);
     if (d >= thick || d < 1e-6) return;
     nx /= d; ny /= d;
     // How fast the flipper itself is where they touch.
@@ -369,7 +370,7 @@ export class Sim {
   }
   /** A ball against the one in a cage, which can only go along its cage. */
   private cage(b: Ball, i: number): void {
-    const k = this.t.captives[i], c = this.s.cage[i], x = k.x + k.ux * c.at, y = k.y + k.uy * c.at, d = Math.hypot(b.x - x, b.y - y);
+    const k = this.t.captives[i], c = this.s.cage[i], x = k.x + k.ux * c.at, y = k.y + k.uy * c.at, d = hyp(b.x - x, b.y - y);
     if (d >= 2 * R || d < 1e-6) return;
     const nx = (b.x - x) / d, ny = (b.y - y) / d, along = nx * k.ux + ny * k.uy, v = b.vx * nx + b.vy * ny - c.v * along;
     b.x += nx * (2 * R - d); b.y += ny * (2 * R - d);
@@ -381,7 +382,7 @@ export class Sim {
   }
   private clash(a: Ball, b: Ball): void {
     if (a.hole >= 0 || b.hole >= 0 || a.deck !== b.deck || (a.rail >= 0) !== (b.rail >= 0)) return;
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    const dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy);
     if (d >= 2 * R || d < 1e-6) return;
     if (a.rail >= 0) { if (a.rail === b.rail) { const v = a.v; a.v = b.v; b.v = v; const back = (2 * R - d) / 2 * (a.at < b.at ? 1 : -1); a.at -= back; b.at += back; } return; }
     const nx = dx / d, ny = dy / d, deep = (2 * R - d) / 2, v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
@@ -392,8 +393,8 @@ export class Sim {
   }
   /** A ball that has come to lie somewhere is thrown on, unless the player holds it on a flipper. */
   private wake(b: Ball, dt: number): void {
-    if (b.hole >= 0 || b.rail >= 0 || this.waits(b) || Math.hypot(b.x - b.sx, b.y - b.sy) > 3) { b.still = 0; b.sx = b.x; b.sy = b.y; return; }
-    if (this.t.flips.some((f, i) => this.s.held[i] && Math.hypot(b.x - f.x, b.y - f.y) < f.len + 5)) return;
+    if (b.hole >= 0 || b.rail >= 0 || this.waits(b) || hyp(b.x - b.sx, b.y - b.sy) > 3) { b.still = 0; b.sx = b.x; b.sy = b.y; return; }
+    if (this.t.flips.some((f, i) => this.s.held[i] && hyp(b.x - f.x, b.y - f.y) < f.len + 5)) return;
     if ((b.still += dt) < 2.5) return;
     b.still = 0; b.vx += this.rng.range(-70, 70); b.vy -= this.rng.range(60, 130);
   }

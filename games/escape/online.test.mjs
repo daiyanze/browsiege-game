@@ -5,8 +5,8 @@ export const start = async (g) => { await g.waitForSelector('#start:visible', { 
   document.querySelector('#start').click();
   // Each chooses another map: the one of whoever leads counts.
   document.querySelector('#map').click();
-  document.querySelector(`#plans button:nth-child(${parent.lobbyTable.me ? 4 : 2})`).click();
-  document.querySelector(`#levels button:nth-child(${parent.lobbyTable.me ? 1 : 3})`).click();
+  document.querySelector(`#plans button:nth-child(${__party.table.me ? 4 : 2})`).click();
+  document.querySelector(`#levels button:nth-child(${__party.table.me ? 1 : 3})`).click();
   document.querySelector('#chosen').click();
   document.querySelector('#leave').click();
 }); };

@@ -10,6 +10,8 @@ import { picOfArm } from './pics';
 import { Scenery } from './scenery';
 import { FLOOR, H, House, NAMES, W, MESH } from './world';
 import type { Event, Person, Sim } from './sim';
+import { sift } from '../../../shared/content/sift';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type Look = 'eyes' | 'above';
 /** Cells for one pixel of a figure. */
@@ -81,7 +83,7 @@ export class View {
   /** `small` is for a phone: pictures of the ground and the shadows take a part of the memory only. */
   constructor(canvasEl: HTMLCanvasElement, private sheet: HTMLImageElement, small = false) {
     const s = (this.stage = new Stage(canvasEl, [30, 21], small ? 2048 : 4096));
-    s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-22, 62, 40], over: [W / 2, H / 2], reach: Math.hypot(W, H) / 2 + 2 });
+    s.light({ sky: '#ffffff', ground: '#c9cfdd', soft: 2.1, sun: '#fff3da', hard: 1.9, from: [-22, 62, 40], over: [W / 2, H / 2], reach: hyp(W, H) / 2 + 2 });
     this.scenery = new Scenery(s, small);
     this.machines = new Blocks(s, 1700);
 
@@ -149,7 +151,7 @@ export class View {
   /** What just happened, for the eye. */
   tell(events: Event[], sim: Sim, me: number): void {
     const eyes = this.look === 'eyes', { people } = sim.s, ear = this.bodies[me];
-    const near = (x: number, z: number): boolean => Math.hypot(x - ear.x, z - ear.z) < (eyes ? 60 : 34);
+    const near = (x: number, z: number): boolean => hyp(x - ear.x, z - ear.z) < (eyes ? 60 : 34);
     for (const e of events) {
       if (e.t === 'shot') {
         const p = people[e.id], g = GUNS[e.gun], built = p.car >= 0 && !!sim.cars.mount(p), mine = e.id === me && eyes && p.car < 0;
@@ -170,7 +172,7 @@ export class View {
         o.hurt = 0.1;
         if ((e.id !== me || !eyes) && near(o.x, o.z)) this.burst(o.x, o.y + (e.head ? 1.05 : 0.6), o.z, e.head ? 10 : 5, e.head ? '#ffe14d' : '#ff8a5a', 2.4, 0.06);
       } else if (e.t === 'boom') {
-        const d = Math.hypot(ear.x - e.x, ear.z - e.z);
+        const d = hyp(ear.x - e.x, ear.z - e.z);
         this.shake = Math.max(this.shake, 0.14 * e.r * Math.max(0, 1 - d / (5 + e.r * 4)));
         if (d > 95) continue;
         this.burst(e.x, e.y + 0.3, e.z, d < 45 ? 36 : 12, '#ffb13d', 2 + e.r * 1.2, 0.05 + e.r * 0.02);
@@ -181,7 +183,7 @@ export class View {
         const house = e.what === 'house';
         this.burst(e.x, e.y, e.z, house ? 90 : 7, DUST[e.what] ?? DUST.wall, house ? 6 : 3, house ? 0.3 : 0.17);
         this.puff(e.x, e.y, e.z, house ? 34 : 2, '#cfc7b6', house ? e.size * 0.5 : 0.7);
-        if (house) this.shake = Math.max(this.shake, 0.5 * Math.max(0, 1 - Math.hypot(ear.x - e.x, ear.z - e.z) / 26));
+        if (house) this.shake = Math.max(this.shake, 0.5 * Math.max(0, 1 - hyp(ear.x - e.x, ear.z - e.z) / 26));
       } else if (e.t === 'burst') {
         if (near(e.x, e.z)) { this.burst(e.x, e.y + 0.8, e.z, 40, '#5d6880', 7, 0.24); this.puff(e.x, e.y + 0.8, e.z, 12, '#39435c', 1.6); }
       } else if (e.t === 'mend') { const b = this.bodies[e.id]; if (near(b.x, b.z)) this.burst(b.x + Math.sin(people[e.id].yaw) * 0.7, b.y + 0.7, b.z - Math.cos(people[e.id].yaw) * 0.7, 3, '#ffe14d', 1.6, 0.05);
@@ -248,7 +250,7 @@ export class View {
     const dx = -Math.sin(yaw) * Math.cos(pitch), dy = -Math.sin(pitch), dz = Math.cos(yaw) * Math.cos(pitch), inMap = x > 1 && z > 1 && x < W - 1 && z < H - 1;
     const far = Math.max(1.2, inMap ? g.cast(x, y, z, dx, dy, dz, back + 0.4, true) - 0.4 : back);
     this.camera = { x: x + dx * far, y: Math.max(y + dy * far, g.ground(x + dx * far, z + dz * far) + 0.4), z: z + dz * far };
-    const zoom = who.zoom && !sim.cars.mount(who) ? GUNS[who.hand].zoom! : 0, fov = zoom ? zoom * (this.wide / 70) : this.wide + Math.min(12, Math.hypot(c.vx, c.vz) * 0.5);
+    const zoom = who.zoom && !sim.cars.mount(who) ? GUNS[who.hand].zoom! : 0, fov = zoom ? zoom * (this.wide / 70) : this.wide + Math.min(12, hyp(c.vx, c.vz) * 0.5);
     this.fov += (fov - this.fov) * Math.min(1, dt * 8);
     this.stage.look({ ...this.camera, yaw: yaw + (Math.random() - 0.5) * shake, pitch: pitch + (Math.random() - 0.5) * shake, fov: this.fov, roll: c.kind === 'plane' ? -c.roll * 0.35 : 0 });
   }
@@ -257,7 +259,7 @@ export class View {
     const { machines: b, rings, k } = this, eyes = this.look === 'eyes', { ground: g } = sim;
     b.begin(); rings.begin();
     for (const c of sim.s.cars) {
-      const at = this.rides[c.id], far = Math.hypot(at.x - mine.x, at.z - mine.z);
+      const at = this.rides[c.id], far = hyp(at.x - mine.x, at.z - mine.z);
       if (c.hp <= 0 || far > (eyes ? 170 : 46) || (!eyes && !this.sawCar.has(c.id) && hue(c.team) !== 0)) continue;
       const t = CAR[c.kind];
       drawCar(b, c, k, dt, { x: at.x, y: at.y * k, z: at.z });
@@ -280,7 +282,7 @@ export class View {
     // The camera moves ahead to where the mouse points, further through the scope.
     const car = who.car >= 0 ? sim.s.cars[who.car] : null, far = !car && (who.glass || (who.zoom && GUNS[who.hand].blind)), reach = far ? 0.62 : who.zoom ? 0.48 : 0.36, most = far ? 11 : who.zoom ? 8 : 6;
     let lx = aim ? (aim[0] - mine.x) * reach : 0, lz = aim ? (aim[1] - mine.z) * reach : 0;
-    const l = Math.hypot(lx, lz), k = Math.min(1, dt * 5);
+    const l = hyp(lx, lz), k = Math.min(1, dt * 5);
     if (l > most) { lx *= most / l; lz *= most / l; }
     this.lead.x += (lx - this.lead.x) * k;
     this.lead.z += (lz - this.lead.z) * k;
@@ -295,7 +297,7 @@ export class View {
     const { people, rings, marks, arms, k } = this;
     people.begin(); marks.begin(); arms.begin(); this.solid.begin();
     this.bodies.forEach((b, i) => {
-      const p = s.people[i], friend = p.team === who.team, speed = Math.hypot(p.vx, p.vz), up = p.hp > 0;
+      const p = s.people[i], friend = p.team === who.team, speed = hyp(p.vx, p.vz), up = p.hp > 0;
       b.walk = speed > 0.4 && p.ground && p.car < 0 ? b.walk + dt * speed * 2.6 : 0;
       b.hit = Math.max(0, b.hit - dt);
       b.hurt = Math.max(0, b.hurt - dt);
@@ -307,7 +309,7 @@ export class View {
       if (car && !sim.cars.bare(p)) { if (up) this.tag(sim, who, p, i, b.x, b.y + 1.9, b.z); return; }
       if (up && !friend && !eyes && !this.seen.has(i) && p.marked > 0) this.tag(sim, who, p, i, b.x, b.y, b.z);
       if ((i === me && eyes && (!car || !up)) || (!up && b.fall >= 1) || !(eyes || friend || this.seen.has(i))) return;
-      const dx = b.x - mine.x, dz = b.z - mine.z, far = Math.hypot(dx, dz);
+      const dx = b.x - mine.x, dz = b.z - mine.z, far = hyp(dx, dz);
       // Behind the camera there is nothing to draw.
       if (eyes && far > 3 && dx * Math.sin(camYaw) - dz * Math.cos(camYaw) < -1) return;
       if (!eyes && (Math.abs(dx - this.lead.x) > 32 * this.room || Math.abs(dz - this.lead.z) > 22 * this.room)) return;
@@ -342,7 +344,7 @@ export class View {
   private silk(b: Body, p: Person): void { for (const [a, w, h] of [[2.9, 1.1, 0.16], [2.72, 1.8, 0.18], [2.5, 2.3, 0.2]]) this.solid.put(b.x, (b.y + a) * this.k, b.z, w, h, w, h < 0.17 ? colorOf(p.team) : '#f4f7ff'); }
   /** The mark over a team-mate who is down. Medics see it from further away. */
   private fallen(who: Person, b: Body): void {
-    const mine = this.bodies[who.id], far = Math.hypot(b.x - mine.x, b.z - mine.z), eyes = this.look === 'eyes', medic = who.kit.job === 'medic';
+    const mine = this.bodies[who.id], far = hyp(b.x - mine.x, b.z - mine.z), eyes = this.look === 'eyes', medic = who.kit.job === 'medic';
     if (far > (medic ? 45 : 18) || who.hp <= 0) return;
     const size = eyes ? (medic ? 0.34 : 0.24) * Math.max(1, far / 8) : 0.6;
     this.marks.put({ x: b.x, y: b.y * this.k + 0.75 + size / 2, z: b.z, w: size, h: size, spot: this.spot.help, fade: medic ? 1 : 0.7 });
@@ -351,7 +353,7 @@ export class View {
   private kits(sim: Sim, mine: Body): void {
     const { solid: b, k } = this, reach = this.look === 'eyes' ? 80 : 34;
     for (const q of sim.s.boxes) {
-      if (Math.hypot(q.x - mine.x, q.z - mine.z) > reach) continue;
+      if (hyp(q.x - mine.x, q.z - mine.z) > reach) continue;
       const y = q.y * k, put = (x: number, h: number, z: number, w: number, t: number, d: number, c: string): void => b.put(q.x + x, y + h * k, q.z + z, w, t * k, d, c), part = Math.max(0.04, q.left / ITEM.box.holds);
       put(0, 0.2, 0, 0.78, 0.4, 0.5, '#5f7a68'); put(0, 0.43, 0, 0.82, 0.07, 0.54, '#6f8f78'); put(0, 0.49, 0, 0.3, 0.06, 0.08, '#2a3145');
       // The zip of an archive runs down its lid and front.
@@ -360,13 +362,13 @@ export class View {
     }
     for (const q of sim.s.packs) {
       // Shortly before it is gone it comes and goes.
-      if (Math.hypot(q.x - mine.x, q.z - mine.z) > reach || (q.t < PACK.blinks && q.t % 0.5 < 0.2)) continue;
+      if (hyp(q.x - mine.x, q.z - mine.z) > reach || (q.t < PACK.blinks && q.t % 0.5 < 0.2)) continue;
       const y = q.y * k, put = (x: number, h: number, z: number, w: number, t: number, d: number, c: string): void => b.put(q.x + x, y + h * k, q.z + z, w, t * k, d, c);
       put(0, 0.17, 0, 0.56, 0.34, 0.4, '#a9793f'); put(0, 0.37, 0, 0.5, 0.08, 0.34, '#c4935a'); put(0, 0.46, 0, 0.62, 0.12, 0.14, '#7d8a5a');
       for (const s of [-1, 1]) { put(s * 0.16, 0.22, 0, 0.06, 0.42, 0.44, '#4a3726'); put(0, 0.13, s * 0.22, 0.26, 0.16, 0.05, '#c4935a'); put(s * 0.29, 0.14, 0, 0.05, 0.18, 0.24, '#c4935a'); }
     }
     for (const p of sim.s.people) {
-      if (p.build <= 0 || p.hp <= 0 || p.kit.job !== 'engineer' || Math.hypot(p.x - mine.x, p.z - mine.z) > reach) continue;
+      if (p.build <= 0 || p.hp <= 0 || p.kit.job !== 'engineer' || hyp(p.x - mine.x, p.z - mine.z) > reach) continue;
       const r = sim.items.place(p);
       if (!r) continue;
       const h = Math.max(0.05, (p.build / ITEM.cover.secs) * 0.85), x = r.x + r.w / 2, z = r.z + r.d / 2;
@@ -380,7 +382,7 @@ export class View {
   }
   /** The mark over somebody. That of an enemy shows no more than the head does, or it would betray who hides. */
   private tag(sim: Sim, who: Person, p: Person, i: number, x: number, y: number, z: number): void {
-    const eyes = this.look === 'eyes', friend = p.team === who.team, mine = this.bodies[who.id], squat = p.duck ? 0.72 : 1, far = Math.hypot(x - mine.x, z - mine.z), car = p.car >= 0, known = !friend && (p.marked > 0 || (car && sim.s.cars[p.car].marked > 0));
+    const eyes = this.look === 'eyes', friend = p.team === who.team, mine = this.bodies[who.id], squat = p.duck ? 0.72 : 1, far = hyp(x - mine.x, z - mine.z), car = p.car >= 0, known = !friend && (p.marked > 0 || (car && sim.s.cars[p.car].marked > 0));
     if (i === who.id || (car && p.car === who.car) || (car && p.seat > 0 && !sim.cars.bare(p)) || (!eyes && !friend && !this.seen.has(i) && !known)) return;
     const night = this.night || !sim.smoked(mine.x, mine.z, x, z, mine.y, y), ok = !eyes || known || (friend ? far < 60 : far < (car ? MARK.car : MARK.far) && night && sim.ground.clear(mine.x, sim.eye(who) + (who.car >= 0 ? 1.4 : 0), mine.z, x, y + 1.05 * squat, z));
     if (!ok) return;
@@ -400,7 +402,7 @@ export class View {
       // The cloth hangs beside its pole, on the right as the player sees it.
       const a = eyes ? Math.atan2(x - mine.x, -(z - mine.z)) : 0, out = 1.06;
       flags.put({ x: x + Math.cos(a) * out, y, z: z + Math.sin(a) * out, w: 2, h: 1.18, spot: this.spot[`cloth${i}${q.own > 0.02 ? hue(0) : q.own < -0.02 ? hue(1) : 'null'}`], turn: -a });
-      const far = Math.hypot(x - mine.x, z - mine.z);
+      const far = hyp(x - mine.x, z - mine.z);
       if (eyes && far > 9) { const size = 0.034 * far; marks.put({ x, y: b + 6 + far * 0.03, z, w: size, h: size, spot: this.spot[`letter${i}${k}`], fade: 0.85 }); }
     });
     reach.end(); flags.end(); marks.end(); solid.end();
@@ -410,20 +412,20 @@ export class View {
   private loose(sim: Sim, who: Person, mine: Body, yaw: number): void {
     const { s } = sim, { arms, bright, lights, k: up } = this, eyes = this.look === 'eyes';
     for (const q of s.pins) {
-      const known = s.people[q.by].team === who.team || (who.gear === 'tool' && Math.hypot(q.x - who.x, q.z - who.z) < TOOL.r) || Math.hypot(q.x - who.x, q.z - who.z) < 9;
-      if (known && (eyes || Math.hypot(q.x - mine.x, q.z - mine.z) < 34)) arms.put('pinMine', q.x, q.y * up + 0.24, q.z, 0.028, q.id);
+      const known = s.people[q.by].team === who.team || (who.gear === 'tool' && hyp(q.x - who.x, q.z - who.z) < TOOL.r) || hyp(q.x - who.x, q.z - who.z) < 9;
+      if (known && (eyes || hyp(q.x - mine.x, q.z - mine.z) < 34)) arms.put('pinMine', q.x, q.y * up + 0.24, q.z, 0.028, q.id);
     }
     for (const q of s.flying) arms.put(q.what, q.x, q.y * up + 0.1, q.z, eyes ? 0.028 : 0.045, q.t * 6, -q.t * 9);
     arms.end();
     bright.begin();
-    this.lines = this.lines.filter((l) => (l.t -= this.gap) > 0);
+    sift(this.lines, (l) => (l.t -= this.gap) > 0);
     for (const l of this.lines) bright.beam(l.from[0], l.from[1] * up, l.from[2], l.to[0], l.to[1] * up, l.to[2], l.thick * (0.35 + (0.65 * l.t) / l.life), l.color);
     for (const q of s.shells) {
-      const v = Math.hypot(q.vx, q.vy, q.vz) || 1, long = q.gun === 'bomb' ? 0.5 : 0.9, w = q.gun === 'missile' ? 0.14 : 0.22;
+      const v = hyp3(q.vx, q.vy, q.vz) || 1, long = q.gun === 'bomb' ? 0.5 : 0.9, w = q.gun === 'missile' ? 0.14 : 0.22;
       bright.beam(q.x, q.y * up, q.z, q.x - (q.vx / v) * long, (q.y - (q.vy / v) * long) * up, q.z - (q.vz / v) * long, w, q.gun === 'bomb' ? '#39435c' : '#ffe9a8');
       if (q.gun !== 'bomb' && Math.random() < this.gap * 60) this.puff(q.x - (q.vx / v) * 1.2, q.y - 0.2, q.z - (q.vz / v) * 1.2, 1, '#dfe5f3', 0.12);
     }
-    this.bits = this.bits.filter((q) => (q.t -= this.gap) > 0);
+    sift(this.bits, (q) => (q.t -= this.gap) > 0);
     for (const q of this.bits) {
       if (!q.float) q.vy -= 9 * this.gap;
       q.x += q.vx * this.gap; q.y += q.vy * this.gap; q.z += q.vz * this.gap;
@@ -441,7 +443,7 @@ export class View {
     }
     bright.end();
     lights.begin();
-    this.balls = this.balls.filter((q) => (q.t -= this.gap) > 0);
+    sift(this.balls, (q) => (q.t -= this.gap) > 0);
     for (const q of this.balls) { const size = q.r * (0.4 + (0.3 - q.t) * 4); lights.put({ x: q.x, y: q.y * up, z: q.z, w: size, h: size, spot: this.spot[q.what], fade: Math.min(1, q.t / 0.3) }); }
     lights.end();
   }
@@ -480,7 +482,7 @@ export class View {
     this.raise = fall(this.raise, 3.4);
     this.jolt = fall(this.jolt, 6);
     this.swing = fall(this.swing, 1 / HAMMER.arc + 2.2);
-    const v = Math.hypot(p.vx, p.vz), g = GUNS[p.hand];
+    const v = hyp(p.vx, p.vz), g = GUNS[p.hand];
     this.bob += dt * v * 2.7;
     const sway = Math.min(1.6, v / BODY.speed) * 0.012, dip = p.reload > 0 ? Math.sin(Math.min(1, (1 - p.reload / g.reload) * 1.02) * Math.PI) : p.run ? 0.55 : 0, blow = Math.sin(this.swing * Math.PI);
     const right = 0.3 + Math.cos(this.bob) * sway, up = -0.23 - Math.abs(Math.sin(this.bob)) * sway - this.raise * 0.3 - dip * 0.22, ahead = 0.78 - this.jolt * 0.09;
@@ -518,9 +520,9 @@ export class View {
     this.seen.clear();
     this.sawCar.clear();
     const reach = flying ? 44 : 34;
-    for (const o of sim.s.cars) if (o.hp > 0 && Math.hypot(o.x - who.x, o.z - who.z) < reach && (o.team === who.team || o.y > g.ground(o.x, o.z) + 6 || g.clear(who.x, y, who.z, o.x, o.y + 1, o.z, true))) this.sawCar.add(o.id);
+    for (const o of sim.s.cars) if (o.hp > 0 && hyp(o.x - who.x, o.z - who.z) < reach && (o.team === who.team || o.y > g.ground(o.x, o.z) + 6 || g.clear(who.x, y, who.z, o.x, o.y + 1, o.z, true))) this.sawCar.add(o.id);
     for (const o of sim.s.people) {
-      const dx = o.x - who.x, dz = o.z - who.z, d = Math.hypot(dx, dz) || 1;
+      const dx = o.x - who.x, dz = o.z - who.z, d = hyp(dx, dz) || 1;
       if (o.team === who.team || d > 32) continue;
       if (o.car >= 0) { if (this.sawCar.has(o.car)) this.seen.add(o.id); continue; }
       // Low things hide nobody from this height, walls do. Being half round a corner is enough.

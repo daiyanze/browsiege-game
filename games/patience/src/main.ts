@@ -17,10 +17,12 @@ import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Mov
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { count, far, good, online, sure, type Opts } from './online';
 import { Search } from './solve';
+import { music } from './music';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
 import { watching } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -530,7 +532,7 @@ table.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag, dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (!d.on) {
-    if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
+    if (hyp(dx, dy) < (e.pointerType === 'mouse' ? 5 : 10) || !d.cards.length) return;
     d.on = true;
     drop();
     mark(null);
@@ -543,7 +545,7 @@ table.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag;
   drag = null;
-  if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
+  if (!d.on) { if (hyp(e.clientX - d.x, e.clientY - d.y) < 24) tap(d.p, d.i); return; }
   if (busy()) return place();
   const x = d.from[0] + e.clientX - d.x, y = d.from[1] + e.clientY - d.y;
   // Of the places it may go to, the one it covers most.
@@ -592,7 +594,7 @@ function here(): HTMLElement | null {
   if (!to) {
     // The nearest to where it was.
     const [x, y] = cur ? at[cur[0]] : [0, 0];
-    to = cur ? all.map((a) => ({ a, d: Math.hypot(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
+    to = cur ? all.map((a) => ({ a, d: hyp(at[a[1]][0] - x, at[a[1]][1] - y) })).sort((a, b) => a.d - b.d)[0].a : all.find(([, p]) => kinds()[p] === 'col' || kinds()[p] === 'peak') ?? all[0];
     if (!cur && kinds()[to[1]] === 'col') to = all.filter(([, p]) => p === to![1]).pop()!;
   }
   cur = [to[1], to[2]];
@@ -829,6 +831,8 @@ show('list');
 let shown = 0;
 const loop = new Loop((dt) => {
   command(dt);
+  // The rules are read beside the round, not instead of it.
+  music.scene(page === 'game' || page === 'paused' ? (ending > 0 ? null : 'slow') : null, page === 'paused');
   // In a race nobody's clock stands still.
   if (race && !over) { time = race.time; if (page === 'paused' && Math.floor(time) !== shown) { shown = Math.floor(time); $('time').textContent = clock(); } }
   if (page !== 'game' && !(race && over && ending > 0)) return;
@@ -844,5 +848,5 @@ mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience', 'pat
 guideButtons(io, '#m-back', '#list');
 loop.start();
 // For the tests.
-Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+Object.assign(window, { patience: { music, begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
 fitted('list');
