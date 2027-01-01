@@ -4,7 +4,7 @@
 import { CAST } from '../../../shared/content/cast';
 import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, TIP, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
-import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
+import { shade, type Card, type Rgb, type Solid, type Turn, type V3 } from './solid';
 import { SWAP, type Player, type State } from './sim';
 
 /** Metres for each pixel of a player. */
@@ -405,7 +405,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
 
 const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717'];
 /** Draws one player. `turn` is the way it looks: 0 at us, a quarter to the right. */
-export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): [number, number] | null {
+export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: Turn | null, rim = true): [number, number] | null {
   const [leg, back, wide] = build(hero), shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
   const [cp, sp, cr, sr] = [Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.roll), Math.sin(o.roll)];
   /** From the hips, turned with the body. */

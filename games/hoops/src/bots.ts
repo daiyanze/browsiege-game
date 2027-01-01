@@ -65,21 +65,25 @@ const closing = (sim: Sim, team: number): boolean => { const s = sim.s; return !
 /** Too far behind for one basket, and not long to go: threes, and soon. */
 const chasing = (sim: Sim, team: number): boolean => { const s = sim.s; return !s.drill && s.left > 0 && s.left < 40 * HZ && ahead(sim, team) < -3; };
 
-/** What the one with the ball does in the last attack. Null when the usual is better: too close to the rim for what time there is. */
+/** Only a three helps. Else whoever is free throws, from wherever that is. */
+const needsThree = (sim: Sim, team: number): boolean => ahead(sim, team) === -3;
+/** No time is left to look for anything better: the best there is from here, at once. */
+function throwNow(sim: Sim, p: Player): Input {
+  const m = p.mind, rim = sim.rim(p.team), d = sim.far(p, p.team), ux = (rim.x - p.x) / (d || 1), uy = (rim.y - p.y) / (d || 1);
+  const turn = sim.foes(p).reduce((a, b) => (apart(p, a) < apart(p, b) ? a : b)), side = ux * (turn.y - p.y) - uy * (turn.x - p.x) > 0 ? -1 : 1, ways: Input[] = [idle()];
+  if (room(sim, p) < 1.9) ways.push({ ...idle(), x: -ux, y: -uy }, { ...idle(), x: -uy * side, y: ux * side });
+  if (d < 4 && p.dribble !== 2) ways.push({ ...idle(), x: ux, y: uy });
+  Object.assign(m, { hold: 14, drive: 0, plan: [], post: Math.min(0, m.post) });
+  return { ...ways.reduce((a, b) => (worth(sim, p, b) > worth(sim, p, a) ? b : a)), shoot: true };
+}
+
+/** What the one with the ball does while the last attack is not to end yet. Null when the usual is better: too close to the rim for what time there is. */
 function lastShot(sim: Sim, p: Player): Input | null {
   const s = sim.s, m = p.mind, at = sim.local(p.team, p), rim = sim.rim(p.team), d = toRim(at), time = ending(sim), near = room(sim, p), three = statsOf(p).three;
   if (d < 5 && time < 3.5 * HZ) return null;
   const ux = (rim.x - p.x) / (d || 1), uy = (rim.y - p.y) / (d || 1), away: Input = { ...idle(), x: -ux, y: -uy };
   m.drive = 0; m.plan = []; m.post = Math.min(0, m.post);
-  const up = time < 62 + (p.id * 7 + s.score[0]) % 16;
-  if (p.act.do === 'drive') return up && p.act.t > p.act.next ? ((m.hold = 14), { ...idle(), shoot: true }) : idle();
-  if (up) {
-    // From here, leaning back or to a side, whatever is best.
-    const turn = sim.foes(p).reduce((a, b) => (apart(p, a) < apart(p, b) ? a : b)), side = ux * (turn.y - p.y) - uy * (turn.x - p.x) > 0 ? -1 : 1;
-    const ways: Input[] = near < 1.9 ? [idle(), away, { ...idle(), x: -uy * side, y: ux * side }] : [idle()];
-    m.hold = 14;
-    return { ...ways.reduce((a, b) => (worth(sim, p, b) > worth(sim, p, a) ? b : a)), shoot: true };
-  }
+  if (p.act.do === 'drive') return idle();
   // To the one who is best at it, while there is time for that.
   if (m.think <= 0) {
     m.think = 9;
@@ -162,6 +166,11 @@ function withBall(sim: Sim, p: Player): Input {
     const a = Math.atan2(Math.max(at.y - RIM.y, 1.5), at.x);
     return out(sim, p.team, p, Math.cos(a) * (ARC.r + 0.8), RIM.y + Math.sin(a) * (ARC.r + 0.8));
   }
+  // The clock is about to run out: up with it, from wherever that is.
+  const rest = ending(sim);
+  if (rest < 62 + ((p.id * 7 + s.score[0]) % 16)) { if (p.act.do !== 'drive' || p.act.t > p.act.next) return throwNow(sim, p); return idle(); }
+  // Little time, or nothing left but to throw: they think faster.
+  if (rest < 4 * HZ || p.dribble === 2) m.think = Math.min(m.think, 6);
   // Up the whole court first: to somebody who is ahead and alone, or on foot.
   if (d > 10.5) {
     if (m.think <= 0) {
@@ -172,7 +181,8 @@ function withBall(sim: Sim, p: Player): Input {
     }
     return p.dribble === 2 ? idle() : out(sim, p.team, p, p.id % 2 ? 1.6 : -1.6, 8.6, 0.5);
   }
-  if (closing(sim, p.team)) { const i = lastShot(sim, p); if (i) return i; }
+  // With six seconds to go they look for somebody who is free; only who needs a three stays out there.
+  if (closing(sim, p.team) && (needsThree(sim, p.team) || ending(sim) > 6 * HZ)) { const i = lastShot(sim, p); if (i) return i; }
   // Somebody on the way to the rim finishes there.
   if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.7, canDo(p).dunk && sim.slams(p) ? sim.dunks(p) : 0, canDo(p).float && m.drive < 50 && room(sim, p) < 1.3 ? 4.1 : 0)) {
     m.drive = 0;
@@ -208,11 +218,11 @@ function withBall(sim: Sim, p: Player): Input {
   }
   if (m.think <= 0) {
     m.think = Math.round(38 - skill * 30 + sim.chance() * 8);
-    const time = ending(sim), late = Math.max(0, 1 - time / (7 * HZ)), here = worth(sim, p, idle()), away: Input = { ...idle(), x: -inward.x, y: -inward.y }, near = room(sim, p);
+    const last = closing(sim, p.team) && !needsThree(sim, p.team), late = Math.max(0, 1 - rest / ((last ? 3.2 : 7) * HZ)), stuck = p.dribble === 2 ? Math.min(0.45, p.has / 260) : 0, here = worth(sim, p, idle()), away: Input = { ...idle(), x: -inward.x, y: -inward.y }, near = room(sim, p);
     // Good players wait for a good shot; everybody takes what there is when time runs out.
     // Early in an attack nobody throws from far out, unless the ball has found somebody who is alone; the attack is there to find something better.
     const gone = (CLOCK[s.ground] - s.clock) / HZ - (s.ground === 'full' ? 2.5 : 0), alone = near > 1.6 && p.has < 60 && p.dribble === 0 && gone > 1.5, far = beyond(at) ? (alone ? -0.3 : -0.12 + 1.5 * Math.max(0, 1 - gone / 3.4)) : 0;
-    const bar = 1.27 + (chasing(sim, p.team) ? (beyond(at) ? -0.45 : 0.1) : far) - (1 - skill) * 0.3 - late * 0.95 - (p.has > 150 ? 0.06 : 0) + greed(sim, p);
+    const bar = 1.27 + (chasing(sim, p.team) ? (beyond(at) ? -0.45 : 0.1) : last && beyond(at) && near < 1.8 ? 0.35 : far) - (1 - skill) * 0.3 - late * 0.95 - stuck - (p.has > 150 ? 0.06 : 0) + greed(sim, p);
     // Leaning back over somebody close, if that is what this one is good at.
     const back = near < 1.6 && d > 2 && (CAN[p.role].fade || CAN[p.role].hook) ? worth(sim, p, away) : 0;
     if (back > bar - (beyond(at) ? 0 : CAN[p.role].fade ? 0.16 : 0.02) && back > here) { m.hold = 14; return { ...away, shoot: true }; }
@@ -220,9 +230,9 @@ function withBall(sim: Sim, p: Player): Input {
     const turn = near < 1.9 && d > 2 ? sim.foes(p).reduce((a, b) => (apart(p, a) < apart(p, b) ? a : b)) : null, s2 = turn && inward.x * (turn.y - p.y) - inward.y * (turn.x - p.x) > 0 ? -1 : 1, aside: Input = { ...idle(), x: -inward.y * s2, y: inward.x * s2 };
     const sideways = turn ? worth(sim, p, aside) : 0;
     if (sideways > here && sideways > bar - (beyond(at) ? 0 : CAN[p.role].fade ? 0.24 : 0.14)) { m.hold = 14; return { ...aside, shoot: true }; }
-    if (here > bar || (time < 55 && d < 8.5)) {
+    if (here > bar) {
       // A fake first, now and then, if somebody is close.
-      m.hold = near < 1.7 && s.clock > 120 && p.dribble !== 1 && sim.chance() < 0.12 + skill * 0.14 ? 4 : 14;
+      m.hold = near < 1.7 && rest > 120 && p.dribble !== 1 && sim.chance() < 0.12 + skill * 0.14 ? 4 : 14;
       return { ...idle(), shoot: true, guard: p.pose === 'post' };
     }
     // Up to somebody who is flying at the rim.
@@ -289,7 +299,7 @@ function attack(sim: Sim, p: Player, h: Player | null): Input {
     const spots = SPOTS[p.role], free = (q: [number, number]) => { const w = sim.local(p.team, { x: q[0], y: q[1] }); return Math.min(3, nearest(sim.foes(p), w)) + Math.min(3.5, nearest(sim.mates(p), w)) * 1.3 + sim.chance() * 2; };
     let most = -1;
     // Who can throw from far out waits out there when that is what is needed.
-    const wide = (last || chasing(sim, p.team)) && statsOf(p).three > 4;
+    const wide = ((last && needsThree(sim, p.team)) || chasing(sim, p.team)) && statsOf(p).three > 4;
     for (const q of wide ? [...SPOTS.SG, ...SPOTS.PG] : spots) { const v = free(q) + (wide && !beyond({ x: q[0], y: q[1] }) ? -9 : 0); if (v > most) { most = v; [m.x, m.y] = q; } }
     // Cutting to the rim when the way is open.
     if (!wide && toRim(at) > 3.5 && toRim(at) < 9 && room(sim, p) > 1.6 && sim.chance() < 0.3) { m.x = at.x > 0 ? 0.6 : -0.6; m.y = RIM.y + 0.6; m.think = 60; }

@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/strip.png', who = 'tiger', only = '', each = '4'] = process.argv.slice(2), from = process.env.BODY ?? 'body';
 const code = await build({ stdin: { contents: `
-import { Solid, W, H } from './games/hoops/src/solid'; import * as B from './games/hoops/src/${from}'; import { HEROES, HERO_OF, TRICKS, MOVE, FALL, QUICK, leapOf } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+import { Solid, W, H, LEVEL, spun } from './games/hoops/src/solid'; import * as B from './games/hoops/src/${from}'; import { HEROES, HERO_OF, TRICKS, MOVE, FALL, QUICK, leapOf } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
 globalThis.sheet = async (src, who, only, each) => {
   const i = new Image(); i.src = src; await i.decode();
   const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
@@ -35,7 +35,7 @@ globalThis.sheet = async (src, who, only, each) => {
       let a;
       if (B.animate) { const r = B.animate(m, p, sim.s, t + 100, 0.02); m = r.m; a = r.o; pose = m.pose; } else { gait += Math.hypot(p.vx, p.vy) * 0.02 * 3.1; a = B.aim(p, sim.s, t + 100, gait); pose = B.follow(pose, a, 0.02); }
       if ((t + 12) % each) continue;
-      B.paint(s, who, heads.get(who), 0, 7, pose, Math.PI / 2 - p.face + a.turn - 0.45, a.has ? t * 0.14 : null);
+      B.paint(s, who, heads.get(who), 0, 7, pose, Math.PI / 2 - p.face + a.turn - 0.45, a.has ? spun(LEVEL, [1, 0, 0.5], t * 0.14) : null);
       for (let y = 0; y < H; y++) if (s.px[(y * W) * 4 + 3] || s.px[(y * W + W - 1) * 4 + 3]) { cut.add(name); break; }
       for (let x = 0; x < W; x++) if (s.px[x * 4 + 3] || s.px[((H - 1) * W + x) * 4 + 3]) { cut.add(name); break; }
       q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0);
