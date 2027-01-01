@@ -8,5 +8,4 @@ const NOTES = {
 } satisfies Record<string, Note | Hiss | (Note | Hiss)[]>;
 export const sound = new Synth(NOTES, 0.02);
 export const table = new Clips({ hit: [CLIPS.ball, CLIPS.ball, CLIPS.tick], crack: CLIPS.break, cue: CLIPS.cue, rail: [CLIPS.rail, CLIPS.rail2], pot: CLIPS.pot }, 0.012);
-export const hush = (on: boolean): void => { sound.muted = table.muted = on; };
 export const wake = (): void => { sound.wake(); table.wake(); };

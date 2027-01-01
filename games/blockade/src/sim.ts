@@ -9,6 +9,7 @@ import { AID, ALOFT, BELLS, BIG, BLOOM, BREAK, CLOSE, EDGE, FASTER, FEWS, FIRE, 
 import { Chart, type ChartId, Ways } from './chart';
 import { Air, type Fly } from './air';
 import { Mind, think } from './bots';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Order {
   /** Which of the BELLS, and the rudder from -1 to 1. */
@@ -182,7 +183,7 @@ export class Sim {
   lead(from: { x: number; z: number }, to: Ship, speed: number): { x: number; z: number; t: number } {
     const vx = Math.sin(to.yaw) * to.speed, vz = -Math.cos(to.yaw) * to.speed;
     let t = 0;
-    for (let i = 0; i < 5; i++) t = Math.hypot(to.x + vx * t - from.x, to.z + vz * t - from.z) / speed;
+    for (let i = 0; i < 5; i++) t = hyp(to.x + vx * t - from.x, to.z + vz * t - from.z) / speed;
     return { x: to.x + vx * t, z: to.z + vz * t, t };
   }
   get left(): number { return Math.max(0, ROUND - this.tick / HZ); }
@@ -283,7 +284,7 @@ export class Sim {
       const [x, z] = this.on(s, h.long * f), deep = this.chart.height(x, z, false);
       if (deep < -0.9) continue;
       // Down the slope, to where it is deep enough.
-      const gx = this.chart.height(x + 1, z, false) - this.chart.height(x - 1, z, false), gz = this.chart.height(x, z + 1, false) - this.chart.height(x, z - 1, false), g = Math.hypot(gx, gz) || 1, push = Math.min(0.35, (deep + 0.9) * 0.2 + 0.03);
+      const gx = this.chart.height(x + 1, z, false) - this.chart.height(x - 1, z, false), gz = this.chart.height(x, z + 1, false) - this.chart.height(x, z - 1, false), g = hyp(gx, gz) || 1, push = Math.min(0.35, (deep + 0.9) * 0.2 + 0.03);
       s.x -= (gx / g) * push; s.z -= (gz / g) * push;
       s.speed *= 0.96;
       s.aground = true;
@@ -292,7 +293,7 @@ export class Sim {
     if (Math.abs(s.x) > lim || Math.abs(s.z) > lim) { s.x = clamp(s.x, -lim, lim); s.z = clamp(s.z, -lim, lim); s.speed *= 0.97; }
   }
   private shoot(s: Ship, i: number, x: number, z: number, aim: { x: number; z: number; y: number }): void {
-    const g = HULL[s.kind].guns, most = this.range(s), yaw = this.heading(s, i), full = Math.hypot(aim.x - x, aim.z - z), far = clamp(full, 30, most), up = g.at[i][1] + 0.4, n = Math.sin(yaw), c = -Math.cos(yaw);
+    const g = HULL[s.kind].guns, most = this.range(s), yaw = this.heading(s, i), full = hyp(aim.x - x, aim.z - z), far = clamp(full, 30, most), up = g.at[i][1] + 0.4, n = Math.sin(yaw), c = -Math.cos(yaw);
     s.turrets[i].load = Math.round(this.reload(s) * HZ * (0.98 + this.rng.next() * 0.04));
     s.bloom = BLOOM * HZ;
     const share = far / g.range;
@@ -309,7 +310,7 @@ export class Sim {
   /** Another number for something that flies or swims. */
   number(): number { return this.ids++; }
   private fire(s: Ship, x: number, y: number, z: number, tx: number, ty: number, tz: number, speed: number, small: boolean): void {
-    const d = Math.hypot(tx - x, tz - z) || 1, t = d / speed;
+    const d = hyp(tx - x, tz - z) || 1, t = d / speed;
     this.shells.push({ id: this.ids++, x, y, z, vx: ((tx - x) / d) * speed, vy: (ty - y + 0.5 * GRAVITY * t * t) / t, vz: ((tz - z) / d) * speed, team: s.team, by: s.id, ammo: small ? 'he' : s.ammo, kind: s.kind, small, from: [x, z], t: 0 });
   }
   private small(s: Ship): void {
@@ -322,7 +323,7 @@ export class Sim {
   }
   nearest(s: Ship, within = Infinity): Ship | null {
     let best: Ship | null = null, least = within;
-    for (const o of this.ships) if (o.alive && o.team !== s.team && o.seen > 0) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < least) { least = d; best = o; } }
+    for (const o of this.ships) if (o.alive && o.team !== s.team && o.seen > 0) { const d = hyp(o.x - s.x, o.z - s.z); if (d < least) { least = d; best = o; } }
     return best;
   }
 
@@ -353,7 +354,7 @@ export class Sim {
       if (up < -0.3) return false;
       const hull = up < h.deck && Math.abs(f) < h.long / 2 && Math.abs(r) < half(s.kind, f) + 0.12;
       if (!hull && !h.above.some(([a, e, w, top]) => f > a && f < e && Math.abs(r) < w + 0.1 && up < top)) continue;
-      this.pierce(b, s, f, up, Math.abs(r2 - r1) / (Math.hypot(f2 - f1, r2 - r1) || 1), hull, x + (b.x - x) * k, z + (b.z - z) * k);
+      this.pierce(b, s, f, up, Math.abs(r2 - r1) / (hyp(f2 - f1, r2 - r1) || 1), hull, x + (b.x - x) * k, z + (b.z - z) * k);
       return true;
     }
     return false;
@@ -372,7 +373,7 @@ export class Sim {
       how = hull && middle && to.belt > g.hePen ? 'stop' : 'hit';
       damage = g.he * (how === 'hit' ? 0.33 : 0.06);
     } else {
-      const pen = g.apPen * (1 - 0.45 * Math.min(1, Math.hypot(x - b.from[0], z - b.from[1]) / g.range));
+      const pen = g.apPen * (1 - 0.45 * Math.min(1, hyp(x - b.from[0], z - b.from[1]) / g.range));
       const thick = (hull ? (middle ? to.belt : to.belt * 0.45) : to.belt * 0.2) / Math.max(0.2, hull ? square : 1);
       // Steeper than this and it slides off, unless the plate is nothing to it.
       if (hull && square < 0.4 && pen < to.belt * 2.6) how = 'bounce';
@@ -417,7 +418,7 @@ export class Sim {
         if (s.team === t.team || !s.alive) continue;
         const dx = t.x - s.x, dz = t.z - s.z, far = Math.abs(dx) + Math.abs(dz);
         if (far > 130) continue;
-        if (!t.seen && Math.hypot(dx, dz) < TORP_SEEN) t.seen = true;
+        if (!t.seen && hyp(dx, dz) < TORP_SEEN) t.seen = true;
         const f = dx * Math.sin(s.yaw) - dz * Math.cos(s.yaw), r = dx * Math.cos(s.yaw) + dz * Math.sin(s.yaw);
         if (t.live <= 0 && Math.abs(f) < HULL[s.kind].long / 2 && Math.abs(r) < half(s.kind, f) + 0.25) { hit = s; break; }
       }
@@ -437,7 +438,7 @@ export class Sim {
     for (const f of s.floods) { f.left--; this.hurt(s, (s.max * FLOOD.share) / HZ, f.by); }
     if (s.fires.length) s.fires = s.fires.filter((f) => f.left > 0);
     if (s.floods.length) s.floods = s.floods.filter((f) => f.left > 0);
-    if (Math.hypot(s.x, s.z) > this.ring) this.hurt(s, (s.max * RING.burn) / HZ, -1);
+    if (hyp(s.x, s.z) > this.ring) this.hurt(s, (s.max * RING.burn) / HZ, -1);
   }
   /** Ships that touch push each other away. Foes tear each other open. */
   private bump(): void {
@@ -446,7 +447,7 @@ export class Sim {
       const a = all[i], b = all[j], la = HULL[a.kind], lb = HULL[b.kind];
       if (Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > la.long + lb.long) continue;
       for (const f of [-0.36, 0, 0.36]) for (const g of [-0.36, 0, 0.36]) {
-        const [ax, az] = this.on(a, la.long * f), [bx, bz] = this.on(b, lb.long * g), dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz) || 0.1, r = (la.beam + lb.beam) * 0.62 + 0.4;
+        const [ax, az] = this.on(a, la.long * f), [bx, bz] = this.on(b, lb.long * g), dx = ax - bx, dz = az - bz, d = hyp(dx, dz) || 0.1, r = (la.beam + lb.beam) * 0.62 + 0.4;
         if (d > r) continue;
         const k = ((r - d) / d) * 0.25, w = lb.hp / (la.hp + lb.hp);
         a.x += dx * k * w; a.z += dz * k * w; b.x -= dx * k * (1 - w); b.z -= dz * k * (1 - w);
@@ -460,19 +461,19 @@ export class Sim {
 
   // ---- who sees whom ---------------------------------------------------------------------------
   private look(): void {
-    for (const s of this.ships) s.hidden = s.alive && this.puffs.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < SMOKE.radius);
+    for (const s of this.ships) s.hidden = s.alive && this.puffs.some((p) => hyp(p.x - s.x, p.z - s.z) < SMOKE.radius);
     for (const s of this.ships) {
       if (!s.alive) continue;
       const was = s.seen > 0;
       let by = -1;
       for (const o of this.ships) if (o.alive && o.team !== s.team && this.sees(o, s)) { by = o.id; break; }
       // Planes see it from closer by, and over the islands.
-      if (by < 0) for (const q of this.air.squads) if (q.team !== s.team && Math.hypot(q.x - s.x, q.z - s.z) < HULL[s.kind].seen * ALOFT.spots && !s.hidden) { by = q.by; break; }
+      if (by < 0) for (const q of this.air.squads) if (q.team !== s.team && hyp(q.x - s.x, q.z - s.z) < HULL[s.kind].seen * ALOFT.spots && !s.hidden) { by = q.by; break; }
       if (by >= 0) { s.seen = 60; if (!was) { this.events.push({ e: 'spotted', id: s.id }); this.ships[by].did.spotted++; } } else s.seen = Math.max(0, s.seen - 6);
     }
   }
   sees(o: Ship, s: Ship): boolean {
-    const d = Math.hypot(o.x - s.x, o.z - s.z);
+    const d = hyp(o.x - s.x, o.z - s.z);
     if (d < CLOSE || (d < RADAR && this.active(o, 'radar'))) return true;
     if (d > this.shows(s)) return false;
     if (this.puffs.length && !(s.bloom > 0 && d < FLASH) && this.puffs.some((p) => near(p, o, s) < SMOKE.radius)) return false;
@@ -507,5 +508,5 @@ export function half(kind: Kind, f: number): number {
 /** How far a place is from the way between two others. */
 function near(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }): number {
   const dx = b.x - a.x, dz = b.z - a.z, k = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
-  return Math.hypot(a.x + dx * k - p.x, a.z + dz * k - p.z);
+  return hyp(a.x + dx * k - p.x, a.z + dz * k - p.z);
 }

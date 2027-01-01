@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. It takes its fighters, seen from the side, from the heroes' folders.
@@ -7,7 +8,7 @@ export default async function makeBrawl() {
   const out = 'dist/brawl';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/brawl/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('brawl'));
   const { outputFiles } = await build({ entryPoints: ['games/brawl/src/data.ts'], bundle: true, format: 'esm', write: false });
   const { HEROES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
   const pictures = Object.fromEntries(HEROES.map((id) => [id, ['0', '1', '2', 'hit'].map((n) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'shared/assets/player' : `shared/assets/heroes/${id}`}/right-${n}.png`).toString('base64')}`)]));

@@ -5,7 +5,8 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:maximize';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { MENU, lines } from './guide';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -43,7 +44,7 @@ let level = SKILLS[last.level as number] ? (last.level as number) : 1;
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
-sound.muted = last.muted === true;
+const tuned = gameSettings('maximize', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null;
@@ -67,7 +68,7 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('maximize', { lang, level, hero, look, long, muted: sound.muted, match: left });
+const save = () => keep('maximize', { lang, level, hero, look, long, match: left });
 const mark = () => { if (turns) return; left = game ? { who, total, round, lead, long, level, s: game.s } : null; save(); };
 
 // ---- drawing ---------------------------------------------------------------------------------------
@@ -292,7 +293,6 @@ const io = inputs({
     if (game) draw();
   },
   pause: (byPad) => { if ((byPad && party?.sheet) || shut() || !byPad) return; if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); } }, pauseKeys: [], menu: MENU,
-  mute: () => $('b-mute').click(),
   runs: {
     hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
     pass: { keys: ['KeyP'], run: () => { if (plays(false)) pass(); } },
@@ -300,16 +300,16 @@ const io = inputs({
     before: { pad: ['l1'], run: (byPad) => { if (plays(byPad)) nextKind(-1); } },
     after: { pad: ['r1'], run: (byPad) => { if (plays(byPad)) nextKind(1); } },
   },
-  when: () => !party?.sheet,
+  settings: tuned, party,
 });
 const { pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (guide.close() || party?.back() || folds.close() || shut()) return; if (bar) bar = false; });
+const menu = new Menu(pad, () => io.front ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (io.close() || folds.close() || shut()) return; if (bar) bar = false; });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   io.controls.read();
   if (!pad.active) return;
   if (pad.pressed('menu')) return;
-  if (guide.front) return menu.read(dt);
+  if (io.front) return menu.read(dt);
   if (bar || !mine()) return menu.read(dt);
   menu.read(dt);
   if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
@@ -408,8 +408,6 @@ function talk(): void {
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
-  $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
-  $('b-mute').classList.toggle('off', sound.muted);
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('goal').setAttribute('aria-label', T.length);
@@ -443,9 +441,8 @@ $('home').onclick = $('b-quit').onclick = leave;
 $('read').onclick = $('b-rules').onclick = rules;
 $('close').onclick = () => { $('rules').hidden = true; };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('b-mute').onclick = () => { sound.muted = !sound.muted; save(); talk(); if (game) draw(); };
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || guide.front) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || io.front) return;
   if (!mine()) return;
   const go: Record<string, () => void> = { Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
   const five = /^(Digit|Numpad)([1-5])$/.exec(e.code);
@@ -456,8 +453,9 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'maximize', samples, mod, party, loop, sound, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize', 'maximize-keys'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
-guideButtons(io, '#close');
+mods({ id: 'maximize', samples, mod, party, loop, sound: tuned, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize', 'maximize-keys', 'maximize-settings'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
+settingButtons(tuned);
+guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();
 // For the tests and the film.
 Object.assign(window, { maximize: { guide, scene, look, dress, deal, Game, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, get total() { return total; }, get round() { return round; }, get over() { return over; },

@@ -3,8 +3,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
 import '../../../shared/content/saving';
-import { Loop, Menu, Thumbs, ahead, keep, kept } from '../../../shared/engine';
+import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -20,10 +21,9 @@ import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit }
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-type Mode = 'title' | 'cast' | 'play' | 'shop' | 'paused' | 'done';
-let mode: Mode = 'title';
 let sim: Sim;
 let art: Renderer;
 let sheet: HTMLImageElement;
@@ -42,7 +42,7 @@ let names = new Map<number, string>(), news: Ev[] = [];
 const us = (): Team => me().team as Team;
 const them = (): Team => (1 - me().team) as Team;
 /** Nobody can hold up the others. */
-const runs = () => mode === 'play' || ((mode === 'paused' || mode === 'shop') && !!live && !party!.alone);
+const runs = () => shell.now === 'play' || ((shell.now === 'paused' || shell.now === 'shop') && !!live && !party!.alone);
 const me = (): Unit => sim.unit(ME)!;
 /** Coins for the purse of all games. The bytes of the shop are something else. */
 const pay = new Pay(), drops = new Drops($('stage'), () => { const u = me(); return u.dead ? null : art.toPage(u.x, u.y - 60); });
@@ -57,30 +57,38 @@ const save = () => keep('plug', { hero, level, played });
 // ---- what the player does --------------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 's0' | 's1' | 's2' | 'm0' | 'm1' | 'm2' | 'home' | 'shop' | 'one' | 'two' | 'come' | 'back' | 'boss';
 const thumbs = new Thumbs<'s0' | 's1' | 's2' | 'hit'>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const io = inputs<Act, Act>({
+const io = inputs<Act, Act, 'cast' | 'shop'>({
   id: 'plug', lines: () => lines,
   keys: {
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyJ: 'hit', Space: 'hit',
     KeyK: 's0', KeyL: 's1', KeyI: 's2', KeyQ: 'm0', KeyE: 'm1', KeyR: 'm2', KeyT: 'home', KeyB: 'shop', Digit1: 'one', Digit2: 'two', KeyZ: 'come', KeyX: 'back', KeyC: 'boss',
   },
   pad: { r2: 'hit', south: 'hit', west: 's0', north: 's1', r1: 's2', up: 'shop', down: 'home', left: 'one', right: 'two', l1: 'boss' },
-  on: () => mode === 'play',
   used: () => { if (touch) setTouch(false); },
-  change: (lost) => {
+  change: () => {
     if (pad.active) { sound.wake(); if (touch) setTouch(false); }
     document.body.classList.toggle('gamepad', pad.active);
-    if (lost && mode === 'play') pause();
   },
-  pause: (byPad) => { if (mode === 'play') { if (!byPad || !party?.sheet) pause(); } else if (!byPad) goBack(); else if (!party?.sheet && (mode === 'paused' || mode === 'shop')) go(); },
-  mute: () => mute(),
-  when: () => !party?.sheet && mode !== 'shop',
-  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'paused') go(); }; },
+  when: (): boolean => shell.now !== 'shop',
+  settings: gameSettings('plug', [sound], () => { sound.wake(); sound.play('pick'); }), party,
+  around: {
+    screens: { title: $('title'), cast: $('cast'), shop: $('shop'), paused: $('paused'), done: $('done') },
+    alone: () => !live,
+    change(now) {
+      document.body.classList.toggle('playing', now === 'play');
+      document.body.classList.remove('calling');
+      thumbs.clear(); mouse.down = false; held = null; aiming = null; wish = null;
+      if (now === 'paused') board('board');
+      if (now === 'play') loop.rest();
+      if (now === 'title' && !demo) begin(true);
+    },
+    back: () => { if (shell.now === 'shop') shell.show('play'); else if (shell.now === 'cast') toTitle(); },
+    begin: () => { if (shell.now === 'shop') shell.show('play'); },
+  },
 });
-const { controls, keys, pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (!guide.close()) goBack(); });
+const { controls, keys, pad, guide, shell } = io;
 /** The name of a key and of a button on the page, which change when the player chooses another one. */
 const keyed = (usual: string): HTMLElement => { const k = el('kbd', io.key(usual), 'pc'); k.dataset.key = usual; return k; }, padded = (usual: string): HTMLElement => { const k = el('kbd', io.button(usual), 'gp'); k.dataset.cap = usual; return k; };
-function goBack(): void { if (party?.back()) return; if (mode === 'paused' || mode === 'shop') go(); else if (mode === 'cast') toTitle(); else if (mode === 'done') pickAgain(); }
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
 function fit(): void { if (!art) return; art.size(innerWidth, innerHeight); art.low = touch && innerWidth < innerHeight ? 190 : 0; }
@@ -88,24 +96,15 @@ function fit(): void { if (!art) return; art.size(innerWidth, innerHeight); art.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 
 const mouse = { x: 0, y: 0, down: false, used: false };
-addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) > 2) mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (hyp(e.clientX - mouse.x, e.clientY - mouse.y) > 2) mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('stage').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; if (touch) setTouch(false); sound.wake(); mouse.down = mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('pointerup', () => { mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
-const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (mode !== 'play' && WAYS[e.code] && !guide.front) {
-    // Panels are used with the arrows, too.
-    const root = $(mode), all = Array.from(root.querySelectorAll<HTMLElement>('button,a[href]')).filter((b) => !(b as HTMLButtonElement).disabled && b.getClientRects().length > 0), now = document.activeElement as HTMLElement;
-    e.preventDefault();
-    const next = root.contains(now) && now !== root ? ahead(all, now, WAYS[e.code]) : root.querySelector<HTMLElement>('[data-first]') ?? all[0];
-    next?.focus({ preventScroll: true }); next?.scrollIntoView({ block: 'nearest' });
-    return;
-  }
   if (e.repeat) return;
-  if (mode === 'shop' && controls.keys('shop').includes(e.code)) go();
+  if (shell.now === 'shop' && controls.keys('shop').includes(e.code)) shell.show('play');
 });
 
 /** A skill that waits to be used, for a moment, should it not be possible at once. */
@@ -117,14 +116,14 @@ const orders: string[] = [];
 const say = (what: 'come' | 'back' | 'boss') => { orders.push(`say:${what}`); document.body.classList.remove('calling'); };
 function perk(n: number): void { if (sim.owed(me().hero!) >= 0) orders.push(`perk:${n}`); }
 /** From the animal to the mouse, 1 for as far as the skill reaches. */
-function atMouse(range: number): [number, number] { const [x, y] = art.toMap(mouse.x, mouse.y), u = me(), dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / range) / d; return [dx * k, dy * k]; }
+function atMouse(range: number): [number, number] { const [x, y] = art.toMap(mouse.x, mouse.y), u = me(), dx = x - u.x, dy = y - u.y, d = hyp(dx, dy) || 1, k = Math.min(1, d / range) / d; return [dx * k, dy * k]; }
 function read(): Input {
   const i = idle(), u = me(), p = u.hero!, taken = thumbs.take(), s = thumbs.pulled, a = thumbs.aimed;
   i.mx = keys.axis('left', 'right'); i.my = keys.axis('up', 'down');
-  if (!i.mx && !i.my) { if (s && Math.hypot(s.dx, s.dy) > 9) { i.mx = s.dx / 40; i.my = s.dy / 40; } else if (pad.active) { i.mx = pad.left.x; i.my = pad.left.y; } }
-  const d = Math.hypot(i.mx, i.my); if (d > 1) { i.mx /= d; i.my /= d; }
+  if (!i.mx && !i.my) { if (s && hyp(s.dx, s.dy) > 9) { i.mx = s.dx / 40; i.my = s.dy / 40; } else if (pad.active) { i.mx = pad.left.x; i.my = pad.left.y; } }
+  const d = hyp(i.mx, i.my); if (d > 1) { i.mx /= d; i.my /= d; }
   i.hit = keys.down('hit') || mouse.down || pad.down('hit') || taken.has('hit');
-  if (mouse.down) [i.ax, i.ay] = atMouse(60); else if (pad.active && Math.hypot(pad.right.x, pad.right.y) > 0.3) { i.ax = pad.right.x; i.ay = pad.right.y; }
+  if (mouse.down) [i.ax, i.ay] = atMouse(60); else if (pad.active && hyp(pad.right.x, pad.right.y) > 0.3) { i.ax = pad.right.x; i.ay = pad.right.y; }
   if (keys.hit('s0') || keys.hit('s1') || keys.hit('s2') || keys.hit('hit')) mouse.used = false;
   for (let n = 0; n < 3; n++) {
     if (keys.hit(`s${n}` as Act)) wish = { slot: n, ax: 0, ay: 0, t: 0.35 };
@@ -135,7 +134,7 @@ function read(): Input {
   if (held && held.slot !== now) { wish = { slot: held.slot, ax: held.aimed ? held.ax : 0, ay: held.aimed ? held.ay : 0, t: 0.35 }; held = null; }
   if (now !== undefined) {
     held ??= { slot: now, ax: 0, ay: 0, aimed: false };
-    const [x, y] = a ? [a.dx / 44, a.dy / 44] : pad.active ? [pad.right.x, pad.right.y] : [0, 0], q = Math.hypot(x, y);
+    const [x, y] = a ? [a.dx / 44, a.dy / 44] : pad.active ? [pad.right.x, pad.right.y] : [0, 0], q = hyp(x, y);
     if (q > 0.28) { held.aimed = true; held.ax = x / Math.max(1, q); held.ay = y / Math.max(1, q); }
     else if (a) held.aimed = false;
   }
@@ -159,33 +158,23 @@ let goHome = false;
 let wantShop = false;
 
 // ---- screens --------------------------------------------------------------------------------------------
-function show(next: Mode): void {
-  mode = next;
-  for (const id of ['title', 'cast', 'shop', 'paused', 'done'] as const) $(id).hidden = id !== next;
-  document.body.classList.toggle('playing', next === 'play');
-  document.body.classList.remove('calling');
-  keys.clear(); thumbs.clear(); pad.clear(); mouse.down = false; held = null; aiming = null; wish = null;
-}
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); loop.rest(); }
-function pause(): void { board('board'); show('paused'); $('resume').focus({ preventScroll: true }); }
-function toTitle(): void { away(); if (!demo) begin(true); show('title'); $('start').focus({ preventScroll: true }); }
-function pickAgain(): void { away(); show('cast'); choose(); ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus({ preventScroll: true }); }
-function mute(): void { sound.muted = !sound.muted; for (const b of document.querySelectorAll('.mute')) b.textContent = sound.muted ? T.soundOn : T.soundOff; }
-function begin(show: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
-  demo = show;
-  sim = new Sim(show ? { seed, hero, level: 1, bots: [1, 1] } : { seed, hero, level });
-  ME = show ? sim.s.players[2].id : sim.s.players[0].id;
-  fresh(show, EFFORTS[level]);
+function toTitle(): void { away(); shell.show('title'); }
+function pickAgain(): void { away(); shell.show('cast'); choose(); ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus({ preventScroll: true }); }
+function begin(demoed: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
+  demo = demoed;
+  sim = new Sim(demoed ? { seed, hero, level: 1, bots: [1, 1] } : { seed, hero, level });
+  ME = demoed ? sim.s.players[2].id : sim.s.players[0].id;
+  fresh(demoed, EFFORTS[level]);
 }
 /** The match as it goes on every device at the table. */
 function together(deal: Deal<HeroId, Opts>): void {
   news = [];
-  live = party!.playLive(online, () => (mode === 'play' ? read() : { ...idle(), order: orders.shift() ?? '' }), (events) => { news.push(...(events as Ev[])); });
+  live = party!.playLive(online, () => (shell.now === 'play' ? read() : { ...idle(), order: orders.shift() ?? '' }), (events) => { news.push(...(events as Ev[])); });
   ({ sim, mine: ME } = live);
   demo = false;
   names = art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
   fresh(false, party!.alone ? EFFORTS[deal.opts.level] : 'normal');
-  go();
+  shell.show('play');
 }
 /** Leaves the others, if there are any. */
 function away(): void { live = null; party?.done(); names.clear(); }
@@ -197,7 +186,7 @@ function fresh(show: boolean, effort: (typeof EFFORTS)[number]): void {
   endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
   if (!show) hudStart();
 }
-function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero, { level, versus: false }); } begin(false, seed); go(); }
+function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero, { level, versus: false }); } begin(false, seed); shell.show('play'); }
 const el = (tag: string, text = '', name = ''): HTMLElement => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const press = (id: string, n: number) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 
@@ -227,7 +216,7 @@ function gives(id: PluginId, at = -1): string {
 function shop(): void {
   const p = me().hero!, wishes = WISH[HEROES[p.who].role];
   picked = wishes.find((id) => sim.price(p, id) && sim.room(p, id) && sim.price(p, id) <= p.bytes) ?? wishes.find((id) => sim.price(p, id) && sim.room(p, id)) ?? picked;
-  show('shop'); stock();
+  shell.show('shop'); stock();
   ($('shelves').children[PLUGIN_IDS.indexOf(picked)] as HTMLElement).focus({ preventScroll: true });
 }
 const owns = (p: Player, id: PluginId) => (p.plugs.find((q) => q.id === id)?.level ?? 0) + p.wait.filter((q) => q === id).length;
@@ -294,14 +283,14 @@ function line(): [string, string] {
   if (p.recall > 0) return [T.line.homing, ''];
   if (s.units.some((q) => q.team === them() && (q.kind === 'tower' || q.kind === 'core') && !q.dead && q.target === ME)) return [T.line.shot, 'bad'];
   if (u.hp < u.max * 0.3 && !sim.atHome(u)) return [T.line.low, 'bad'];
-  const near = PLUGS[them()].findIndex(([x, y], l) => s.plugs[them()][l] && Math.hypot(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === them() && q.lane === l));
+  const near = PLUGS[them()].findIndex(([x, y], l) => s.plugs[them()][l] && hyp(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === them() && q.lane === l));
   if (near >= 0) return [T.line.free, 'good'];
-  if (Math.hypot(CORES[them()][0] - u.x, CORES[them()][1] - u.y) < 620 && !s.plugs[them()].includes(false)) return [T.line.shield, ''];
+  if (hyp(CORES[them()][0] - u.x, CORES[them()][1] - u.y) < 620 && !s.plugs[them()].includes(false)) return [T.line.shield, ''];
   if (p.wait.length) return [T.line.bought, ''];
   if (played < 5) {
     if (inFold(u) >= 0) return [T.line.fold, ''];
-    const wall = s.units.find((q) => q.kind === 'tower' && q.team === them() && Math.hypot(q.x - u.x, q.y - u.y) < 640);
-    if (wall && !s.units.some((q) => isMob(q) && q.team === us() && Math.hypot(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
+    const wall = s.units.find((q) => q.kind === 'tower' && q.team === them() && hyp(q.x - u.x, q.y - u.y) < 640);
+    if (wall && !s.units.some((q) => isMob(q) && q.team === us() && hyp(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
     if (!tipped) { if (s.units.filter((q) => q.kind === 'tower' && q.team === them()).length < 6) tipped = true; return [T.line.first, '']; }
   }
   return ['', ''];
@@ -347,7 +336,7 @@ function earned(events: Ev[]): void {
 function tell(events: Ev[]): void {
   const u = me();
   for (const e of events) {
-    const loud = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[us()] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
+    const loud = (x: number, y: number) => Math.max(0, 1 - hyp(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[us()] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
     switch (e.e) {
       case 'hurt': if (e.id === ME) sound.play('hurt', 0.8); else if (e.by === ME) sound.play('hit', 0.8); break;
       case 'swing': case 'shoot': { const v = of(e.id); if (v > 0.05) sound.play(e.e, e.id === ME ? 0.8 : v * 0.5); break; }
@@ -403,14 +392,13 @@ function finish(): void {
   pay.made(value.made(sim.s, ME)); pay.prize(value.prize(sim.s, own)); pay.show($('story'));
   scored({ g: 'plug', r: won ? 'won' : 'lost', u: 'score', n: [...score], s: sim.secs, h: me().hero!.who });
   $('done').className = `panel ${won ? 'won' : 'lost'}`;
-  board('last'); played++; save(); show('done');
+  board('last'); played++; save(); shell.show('done');
   $('done').scrollTop = 0; $('again').focus({ preventScroll: true });
 }
 
 function frame(dt: number): void {
-  controls.read();
-  menu.read(dt);
-  if (mode === 'title' && demo) {
+  io.look(dt);
+  if (shell.now === 'title' && demo) {
     // The match behind the title begins in the middle of things.
     for (let n = 0; n < 60 && warm > 0; n++, warm--) { sim.step(); if (warm === 1) art.reset(sim, ME); }
     loop.steps(dt, () => { sim.step(); art.take(sim, sim.events); });
@@ -423,7 +411,7 @@ function frame(dt: number): void {
   loop.steps(dt, () => { if (live) return live.step(); if (sim.s.won >= 0) return; sim.step({ [ME]: read() }); happened(sim.events); });
   let between = loop.between;
   if (live) { between = live.see(between); happened(news.splice(0)); }
-  if (mode === 'shop' && ticks % 6 === 0) stock();
+  if (shell.now === 'shop' && ticks % 6 === 0) stock();
   if (wantShop) { wantShop = false; if (sim.s.won < 0) return shop(); }
   hud(dt);
   const lead: [number, number] = mouse.used && !touch && !pad.active ? [((mouse.x - innerWidth / 2) / art.scale) * 0.16, ((mouse.y - innerHeight / 2) / art.scale) * 0.16] : pad.active ? [pad.right.x * 110, pad.right.y * 90] : [0, 0];
@@ -438,7 +426,6 @@ const loop = new Loop(frame, HZ);
 // ---- the words of this language ---
 for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
 for (const e of document.querySelectorAll<HTMLElement>('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l as 'title']);
-for (const b of document.querySelectorAll('.mute')) b.textContent = T.soundOff;
 document.title = T.title;
 $('how').replaceChildren(...T.how.map((v) => el('li', v)));
 // On the website, <html data-hall> says where the list of games is.
@@ -464,21 +451,18 @@ void image(TEAM).then((img) => {
   byteIcon($<HTMLCanvasElement>('coin').getContext('2d')!, 16, 16, 30, true);
   click($('start'), pickAgain);
   click($('leave'), () => start()); click($('again'), () => start()); click($('anew'), () => start());
-  click($('change'), pickAgain); click($('other'), pickAgain); click($('resume'), go); click($('shut'), go); click($('pause'), pause);
+  click($('change'), pickAgain); click($('other'), pickAgain); click($('resume'), () => shell.resume()); click($('shut'), () => shell.show('play')); click($('pause'), () => shell.pause());
   click($('buy'), () => trade(`buy:${picked}`), ''); click($('sell'), () => trade(`sell:${picked}`), '');
   click($('shop-b'), () => { wantShop = true; }); click($('home-b'), () => { goHome = true; ($('home-b') as HTMLButtonElement).blur(); }); click($('call-b'), () => document.body.classList.toggle('calling'));
-  for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', mute);
   // Whether keys are in use, so that Enter on a chosen thing in the shop buys it.
   addEventListener('keydown', () => document.body.classList.add('keyed'), true); addEventListener('pointerdown', () => document.body.classList.remove('keyed'), true);
   setTouch(touch); io.caps();
   addEventListener('resize', fit);
-  addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
-  begin(true); show('title');
+  begin(true); shell.show('title');
   // For the tests, which look at the state and cannot wait for a whole match.
-  Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return mode; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
+  Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return shell.now; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
   ruled(mod, Sim, RULES);
-  mods({ id: 'plug', samples, mod, party, loop, sound, keys: ['plug', 'plug-keys'], set: () => ({ plug: { hero, level, played } }) });
+  mods({ id: 'plug', samples, mod, party, loop, sound: io.settings, keys: ['plug', 'plug-keys', 'plug-settings'], set: () => ({ plug: { hero, level, played } }) });
   guideButtons(io, '#resume');
   loop.start();
 });

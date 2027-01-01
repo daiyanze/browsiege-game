@@ -6,6 +6,7 @@ import samples from 'mods:slots';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { COIN_SVG, COIN_WORDS } from '../../../shared/content/coin-words';
@@ -20,6 +21,7 @@ import { online, type Opts, type Sight, type Table as Round } from './online';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -44,7 +46,7 @@ let scene = Math.max(0, SCENES.indexOf(last.scene as string));
 let hints = last.hints !== false;
 /** At the practice table the cookies are free and stay there. Otherwise they are the player's own, topped up with byte coins. */
 let practice = last.practice === true;
-sound.muted = last.muted === true;
+const tuned = gameSettings('slots', [sound], () => { sound.wake(); sound.play('pin'); }, { muted: last.muted === true });
 let T = WORDS[lang], C = COIN_WORDS[lang];
 /** `seat`: the player's own cookies in this match. 0: the practice table. */
 interface Match { s: State; level: number; who: HeroId[]; seat: number }
@@ -60,7 +62,7 @@ function left(m: unknown): Match | null {
   } catch { return null; }
 }
 let match = left(last.match);
-const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, muted: sound.muted, match });
+const save = () => keep('slots', { lang, level, hero, scene: SCENES[scene], hints, practice, match });
 
 // ---- the match now --------------------------------------------------------------------------------
 let game: Game | null = null;
@@ -270,23 +272,23 @@ const io = inputs({
     three: { keys: ['Digit3', 'Numpad3'], run: () => { if (live()) pin(2); } },
     pin: { pad: ['west'], run: () => { if (live()) pin(column); } },
     rules: { keys: ['KeyT'], pad: ['up'], run: () => { if (live()) rules(); } },
-    mute: { keys: ['KeyM'], run: () => $('m-sound').click() },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   },
-  when: () => !party?.sheet,
+  settings: tuned, party,
   stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
 const { controls, keys, pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!guide.close() && !party?.back() && !folds.close() && !close() && paused) pause(false); });
+const menu = new Menu(pad, () => io.front ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!io.close() && !folds.close() && !close() && paused) pause(false); });
 const nudges = new Nudges(pad);
 /** The right stick has to come back up before it pulls again. */
 let up = true;
 function command(dt: number): void {
   controls.read();
-  holding(!guide.front && (keys.down('force') || pad.down('force')), dt);
+  holding(!io.front && (keys.down('force') || pad.down('force')), dt);
   controls.flush(); keys.flush();
   if (!pad.active) return;
   if (pad.pressed('menu')) return;
-  if (!live() || guide.front) return menu.read(dt);
+  if (!live() || io.front) return menu.read(dt);
   menu.read(dt);
   const way = nudges.read(dt), y = pad.right.y;
   if (y < 0.3) up = true;
@@ -403,7 +405,6 @@ function talk(): void {
   $('lever').setAttribute('aria-label', T.lever);
   $('levels').setAttribute('aria-label', T.level);
   tell();
-  set('m-sound', T.sound, !sound.muted);
   set('m-hints', T.hints, hints);
   drawScene();
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = el('button', 'plain', t); b.onclick = () => { level = i; save(); press($('levels'), b); }; b.setAttribute('aria-pressed', String(i === level)); return b; }));
@@ -446,7 +447,7 @@ function lever(box: HTMLElement): void {
     letGo();
     if (!p) return;
     if (p.far >= TUG) pull();
-    else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
+    else if (hyp(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
   });
   box.addEventListener('pointercancel', letGo);
 }
@@ -472,13 +473,12 @@ $('pause').onclick = () => pause(true);
 $('m-back').onclick = () => pause(false);
 $('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
 $('scene').onclick = $('m-scene').onclick = () => { scene = (scene + 1) % SCENES.length; save(); drawScene(); };
 $('m-hints').onclick = () => { hints = !hints; save(); set('m-hints', T.hints, hints); draw(); };
 addEventListener('blur', letGo);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!live() || guide.front) return;
+  if (!live() || io.front) return;
   // A button that was reached with Tab is pressed by the browser.
   const own = (document.activeElement as HTMLElement | null)?.closest('button');
   if (own?.matches(':focus-visible') && (e.code === 'Enter' || e.code === 'Space')) return;
@@ -499,7 +499,7 @@ void paint().then((a) => {
   // Earned or spent in another tab.
   watchCoins(() => { if (!$('title').hidden) show('title'); });
   ruled(mod, Game, RULES);
-  mods({ id: 'slots', samples, mod, party, loop, sound, keys: ['slots', 'slots-keys'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
+  mods({ id: 'slots', samples, mod, party, loop, sound: tuned, keys: ['slots', 'slots-keys', 'slots-settings'], set: () => ({ slots: { lang, level, hero, scene: SCENES[scene], hints, practice } }) });
   guideButtons(io, '#m-back');
   loop.start();
   // For the tests and the film.

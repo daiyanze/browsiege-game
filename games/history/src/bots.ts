@@ -2,9 +2,10 @@
 import { BUILDS, DINOS, GEAR, TOP, upgrade, type BuildKind, type GearKind } from './data';
 import { CAMP } from './land';
 import { idle, type Input, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 type At = { x: number; y: number };
-const near = (a: At, b: At) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (a: At, b: At) => hyp(a.x - b.x, a.y - b.y);
 /** What it gets, in this order. `skill` 0 never builds, 1 does all of it. */
 const LIST: (GearKind | BuildKind)[] = ['tool', 'fire', 'turret', 'bow', 'garden', 'turret', 'coat', 'mill', 'quarry', 'turret', 'spikes', 'catapult', 'spikes', 'fan', 'turret', 'mender', 'catapult', 'turret', 'spikes', 'turret'];
 

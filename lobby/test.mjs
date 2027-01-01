@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
-import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, level } from './src/hall/plan.ts';
+import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, part as partOf } from './src/hall/plan.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -400,14 +400,34 @@ if (part('power')) {
     check('power: and all of it can be as it was', await set(page) === '0,2,false', await set(page));
     await page.context().close();
   });
-  jobs.push(async () => { // By touch, in every language.
+  jobs.push(async () => { // By touch, in every language. A phone saves power until somebody does not want it.
     for (const [locale, name] of [['zh-CN', '省电'], ['fr-FR', 'Énergie'], ['de-DE', 'Energie'], ['pt-BR', 'Energia']]) {
       const { page } = await open(PHONE, locale, undefined, { to: 'title' });
+      const first = await set(page);
       await page.locator('#settings').tap(); await page.locator('#tabs > :nth-child(5)').tap();
       for (const n of [1, 2, 3]) await row(page, n).tap();
-      check(`power: by touch, in ${locale}`, await set(page) === '60,1.5,true' && await page.locator('#tabs > :nth-child(5)').innerText() === name, await set(page));
+      check(`power: a phone begins with it, and by touch all three can be changed, in ${locale}`, first === '60,2,true' && await set(page) === '0,1.5,false' && await page.locator('#tabs > :nth-child(5)').innerText() === name, `${first} then ${await set(page)}`);
+      if (locale === 'zh-CN') {
+        await page.reload(); check('power: what was chosen is still there the next time', await set(page) === '0,1.5,false', await set(page));
+        await press(page, '#settings', '#reset'); check('power: a reset on a phone brings it back', await set(page) === '60,2,true', await set(page));
+      }
       await page.context().close();
     }
+  });
+  jobs.push(async () => { // Who begins with what.
+    for (const [what, device, was, want] of [
+      ['a tablet begins with it too', 'iPad Mini', {}, '60,2,true'], ['a phone that was here before there was such a thing', PHONE, { music: 3, shadows: false }, '60,2,true'],
+      ['one thing that was chosen on a phone stays', PHONE, { most: 0 }, '0,2,true'], ['a computer begins without', DESK, {}, '0,2,false'], ['what was chosen on a computer stays', DESK, { most: 60 }, '60,2,false'],
+    ]) {
+      const { page } = await open(device, 'en-US', undefined, { to: 'title', kept: { hero: 'badger', name: 'Tester', tint: 1, ...was } });
+      check(`power: ${what}`, await set(page) === want, await set(page));
+      await page.context().close();
+    }
+    const { page } = await open(PHONE, 'en-US', undefined, { to: 'title' });
+    await ready(page); await page.evaluate(() => { location.hash = 'slide'; }); await inGame(page, 'slide');
+    const sharp = await page.frames().find((f) => /games\/slide/.test(f.url())).evaluate(() => Math.max(...[...document.querySelectorAll('canvas')].map((c) => c.width)) / innerWidth);
+    check('power: and a game on a phone is as sharp as ever', Math.abs(sharp - 2) < 0.01, sharp);
+    await page.context().close();
   });
   jobs.push(async () => { // With a gamepad.
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, 'xbox'), { to: 'title' });
@@ -967,7 +987,7 @@ if (part('walk')) {
     const wrong = at.filter(([id, x]) => (id !== 'slots' && GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 13 : Math.abs(x - door) > 13));
     check('the games are at both sides, everything else in the middle', !wrong.length, JSON.stringify(wrong));
     // Each part of the hall has the games of its kind, and its name is at the foot of its stairs.
-    const part = ([, x, z]) => { const n = level(x, z - 1), s = +(x > MID), a = Math.atan2(Math.abs(x - MID), MIDZ - z); return n === 0 ? 'table' : n === 2 ? ['adventure', 'versus'][s] : a > CUT[s] ? ['puzzle', 'sport'][s] : ['adventure', 'versus'][s]; };
+    const part = ([, x, z]) => { const n = partOf(x, z - 1), s = +(x > MID), a = Math.atan2(Math.abs(x - MID), MIDZ - z); return n === 0 ? 'table' : n === 2 ? ['adventure', 'versus'][s] : a > CUT[s] ? ['puzzle', 'sport'][s] : ['adventure', 'versus'][s]; };
     const stray = at.filter((p) => { const g = GAMES.find((o) => o.id === p[0]); return g && g.id !== 'slots' && part(p) !== g.kind; });
     check('every game is in the part of its kind', !stray.length, JSON.stringify(stray.map((p) => [...p, part(p)])));
     check('no name on the floor is under something', SAYS.length === 6 && SAYS.every((o) => PLACES.every((p) => Math.abs(p.x - o.x) > (p.w + 5) / 2 || Math.abs(p.z - o.z) > (p.d + 1.6) / 2) && STAIRS.every((p) => Math.abs(p.x + p.w / 2 - o.x) > 5 || o.z > p.z + p.d + 0.8)), JSON.stringify(SAYS));
@@ -984,11 +1004,12 @@ if (part('walk')) {
     check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.x < bx - 3 && r.y === 0, JSON.stringify(r));
     const shut = []; for (let x = 58; x <= 67; x++) if ((await run(x, 34.5, 0, -1, false, 50)).y < 0.5) shut.push(x);
     check('stairs: nothing stands in front of the great ones, over their whole width', !shut.length, shut.join());
-    // The galleries: up by the stairs, and by nothing else. A rail holds whoever walks or jumps.
-    r = await run(62.5, 30, 0, -1, false, 130); check('stairs: one walks up to the first gallery and on to the second', r.y > 5.1 && r.z < 13, JSON.stringify(r));
-    r = await run(62.5, 10, 0, 1, false, 220, 5.2); check('stairs: and down again', r.y === 0, JSON.stringify(r));
-    r = await run(32, 42, 0, -1, true, 90); check('jump: nobody gets up to a gallery from below', r.y < 0.01 && r.z > 30, JSON.stringify(r));
-    r = await run(38.5, 27, 0, 1, true, 90, 2.6); const walked = await run(38.5, 27, 0, 1, false, 90, 2.6); check('jump: down from one over the rail, which holds whoever walks', r.y < 0.01 && walked.y === 2.6, JSON.stringify([r, walked]));
+    // The gallery: one walks up by the stairs, and jumps up from everywhere else. Its rail holds whoever only walks.
+    r = await run(62.5, 30, 0, -1, false, 130); check('stairs: one walks up to the gallery and through both rows to the wheel', r.y === 1.3 && r.z < 13, JSON.stringify(r));
+    r = await run(62.5, 10, 0, 1, false, 220, 1.3); check('stairs: and down again', r.y === 0, JSON.stringify(r));
+    const up = [], held = []; for (const [x, z, dx, dz] of [[32, 36.5, 0, -1], [44, 31, 0, -1], [81, 31, 0, -1], [93, 36.5, 0, -1], [29, 47, -1, 0], [96, 47, 1, 0], [14, 54.8, 0, -1], [111, 54.8, 0, -1]]) { const a = await run(x, z, dx, dz, true, 45), b = await run(x, z, dx, dz, false, 45); if (a.y !== 1.3) up.push([x, z, a]); if (b.y) held.push([x, z, b]); }
+    check('jump: one gets up to the gallery from everywhere below', !up.length, JSON.stringify(up)); check('the rail holds whoever only walks', !held.length, JSON.stringify(held));
+    r = await run(38.5, 27, 0, 1, true, 90, 1.3); const walked = await run(38.5, 27, 0, 1, false, 90, 1.3); check('jump: and down again over the rail, which holds whoever walks', r.y < 0.01 && walked.y === 1.3, JSON.stringify([r, walked]));
     r = await page.evaluate(() => { const h = window.__hall; h.stand('pool'); h.leap(); for (let i = 0; i < 16; i++) h.walk(0.02, 0, -1); for (let i = 0; i < 40; i++) h.walk(0.02, 0, 0); const y = h.me.y; h.go(...h.where('bank'), 'bank'); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === 'bank') return { y, there: h.me.y < 0.01 }; return { y }; });
     check('jump: one can stand on a table, and walks off it to where one is sent', r.y > 0.9 && r.there, JSON.stringify(r));
     // Whoever jumps about wildly is never inside of a wall, and never stuck for good.
@@ -1008,8 +1029,8 @@ if (part('walk')) {
     check('map: there is a small one', await page.locator('#mini').isVisible() && await page.locator('#mini .cap').innerText() === 'M');
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
-    await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Hidden Partners' && await name() === 'Bar', `${left}, ${await name()}`);
+    await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight');
+    check('map: the arrows choose', left === 'Split Screen' && await name() === 'Bar', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
@@ -1054,7 +1075,7 @@ if (part('walk')) {
   });
   walks.push(async () => { // The mouse.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
-    await page.evaluate(() => window.__hall.stand('hoops'));
+    await page.evaluate(() => window.__hall.stand('bubbles'));
     const p = await point(page, 'fighter');
     await page.mouse.click(...p);
     await at(page, 'fighter');
@@ -1089,7 +1110,7 @@ if (part('walk')) {
     await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]);
     const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
     check('phone: whoever walks jumps with another finger, and walks on', t.up > 1 && t.far > 1, JSON.stringify(t));
-    await page.evaluate(() => { const h = window.__hall; h.stand('hoops'); });
+    await page.evaluate(() => { const h = window.__hall; h.stand('bubbles'); });
     const p = await point(page, 'fighter');
     await page.touchscreen.tap(...p);
     await at(page, 'fighter');

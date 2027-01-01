@@ -28,7 +28,7 @@ export interface Words {
   boosted: string; near: string; ex(name: string): string;
   move(name: string): string; took(name: string, about: string): string; about(name: string, about: string): string; tries(n: number): string;
   won: string; lost: string; stats: string[];
-  again: string; other: string; hall: string; paused: string; resume: string; soundOn: string; soundOff: string; turn: string;
+  again: string; other: string; hall: string; paused: string; resume: string; turn: string;
 }
 
 const zh: Words = {
@@ -58,7 +58,7 @@ const zh: Words = {
   boosted: '超频！', near: '闪过！', ex: (name) => `${name} EX`,
   move: (name) => `${name}！`, took: (name, about) => `${name}：${about}`, about: (name, about) => `${name}：${about}`, tries: (n) => `再来 ${n} 次`,
   won: '全部关闭！', lost: '页面没关完', stats: ['用时', '关掉弹窗', '最高连击', '受到伤害', '搓招次数', '剩余次数'],
-  again: '再来一次', other: '换角色', hall: '全部游戏', paused: '暂停', resume: '继续', soundOn: '打开声音', soundOff: '关掉声音', turn: '把手机横过来玩',
+  again: '再来一次', other: '换角色', hall: '全部游戏', paused: '暂停', resume: '继续', turn: '把手机横过来玩',
 };
 
 const en: Words = {
@@ -88,7 +88,7 @@ const en: Words = {
   boosted: 'Overclocked!', near: 'Dodged!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 retry' : `${n} retries`),
   won: 'All closed!', lost: 'Still open', stats: ['Time', 'Popups closed', 'Best combo', 'Damage taken', 'Moves done', 'Retries left'],
-  again: 'Play again', other: 'Change hero', hall: 'All games', paused: 'Paused', resume: 'Resume', soundOn: 'Sound on', soundOff: 'Sound off', turn: 'Turn your phone sideways',
+  again: 'Play again', other: 'Change hero', hall: 'All games', paused: 'Paused', resume: 'Resume', turn: 'Turn your phone sideways',
 };
 
 const fr: Words = {
@@ -119,7 +119,7 @@ const fr: Words = {
   boosted: 'Surcadencé\u202f!', near: 'Esquivé\u202f!', ex: (name) => `${name} EX`,
   move: (name) => `${name}\u202f!`, took: (name, about) => `${name}\u202f: ${about}`, about: (name, about) => `${name}\u202f: ${about}`, tries: (n) => `${n} essai${n > 1 ? 's' : ''}`,
   won: 'Tout est fermé\u202f!', lost: 'Encore ouvert', stats: ['Temps', 'Pop-\u2060ups fermés', 'Meilleur combo', 'Dégâts subis', 'Enchaînements', 'Essais restants'],
-  again: 'Rejouer', other: 'Changer de héros', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', soundOn: 'Activer le son', soundOff: 'Couper le son', turn: 'Tournez votre téléphone',
+  again: 'Rejouer', other: 'Changer de héros', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', turn: 'Tournez votre téléphone',
 };
 
 const de: Words = {
@@ -149,7 +149,7 @@ const de: Words = {
   boosted: 'Übertaktet!', near: 'Ausgewichen!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 Versuch' : `${n} Versuche`),
   won: 'Alles zu!', lost: 'Noch offen', stats: ['Zeit', 'Pop-\u2060ups zu', 'Beste Combo', 'Schaden', 'Eingaben', 'Versuche übrig'],
-  again: 'Noch einmal', other: 'Held wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', soundOn: 'Ton an', soundOff: 'Ton aus', turn: 'Dreh dein Handy quer',
+  again: 'Noch einmal', other: 'Held wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', turn: 'Dreh dein Handy quer',
 };
 
 const pt: Words = {
@@ -179,7 +179,7 @@ const pt: Words = {
   boosted: 'Acelerado!', near: 'Esquivou!', ex: (name) => `${name} EX`,
   move: (name) => `${name}!`, took: (name, about) => `${name}: ${about}`, about: (name, about) => `${name}: ${about}`, tries: (n) => (n === 1 ? '1 chance' : `${n} chances`),
   won: 'Tudo fechado!', lost: 'Ainda aberto', stats: ['Tempo', 'Pop-\u2060ups fechados', 'Maior combo', 'Dano sofrido', 'Sequências', 'Chances restantes'],
-  again: 'Jogar de novo', other: 'Trocar de herói', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', soundOn: 'Ligar som', soundOff: 'Desligar som', turn: 'Vire o celular de lado',
+  again: 'Jogar de novo', other: 'Trocar de herói', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', turn: 'Vire o celular de lado',
 };
 
 export const ALL = { zh, en, fr, de, pt };

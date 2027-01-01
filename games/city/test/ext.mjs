@@ -63,6 +63,9 @@ try {
   await sleep(300);
   await page.screenshot({ path: 'dist/out/30-ext.png', caret: 'initial' });
 
+  // Another key for walking up, to be found again after the next start.
+  for (const k of ['KeyO', 'KeyE', 'KeyI', 'KeyO']) { await page.keyboard.press(k); await sleep(120); }
+
   // Second click toggles the game off, third starts it again.
   await click();
   await sleep(500);
@@ -71,6 +74,9 @@ try {
   await page.waitForSelector('canvas[data-browsiege]', { state: 'attached', timeout: 8000 });
   await sleep(600);
   check('no help dialog on later runs (save data works)', (await inGame('__browsiege.debug().dialog')) === null);
+
+  check('another key is still there', (await inGame('__browsiege.binds.keys.up')) === 'KeyI');
+  check('and is not in the storage of the page', await page.evaluate(() => !localStorage.length));
 
   // Travel through the "随机页面" link in the sidebar.
   const link = await page.evaluate(() => {
