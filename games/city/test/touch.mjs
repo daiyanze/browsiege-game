@@ -78,8 +78,8 @@ try {
   check('the page opens on the choice of hero', d.tide.phase === 'pick', `area ${d.tide.area.w}x${d.tide.area.h}, scale ${k.toFixed(2)}`);
   await sleep(450);
   await shot('60-heroes');
-  await tap(...(await spot('hero:snail')));
-  check('a tap shows a hero and stays on the choice', (await dbg()).tide.hero === 'snail');
+  await tap(...(await spot('hero:armadillo')));
+  check('a tap shows a hero and stays on the choice', (await dbg()).tide.hero === 'armadillo');
   await sleep(400);
   await tap(...(await spot('hero:badger')));
   await sleep(400);

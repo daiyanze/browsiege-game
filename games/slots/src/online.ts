@@ -1,4 +1,4 @@
-// Pull to Refresh with friends: up to four, a machine each, for cookies that are for nothing. Everybody decides at the same time, and
+// Slot Machines with friends: up to four, a machine each, for cookies that are for nothing. Everybody decides at the same time, and
 // then all reels turn. Only whoever gave out the match rolls the dice, so nobody can know what comes next.
 import { Rng } from '../../../shared/engine';
 import { FOUR, company, from, seen, type TurnGame } from '../../../shared/online';

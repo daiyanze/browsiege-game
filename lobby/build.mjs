@@ -81,7 +81,7 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   }
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
-    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line }) => ({ id, kind, paint, ink, name, line })))};` }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared })))};` }));
   } };
   const yard = { name: 'bays', setup(b) { b.onLoad({ filter: /hall\/bays\.json$/ }, () => ({ contents: JSON.stringify(bays), loader: 'json' })); } };
   await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { EDIT: String(edit), IN_APP: String(!!app) } });

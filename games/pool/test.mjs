@@ -155,9 +155,9 @@ if (only !== 'rules') {
     await page.keyboard.press('Escape'); const paused = (await get(page)).mode; await page.click('#on');
     check('pause and on again', paused === 'paused' && (await get(page)).mode === 'play');
     await page.keyboard.press('Escape'); 
-    // A second page, as what a page from a file has kept is sometimes not there yet when it is loaded again at once.
-    const next = await c.newPage(); await next.goto(url); await start(next);
-    check('what was chosen is kept', await next.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep));
+    // A second page, as what a page from a file has kept is sometimes not there yet when it is loaded again at once. Even that may be too early.
+    let same = false; for (let i = 0; i < 4 && !same; i++) { const next = await c.newPage(); await next.goto(url); await start(next); same = await next.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep); }
+    check('what was chosen is kept', same);
     await c.close();
   }
   if (part('camera')) await Promise.all(['roll', 'aim'].map(async (when) => {

@@ -10,8 +10,8 @@ const [to, only] = process.argv.slice(2);
 const FPS = 24;
 // Level (from 0), wave, seconds into the wave, and the six of the round.
 const SHOTS = [
-  [4, 12, 43, ['kangaroo', 'flamingo', 'badger', 'peacock', 'snail', 'octopus']],
-  [8, 13, 12, ['shark', 'llama', 'panda', 'gorilla', 'flamingo', 'spider']],
+  [4, 12, 43, ['kangaroo', 'flamingo', 'badger', 'peacock', 'armadillo', 'octopus']],
+  [8, 13, 12, ['shark', 'llama', 'panda', 'gorilla', 'flamingo', 'otter']],
 ];
 const bots = (await build({ entryPoints: ['games/siege/src/bots.ts'], bundle: true, format: 'iife', globalName: 'Bots', write: false })).outputFiles[0].text;
 const browser = await chromium.launch();

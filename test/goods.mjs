@@ -1,5 +1,6 @@
 // What there is to win, buy and wear in the hall (lobby/src/goods.ts), without a page: `bun test/goods.mjs`. No build needed.
 import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
 
 Object.defineProperty(navigator, 'languages', { value: ['en'], configurable: true });
 globalThis.matchMedia = () => ({ matches: false });
@@ -22,6 +23,23 @@ const luck = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul
 const have = (o) => ({ 'hall-goods': JSON.stringify({ own: [], on: {}, bag: {}, tickets: 0, day: 'x', seen: 0, part: 0, ...o }) });
 const rounds = (...secs) => JSON.stringify({ rounds: secs.map((s, i) => ({ g: 'pool', t: 1000 + i, r: 'won', ...(s === null ? {} : { s }) })), totals: {} });
 
+{ // What one takes along into games (shared/content/kit.ts).
+  const games = JSON.parse(readFileSync('lobby/games.json', 'utf8')), from = { slide: 'games/slide/src/boosts', escape: 'games/escape/src/boosts', tide: 'games/city/src/tide/boosts' };
+  const names = Object.keys(from), code = (await build({ stdin: { contents: `${names.map((g) => `export { boosts as ${g} } from './${from[g]}';`).join('')}export * from './shared/content/kit'`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false })).outputFiles[0].text;
+  const box = { 'byte-coins': '{"n":1000}' }; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } };
+  const a = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64')), list = (o) => (Array.isArray(o) ? o : o.games ?? Object.values(o).find(Array.isArray));
+  const told = Object.fromEntries(list(games).filter((g) => g.boosts).map((g) => [g.id, [...g.boosts].sort().join()]));
+  check('kit: the lobby says of every game what does something there', JSON.stringify(told, names.sort()) === JSON.stringify(Object.fromEntries(names.map((g) => [g, Object.keys(a[g].def.stats).sort().join()])), names), JSON.stringify(told));
+  check('kit: no set of three is past a limit, and most of it stays small', a.GOODS.every((g) => Object.entries(g.gives).every(([k, n]) => a.LIMITS[k] && n <= a.LIMITS[k].most)));
+  check('kit: all of it does something in one of the games', a.GOODS.every((g) => names.some((n) => a[n].fits(g).length)));
+  check('kit: what others claim to have is looked through', a.packed(['burger', 'fries', 'dice', 'nope', 7, null, 'cactus']).map((g) => g.id).join() === 'burger,dice,cactus' && !a.packed({}).length && !a.packed('burger').length);
+  a.buy('burger'); a.buy('plaster'); a.take('charm', 'clover');
+  const off = new a.Along(a.slide, { off: true }); check('kit: where nothing counts, nothing is used up', !off.any && !Object.keys(off.boosts).length && a.kit().bag.burger === 1);
+  const no = new a.Along(a.escape); check('kit: nor what does nothing there', !no.any && a.kit().bag.burger === 1 && a.kit().bag.plaster === 1);
+  const on = new a.Along(a.slide); check('kit: food goes at once, the plaster waits', on.any && !a.kit().bag.burger && a.kit().bag.plaster === 1 && on.boosts.heal === 1);
+  on.used('heal'); check('kit: until it has helped', !a.kit().bag.plaster && a.kit().take.charm === 'clover');
+  a.setCounts(false); a.buy('fries'); check('kit: whoever leads can say that nothing counts, and it stays', !a.counts()); a.setCounts(true); check('kit: and back', a.counts() && a.kit().bag.fries === 1);
+}
 { // What there is.
   const a = await fresh(), none = a.nameless([...a.WEARS, ...a.TOOLS].map((w) => w.id));
   check('everything has a name in five languages', !none.length, none.join());
@@ -68,7 +86,7 @@ const rounds = (...secs) => JSON.stringify({ rounds: secs.map((s, i) => ({ g: 'p
     const own = a.stuff().own, c = a.coins() + a.cookies(), w = a.turn(dice); turns++;
     if (w.id && own.includes(w.id)) twice++;
     if (!all) worth.push(a.coins() + a.cookies() - c);
-    if (!all && a.stuff().own.length === a.WEARS.length) all = turns;
+    if (!all && a.stuff().own.length === a.WEARS.filter((w) => !w.price).length) all = turns;
     if (all && all < turns && w.kind === 'wear' && !(w.instead && a.coins() + a.cookies() - c === a.INSTEAD)) twice++;
   }
   check('nothing is won twice, and with everything there are coins instead', !twice && all > 0, `${twice} ${all}`);

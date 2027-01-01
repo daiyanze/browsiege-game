@@ -13,7 +13,7 @@ const suited = (k: Kind, suits: string[], honors: string[], join: (n: number, s:
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '碎片整理', lead: '桌面上全是碎片。凑成四组加一对，就能胡牌。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '麻将', lead: '凑成四组加一对，就能胡牌。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   suits: ['万', '筒', '条'], tile: (k: Kind) => suited(k, ['万', '筒', '条'], ['东风', '南风', '西风', '北风', '红中', '发财', '白板', '花牌'], (n, s) => '一二三四五六七八九'[n - 1] + s),
   start: '开局', resume: '接着打', levels: ['轻松', '普通', '难'], level: '电脑水平', rule: '打法', kinds: { gb: '国标', sc: '四川' }, length: '打几盘', hands: (n: number) => `${n} 盘`, swaps: '换三张', rules: '规则', quit: '回到首页', close: '知道了',
   pad: '{lstick} 选牌，{yes} 拿起或确定，{west} 提示，{north} 打出，{menu} 规则、声音和首页',
@@ -39,7 +39,7 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Defrag', lead: 'Fragments everywhere. Sort them into four sets and a pair to win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Mahjong', lead: 'Sort your tiles into four sets and a pair to win.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   suits: ['characters', 'dots', 'bamboo'], tile: (k) => suited(k, ['characters', 'dots', 'bamboo'], ['East', 'South', 'West', 'North', 'Red dragon', 'Green dragon', 'White dragon', 'Flower'], (n, s) => `${n} ${s}`),
   start: 'Deal', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rule: 'Rules', kinds: { gb: 'Official', sc: 'Sichuan' }, length: 'Hands in a game', hands: (n) => `${n} hands`, swaps: 'Swap three', rules: 'Rules', quit: 'Front page', close: 'Got it',
   pad: '{lstick} chooses a tile, {yes} picks it up or confirms, {west} hint, {north} discard, {menu} rules, sound and front page',
@@ -64,7 +64,7 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Defrag', lead: 'Des fragments partout. Formez quatre groupes et une paire pour gagner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Mahjong', lead: 'Formez quatre groupes et une paire pour gagner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   suits: ['caractères', 'cercles', 'bambous'], tile: (k) => suited(k, ['caractères', 'cercles', 'bambous'], ['Est', 'Sud', 'Ouest', 'Nord', 'Dragon rouge', 'Dragon vert', 'Dragon blanc', 'Fleur'], (n, s) => `${n} ${s}`),
   start: 'Distribuer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rule: 'Règles', kinds: { gb: 'Officielles', sc: 'Sichuan' }, length: 'Mains par partie', hands: (n) => `${n} mains`, swaps: 'Échange de trois', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   pad: '{lstick} pour choisir une tuile, {yes} pour la prendre ou valider, {west} aide, {north} rejeter, {menu} règles, son et accueil',
@@ -89,7 +89,7 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Defrag', lead: 'Überall Fragmente. Ordne sie zu vier Sätzen und einem Paar, dann gewinnst du.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Mahjong', lead: 'Bilde vier Sätze und ein Paar, dann gewinnst du.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   suits: ['Zeichen', 'Kreise', 'Bambus'], tile: (k) => suited(k, ['Zeichen', 'Kreise', 'Bambus'], ['Ost', 'Süd', 'West', 'Nord', 'Roter Drache', 'Grüner Drache', 'Weißer Drache', 'Blume'], (n, s) => `${s} ${n}`),
   start: 'Geben', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rule: 'Regeln', kinds: { gb: 'Offiziell', sc: 'Sichuan' }, length: 'Runden pro Spiel', hands: (n) => `${n} Runden`, swaps: 'Drei tauschen', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   pad: '{lstick} wählt einen Stein, {yes} nimmt ihn auf oder bestätigt, {west} Tipp, {north} abwerfen, {menu} Regeln, Ton und Startseite',
@@ -114,7 +114,7 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Defrag', lead: 'Fragmentos por toda parte. Forme quatro grupos e um par para vencer.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Mahjong', lead: 'Forme quatro grupos e um par para vencer.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   suits: ['caracteres', 'círculos', 'bambus'], tile: (k) => suited(k, ['caracteres', 'círculos', 'bambus'], ['Leste', 'Sul', 'Oeste', 'Norte', 'Dragão vermelho', 'Dragão verde', 'Dragão branco', 'Flor'], (n, s) => `${n} ${s}`),
   start: 'Distribuir', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rule: 'Regras', kinds: { gb: 'Oficiais', sc: 'Sichuan' }, length: 'Mãos por partida', hands: (n) => `${n} mãos`, swaps: 'Trocar três', rules: 'Regras', quit: 'Início', close: 'Entendi',
   pad: '{lstick} escolhe uma peça, {yes} pega ou confirma, {west} dica, {north} descartar, {menu} regras, som e início',

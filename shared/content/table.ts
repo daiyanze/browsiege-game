@@ -31,7 +31,7 @@ export function unseat(seats: HTMLElement[]): void { for (const e of seats) { e.
 /** Where signs and letters are, calm and in action: x, y, width and height. They stay readable when the rest is turned over. */
 const LETTERS: Partial<Record<HeroId, number[][]>> = {
   badger: [[5, 30, 13, 5], [44, 39, 13, 8]], opossum: [[34, 24, 14, 5], [34, 21, 14, 5]], duck: [[9, 21, 14, 6], [10, 17, 16, 7]],
-  llama: [[12, 24, 10, 6], [12, 20, 10, 6]], snail: [[13, 34, 21, 21], [13, 34, 21, 21]],
+  llama: [[12, 24, 10, 6], [12, 20, 10, 6]],
 };
 export const mix = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 /** The same as `dim` does to a picture. */

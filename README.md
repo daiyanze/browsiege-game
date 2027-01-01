@@ -35,7 +35,7 @@
 - 页面的 `<html data-hall="games.html">` 写了列表页地址，游戏里就有“返回列表”。官网用的是 `dist/arcade/game.js`，复制到官网仓库的 `site/play/tide.js`。
 - 代码里 `solo` 表示在我们自己的网页上，`touch` 表示用拇指玩。插件里两个都是关的。
 - 触屏的怪物数量和首领血量在 `games/city/src/tide/data.ts` 的 `MIN_ROOM_TOUCH`、`BOSS_TOUCH_HP`。
-- 测试：`bun games/city/test/touch.mjs`（手机）和 `bun games/city/test/mods.mjs`（电脑和 Mod），先跑上面的构建。
+- 测试：`bun games/city/test/touch.mjs`（手机）、`bun games/city/test/kit.mjs`（大厅带来的东西）和 `bun games/city/test/mods.mjs`（电脑和 Mod），先跑上面的构建。
 
 ## Mod
 
@@ -89,8 +89,9 @@ Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动�
 - 第二批怪（37 种）：普通怪在 `foes-new.ts`，特殊怪、精英和首领在 `specials-new.ts`，图在 `shared/content/foes.ts`，数值是 `data.ts` 的 `NewSmall`、`NewSpecial`、`MAIL` 到 `DRAIN` 那几张表和 `ODD`。`TWINS` 写谁和谁二选一，`CROWDS` 是没有特殊怪的五波换成哪群怪。新的普通怪直接混在 `WAVES` 里。
 - 每波用新的还是旧的由 `rules.ts` 的 `swapped()` 按这一局的种子算，同一个种子永远一样，下一波的提示也跟着换。Mod 自己写的波次不换。
 - 全屏广告的“几秒后可跳过”走完之前打不动，只能躲；可以跳过时盾就开了。半血以后倒计时会突然多 3 秒。
-- 角色：开局先选一个，再选武器。蜜獾只靠武器，是其他角色的基准；鳄鱼自动咬住身边最近的一个，咬掉回血；狐狸甩出钓鱼邮件，把最远的敌人钩到面前（倒计时弹窗不钩，太重的只受伤）；袋鼠不时复制出分身替玩家打；浣熊每捡 5 个字节扔一袋会炸的垃圾；山羊一直走就会冲撞；河豚定时射刺，挨打时马上射一大圈；企鹅扔出在敌人之间弹的关闭按钮；章鱼能带六把武器，开局两把；蝙蝠飞过图片和按钮（它在上面时，敌人和子弹也能过去），用声波伤敌回血；火烈鸟站得越久射得越快；蜗牛留下让敌人变慢掉血的黏液；河狸立滚动条当坝，挡住敌人和子弹；负鼠挨打就装死，起来把周围震呆；水豚的加载圈转满就推开敌人、回一点血；仓鼠攒满一嘴 Cookie 再一口气吐完；树懒用网线抽打一大片并让它们慢很久；公鸡打鸣定住周围的敌人；大象把敌人和字节吸过来再喷飞（倒计时弹窗不吸）；变色龙隔几秒隐身，敌人只会去它最后出现的地方；螃蟹同时剪左右两边，横着走更快；鲨鱼朝前方的敌人冲一段，途中不受伤；蜜蜂会飞，带着小蜂；大猩猩用回车键砸地；熊猫轮流切换浅色（武器打得快）和深色（武器打得疼）；兔子刷新武器，挨打退回几秒前的位置和生命；乌龟隔几秒竖起一圈挡子弹、烫敌人的防火墙；青蛙踩着敌人的头连跳再跳回原地（倒计时弹窗不踩），途中不受伤；猫头鹰标出生命最多的敌人，它受到的伤害都变高；孔雀射一扇穿透的羽毛；蜘蛛在敌人堆里拉网；贪吃蛇的身子会伤人，吃字节变长，每波重新开始；小黄鸭放诱饵，敌人都追它，然后炸开；羊驼每次随机出四招之一，不会连着重复；小猪手上字节越多打得越疼；狮子钉住最近的几个再咬。太重的敌人不会被定住、吸走或挡住。差别和数值在 `data.ts` 的 `HEROES` 和它下面的几张表，做法在 `heroes.ts`、`heroes-more.ts` 和 `heroes-last.ts`，画面在 `shared/assets/heroes/`（见 `shared/assets/README.md`）。美术包只换蜜獾的样子。
-- 第二批 36 个角色：做法在 `heroes-new.ts`（类 `NewActs`），招数的画面在 `heroes-new-art.ts`，图由 `shared/tools/heroes/` 的 `fourth.mjs`、`fifth.mjs`、`sixth.mjs` 生成。每个的绝活见 `games/city/i18n/zh.ts` 的 `tide.heroes`。蝴蝶会换三个样子（`grub`、`pupa` 是前两个），鸭嘴兽每波借一个别人的绝活（`role`）。一共 72 个，选角色界面电脑分两页，手机分四页，按 Q 换页。
+- 角色：开局先选一个，再选武器。蜜獾只靠武器，是其他角色的基准；鳄鱼自动咬住身边最近的一个，咬掉回血；狐狸甩出钓鱼邮件，把最远的敌人钩到面前（倒计时弹窗不钩，太重的只受伤）；袋鼠不时复制出分身替玩家打；浣熊每捡 5 个字节扔一袋会炸的垃圾；山羊一直走就会冲撞；河豚定时射刺，挨打时马上射一大圈；企鹅扔出在敌人之间弹的关闭按钮；章鱼能带六把武器，开局两把；蝙蝠飞过图片和按钮（它在上面时，敌人和子弹也能过去），用声波伤敌回血；火烈鸟站得越久射得越快；犰狳滴下让敌人变慢掉血的胶水；河狸立滚动条当坝，挡住敌人和子弹；负鼠挨打就装死，起来把周围震呆；水豚的加载圈转满就推开敌人、回一点血；仓鼠攒满一嘴 Cookie 再一口气吐完；树懒用网线抽打一大片并让它们慢很久；公鸡打鸣定住周围的敌人；大象把敌人和字节吸过来再喷飞（倒计时弹窗不吸）；变色龙隔几秒隐身，敌人只会去它最后出现的地方；螃蟹同时剪左右两边，横着走更快；鲨鱼朝前方的敌人冲一段，途中不受伤；松鼠会滑翔，带着小松鼠；大猩猩用回车键砸地；熊猫轮流切换浅色（武器打得快）和深色（武器打得疼）；兔子刷新武器，挨打退回几秒前的位置和生命；乌龟隔几秒竖起一圈挡子弹、烫敌人的防火墙；青蛙踩着敌人的头连跳再跳回原地（倒计时弹窗不踩），途中不受伤；猫头鹰标出生命最多的敌人，它受到的伤害都变高；孔雀射一扇穿透的羽毛；水獭朝敌人堆里撒渔网；狐猴的方块尾巴会伤人，吃字节变长，每波重新开始；小黄鸭放诱饵，敌人都追它，然后炸开；羊驼每次随机出四招之一，不会连着重复；小猪手上字节越多打得越疼；狮子钉住最近的几个再咬。太重的敌人不会被定住、吸走或挡住。差别和数值在 `data.ts` 的 `HEROES` 和它下面的几张表，做法在 `heroes.ts`、`heroes-more.ts` 和 `heroes-last.ts`，画面在 `shared/assets/heroes/`（见 `shared/assets/README.md`）。美术包只换蜜獾的样子。
+- 第二批 36 个角色：做法在 `heroes-new.ts`（类 `NewActs`），招数的画面在 `heroes-new-art.ts`，图由 `shared/tools/heroes/` 的 `fourth.mjs`、`fifth.mjs`、`sixth.mjs` 和 `limbs.mjs` 生成。每个的绝活见 `games/city/i18n/zh.ts` 的 `tide.heroes`。小飞龙会换三个样子（`egg`、`hatchling` 是前两个），鸭嘴兽每波借一个别人的绝活（`role`）。一共 72 个，选角色界面电脑分两页，手机分四页，按 Q 换页。
+- 角色里没有昆虫、蜘蛛、蜗牛和蛇：松鼠、水獭、小飞龙、小熊猫、臭鼬、犰狳、狐猴接替了原来的蜜蜂、蜘蛛、蝴蝶、螳螂、蝎子、蜗牛、贪吃蛇，绝活和数值没变，图在 `limbs.mjs`。旧存档里的名字由 `shared/content/renamed.ts` 换成新的（`saving.ts` 带着它，每款都有），以后再给角色改代号也写在那里。怪物可以是虫子。
 - 开放世界里也能换成任意角色：Esc 菜单按 C（`games/city/src/wardrobe.ts`），只换样子，没有绝活，存在 `pt_hero`，盖在美术包上面；在设置页换美术包会取消它。从城市进弹窗潮时默认就是这个角色。
 - 武器：键锤、手枪、拦截盾（也挡子弹）可以开局选，火箭筒、霰弹、飞镖在商店买。开局两个武器位，在商店买扩展坞（`dockStation`，出现概率是 `SLOT_OFFER`）加到六个，买下后那一格换成一把新武器；每把最高五级。每把都有自己的图（`games/city/src/tide/arms.ts`），浮在主角身边，瞄准时转向，开火时后坐或挥动；商店和武器栏用同一张图。
 - 武器：12 把，各有画法。`data.ts` 的 `WEAPONS` 写伤害和间隔，`MELEE` 列出算近战的，打法在 `tide.ts` 的 `fire`。等级颜色是 `LEVEL_COLORS`，同时用小格数表示。`RAISE_ODDS` 决定商店多常给出手上武器的升级。
@@ -199,6 +200,8 @@ dist/           全部构建结果，一款一个文件夹
 - 加一款游戏：照上面建一个文件夹，`src/main.ts` 是入口，`build.mjs` 导出一个函数，把结果写到 `dist/<代号>/`。不用改总的 `build.mjs` 和 `.gitignore`。Mod 从第一版就接上，见“每款游戏都能加 Mod”。要进 `bun run auto` 就在 `tools/auto/games.mjs` 加一条，大厅和 App 的游戏是同一批：在 `app/games.json`、`lobby/games.json` 和 `lobby/src/hall/bays.json` 各加一条，再在下面的表里加一行。
 - 命令都在仓库根目录跑，代码里的路径也从根目录算起。
 
+传统的棋牌和球类用通行的原名（Grant 2027-01-01 定），自己想的和参考别家作品的用自己的名字。代号和存档键不跟着改。
+
 | 游戏 | 文件夹 | 是什么 |
 | --- | --- | --- |
 | 开放世界、弹窗潮 | `games/city/` | 插件里的城市和弹幕，说明在本文件上面几节 |
@@ -216,20 +219,20 @@ dist/           全部构建结果，一款一个文件夹
 | 清除历史记录 | [`games/history/`](games/history/README.md) | 恐龙岛生存 |
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 2 对 2 到 4 对 4，半场、全场和杯赛 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
-| 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
-| 分屏 | [`games/xiangqi/`](games/xiangqi/README.md) | 中国象棋，对电脑、两人同屏或联机 |
-| 碎片整理 | [`games/mahjong/`](games/mahjong/README.md) | 麻将，国标和四川两种打法 |
-| 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
-| 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
-| 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
-| 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
-| 未响应 | [`games/chess/`](games/chess/README.md) | 国际象棋，还没进大厅 |
-| 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
-| 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
-| 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
-| 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
-| 连上了 | [`games/gomoku/`](games/gomoku/README.md) | 五子棋，自由和黑棋禁手 |
-| 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
+| 红心大战 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
+| 中国象棋 | [`games/xiangqi/`](games/xiangqi/README.md) | 中国象棋，对电脑、两人同屏或联机 |
+| 麻将 | [`games/mahjong/`](games/mahjong/README.md) | 麻将，国标和四川两种打法 |
+| 红十 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
+| 大老二 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
+| 斗地主 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
+| 纸牌接龙 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 国际象棋 | [`games/chess/`](games/chess/README.md) | 国际象棋 |
+| 老虎机 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机 |
+| 德州扑克 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
+| 21 点 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
+| 台球 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 五子棋 | [`games/gomoku/`](games/gomoku/README.md) | 五子棋，自由和黑棋禁手 |
+| 弹珠台 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 清理缓存 | [`games/cache/`](games/cache/README.md) | 换位三消：闯关、对战、限时、慢慢玩，最多 4 人 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关 |
@@ -244,7 +247,7 @@ dist/           全部构建结果，一款一个文件夹
 - `shared/mods/` 每款游戏的 Mod 列表、隔离框和规则怎么接进去，见“每款游戏都能加 Mod”
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
   - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
-  - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“全选”“再开一个”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上。按钮上方的提示一直留着两行的位置（“谁是队友”的外文是三行），提示变长变短桌子都不动；会写在那里的话列在 `test/upright.mjs` 的 `SAID`，加了新的话要补进去，由 `steadyWrong()` 检查放不放得下
+  - 牌桌在手机竖屏下，别人不画坐着的样子，头像和概要排成一行放在桌子上方，桌布占满宽度，自己这边不变（Grant 2026-12-30 定，新的牌桌也照做）。样式在 `plates.css`：页面在自己的样式后面引入，用 `media` 写明哪种屏幕用，`--seats` 是几个人，五个人的下注桌给 `#table` 加 `five`。`seats.ts`、`betting.ts`、`table.ts` 看到 `--plates` 就只画脸。四人桌和三人桌是宽 800 以内的竖屏，“德州扑克”“21 点”是 700 以内，其他屏幕照旧。测试用 `test/upright.mjs` 的 `uprightWrong()`，俯视和倾斜都查每张牌在不在桌布上。按钮上方的提示一直留着两行的位置（“红十”的外文是三行），提示变长变短桌子都不动；会写在那里的话列在 `test/upright.mjs` 的 `SAID`，加了新的话要补进去，由 `steadyWrong()` 检查放不放得下
   - 牌桌的声音用 `table-sound.ts` 的 `TableSound`，不直接用引擎的 `Synth`：它等画面出来才响。慢的手机上，出一张牌的画面要晚约十分之一秒，声音先响就像卡住了。`seats.ts`、`betting.ts` 每帧只重画在动的那几个人，`Hand` 的牌一局只做一次；页面改完内容最后才调用 `scene.show()`，不然浏览器要排两遍版。测试是 `bun test/in-step.mjs [代号]`，要先构建那几款
 - `shared/engine/` 只转交引擎。引擎在单独的仓库 [syndroo](https://github.com/daiyanze/syndroo)，用法见它的 README，这里用哪一版写在 `package.json`
 - `games/city/src/world.ts` 城市怎么看待网页：哪种元素是哪种建筑、多耐打、多高
@@ -264,7 +267,7 @@ dist/           全部构建结果，一款一个文件夹
 
 - 游戏只从 `shared/engine`、`shared/engine/solid` 引入，不直接写包名。游戏之间不互相引用，几款共用的角色名单和怪物图放在 `shared/content/`。
 - 标题、暂停、结束画面的切换，切走和手柄断开时自动暂停，键盘、触屏和手柄的操作，都用引擎的 `Shell`，别再各写一遍。“群发”和“滑动验证”直接用它；自己读键盘和手柄的动作游戏，给 `hands` 写上 `around` 就有了（见“手机、手柄、键盘”），`games/run`是样例。
-- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；`#heroes` 排的角色在触屏上自动够 42 像素，牌桌都把它收成“角色”按钮；只靠 `data-tight` 就够的样例是“空标签页”。
+- **开始界面不滚动**：手机横竖、平板、小窗口，五种语言都要一眼看全（Grant 2026-12-31 定）。在 `main.ts` 里调用一次 `fitted('面板的 id', { 部分的 id: 是什么 })`（`shared/content/fit.ts`，用的是引擎的 `Fit`）：放不下时先给面板加 `data-tight`，用这款自己的 CSS 省地方；还不够就从页面上最后一个部分起收成按钮，点开是单独一页，按钮上写着现在选的是什么。部分的名字已有五种语言，新的种类加在那个文件里。手柄的返回键要先调用 `fit.close()`，Esc 不用管。改了开始界面跑 `bun test/fit.mjs <代号>`。“占线”是样例；`#heroes` 排的角色在触屏上自动够 42 像素，牌桌都把它收成“角色”按钮；只靠 `data-tight` 就够的样例是“纸牌接龙”。
 - 让玩家加 Mod 用 `shared/engine/mods`，每款游戏只说明开放什么。“守住首页”是样例，见它的 README。开放世界和弹窗潮还是自己原来的那套。
 - 要改引擎，先在它的仓库里改好、推送，再换 `package.json` 里的版本。边改边试用 `bun link ../syndroo`。
 - 完整的例子：`games/brawl/src/main.ts`、`games/combo/src/main.ts`，鼠标和手指拖放的 `games/siege/src/main.ts`，3D 的 `games/unpack/src/view.ts` 和 `games/escape/src/deep.ts`，把网页变成地图的 `games/city/src/world.ts` 和 `games/city/src/facade.ts`。
@@ -281,9 +284,9 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 局内背景音乐
 
-第一批是“滑动验证”“群发”“守住首页”“空标签页”。曲子用文字写在 `games/<代号>/src/music.ts`，由 `shared/content/music.ts` 现场合成，不用下载任何文件。**曲子必须自己写，不能照着别人的歌写。**
+第一批是“滑动验证”“群发”“守住首页”“纸牌接龙”。曲子用文字写在 `games/<代号>/src/music.ts`，由 `shared/content/music.ts` 现场合成，不用下载任何文件。**曲子必须自己写，不能照着别人的歌写。**
 
-- **所有游戏都用“空标签页”那种慢爵士**：软键盘、偶尔的钟声、刷子鼓（Grant 2027-01-01 听过四种后只留这一种，电子乐、木琴和进行曲都不要）。用 `slow({ 和弦, 主歌, 桥段 })` 写，每款自己的和弦和旋律；紧张的时候用 `steady`，稍快、鼓点更稳，不换成吵的乐器。
+- **所有游戏都用“纸牌接龙”那种慢爵士**：软键盘、偶尔的钟声、刷子鼓（Grant 2027-01-01 听过四种后只留这一种，电子乐、木琴和进行曲都不要）。用 `slow({ 和弦, 主歌, 桥段 })` 写，每款自己的和弦和旋律；紧张的时候用 `steady`，稍快、鼓点更稳，不换成吵的乐器。
 - 接一款：在 `src/music.ts` 里 `export const music = gameMusic({ 曲名: slow({ … }) }, sound, 0.4)`，主循环每一帧调用一次 `music.scene(曲名, 是否暂停)`，没有对局时传 `null`，再把这款加进 `test/music.mjs` 的 `GAMES`。换曲名会淡入淡出，所以打首领、最后阶段可以另写一首。
 - 谱子里 `F#4` 是一个音，`C4+E4+G4` 是同时响，`x` 是鼓，`.` 是休止，`:3` 是三倍长。每一部分都要凑满整小节，短的自己重复。
 - 音量在设置页的“音乐”一行，`gameSettings` 自己会找到这一页的音乐，所以 `gameMusic` 要先建。没有设置页的游戏，音乐跟着 `sound.muted` 静音。
@@ -311,15 +314,15 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 手柄
 
-Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“谁是队友”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”和“跳出率”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
+Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、“撤离 404”“守住首页”“打下线”“组合键”“滚到底”“全部关闭”“进网”“弹窗篮球”“拆包”“占线”“全员上线”“回到顶部”“封锁端口”“红十”“纸牌接龙”“德州扑克”“21 点”“群发”“结束任务”“红心大战”“老虎机”“拔网线”“清除历史记录”“滑动验证”和“弹珠台”，菜单和商店也能用。按一下手柄，屏幕上的按键提示就换成它的键名，动键盘、鼠标或手指就换回来，拔掉手柄会暂停。
 
 - 读手柄、键名和菜单选择用引擎的 `Pad`、`Menu`、`Nudges`，说明见引擎文档的操作一页。每款游戏只定哪个键做什么：城市和弹窗潮在 `games/city/src/hand.ts`，其余在各自的 `main.ts`。
 - 城市和弹窗潮原来只认键盘和鼠标，所以 `hand.ts` 把手柄的按键换成键盘的键，选卡片时把光标放到选中的那张上，走路、开车和瞄准才直接读摇杆。
 - 文字里的键写成 `{south}`、`{r2}` 这样，显示时换成手柄上印的字，五种语言都有。按位置起名，因为各家印的字不一样。“滚到底”“全部关闭”“进网”“拆包”的提示只写一遍，键盘的键放在 `[ ]` 里，`words.ts` 的 `forPad` 把它换成手柄的键，加新提示时照这样写。
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
-- “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”“分屏”“清理缓存”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
+- “红十”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“纸牌接龙”“德州扑克”“21 点”“群发”“结束任务”“红心大战”“大老二”“斗地主”“老虎机”“拔网线”“清除历史记录”“滑动验证”“弹珠台”“中国象棋”“清理缓存”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 多人联机
 
@@ -435,7 +438,7 @@ bun run auto --list             # 游戏的编号
 - 怎么给：网页用 `shared/content/pay.ts` 的 `Pay`。开局 `begin(难度)`，每一步 `made(总数)`（只付新增的，当场进钱包，中途退出也留着，读旧存档不会重复给），结束时 `prize(数目)`（一局一次，玩家什么都没做就不给），再用 `show(元素)` 在结算页写一行“+N 字节币”。这一行放在已有的元素里面，别新开一个区块，不然小屏幕放不下。
 - 看得见的掉落：动作游戏用同一个文件里的 `Drops`，敌人倒下时 `owed += made(...)` 再 `fall(屏幕位置)`，硬币掉出来自己飞向玩家，只是好看，不用去捡。球类和牌类只在结算页写。
 - 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。
-- 打过的局可以反复打的，要防止刷：“空标签页”同一副牌只给一次。
+- 打过的局可以反复打的，要防止刷：“纸牌接龙”同一副牌只给一次。
 - 局内买升级的“字节”（弹窗潮、守住首页、全员上线）是另一样东西，不进钱包，图标也不同。
 - Cookie 也存在钱包里，和字节币 1:1 双向兑换：`cookies()` 看有多少，`toCoins(n)`、`toCookies(n)` 兑换，不够就什么都不变并返回 `false`。大厅的服务台和游戏结束页的“换成字节币”都用它们。
 - Cookie 桌（全选、21 点、老虎机）：
@@ -446,6 +449,17 @@ bun run auto --list             # 游戏的编号
   - 三款合计每天最多净赢 10,000，在离桌时算，兑换时不再限制。
 - 字节币不卖、不能换钱、不能换实物、不能看广告领取。它能换成 Cookie 下注，一旦和真钱挂钩就成了真赌博。
 - 钱包在 `localStorage`，只能用在自己的网页上。插件跑在别人的网页里，弹窗潮的网页版在沙盒里，要由外面代存：先用 `purseIn(存着的文字, 怎么写回去)` 换掉存放的地方，之后用法一样。插件存在 `chrome.storage` 的 `byte-coins`，和官网的钱包是两个；沙盒把赚到的发给外面的页面（`arcade/messages.ts` 的 `coins`），带 Mod 时外面不收。
+
+### 大厅带来的东西
+
+大厅卖的食品、物品和挂件（`shared/content/kit.ts`）能让一局轻微容易一点。算法在 `shared/boosts/`，是引擎 `syndroo/boosts` 发版前的替身，发版后只改 `index.ts`。
+
+- 规则：能力最多加 10%，运气最多加 15%（按原来的机会算），创可贴、备用电池、骰子一局一次。单样东西让电脑自动对打的胜率变化超过 5 个百分点，就把数值调小。
+- 不算的地方：朋友互相比的局、开了 Mod、练习、牌和棋、任何押 Cookie 的。这时也不会用掉。没有一样能多得字节币。
+- 接一款游戏：写 `games/<代号>/src/boosts.ts`（它认哪几项），`Sim` 收一份 `Boosts`，用 `times`、`chance`、`use` 算；不带东西时随机数的次序和结果要和以前一模一样，要有测试。页面开局时 `new Along(boosts, { off })`，东西起作用时 `along.used(...)`，`scored({ …, k: true })` 给记分牌做标记，最好成绩分开记。最后把 `boosts` 写进 `lobby/games.json`。
+- 联机一起过关：每人带的写进 `pick.kit`，开局的设备用 `packed()` 核对，`opts.kit` 是开局的人说算不算，例子是 `games/escape/src/online.ts`。
+- 看平衡：`KIT=granola,battery bun games/slide/tools/balance.mjs`，`KIT=most` 是每项都到上限。不带的先跑一次再比。
+- 2027-01-01 的结果：“滑动验证”普通难度、普通水平，不带 70.3%（960 局），能量棒 74.0%，最好的一套三样约 78%。“撤离 404”240 局看不出变化。“弹窗潮”慢手，不带约 10%（224 局），能量棒约 11%，汉堡、创可贴加仙人掌约 11%（各 112 局）；小闹钟在那里会到 17%，所以不接。
 
 ### 搬一款旧游戏
 
