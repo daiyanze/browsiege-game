@@ -494,6 +494,25 @@ export const GAMES = [
     },
   },
   {
+    id: 'xiangqi', name: '分屏', coins: 'even',
+    jobs: (long) => [
+      { key: 'even', script: 'games/xiangqi/tools/balance', n: long ? 400 : 100, lot: 10, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/xiangqi/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/xiangqi/tools/balance', n: long ? 40 : 10, lot: 1, args: (n) => [n, 2, 1] },
+      { key: 'still', script: 'games/xiangqi/tools/balance', n: 40, lot: 40, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, still }, c) {
+      c.sound('没有下完的局', e.stuck + easy.stuck + hard.stuck + still.stuck);
+      c.fact('一局', `${(e.moves / e.games).toFixed(0)} 步，和棋 ${PCT(e.draws / e.games)}`);
+      c.between('水平相同时一局几步', e.moves / e.games, [80, 220], (v) => v.toFixed(0));
+      c.rate('水平相同时红方赢', e.red, e.games, [0.3, 0.6], '红方先走，略占便宜');
+      c.rate('水平相同时和棋', e.draws, e.games, [0.05, 0.4]);
+      c.rate('普通打赢轻松', easy.won, easy.games, [0.8, 1]);
+      c.rate('困难打赢普通', hard.won, hard.games, [0.7, 1]);
+      c.rate('总走第一步能走的，能赢轻松', still.won, still.games, STILL);
+    },
+  },
+  {
     id: 'blackjack', name: '再开一个',
     jobs: (long) => [
       { key: 'even', script: 'games/blackjack/tools/balance', n: long ? 3000 : 1000, lot: 250, args: (n) => [n, 1] },
