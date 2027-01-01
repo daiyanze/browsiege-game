@@ -1,6 +1,6 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
-import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, placeOf, type Place } from './hall/plan';
+import { ATRIUM, D, EAST, MID, PLACES, STAIRS, TERRACE, VACANT, W, WEST, ZONES, placeOf, type Place } from './hall/plan';
 import { FONT, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
@@ -55,7 +55,8 @@ export class HallMap {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     box('#352b5e', 0, 0, WEST, D); box('#7b2134', EAST, 0, W - EAST, D); box('#ecdec5', WEST, 0, EAST - WEST, D); box('#d6b987', MID - 5, 0, 10, D);
     for (const x of [WEST, EAST]) box(GOLD, x - 0.2, TERRACE, 0.4, D - TERRACE);
-    box('#1d5148', 0, 0, W, TERRACE); box(GOLD, 0, TERRACE - 0.3, W, 0.6);
+    for (const o of ZONES) { box({ table: '#1d5148', puzzle: '#1f4c7c', sport: '#855019' }[o.id], o.x, 0, o.w, TERRACE); if (o.x) box(GOLD, o.x - 0.15, 0, 0.3, TERRACE); }
+    box(GOLD, 0, TERRACE - 0.3, W, 0.6);
     for (const s of STAIRS) box('#b72c44', s.x, s.z - 0.4, s.w, s.d + 0.4);
     const round = (c: string, r: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ATRIUM.x * kx, ATRIUM.z * kz, r * kx, r * kz, 0, 0, 7); g.fill(); };
     round(DARK, 5.4); round(GOLD, 3); round('#6cc6e4', 2.4);
@@ -73,7 +74,7 @@ export class HallMap {
       // The name below, where there is room for it.
       if (!m || kx / px < 8.5) continue;
       const size = 15 * px; g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const most = 9 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' || p.of === 'mirror' ? Z - size * 0.75 : Z + H + size * 0.55;
+      const most = 8.6 * kx, wide = Math.min(g.measureText(m.name).width, most - 8 * px), y = p.of === 'exit' || p.of === 'mirror' ? Z - size * 0.75 : Z + H + size * 0.55;
       g.fillStyle = '#1d0f22e0'; g.fillRect(X + Y / 2 - wide / 2 - 5 * px, y - size * 0.65, wide + 10 * px, size * 1.3);
       g.fillStyle = '#ffe9c7'; g.fillText(m.name, X + Y / 2, y + size * 0.06, wide);
     }

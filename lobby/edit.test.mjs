@@ -78,21 +78,21 @@ const parts = { quick: async () => {
   await page.click('#editUndo'); check('and no longer when it is undone', !(await warned(page)));
   // From the terrace down into the hall.
   const [px, pz] = await where(page, 'poker');
-  await drag(page, await spot(page, px, pz - 2), await spot(page, 30, 46)); l = await kept(page);
+  await drag(page, await spot(page, px, pz - 2), await spot(page, 30, 52)); l = await kept(page);
   check('from the terrace down into the hall', l.move?.poker && l.move.poker[1] > 40, JSON.stringify(l.move)); await page.click('#editUndo');
   // Plants.
   await page.click('#editPlus'); await page.locator('#editAdd').getByText('棕榈盆栽').click(); l = await kept(page); const n = l.decor.length;
-  check('a plant is added', n === 15 && await page.locator('#editCard b').innerText() === '棕榈盆栽', `${n}`);
+  check('a plant is added', n === 21 && await page.locator('#editCard b').innerText() === '棕榈盆栽', `${n}`);
   const [, ax, az] = l.decor[n - 1];
   await drag(page, await spot(page, ax, az, 1), await spot(page, ax + 5, az + 4, 1)); l = await kept(page);
   check('and dragged', near(l.decor[n - 1][1], ax + 5) && near(l.decor[n - 1][2], az + 4), JSON.stringify(l.decor[n - 1]));
   await page.getByText('大一点').click(); check('and grows', (await kept(page)).decor[n - 1][4] === 1.7);
-  await page.keyboard.press('Delete'); check('and goes', (await kept(page)).decor.length === 14);
+  await page.keyboard.press('Delete'); check('and goes', (await kept(page)).decor.length === 20);
   // Panning, zooming.
   const cam = () => page.evaluate(() => window.__hall.free), c0 = await cam();
   await page.mouse.move(600, 380); await page.mouse.wheel(0, -400); await page.waitForTimeout(200); const c1 = await cam(); check('the wheel zooms', c1.d < c0.d * 0.95);
   for (let i = 0; i < 7; i++) await page.mouse.wheel(0, -400); await page.waitForTimeout(200); await shot(page, 'near');
-  const free = await spot(page, 42, 48); if (free[0] > 0 && free[0] < 1200 && free[1] > 80 && free[1] < 580) { const c = await cam(); await drag(page, free, [free[0] + 150, free[1]]); const d = await cam(); check('empty floor drags the picture', d.x < c.x - 1 && !(await page.evaluate(() => document.querySelector('#editCard div'))), JSON.stringify([c, d])); } else check('the free floor is in the picture', false, String(free));
+  const free = await spot(page, 42, 62); if (free[0] > 0 && free[0] < 1200 && free[1] > 80 && free[1] < 580) { const c = await cam(); await drag(page, free, [free[0] + 150, free[1]]); const d = await cam(); check('empty floor drags the picture', d.x < c.x - 1 && !(await page.evaluate(() => document.querySelector('#editCard div'))), JSON.stringify([c, d])); } else check('the free floor is in the picture', false, String(free));
   await page.click('#editAll');
   await page.waitForTimeout(200);
   // Handing it over and taking it back.
@@ -112,7 +112,7 @@ const parts = { quick: async () => {
   const add = async (name) => { await page.click('#editPlus'); await page.locator('#editAdd').getByText(name, { exact: true }).click(); await page.waitForTimeout(120); };
   const names = await page.locator('#editAdd button').allTextContents(); for (const name of names) await add(name);
   let l = await kept(page);
-  check('everything in the menu can be added, where there is room', names.length === 19 && l.more.length === 3 && l.decor.length === 14 + 15 && !(await warned(page)), `${names.length} ${JSON.stringify(l.more)} ${l.decor.length} ${await warned(page)}`);
+  check('everything in the menu can be added, where there is room', names.length === 19 && l.more.length === 3 && l.decor.length === 20 + 15 && !(await warned(page)), `${names.length} ${JSON.stringify(l.more)} ${l.decor.length} ${await warned(page)}`);
   await shot(page, 'added');
   // Every place turned all the way round: it goes with what one can bump into, and one can still get there.
   const [x, z] = await where(page, 'bar');
@@ -131,7 +131,7 @@ const parts = { quick: async () => {
   await page.click('#editTwice'); await page.click('#editTake1'); await page.click('#editPaste'); check('and with the buttons', (await kept(page)).more.length === 6);
   await page.keyboard.press('Delete'); check('a copy can go', (await kept(page)).more.length === 5);
   const [wx, wz] = await where(page, 'poker'); await page.mouse.click(...await spot(page, wx, wz - 2)); check('the only one cannot', await page.locator('#editDrop').count() === 0);
-  await load(page, {}); await page.waitForTimeout(200); await load(page, base); check('a layout with everything in it is taken back', (await kept(page)).more.length === 3 && (await kept(page)).decor.length === 29);
+  await load(page, {}); await page.waitForTimeout(200); await load(page, base); check('a layout with everything in it is taken back', (await kept(page)).more.length === 3 && (await kept(page)).decor.length === 35);
 }, walls: async () => { // A larger house.
   const page = await open(DESK);
   const made = () => page.evaluate(() => { const h = window.__hall; window.__old = h; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));
@@ -140,7 +140,7 @@ const parts = { quick: async () => {
   const poker = await where(page, 'poker');
   await wall([-0.45, 36], [-8.45, 36]); h = (await kept(page)).house; check('the left wall is dragged, and everything stays where it was', near(h.w, 102, 1.5) && near(h.mid, 50, 0.6) && near((await where(page, 'poker'))[0], poker[0] + h.mid - 42, 0.1), JSON.stringify(h));
   const deep = (await where(page, 'exit'))[1] + 2; await wall([70, deep + 0.45], [70, deep + 8.5]); h = (await kept(page)).house; check('the wall with the door is dragged', near(h.d, deep + 8, 1.5), JSON.stringify(h)); check('nothing is wrong afterwards', !(await warned(page)), await warned(page));
-  await wall([70, -0.45], [70, -6]); h = (await kept(page)).house; check('the far wall is dragged', h.terrace > 16 && h.terrace < 21, JSON.stringify(h)); await shot(page, 'large');
+  await wall([70, -0.45], [70, -6]); h = (await kept(page)).house; check('the far wall is dragged', h.terrace > 39 && h.terrace < 44, JSON.stringify(h)); await shot(page, 'large');
   const lost = []; for (const id of ['siege', 'poker', 'gifts', 'blockade', 'wheel']) if (!(await walks(page, id))) lost.push(id); check('one can walk everywhere in the larger house', !lost.length, lost.join());
   await page.click('#editWalk'); await page.waitForTimeout(500); await shot(page, 'walk2'); await page.click('#editWalk');
   await made(); await page.click('#editReset'); await anew(); check('and it is as it was', !(await kept(page)).house && near((await where(page, 'poker'))[0], poker[0], 0.1));

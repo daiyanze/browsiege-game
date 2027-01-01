@@ -4,7 +4,7 @@ import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/sol
 import * as art from './art';
 import type { Area } from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, D, DECOR, MID, PILLARS, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, block as solid, lift, spun, upright, type DecorKind, type Place, type Turn } from './plan';
+import { ATRIUM, D, DECOR, MID, PILLARS, PLACES, RAILS, STAIRS, TERRACE, UP, VACANT, W, ZONES, block as solid, lift, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -103,9 +103,9 @@ export class Room {
       p.lit.spun(spin, () => p.lamp.spun(spin, build));
       if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
     };
-    make('house', [W, D, TERRACE, MID, STAIRS], FLAT, () => this.shell());
+    make('house', [W, D, TERRACE, MID, STAIRS, ZONES], FLAT, () => this.shell());
     make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 0.5);
-    for (const p of [...PLACES, ...VACANT]) if (p.z < TERRACE) make(`wall-${p.id}`, ['wall', p.x, p.of === 'wheel'], FLAT, () => this.panel(p));
+    for (const p of [...PLACES, ...VACANT]) if (p.z < 9) make(`wall-${p.id}`, ['wall', p.x, p.of === 'wheel'], FLAT, () => this.panel(p));
     PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
     for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); this.sign(q); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
     DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
@@ -221,10 +221,9 @@ export class Room {
       const [w, d] = side ? [0.45, 1] : [1, 0.45];
       this.box(stone, x, y, z, w, H - y, d); this.box(gold, x, y, z, w + 0.2, 0.35, d + 0.2, bright); this.box(gold, x, H - 0.8, z, w + 0.2, 0.5, d + 0.2, bright);
     };
-    for (let i = -Math.ceil(MID / 9.2) - 1; i <= (W - MID) / 9.2; i++) {
-      const x = MID + (i + 0.5) * 9.2; if (x < 0 || x > W) continue;
-      pillar(x, UP, 0.15, false);
-    }
+    // Behind the terrace one between each two places.
+    for (const o of ZONES) { const n = Math.round(o.w / (o.id === 'table' ? 8.1 : o.id === 'puzzle' ? 9.6 : 16.2)); for (let i = o.x ? 0 : 1; i < n; i++) { const x = o.x + (o.w * i) / n; if (Math.abs(x - MID) > 6) pillar(x, UP, 0.15, false); } } // Not in front of the name of the house.
+    for (let z = 10.75; z < TERRACE; z += 11.5) for (const x of [0.12, W - 0.12]) { pillar(x, UP, z, true); this.neon('#ffe6b4', x + (x < 1 ? 0.3 : -0.3), 3.9, z, 0.25, 0.9, 0.4); }
     for (let z = TERRACE + 3.2; z < D; z += 11.5 / 2) for (const x of [0.12, W - 0.12]) {
       const s = x < 1 ? 1 : -1;
       pillar(x, 0, z, true); this.neon('#ffe6b4', x + s * 0.3, 3.6, z, 0.25, 0.9, 0.4);
@@ -249,6 +248,12 @@ export class Room {
       const n = Math.round(r.w / 0.7);
       this.box(gold, x, UP + 0.68, z, r.w, 0.12, 0.2, bright);
       for (let i = 0; i <= n; i++) this.box(i % 6 ? '#c9963f' : stone, x + (i / n - 0.5) * (r.w - 0.2), UP, z, i % 6 ? 0.08 : 0.3, i % 6 ? 0.68 : 0.95, i % 6 ? 0.08 : 0.3, i % 6 ? gold : bright);
+    }
+    // What is up there, on the rail beside each of the stairs.
+    for (const o of ZONES) {
+      const s = o.id === 'sport' ? 1 : -1, x = o.stairs + s * (o.id === 'puzzle' ? 8 : 4.9), z = TERRACE + 0.28, w = 5.6, h = w * 0.1857, y = UP + 0.55;
+      this.box(gold, x, y - 0.14, z - 0.12, w + 0.36, h + 0.28, 0.24, bright); this.show(this.names[`zone-${o.id}`], x, y, z + 0.02, w, h);
+      for (let i = 0; i <= 16; i++) for (const v of [y - 0.1, y + h + 0.1]) this.bulb(x + (i / 16 - 0.5) * (w + 0.2), v, z + 0.03);
     }
     // The name of the house, over the terrace.
     const N = 4.95;

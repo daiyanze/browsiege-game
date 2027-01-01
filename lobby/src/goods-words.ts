@@ -84,7 +84,7 @@ const SAYS = {
   inPurse: ['已经到账', 'Already in your purse', 'Déjà dans votre bourse', 'Schon in deiner Börse', 'Já está na sua carteira'],
   instead: ['装扮已经集齐，换成 {n} 字节币', 'You have everything there is to wear, so here are {n} Bytes', 'Vous avez déjà toutes les tenues : voici {n} Bytes', 'Du hast schon alles, dafür gibt es {n} Bytes', 'Você já tem tudo, então leva {n} Bytes'],
   putOn: ['穿上', 'Put it on', 'Mettre', 'Anziehen', 'Vestir'], takeOff: ['脱下', 'Take it off', 'Enlever', 'Ausziehen', 'Tirar'],
-  first: ['送你 {n} 张奖券，去最里面的转盘试试', 'Here are {n} tickets. Try the wheel at the far end', 'Voici {n} tickets. Essayez la roue au fond', 'Hier sind {n} Lose. Probier das Glücksrad ganz hinten', 'Aqui estão {n} bilhetes. Tente a roleta lá no fundo'],
+  first: ['送你 {n} 张奖券，去楼上的转盘试试', 'Here are {n} tickets. Try the wheel up the stairs', 'Voici {n} tickets. Essayez la roue à l’étage', 'Hier sind {n} Lose. Probier das Glücksrad oben an der Treppe', 'Aqui estão {n} bilhetes. Tente a roleta no andar de cima'],
   daily: ['今天的奖券到了', 'Today’s ticket is here', 'Votre ticket du jour est arrivé', 'Dein heutiges Los ist da', 'O bilhete de hoje chegou'], earned: ['又得了 {n} 张奖券', 'New tickets: {n}', 'Nouveaux tickets : {n}', 'Neue Lose: {n}', 'Novos bilhetes: {n}'],
   friend: ['{name} 转到了 {what}', '{name} won: {what}', '{name} a gagné : {what}', '{name} hat gewonnen: {what}', '{name} ganhou: {what}'],
   shop: ['礼品服装店', 'Gifts & Clothes', 'Cadeaux et habits', 'Geschenke & Mode', 'Presentes e roupas'], gadgets: ['道具', 'Gadgets', 'Gadgets', 'Gadgets', 'Itens'], outfits: ['装扮', 'Outfits', 'Tenues', 'Outfits', 'Visual'],

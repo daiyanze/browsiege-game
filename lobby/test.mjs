@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
+import { D, TERRACE, ZONES, here, lift, told } from './src/hall/plan.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -106,7 +107,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   let seen = 0;
   for (const id of ['#all', '#mods']) {
     await press(page, id);
-    for (let k = 1; k <= (id === '#all' ? 4 : 1); k++) {
+    for (let k = 1; k <= (id === '#all' ? 6 : 1); k++) {
       if (id === '#all') await press(page, `#kinds > :nth-child(${k})`);
       for (let n = 0; n < 40; n++) {
         for (const x of await page.locator('#games > :not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`${id} ${k} page ${n + 1}`); if (id === '#all' && k === 1) seen++; }
@@ -866,8 +867,16 @@ if (part('walk')) {
   walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'gifts', 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'exit']), [door] = at.filter(([i]) => i === 'exit').map(([, x]) => x);
-    const wrong = at.filter(([id, x, z]) => (id === 'slots' ? z > 20 || x < door : GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > 14 : Math.abs(x - door) > 19 || z < 16));
+    const wrong = at.filter(([id, x, z]) => (id === 'slots' ? z < TERRACE || z > TERRACE + 7 || x < door : GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 20 && z > TERRACE : Math.abs(x - door) > 19 || z < TERRACE + 3));
     check('the games are at both sides and at the far end, everything else in the middle', !wrong.length, JSON.stringify(wrong));
+    // Up each of the stairs there is one zone, with all the games of its kind but the slot machines, which stand against the wall below.
+    const stray = at.filter(([id, x, z]) => { const g = GAMES.find((o) => o.id === id), zone = ZONES.find((o) => x > o.x && x < o.x + o.w); return g && id !== 'slots' && (z < TERRACE ? zone.id !== g.kind : ZONES.some((o) => o.id === g.kind)); });
+    check('every game upstairs is in the zone of its kind', !stray.length, JSON.stringify(stray));
+    const came = await page.evaluate(([zones, t]) => zones.map((o) => { const h = window.__hall; h.stand('exit'); Object.assign(h.me, { x: o.stairs, z: t + 4, y: 0 }); for (let i = 0; i < 60; i++) h.walk(0.02, 0, -1); return h.me.z < t && h.me.y === 1.2; }), [ZONES, TERRACE]);
+    check('each zone has its own stairs', came.length === 3 && came.every(Boolean), came.join());
+    const all = [1, 20, 35, 37, 50, 70, 100], back = all.map((z) => here(40, told(z), D, -1, true).z);
+    check('together: one is seen right where one is', back.every((z, i) => Math.abs(z - all[i]) < 0.01), back.join());
+    check('together: with an older program, upstairs is upstairs for both', told(30) < 13 && told(40) > 13 && lift(20, here(20, 9, 81.5).z) > 1 && lift(20, here(20, 18, 81.5).z) === 0);
     const long = await page.evaluate(() => { const h = window.__hall, t = performance.now(); for (let i = 0; i < 10; i++) { h.stand('exit'); h.go(...h.where('siege')); } return (performance.now() - t) / 10; });
     check('the way through the whole hall is found at once', long < 40, `${long.toFixed(1)} ms`);
     await page.context().close();
@@ -879,9 +888,9 @@ if (part('walk')) {
     const [, bar] = await page.evaluate(() => window.__hall.where('bar'));
     let r = await run(27, bar + 1, 0, -1, false); const stays = r.z > bar - 2.5; r = await run(27, bar + 1, 0, -1, true);
     check('jump: the bar stops whoever walks, and not whoever jumps', stays && r.z < bar - 3 && r.y === 0, JSON.stringify(r));
-    r = await run(30, 17, 0, -1, true); check('jump: up onto the terrace, over the rail', r.z < 12 && r.y === 1.2, JSON.stringify(r));
-    r = await run(30, 11, 0, 1, true, 70, 1.2); check('jump: and down again', r.z > 15 && r.y === 0, JSON.stringify(r));
-    r = await run(22.9, 36, 0, -1, true); check('jump: nobody jumps through a pillar', r.z > 33.4, JSON.stringify(r));
+    r = await run(30, TERRACE + 4, 0, -1, true); check('jump: up onto the terrace, over the rail', r.z < TERRACE - 1 && r.y === 1.2, JSON.stringify(r));
+    r = await run(30, TERRACE - 2, 0, 1, true, 70, 1.2); check('jump: and down again', r.z > TERRACE + 2 && r.y === 0, JSON.stringify(r));
+    r = await run(22.9, TERRACE + 23, 0, -1, true); check('jump: nobody jumps through a pillar', r.z > TERRACE + 20.4, JSON.stringify(r));
     r = await page.evaluate(() => { const h = window.__hall; h.stand('pool'); h.leap(); for (let i = 0; i < 16; i++) h.walk(0.02, 0, -1); for (let i = 0; i < 40; i++) h.walk(0.02, 0, 0); const y = h.me.y; h.go(...h.where('bank'), 'bank'); for (let i = 0; i < 1500; i++) if (h.walk(0.02, 0, 0) === 'bank') return { y, there: h.me.y === 0 }; return { y }; });
     check('jump: one can stand on a table, and walks off it to where one is sent', r.y > 2 && r.there, JSON.stringify(r));
     // Whoever jumps about wildly is never inside of a wall, and never stuck for good.
@@ -902,11 +911,11 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
     await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Clear History' && await name() === 'Gifts & Clothes', `${left}, ${await name()}`);
+    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Gifts & Clothes', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
-    await page.mouse.click(b.x + (b.width * x) / 84, b.y + (b.height * 5) / 81.5);
+    await page.mouse.click(b.x + (b.width * x) / 84, b.y + (b.height * (z - 2.5)) / D);
     check('map: a click chooses', await name() === 'Select All', `${await name()} ${z}`);
     await page.keyboard.press('Enter'); await at(page, 'poker');
     check('map: and one walks there', await page.locator('#plan').isHidden());
@@ -939,8 +948,8 @@ if (part('walk')) {
     const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'hall' });
     check('phone: there is no button to jump, and the map is small and at the top left', await page.evaluate(() => { const r = document.getElementById('mini').getBoundingClientRect(), t = document.getElementById('top').getBoundingClientRect(); return !document.getElementById('hop') && r.left < 40 && r.top < 40 && r.width < 80 && r.right < t.left; }));
     await page.tap('#mini'); await shows(page, '#plan');
-    const b = await page.locator('#chart').boundingBox(), x = await page.evaluate(() => window.__hall.where('bank')[0]);
-    await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * 62.5) / 81.5);
+    const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('bank'));
+    await page.touchscreen.tap(b.x + (b.width * x) / 84, b.y + (b.height * (z - 2.5)) / D);
     check('phone: a tap on the map chooses', await page.locator('#planName').innerText() === '服务台', await page.locator('#planName').innerText());
     await page.tap('#planGo'); await at(page, 'bank'); check('phone: and one walks there', true);
     await page.context().close();
@@ -983,13 +992,13 @@ if (part('walk')) {
     const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
     check('phone: whoever walks jumps with another finger, and walks on', t.up > 1 && t.far > 1, JSON.stringify(t));
     await page.evaluate(() => { const h = window.__hall; h.stand('unpack'); h.me.z += 2.4; });
-    const p = await point(page, 'hoops');
+    const p = await point(page, 'plug');
     await page.touchscreen.tap(...p);
-    await at(page, 'hoops');
+    await at(page, 'plug');
     await page.waitForFunction(() => !window.__hall.me.moves);
     check('phone: a tap on a place walks there', true);
     await page.tap('#play');
-    await inGame(page, 'hoops');
+    await inGame(page, 'plug');
     check('phone: the button plays', true);
     await page.goBack();
     await page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('hallway').inert);
@@ -1337,7 +1346,7 @@ if (part('hands')) {
     await pad.press('west'); const told = await shows(page, '#facts'); await pad.press(no);
     check(`${kind}: one button tells about it, another goes back`, told && await page.locator('#facts').isHidden() && await page.locator('#shelf').isVisible());
     await pad.press('r1', 'r1', 'r1');
-    check(`${kind}: the shoulders change the category`, await page.locator('#kinds [aria-pressed=true]').innerText() === 'Cards & pool' && (await focus(page)) === 'go-partners', await focus(page));
+    check(`${kind}: the shoulders change the category`, await page.locator('#kinds [aria-pressed=true]').innerText() === 'Table games' && (await focus(page)) === 'go-partners', await focus(page));
     await pad.press('north');
     await pad.press('right', yes, no);
     check(`${kind}: another animal, and one button goes back`, (await kept(page)).hero === 'croc' && await page.locator('#cast').isHidden());

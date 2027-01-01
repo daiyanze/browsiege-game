@@ -3,21 +3,22 @@ import OWN from './layout.json';
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
 // The middle is for sitting, drinking and changing money, along a wide promenade from the door to the fountain. The games
-// are in bays around it: a wing on each side, and a terrace across the far end.
+// are in bays around it: a wing on each side, and up the stairs a terrace across the far end with a zone at each of them.
 /**
  * The bays, from the far end to the door, as bays.json has them.
  * `null` is one that waits for its game. For another game put it in place of a `null`; with none left, add a row to both
  * wings, and the house grows by that much.
  */
 export const WINGS: { west: (string | null)[][]; east: (string | null)[][] } = BAYS_OF;
-/** Along the terrace from left to right, for what is played at a table. The wheel is in the middle. */
-export const NORTH: (string | null)[] = BAYS_OF.north;
+/** The zones up on the terrace, from left to right, each at the top of its own stairs: their rows from the far wall to the rail. A row spreads evenly over its zone. */
+export type ZoneId = 'table' | 'puzzle' | 'sport';
+const UPSTAIRS = BAYS_OF.up as Record<ZoneId, (string | null)[][]>;
 /** What stands against the wall of the terrace. */
 const WALL: string | null = BAYS_OF.wall;
-const ROW = 22, PITCH = 11.5, ALONG = NORTH.length > 7 ? 9.2 : 14.4;
+const PITCH = 11.5, DEEP = Math.max(...Object.values(UPSTAIRS).map((rows) => rows.length)), ROW = 22 + (DEEP - 1) * PITCH;
 /** How large the house is: all of it, how deep the terrace is, where the middle of the promenade runs and where the wings end. */
 export interface House { w: number; d: number; terrace: number; mid: number; west: number; east: number }
-export const BASE: House = { w: 84, d: ROW + (WINGS.west.length - 1) * PITCH + 13.5, terrace: 13, mid: 42, west: 22.5, east: 61.5 };
+export const BASE: House = { w: 84, d: ROW + (WINGS.west.length - 1) * PITCH + 13.5, terrace: 13 + (DEEP - 1) * PITCH, mid: 42, west: 22.5, east: 61.5 };
 // These change only when the house does, in `arrange`.
 export let W = BASE.w, D = BASE.d, TERRACE = BASE.terrace;
 /** The middle of the promenade, and where the wings end. */
@@ -28,13 +29,17 @@ export const STAIRS: { x: number; w: number; z: number; d: number }[] = [];
 export const ATRIUM = { x: MID, z: 27, r: 6 };
 /** How far down the promenade the three pairs of places stand. They keep an even distance, however long the house is. */
 export const AISLE: number[] = [];
+/** How far each zone goes to the sides, and where its stairs come up. */
+export const ZONES: { id: ZoneId; x: number; w: number; stairs: number }[] = [];
 /** Where one comes in. */
 export const DOOR = { x: 0, z: 0 };
-const aisle = (d: number): number[] => [0, 1, 2].map((i) => Math.round((TERRACE + 14 + (i * (d - TERRACE - 15)) / 3) * 2) / 2);
+const aisle = (d: number, terrace = TERRACE): number[] => [0, 1, 2].map((i) => Math.round((terrace + 14 + (i * (d - terrace - 15)) / 3) * 2) / 2);
 function house(h: House): void {
   W = h.w; D = h.d; TERRACE = h.terrace; MID = h.mid; WEST = h.west; EAST = h.east;
   STAIRS.splice(0, 3, ...[{ x: MID - 5, w: 10 }, { x: WEST, w: 3.4 }, { x: EAST - 3.4, w: 3.4 }].map((s) => ({ ...s, z: TERRACE, d: 2.6 })));
   AISLE.splice(0, 3, ...aisle(D));
+  const a = MID - 9.6, b = MID + 9.6;
+  ZONES.splice(0, 3, { id: 'table', x: 0, w: a, stairs: WEST + 1.7 }, { id: 'puzzle', x: a, w: b - a, stairs: MID }, { id: 'sport', x: b, w: W - b, stairs: EAST - 1.7 });
   DOOR.x = MID; DOOR.z = D - 2.2;
 }
 house(BASE);
@@ -49,13 +54,11 @@ export const spun = (p: { x: number; z: number; turn: Turn }, dx: number, dz: nu
 /** The same place before it has turned. */
 export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w, turn: 0 } : { ...p, turn: 0 });
 const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
+const court = (id: string | null): boolean => id === 'hoops' || id === 'football';
 /** All bays by the rules, also those without a game. */
 const BAYS: [id: string | null, at: Place][] = [
-  ...NORTH.map((id, i): [string | null, Place] => [id, id === 'wheel' ? place(id, MID, 5, 4.4) : place(id ?? '', MID + (i - (NORTH.length - 1) / 2) * ALONG, 5, 6.6, 6)]),
-  ...([[WINGS.west, 6, 16.6], [WINGS.east, W - 16.6, W - 6]] as const).flatMap(([rows, ...xs]) => rows.flatMap((row, r) => row.map((id, c): [string | null, Place] => {
-    const court = id === 'hoops' || id === 'football';
-    return [id, place(id ?? '', xs[c], ROW + r * PITCH, court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
-  }))),
+  ...ZONES.flatMap((o) => UPSTAIRS[o.id].flatMap((row, r) => row.map((id, c): [string | null, Place] => [id, place(id ?? '', o.x + (o.w * (c + 0.5)) / row.length, 5 + r * PITCH, id === 'wheel' ? 4.4 : court(id) ? 9.4 : 7.2, court(id) ? 6.8 : 6.4)]))),
+  ...([[WINGS.west, 6, 16.6], [WINGS.east, W - 16.6, W - 6]] as const).flatMap(([rows, ...xs]) => rows.flatMap((row, r) => row.map((id, c): [string | null, Place] => [id, place(id ?? '', xs[c], ROW + r * PITCH, court(id) ? 9.4 : 7.4, court(id) ? 6.8 : 6.4)]))),
 ];
 /** Where everything is by the rules. */
 const RULES: Place[] = [
@@ -123,9 +126,11 @@ export function arrange(l: Layout): void {
   PLACES.splice(0, PLACES.length, ...all.filter((p) => p.of !== 'free'), { ...place('exit', MID, D - 1.6, 4.6, 2.6), at: [MID, D - 2] });
   VACANT.splice(0, VACANT.length, ...all.filter((p) => p.of === 'free'));
   [ATRIUM.x, ATRIUM.z] = l.move?.fountain ?? [MID, TERRACE + 14];
-  const palms = l.plants ?? (l.decor ? [] : [-1, 1].flatMap((s) => [[6.3, TERRACE + 20, 1.5], [4.2, D - 1.3, 1.5], [15, D - 1.3, 1.5], [25, D - 1.3, 1.3], [35, D - 1.3, 1.5], [40.8, 33.5, 1.2], [40.8, 45, 1.2]].map(([x, z, k]) => [MID + s * x, z, k])));
+  const palms = l.plants ?? (l.decor ? [] : [-1, 1].flatMap((s) => [[6.3, TERRACE + 20, 1.5], [4.2, D - 1.3, 1.5], [15, D - 1.3, 1.5], [25, D - 1.3, 1.3], [35, D - 1.3, 1.5], [40.8, TERRACE + 20.5, 1.2], [40.8, TERRACE + 32, 1.2]].map(([x, z, k]) => [MID + s * x, z, k])));
+  // Between the zones upstairs, with gaps to walk through.
+  const hedges = l.plants || l.decor ? [] : ZONES.slice(1).flatMap((o) => Array.from({ length: DEEP }, (_, r) => ['hedge', o.x, 4.4 + r * PITCH, 1, 1.5] as const));
   DECOR.length = 0;
-  for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...(l.decor ?? [])]) {
+  for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...hedges, ...(l.decor ?? [])]) {
     const size = Object.hasOwn(DECOR_SIZES, kind) ? DECOR_SIZES[kind as DecorKind] : null, q = quarter(turn);
     if (size) DECOR.push({ kind: kind as DecorKind, x, z, turn: q, k, w: size[q & 1] * k, d: size[1 - (q & 1)] * k });
   }
@@ -138,21 +143,27 @@ arrange(OWN as Layout);
 /** The chair somebody sits on who is at this very spot. */
 export const chairAt = (x: number, z: number): Chair | null => CHAIRS.find((c) => Math.abs(c.x - x) < 0.09 && Math.abs(c.z - z) < 0.09) ?? null;
 
-/** How far down the hall things are that every hall has, one that is `d` deep: the terrace, both ends of what stands along the promenade, the door. */
-const marks = (d: number): number[] => [0, ...aisle(d).flatMap((z) => [z - 4, z + 4]), d - 3, d];
-/**
- * Where somebody is here who is at this spot of another hall, which is `d` deep: the phone apps up to 0.22 have fewer rows. So
- * whoever is at the bar there is at the bar here, and in between the way is longer or shorter. `chair` is the one they sit on.
- */
-export function here(x: number, z: number, d: number, chair = -1): { x: number; z: number } {
-  if (d === D) return { x, z };
-  const c = CHAIRS[chair];
-  if (c) return { x: c.x, z: c.z };
-  const from = marks(d), to = marks(D);
+/** How far down the hall things are that every hall has, one that is `d` deep: the end of the terrace, both ends of what stands along the promenade, the door. */
+const marks = (d: number, terrace: number): number[] => [0, terrace, ...aisle(d, terrace).flatMap((z) => [z - 4, z + 4]), d - 3, d];
+const between = (z: number, from: number[], to: number[]): number => {
   let i = 1;
   while (i < from.length - 1 && z > from[i]) i++;
-  const p = { x, z: to[i - 1] + ((z - from[i - 1]) * (to[i] - to[i - 1])) / (from[i] - from[i - 1]) };
-  push(p);
+  return to[i - 1] + ((z - from[i - 1]) * (to[i] - to[i - 1])) / (from[i] - from[i - 1]);
+};
+/** How deep the terrace was before it had zones. Programs from then take every hall to be like that. */
+const OLD = 13;
+/** How far down one says that one is: as if the terrace were still that small, so that older programs show one upstairs when one is. */
+export const told = (z: number): number => between(z, marks(D, TERRACE), marks(D, OLD));
+/**
+ * Where somebody is here who says that they are at this spot of a hall that is `d` deep, see `told`: older programs have fewer
+ * rows. So whoever is at the bar there is at the bar here, and in between the way is longer or shorter. `chair` is the one they
+ * sit on. In a hall that is the `same` they are right there, maybe on top of something.
+ */
+export function here(x: number, z: number, d: number, chair = -1, same = false): { x: number; z: number } {
+  const c = CHAIRS[chair];
+  if (c) return { x: c.x, z: c.z };
+  const p = { x, z: between(z, marks(d, OLD), marks(D, TERRACE)) };
+  if (!same) push(p);
   return p;
 }
 

@@ -8,7 +8,7 @@ import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
 import { free, AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, spun, survey, type Chair, type Place } from './plan';
 
-export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
+export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: art.Zones }
 /** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
 const TALL = 1.75, LEAN = 1.34;
 const USUAL = 8.6;
@@ -450,7 +450,7 @@ export class Hall {
     else if (this.tour) { // Once around the fountain and back in about two minutes, over the heads of everybody.
       if (!this.calm) this.toured += dt;
       const a = this.toured * 0.055 + 0.9;
-      cam.x = MID + Math.sin(a) * 17; cam.z = 32 + Math.cos(a) * 12; cam.y = 0; cam.d = this.far * 1.15;
+      cam.x = MID + Math.sin(a) * 17; cam.z = ATRIUM.z + 5 + Math.cos(a) * 12; cam.y = 0; cam.d = this.far * 1.15;
     } else {
     cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (lift(me.x, me.z) - cam.y) * k;
     cam.d += ((p ? 0.92 : 1) * (1 + 0.26 * open) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
