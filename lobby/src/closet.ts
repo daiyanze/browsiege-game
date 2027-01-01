@@ -2,8 +2,8 @@
 // for what they keep.
 import { coins } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
-import { TIERS, WEARS, buyWear, putOn, stuff, wearOf } from './goods';
-import { nameOf, say } from './goods-words';
+import { WEARS, buyWear, priceOf, putOn, stuff, wearOf } from './goods';
+import { doesOf, nameOf, say } from './goods-words';
 import { prefs } from './prefs';
 import { SLOTS, icon, type Outfit, type Slot } from './wear/dress';
 
@@ -11,7 +11,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 export type Tab = 'who' | Slot;
 export const TABS: Tab[] = ['who', ...SLOTS];
 /** The picture on each tab: the names are too long for a phone. */
-const BADGE: Record<Tab, string> = { who: 'paw', hat: 'cap', face: 'glasses', neck: 'bow', coat: 'shirt', back: 'backpack', pal: 'folder' };
+const BADGE: Record<Tab, string> = { who: 'paw', hat: 'cap', face: 'glasses', neck: 'bow', coat: 'shirt', back: 'backpack', charm: 'clover', pal: 'folder' };
 interface Asks {
   say(text: string): void; sing(what: 'back' | 'win' | 'pick' | 'move'): void;
   /** Another tab, with these tiles, or null for the animals. `from` is the side they come from. */ hang(tiles: HTMLElement[] | null, from: number): void;
@@ -68,7 +68,7 @@ export class Closet {
     if (!w) putOn(slot);
     else if (s.own.includes(w.id)) putOn(slot, s.on[slot] === w.id ? undefined : w.id);
     else if (tile) return $('fitDo').focus({ preventScroll: true });
-    else if (!buyWear(w.id)) { this.asks.sing('back'); return this.asks.say(say('tooFew', { n: TIERS[w.tier] - coins() })); }
+    else if (!buyWear(w.id)) { this.asks.sing('back'); return this.asks.say(say('tooFew', { n: priceOf(w) - coins() })); }
     else { this.asks.sing('win'); this.asks.say(`${say('bought')}: ${nameOf(w.id)}`); this.tries = null; this.asks.looks(true); this.show(); return this.first?.focus({ preventScroll: true }); }
     this.asks.sing('pick'); this.tries = null; this.asks.looks(true); this.show();
   }
@@ -79,16 +79,16 @@ export class Closet {
     for (const [id, b] of this.tiles) {
       const w = wearOf(id), on = w ? s.on[w.slot] === id : !s.on[b.dataset.slot as Slot], own = !w || s.own.includes(id), name = w ? nameOf(id) : say('bare');
       b.children[1].textContent = name; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('new', !own); b.classList.toggle('under', id === this.at);
-      if (own) b.children[2].textContent = on && w ? say('wears') : ''; else b.children[2].innerHTML = `${COIN_SVG}${TIERS[w!.tier]}`;
-      b.setAttribute('aria-label', own ? name : `${name}: ${TIERS[w!.tier]} ${COIN_WORDS[prefs.lang].name}`);
+      if (own) b.children[2].textContent = on && w ? say('wears') : ''; else b.children[2].innerHTML = `${COIN_SVG}${priceOf(w!)}`;
+      b.setAttribute('aria-label', own ? name : `${name}: ${priceOf(w!)} ${COIN_WORDS[prefs.lang].name}`);
       if (w) b.dataset.tier = String(w.tier);
     }
     $('fitDo').hidden = this.tab === 'who';
     if (this.tab === 'who') return;
     const w = wearOf(this.at), own = !w || s.own.includes(w.id), stop = prefs.lang === 'zh' ? '，' : ', ', b = $('fitDo').lastElementChild as HTMLElement;
     $('fitName').textContent = w ? nameOf(w.id) : say('bare');
-    $('fitLine').textContent = w ? [say(`tier${w.tier}`), own ? say('mine') : say('purse', { n: `${coins()} ${COIN_WORDS[prefs.lang].name}` })].join(stop) : say('bareLine');
+    $('fitLine').textContent = w ? [w.slot === 'charm' ? doesOf(w.id) : say(`tier${w.tier}`), own ? say('mine') : say('purse', { n: `${coins()} ${COIN_WORDS[prefs.lang].name}` })].join(stop) : say('bareLine');
     $('fitDo').hidden = !w;
-    if (w && !own) { b.innerHTML = `<b></b>${COIN_SVG}${TIERS[w.tier]}`; b.querySelector('b')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
+    if (w && !own) { b.innerHTML = `<b></b>${COIN_SVG}${priceOf(w)}`; b.querySelector('b')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
   }
 }

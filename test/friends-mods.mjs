@@ -103,7 +103,7 @@ try {
   await fb.evaluate(() => addEventListener('keydown', () => (window.__keyed = true), { capture: true, once: true }));
   await page.keyboard.press('F9');
   check('keys arrive in the frame', await fb.waitForFunction(() => window.__keyed, null, { timeout: 5000 }).then(() => true, () => false));
-  if (kit.play) await kit.play(fa, fb, (name, ok, extra) => check(`with the mod ${mod}, ${name.replace(`${id}: `, '')}`, ok, extra), page);
+  if (kit.play) await kit.play(fa, fb, (name, ok, extra) => check(`with the mod ${mod}, ${name.replace(`${id}: `, '')}`, ok, extra), page, mod);
   else {
     const keys = kit.keys ?? ['ArrowRight', 'KeyD'];
     await focus();
