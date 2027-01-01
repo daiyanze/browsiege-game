@@ -76,6 +76,7 @@ export const online: LiveGame<Round, Input, Pick, Opts> = {
   over: (r) => r.sim.s.phase === 'over',
   check: (raw) => (raw && typeof raw === 'object' && 'o' in raw ? { o: order(raw.o) } : null),
   hold: () => ({ o: null }),
+  hz: HZ,
   every: Math.round(HZ / 15),
   glide: ['x', 'y'],
   leap: 0.45,
