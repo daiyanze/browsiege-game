@@ -303,7 +303,10 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 ### 多人联机
 
-**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务：一位玩家的设备当主机，别人输入房间码进来，主机走了由引擎自动换一位。
+**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务，有两种开法，进房间都是输入房间码：
+
+- **开房间**：一位玩家的设备当主机，他自己也在玩。主机走了由引擎自动换一位。
+- **开服务器**（只有电脑版能开）：电脑在后台算规则，自己不占座位，开的人可以不玩。关掉游戏窗口也不断，托盘图标里能重新打开或停止；停止、退出程序或电脑睡眠，房间就没了，不会换别人接着当。
 
 一层管一件事，上面的不知道下面怎么做：
 
@@ -312,26 +315,29 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 | `games/<代号>/src/online.ts` | 这款游戏怎么一起玩：几个人、能选什么、怎么开局和走一步。不碰页面 |
 | `shared/online/` | 准备面板（`Party`）和五种走法，不认识任何一款游戏 |
 | `lobby/src/tables.ts`、`company.ts` | 房间里打开同一款游戏的人坐一桌，把话送到 |
+| `shared/online/room.ts` | 房间叫什么、最多几人、第几版。联机消息变了就把 `version` 加一 |
+| `shared/online/keeper.ts`、`house.ts` | 开服务器时在后台算规则、发牌、管座位。规则就用各款的 `online.ts`，用的是引擎的 `syndroo/server` |
+| `lobby/src/server.ts`、`desktop/house.js` | 服务器自己的进程，和电脑版里开、关它的地方 |
 | `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
 | `desktop/wires.js`、`Lan.java`、`Lan.swift` | 网页做不到的普通连线，三个平台各一份，做的事一样 |
 
 走法选最简单又合适的一种：
 
-- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。
+- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。规则每秒不是走 60 步的，在 `online.ts` 里写 `hz`，服务器没有画面，只能靠它知道。
 - `turns`：牌桌。只有带头的那台有整副牌，每人只收到自己看得到的 `view()`，绝不能把整个状态发出去。
 - `moves`：规则完全确定的回合游戏。每台都算整局，只传每一步，对不上就重发整个状态。
 - `race`：各玩各的同一道题，只传进度。先完成的赢；`most` 是都倒下后走得最远的赢。
 
 给游戏接联机：
 
-1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。
+1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。它也会在没有网页的服务器里运行，所以它和它引用的文件加载时不能碰 `document`、`window`。
 2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
 3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
-4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
 
 文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
 
-其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打
 
