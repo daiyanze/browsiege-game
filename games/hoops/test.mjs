@@ -337,6 +337,13 @@ async function rules() {
     p.skills = ['drag', 'whirl', 'float']; p.on = []; Object.assign(p, { x: 0, y: 2.4 });
     check('and so does how surely it goes in', sim.odds(p, 'layup') <= FINISH.PG.layup + 1e-9);
   }
+  // The last attack: the bots keep the ball until the end and throw from far out, but not when one basket is not enough.
+  {
+    const end = (score, left) => { const all = []; for (let i = 0; i < 24; i++) { const sim = new Sim(i * 31 + 3, lineup('badger', new Rng(i + 1)), [], [0.6, 0.6], { ground: 'half' }), s = sim.s; sim.setUp(0); Object.assign(s, { phase: 'live', wait: 0, clear: true, left, score: [...score] }); let shot = null; for (let t = 0; t < left + 100 && !shot && s.side === 0; t++) { const now = s.left; sim.step({}); const e = sim.events.find((q) => q.e === 'shot'); if (e) shot = { left: now / HZ, three: e.pts === 3 }; } if (shot) all.push(shot); } const part = (f) => all.filter(f).length / all.length; return { n: all.length, late: part((q) => q.left < 2), threes: part((q) => q.three), soon: part((q) => q.left > 5) }; };
+    const level = end([20, 20], 16 * HZ), behind = end([18, 20], 16 * HZ), far = end([14, 20], 16 * HZ), early = end([20, 20], 90 * HZ), say = (q) => `${q.n}: ${q.late.toFixed(2)} late, ${q.threes.toFixed(2)} threes`;
+    check('the bots throw the last ball just before the end, and from far out', [level, behind].every((q) => q.n > 14 && q.late > 0.75 && q.threes > 0.8), [level, behind].map(say).join(' | '));
+    check('far behind they do not wait for it', far.soon > 0.6 && far.threes > early.threes, `${far.soon.toFixed(2)} soon, ${far.threes.toFixed(2)} threes, otherwise ${early.threes.toFixed(2)}`);
+  }
   // Flat out: faster, for three seconds, and then the breath has to come back.
   {
     const far = (run, more = {}, n = 50) => { const { sim, me, p } = alone('fox'); sim.s.ball.held = -1; sim.s.phase = 'tip'; Object.assign(sim.s, { phase: 'live' }); Object.assign(sim.s.ball, { x: -7, y: 1, z: 6 }); p.x = -6; p.y = 9; go(sim, me, n, () => ({ x: 1, run, ...more })); return { way: p.x + 6, p, sim, me }; };
