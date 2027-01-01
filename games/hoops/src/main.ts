@@ -353,17 +353,14 @@ function finish(): void {
 // ---- sounds and words for what happened --------------------------------------------------------------
 /** Which team had the ball in the last picture, or -1. */
 let had: number = -1;
-/** Says it when the ball belongs to the other team. In practice they change all the time. */
+/** Marks on the scoreboard whose ball it is, with a soft sound when that changes. In practice it changes all the time. */
 function turnOf(): void {
   const s = sim.s;
   if (s.side === had) return;
   const first = had < 0;
   had = s.side;
   $('top').dataset.ball = had < 0 ? '' : had ? 'red' : 'blue';
-  if (had < 0 || s.drill || s.phase === 'over') return;
-  const ours = had === own();
-  stage.turns(had, ours ? T.ours : T.theirs);
-  sound.play(ours ? 'ours' : 'theirs', first ? 0.6 : 1);
+  if (had >= 0 && !first && !s.drill && s.phase !== 'over') sound.play(had === own() ? 'ours' : 'theirs');
 }
 function tell(): void {
   const s = sim.s;
@@ -395,9 +392,9 @@ function tell(): void {
       case 'bounce': sound.play('bounce', Math.min(1, e.speed / 6)); break;
       case 'block': sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
       case 'steal': sound.play('steal'); stage.word(p!, T.stolen, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
-      // Who has it now: the one who got it stands out, above all when it was the foes' before.
-      case 'rebound': sound.play('snatch', p!.team === own() ? 1 : 0.6); stage.gets(p!, true, p!.team === had ? T.boardOff : T.boardDef); break;
-      case 'grab': sound.play('snatch', loud); stage.gets(p!, p!.team !== had, p!.team === had || had < 0 ? '' : T.got); break;
+      // A small word over whoever won the ball; the mark over the head stays as long as they have it.
+      case 'rebound': sound.play('catch', loud); stage.word(p!, p!.team === had ? T.boardOff : T.boardDef, p!.team ? '#ffc2c7' : '#cfe3ff', true); break;
+      case 'grab': sound.play('catch', loud); if (had >= 0 && p!.team !== had) stage.word(p!, T.got, p!.team ? '#ffc2c7' : '#cfe3ff', true); break;
       case 'catch': sound.play('catch', loud); break;
       case 'pass': sound.play('pass', loud); break;
       case 'leap': if (mine) sound.play('leap'); break;
