@@ -6,6 +6,7 @@ import {
   AGAIN, AHEAD, BANG, BAR, BIG, BITE, BOSS, BURN, CARD, CLASSES, COPY, CRIT, DUCK, FILM, FIND, FINDS, FOES, ARMS, GATE, GIFT, GROW, GUNS, GUN_TOP, GUN_UP, HALF, HARD, HEALTH, HEROES, HOOK, HZ, ICE, LANES,
   LEVEL, MATE, OWN, PART, PARTS, PIN, QUICK, RANGE, SHARE, SHARP, SIDE, SLOTS, STRONG, TEAM, TOUGH, UPS, WALK, WALL, need, type FindId, type FoeKind, type GunId, type Hero, type Level, type UpId,
 } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Input { /** Which way, -1 to 1. */ mx: number; /** Or a place on the road to go to. */ to: number | null; /** For the page of upgrades: which of the three, or 3 for three others. */ pick: number }
 export const idle = (): Input => ({ mx: 0, to: null, pick: -1 });
@@ -166,7 +167,7 @@ export class Sim {
     s.hp -= n * HARD[s.level].hurt * (1 - this.rule('panda', TOUGH)) * (1 - this.up('passLock'));
     s.safe = 0.28;
     this.events.push({ e: 'hurt', by });
-    if (s.ups.muteKey) { for (const f of s.foes) if (Math.hypot(f.x - s.x, f.y - s.at) < UPS.muteKey.by + 1) f.y += 2.5; this.bang(s.x, s.at, UPS.muteKey.by, 4 * GROW[s.part]); s.balls = []; }
+    if (s.ups.muteKey) { for (const f of s.foes) if (hyp(f.x - s.x, f.y - s.at) < UPS.muteKey.by + 1) f.y += 2.5; this.bang(s.x, s.at, UPS.muteKey.by, 4 * GROW[s.part]); s.balls = []; }
     if (s.hp > 0) { if (s.hp < this.health * PLASTER.below && use(s.boosts, 'heal')) { this.heal(this.health * PLASTER.back); this.events.push({ e: 'used', what: 'heal' }); } return; }
     if (s.ups.backupDisk && !s.saved) { s.saved = true; s.hp = this.health * UPS.backupDisk.by; s.safe = 1.5; this.events.push({ e: 'saved' }); return; }
     // The last one who joined falls first. The player is the last of all.
@@ -200,7 +201,7 @@ export class Sim {
   }
   private bang(x: number, y: number, r: number, dmg: number): void {
     this.events.push({ e: 'bang', x, y, r });
-    for (const f of this.s.foes) if (f.hp > 0 && Math.hypot(f.x - x, f.y - y) < r + FOES[f.kind].r) this.wound(f, dmg);
+    for (const f of this.s.foes) if (f.hp > 0 && hyp(f.x - x, f.y - y) < r + FOES[f.kind].r) this.wound(f, dmg);
     const b = this.s.boss;
     if (b && near(b.x, x, BOSS.w / 2 + r) && near(this.s.at + BOSS.off, y, r + 1)) this.boss(x, dmg);
   }
@@ -314,7 +315,7 @@ export class Sim {
       const power = (1 + s.walls * GUN_UP) * GROW[s.part] ** 0.5 * (1 + (m.lv - 1) * LEVEL.dmg), times = m.lv >= LEVEL.twice ? 2 : 1;
       const live = s.foes.filter((f) => f.hp > 0 && f.y > s.at - 1);
       if (m.hero === 'croc') {
-        const some = live.filter((q) => Math.hypot(q.x - m.x, q.y - m.y) < BITE.near + FOES[q.kind].r).slice(0, times);
+        const some = live.filter((q) => hyp(q.x - m.x, q.y - m.y) < BITE.near + FOES[q.kind].r).slice(0, times);
         if (!some.length) continue;
         for (const f of some) { this.events.push({ e: 'bite', x: f.x, y: f.y }); this.wound(f, BITE.dmg * power); this.heal(2); }
       } else if (m.hero === 'fox') {
@@ -325,7 +326,7 @@ export class Sim {
       } else if (m.hero === 'duck') {
         // Where most of them stand together.
         let best: Baddie | null = null, most = 1;
-        for (const f of live) if (f.y < s.at + 18) { const n = live.filter((q) => Math.hypot(q.x - f.x, q.y - f.y) < DUCK.r).length; if (n > most) { most = n; best = f; } }
+        for (const f of live) if (f.y < s.at + 18) { const n = live.filter((q) => hyp(q.x - f.x, q.y - f.y) < DUCK.r).length; if (n > most) { most = n; best = f; } }
         if (!best && !s.boss) continue;
         const [x, y] = best ? [best.x, best.y] : [s.boss!.x + s.boss!.slot, s.at + BOSS.off];
         this.events.push({ e: 'quack', x, y });
@@ -350,8 +351,8 @@ export class Sim {
       if (g.way === 'home') {
         // The nearest one ahead that it has not just bitten.
         let best: Baddie | null = null, least = 13;
-        for (const f of s.foes) { const d = Math.hypot(f.x - q.x, f.y - q.y); if (f.hp > 0 && d < least && f.y > s.at && !q.hit.includes(f.id)) { least = d; best = f; } }
-        const dx = best ? best.x - q.x : 0, dy = best ? best.y - q.y : 1, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 9);
+        for (const f of s.foes) { const d = hyp(f.x - q.x, f.y - q.y); if (f.hp > 0 && d < least && f.y > s.at && !q.hit.includes(f.id)) { least = d; best = f; } }
+        const dx = best ? best.x - q.x : 0, dy = best ? best.y - q.y : 1, d = hyp(dx, dy) || 1, k = Math.min(1, dt * 9);
         q.vx += ((dx / d) * g.speed - q.vx) * k; q.vy += ((dy / d) * g.speed - q.vy) * k;
       }
       if (q.now === 'home') { q.vx = (s.x - q.x) * 5; if (q.y < s.at + 0.5) { q.left = 0; continue; } }
@@ -410,7 +411,7 @@ export class Sim {
   private lie(q: Shot, dt: number): void {
     q.left -= dt;
     if (q.y < this.s.at - 3) { q.left = 0; return; }
-    if (!this.s.foes.some((f) => f.hp > 0 && Math.hypot(f.x - q.x, f.y - q.y) < PIN.near + FOES[f.kind].r)) return;
+    if (!this.s.foes.some((f) => f.hp > 0 && hyp(f.x - q.x, f.y - q.y) < PIN.near + FOES[f.kind].r)) return;
     q.left = 0;
     this.bang(q.x, q.y, q.blast, q.dmg);
   }
@@ -453,7 +454,7 @@ export class Sim {
     const { s } = this;
     s.finds = s.finds.filter((f) => {
       const d = f.y - s.at;
-      if (s.ups.magnet && d < 12) { const k = Math.hypot(s.x - f.x, d) || 1; f.x += ((s.x - f.x) / k) * 9 * dt; f.y -= (d / k) * 6 * dt; }
+      if (s.ups.magnet && d < 12) { const k = hyp(s.x - f.x, d) || 1; f.x += ((s.x - f.x) / k) * 9 * dt; f.y -= (d / k) * 6 * dt; }
       if (Math.abs(d) < 0.8 && near(f.x, s.x, FIND.r * times(s.boosts, 'reach'))) { this.take(f); return false; }
       return d > -4;
     });
@@ -503,7 +504,7 @@ export class Sim {
       // From afar they come straight, close by they turn to the team.
       if (d < 15 && d > -0.5) f.x += Math.max(-1, Math.min(1, s.x - f.x)) * v * (d < 7 ? 1.15 : 0.5) * dt;
       if (d > k.r + 0.55 || d < -3) continue;
-      if (near(f.x, s.x, k.r + 0.6) || s.team.some((m) => Math.hypot(m.x - f.x, m.y - f.y) < k.r + 0.4)) {
+      if (near(f.x, s.x, k.r + 0.6) || s.team.some((m) => hyp(m.x - f.x, m.y - f.y) < k.r + 0.4)) {
         // Whoever has just been hurt still knocks them over, or a crowd would walk through the team.
         this.hurt(k.hurt, f.kind);
         if (f.kind === 'timer') this.events.push({ e: 'bang', x: f.x, y: f.y, r: BANG.r });
@@ -518,7 +519,7 @@ export class Sim {
       if (dy > r || dy < -r) continue;
       const dx = q.x - p.x;
       if (dx > r || dx < -r) continue;
-      const d = Math.hypot(dx, dy) || 0.01;
+      const d = hyp(dx, dy) || 0.01;
       if (d >= r) continue;
       const k = ((r - d) / d) * 0.12, m = p.kind === 'unread' ? 0 : 1, n = q.kind === 'unread' ? 0 : 1;
       p.x -= dx * k * m; p.y -= dy * k * m; q.x += dx * k * n; q.y += dy * k * n;
@@ -600,7 +601,7 @@ export class Sim {
     s.balls = s.balls.filter((q) => {
       q.ox = q.x; q.oy = q.y;
       q.x += q.vx * dt; q.y += q.vy * dt;
-      if (Math.hypot(q.x - s.x, q.y - s.at) < 0.75) { this.hurt(BOSS.ball * (1 - this.up('sandBox')), 'ball'); return false; }
+      if (hyp(q.x - s.x, q.y - s.at) < 0.75) { this.hurt(BOSS.ball * (1 - this.up('sandBox')), 'ball'); return false; }
       return q.y > s.at - 5;
     });
   }

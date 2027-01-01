@@ -26,6 +26,7 @@ import { MAP_IDS, type MapId } from './map';
 import { LENGTH, mapOf } from './maps';
 import { drawMap } from './map-art';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $<HTMLCanvasElement>('stage');
@@ -204,7 +205,7 @@ const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Mat
 function help(me: Sim['s']['people'][0], aim: number, within: number): number {
   let best = aim, least = within;
   if (me.human) for (const z of sim.zombies()) {
-    if (Math.hypot(z.x - me.x, z.y - me.y) > GUNS[me.gun].range) continue;
+    if (hyp(z.x - me.x, z.y - me.y) > GUNS[me.gun].range) continue;
     const a = Math.atan2(z.y - me.y, z.x - me.x), d = apart(a, aim);
     if (d < least && sim.sees(me, z)) { least = d; best = a; }
   }
@@ -216,7 +217,7 @@ function command(dt: number): void {
   if (mode === 'pick' && !party?.sheet && !guide.front && pad.pressed('north')) return maps();
   if (mode !== 'play' || shopping) return menu.read(dt);
   if (inside()) deep!.turn(bend(pad.right.x) * 3.4 * dt, bend(pad.right.y) * 1.9 * dt);
-  pointed = Math.hypot(pad.right.x, pad.right.y) > 0.3 ? Math.atan2(pad.right.y, pad.right.x) : null;
+  pointed = hyp(pad.right.x, pad.right.y) > 0.3 ? Math.atan2(pad.right.y, pad.right.x) : null;
 }
 
 function read(): Input {
@@ -233,7 +234,7 @@ function read(): Input {
   const stick = thumbs.pulled;
   if (stick) {
     const { dx, dy } = stick;
-    const d = Math.hypot(dx, dy);
+    const d = hyp(dx, dy);
     if (d > 8) { const v = Math.min(1, d / 34); input.mx = (dx / d) * v; input.my = (dy / d) * v; }
   }
   if (pad.active) { input.mx = pad.left.x; input.my = pad.left.y; }
@@ -325,7 +326,7 @@ function labels(): void {
 
 function hear(events: GameEvent[]): void {
   const at = art.cam;
-  const near = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - at.x, y - at.y) / 760);
+  const near = (x: number, y: number) => Math.max(0, 1 - hyp(x - at.x, y - at.y) / 760);
   for (const e of events) {
     if (e.t === 'shot') sound.play(e.gun, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
     else if (e.t === 'hit' || e.t === 'pop' || e.t === 'floor') sound.play(e.t, near(e.x, e.y));
@@ -618,7 +619,7 @@ function start(): void {
   keepText('exit404-map', map);
   keepText('exit404-level', String(level));
   sound.wake();
-  if (party) { over(); return party.ready({ hero, purse: coins(), kit: taken().map((g) => g.id) }, { map, level, kit: counts() }); }
+  if (party) { over(); return party.ready({ hero, purse: coins(), kit: taken().map((g) => g.id) }, { map, level, kit: counts() && !mod }); }
   along = new Along(boosts, { off: !!mod });
   sim = new Sim((Math.random() * 2 ** 31) | 0, [0], { 0: hero }, undefined, { 0: (purse = coins()) }, undefined, map, undefined, level, { 0: along.boosts });
   fresh();

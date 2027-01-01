@@ -38,6 +38,7 @@ import { wentOff } from '../../../../shared/content/kit-words';
 import { scored } from '../../../../shared/content/scores';
 import { times, use, type Boosts } from '../../../../shared/boosts';
 import { ADDS, boosts } from './boosts';
+import { hyp } from '../../../../shared/content/hyp';
 
 export interface TideHost {
   /** Played on a page of our own, without a city around it. */
@@ -1150,7 +1151,7 @@ export class Tide implements ModeLayer {
     const mx = this.phase === 'fight' && this.special.fresh.mixed ? -side : side;
     p.moving = mx !== 0 || my !== 0;
     if (p.moving) {
-      const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, Math.hypot(mx, my));
+      const sp = (this.rules.player.speed * HEROES[this.hero].speed * this.pace() * this.drag()) / Math.max(1, hyp(mx, my));
       p.x += mx * sp * (this.hero === 'crab' ? 1 + SNIP.side : 1) * dt;
       p.y += my * sp * dt;
       p.walk += dt;
@@ -1337,7 +1338,7 @@ export class Tide implements ModeLayer {
         const dy = (b.y - a.y) * 1.3;
         const want = Math.max(30, (rx + light[j].rx) * 0.72);
         if (Math.abs(dx) >= want || Math.abs(dy) >= want) continue;
-        const d = Math.hypot(dx, dy);
+        const d = hyp(dx, dy);
         if (d >= want) continue;
         const push = ((want - d) / 2) * Math.min(1, dt * 12);
         const ux = d > 0.01 ? dx / d : i % 2 ? 1 : -1;
@@ -1375,7 +1376,7 @@ export class Tide implements ModeLayer {
     if (this.hovers) return;
     const w = this.g.world;
     const hit = w.resolve(f, 12);
-    const slow = Math.hypot(f.x - ox, f.y - oy) < way * 0.55;
+    const slow = hyp(f.x - ox, f.y - oy) < way * 0.55;
     if (!hit || !slow) {
       f.stuckT = Math.max(0, f.stuckT - dt * 0.5);
       return;
@@ -1506,7 +1507,7 @@ export class Tide implements ModeLayer {
     f.t -= dt;
     const tx = clamp(p.x, a.x + 120, a.x + a.w - 120);
     const ty = guard ? a.y + this.bossTop() : clamp(p.y - 20, a.y + this.bossTop(), a.y + a.h - 40);
-    const d = Math.hypot(tx - f.x, ty - f.y);
+    const d = hyp(tx - f.x, ty - f.y);
     const step = Math.min(d, (guard ? this.rules.foes.boss.speed : 48) * dt);
     if (d > 4) {
       f.x += ((tx - f.x) / d) * step;
@@ -1697,7 +1698,7 @@ export class Tide implements ModeLayer {
     if (!s.up) return Math.max(0, dist(f.x, f.y, x, y) - s.rx * 0.5);
     const k = f.size || 1;
     let best = 1e9;
-    for (const q of this.special.parts(f)) best = Math.min(best, Math.hypot(Math.max(0, Math.abs(q.x - x) - s.rx * k), y > q.y ? Math.max(0, y - q.y - s.ry) : Math.max(0, q.y - s.up * k - y)));
+    for (const q of this.special.parts(f)) best = Math.min(best, hyp(Math.max(0, Math.abs(q.x - x) - s.rx * k), y > q.y ? Math.max(0, y - q.y - s.ry) : Math.max(0, q.y - s.up * k - y)));
     return best;
   }
 
@@ -1801,7 +1802,7 @@ export class Tide implements ModeLayer {
       const at = foe && this.mark(foe, p.y);
       const tx = at ? at.x : clamp(p.x, block!.x, block!.x + block!.w);
       const ty = at ? at.y : clamp(p.y, block!.y + block!.wall, block!.y + block!.wall + block!.h);
-      const a = Math.hypot(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
+      const a = hyp(tx - p.x, ty - p.y) > 1 ? Math.atan2(ty - p.y, tx - p.x) : p.angle;
       p.angle = arm.aim = a;
       arm.fireT = g.time;
       const from = this.armSpot(arm);
@@ -1814,7 +1815,7 @@ export class Tide implements ModeLayer {
         }
         if (own.hold === 'hammer') p.swingT = g.time;
         else p.fireT = g.time;
-        for (const b of this.shots.slice(before)) if (Math.hypot(b.x - p.x, b.y - p.y) < 30) b.off = from;
+        for (const b of this.shots.slice(before)) if (hyp(b.x - p.x, b.y - p.y) < 30) b.off = from;
         if (this.phase !== 'fight') return;
         continue;
       }
@@ -2117,7 +2118,7 @@ export class Tide implements ModeLayer {
     this.number(f.x + (Math.random() - 0.5) * (16 + this.rules.foes[f.kind].up), f.y - 48 - this.rules.foes[f.kind].up * 0.6, Math.round(dmg) + (crit ? '!' : ''), stopped ? '#8ea5d2' : crit ? COLORS.yellow : COLORS.white);
     if (f.hp > 0) {
       if (!this.rules.foes[f.kind].heavy) {
-        const d = Math.hypot(dx, dy) || 1;
+        const d = hyp(dx, dy) || 1;
         f.vx += (dx / d) * push;
         f.vy += (dy / d) * push;
       }

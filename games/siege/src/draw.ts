@@ -6,6 +6,7 @@ import { foePic } from '../../../shared/content/popups';
 import { ANIMALS, FOES, KINDS, type BlockKind, type Cell, type FoeKind, type Kind, type Level } from './data';
 import { DIRS, type Bug, type Dam, type Ev, type Pet, type Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const INK = '#0b0f1a';
 const FW = 58;
@@ -462,7 +463,7 @@ export class Board {
     for (const p of pets) if (p.kind === 'snail' || p.kind === 'turtle') {
       const r = ANIMALS[p.kind].range[p.lv] + 0.25;
       g.fillStyle = p.kind === 'snail' ? '#a6e22e66' : '#ff8a3c55';
-      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if ((flip ? sim.dist[x * map.cols + y] : sim.dist[y * map.cols + x]) >= 0 && Math.hypot(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if ((flip ? sim.dist[x * map.cols + y] : sim.dist[y * map.cols + x]) >= 0 && hyp(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
     }
     for (const d of sim.s.dams) this.dam(flip ? swap(d) : d);
     const now = roads(sim.paths());

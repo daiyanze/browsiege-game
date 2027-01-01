@@ -24,6 +24,7 @@ import { T, nameOf } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -182,10 +183,10 @@ function toFirst(): number {
   if (s.isBreak && s.kind === 'snooker') {
     // The corner of the triangle, thin: the pink one stands before the rest.
     const side = c.y < 0 ? -1 : 1, o = s.balls.filter((b) => b.id && b.id < YELLOW).reduce((a, b) => (b.y * side > a.y * side + 1e-4 ? b : a)), a = Math.atan2(o.y - c.y, o.x - c.x);
-    return a + side * Math.asin((match.table.r * 1.35) / Math.hypot(o.x - c.x, o.y - c.y));
+    return a + side * Math.asin((match.table.r * 1.35) / hyp(o.x - c.x, o.y - c.y));
   }
   if (s.isBreak) { const o = s.balls.slice(1).reduce((a, b) => (b.x < a.x ? b : a)); return Math.atan2(o.y - c.y, o.x - c.x); }
-  const all = match.legal().map((id) => match.get(id)!).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+  const all = match.legal().map((id) => match.get(id)!).sort((a, b) => hyp(a.x - c.x, a.y - c.y) - hyp(b.x - c.x, b.y - c.y));
   const o = all.find((b) => match.sees(c.x, c.y, b.id)) ?? all[0];
   return o ? Math.atan2(o.y - c.y, o.x - c.x) : 0;
 }
@@ -219,13 +220,13 @@ function look(): void {
   p.shoot(white, { ...aim, force: Math.max(0.12, force) });
   // With a raised cue it goes in a curve.
   const way: [number, number][] = [[cue.x, cue.y]];
-  p.run(() => { const e = way[way.length - 1]; if (aim.lift && Math.hypot(white.x - e[0], white.y - e[1]) > 0.02) way.push([white.x, white.y]); return p.knocks.length > 0; }, 8);
+  p.run(() => { const e = way[way.length - 1]; if (aim.lift && hyp(white.x - e[0], white.y - e[1]) > 0.02) way.push([white.x, white.y]); return p.knocks.length > 0; }, 8);
   const k = p.knocks[0], g: Guide = { white: [[cue.x, cue.y]], ghost: null, object: [], strong: true };
   guide = g;
   let first = 0;
   if (k?.e === 'hit') {
     first = k.a || k.b;
-    const o = p.balls.find((b) => b.id === first)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), d = Math.hypot(o.x - cue.x, o.y - cue.y);
+    const o = p.balls.find((b) => b.id === first)!, a = Math.atan2(o.y - cue.y, o.x - cue.x), d = hyp(o.x - cue.x, o.y - cue.y);
     // The white one at the moment they touch. With a level cue it rolls straight on until then.
     const off = d * Math.sin(aim.angle - a), far = d * Math.cos(aim.angle - a) - Math.sqrt(Math.max(0, 4 * t.r * t.r - off * off));
     const ghost: [number, number] = aim.lift && k.e === 'hit' ? [k.x, k.y] : [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far];
@@ -234,16 +235,16 @@ function look(): void {
     if (set.guide) {
       g.ghost = ghost;
       if (aim.lift) { g.white = way; bent = way.length - 1; } else g.white.push(ghost);
-      const v = Math.hypot(o.vx, o.vy), b0 = s.balls.find((b) => b.id === first)!;
+      const v = hyp(o.vx, o.vy), b0 = s.balls.find((b) => b.id === first)!;
       if (v > 0.01) {
-        const start: [number, number] = [b0.x, b0.y], ux = o.vx / v, uy = o.vy / v, w = Math.hypot(white.vx, white.vy);
+        const start: [number, number] = [b0.x, b0.y], ux = o.vx / v, uy = o.vy / v, w = hyp(white.vx, white.vy);
         if (set.guide === 1) {
           g.object = [start, [start[0] + ux * 0.16, start[1] + uy * 0.16]];
           if (w > 0.02) g.white.push([ghost[0] + (white.vx / w) * 0.1, ghost[1] + (white.vy / w) * 0.1]);
         } else {
           // Both go on in the mind until they meet something else.
           let wEnd = false, oEnd = false, wDone = false, oDone = false, seen = p.knocks.length;
-          const dot = (l: [number, number][], b: { x: number; y: number }, always: number) => { const e = l[l.length - 1]; if (always || Math.hypot(b.x - e[0], b.y - e[1]) > 0.045) l.push([b.x, b.y]); };
+          const dot = (l: [number, number][], b: { x: number; y: number }, always: number) => { const e = l[l.length - 1]; if (always || hyp(b.x - e[0], b.y - e[1]) > 0.045) l.push([b.x, b.y]); };
           const line: [number, number][] = [start], until = p.t + 1.6;
           p.run(() => {
             for (const e of p.knocks.slice(seen)) { const ids = e.e === 'hit' ? [e.a, e.b] : [e.a]; if (ids.includes(0)) wEnd = true; if (ids.includes(first)) oEnd = true; }
@@ -261,9 +262,9 @@ function look(): void {
     } else if (aim.lift) g.white = trim(way, 0.3);
     else g.white.push([cue.x + Math.cos(aim.angle) * Math.min(far, 0.3), cue.y + Math.sin(aim.angle) * Math.min(far, 0.3)]);
   } else {
-    const far = set.guide ? 9 : 0.3, end: [number, number] = k ? [white.x, white.y] : [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far], d = Math.hypot(end[0] - cue.x, end[1] - cue.y), q = Math.min(1, far / d);
+    const far = set.guide ? 9 : 0.3, end: [number, number] = k ? [white.x, white.y] : [cue.x + Math.cos(aim.angle) * far, cue.y + Math.sin(aim.angle) * far], d = hyp(end[0] - cue.x, end[1] - cue.y), q = Math.min(1, far / d);
     if (aim.lift) g.white = trim([...way, [white.x, white.y]], far); else g.white.push([cue.x + (end[0] - cue.x) * q, cue.y + (end[1] - cue.y) * q]);
-    if (set.guide && k) { const v = Math.hypot(white.vx, white.vy) || 1; g.ghost = end; g.white.push([end[0] + (white.vx / v) * 0.2, end[1] + (white.vy / v) * 0.2]); }
+    if (set.guide && k) { const v = hyp(white.vx, white.vy) || 1; g.ghost = end; g.white.push([end[0] + (white.vx / v) * 0.2, end[1] + (white.vy / v) * 0.2]); }
   }
   // Whatever is aimed at is meant.
   if (match.mustCall && first && match.legal().includes(first) && s.called !== first) { match.call(first); hud(); }
@@ -272,7 +273,7 @@ function look(): void {
 function trim(l: [number, number][], most: number): [number, number][] {
   const out: [number, number][] = [l[0]];
   let left = most;
-  for (let i = 1; i < l.length && left > 0; i++) { const d = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]), q = d > left ? left / d : 1; out.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * q, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * q]); left -= d; }
+  for (let i = 1; i < l.length && left > 0; i++) { const d = hyp(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]), q = d > left ? left / d : 1; out.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * q, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * q]); left -= d; }
   return out;
 }
 
@@ -294,7 +295,7 @@ cloth.addEventListener('pointerdown', (e) => {
   $('spin').classList.remove('big'); $('lift').classList.remove('big');
   if (looks() && !finger) { finger = { id: e.pointerId, what: 'look', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 99 }; cloth.setPointerCapture(e.pointerId); return; }
   if (!mine() || finger || drawing || (e.pointerType === 'mouse' && e.button)) return;
-  const c = match.s.hand ? view.spot(match.cue.x, match.cue.y) : null, near = !!c && Math.hypot(c[0] - e.clientX, c[1] - e.clientY) < (e.pointerType === 'mouse' ? 26 : 46);
+  const c = match.s.hand ? view.spot(match.cue.x, match.cue.y) : null, near = !!c && hyp(c[0] - e.clientX, c[1] - e.clientY) < (e.pointerType === 'mouse' ? 26 : 46);
   finger = { id: e.pointerId, what: near ? 'ball' : e.pointerType === 'mouse' ? 'draw' : 'aim', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp, far: 0 };
   if (finger.what === 'draw') drawing = 'mouse';
   cloth.setPointerCapture(e.pointerId);
@@ -311,8 +312,8 @@ cloth.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerId !== finger.id) return;
-  const quick = Math.hypot(dx, dy) / Math.max(1, e.timeStamp - finger.at);
-  finger.far = Math.max(finger.far, Math.hypot(e.clientX - finger.x0, e.clientY - finger.y0));
+  const quick = hyp(dx, dy) / Math.max(1, e.timeStamp - finger.at);
+  finger.far = Math.max(finger.far, hyp(e.clientX - finger.x0, e.clientY - finger.y0));
   if (finger.what === 'look' || !mine()) {
     // A drag that began while they rolled is over once it is one's own turn, so that it does not turn the cue.
     if (looks()) { turn(dx * 0.0042); tilt = clamp(tilt + dy * 0.003, 0.14, 1.25); }
@@ -320,7 +321,7 @@ cloth.addEventListener('pointermove', (e) => {
   else if (finger.what === 'draw') {
     // From above against the way one aims, from behind the cue simply down.
     let way: [number, number] = [0, 1];
-    if (!view.deep) { const c = view.spot(match.cue.x, match.cue.y), d = view.spot(match.cue.x - Math.cos(aim.angle) * 0.1, match.cue.y - Math.sin(aim.angle) * 0.1); if (c && d) { const l = Math.hypot(d[0] - c[0], d[1] - c[1]) || 1; way = [(d[0] - c[0]) / l, (d[1] - c[1]) / l]; } }
+    if (!view.deep) { const c = view.spot(match.cue.x, match.cue.y), d = view.spot(match.cue.x - Math.cos(aim.angle) * 0.1, match.cue.y - Math.sin(aim.angle) * 0.1); if (c && d) { const l = hyp(d[0] - c[0], d[1] - c[1]) || 1; way = [(d[0] - c[0]) / l, (d[1] - c[1]) / l]; } }
     pull = clamp(((e.clientX - finger.x0) * way[0] + (e.clientY - finger.y0) * way[1] - 6) / 240, 0, 1);
   } else {
     // A slow finger turns it only a little.
@@ -356,7 +357,7 @@ bar.addEventListener('pointercancel', letGo);
 
 /** Where the white one is hit. A finger gets a large one first. */
 const spin = $('spin');
-const setSpin = (e: PointerEvent) => { const r = spin.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2, d = Math.max(1, Math.hypot(x, y) / 0.82); aim.side = x / 0.82 / d; aim.high = y / 0.82 / d; if (Math.hypot(aim.side, aim.high) < 0.1) aim.side = aim.high = 0; };
+const setSpin = (e: PointerEvent) => { const r = spin.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = 1 - ((e.clientY - r.top) / r.height) * 2, d = Math.max(1, hyp(x, y) / 0.82); aim.side = x / 0.82 / d; aim.high = y / 0.82 / d; if (hyp(aim.side, aim.high) < 0.1) aim.side = aim.high = 0; };
 spin.addEventListener('pointerdown', (e) => { if (!mine()) return; if (e.pointerType !== 'mouse' && !spin.classList.contains('big')) { spin.classList.add('big'); $('lift').classList.remove('big'); return; } spin.setPointerCapture(e.pointerId); setSpin(e); });
 spin.addEventListener('pointermove', (e) => { if (spin.hasPointerCapture(e.pointerId) && mine()) setSpin(e); });
 
@@ -480,7 +481,7 @@ function aiming(dt: number): void {
   if (down && !pulling && !drawing) charge();
   if (!down && pulling && drawing === 'key') release();
   pulling = down;
-  const far = Math.hypot(aim.side, aim.high);
+  const far = hyp(aim.side, aim.high);
   if (far > 1) { aim.side /= far; aim.high /= far; }
   if (drawing === 'key') { pull += chargeUp * dt * 0.75; if (pull >= 1) { pull = 1; chargeUp = -1; } else if (pull <= 0) { pull = 0; chargeUp = 1; } }
   edge(dt);

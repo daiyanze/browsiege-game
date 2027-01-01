@@ -1,9 +1,10 @@
 // Ground with depth, seen from the side. A place is three numbers: x to the right, y towards the
 // camera, z up from the ground. A jump changes only z.
+import { hyp } from '../../../shared/content/hyp';
 export interface Spot { x: number; y: number; z: number }
 
 /** A distance on the ground. The depth looks shorter than it is, so it counts for more. */
-export const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, (a.y - b.y) * 1.6);
+export const apart = (a: { x: number; y: number }, b: { x: number; y: number }): number => hyp(a.x - b.x, (a.y - b.y) * 1.6);
 
 /** Pushes those who stand in each other out of each other, a little every tick. */
 export function spread<T extends Spot>(all: T[], width: (t: T) => number, held: (t: T) => boolean): void {
@@ -13,7 +14,7 @@ export function spread<T extends Spot>(all: T[], width: (t: T) => number, held: 
     const least = (width(a) + width(b)) / 2;
     const dx = b.x - a.x;
     const dy = (b.y - a.y) * 2.2;
-    const d = Math.hypot(dx, dy);
+    const d = hyp(dx, dy);
     if (d >= least) continue;
     const [ux, uy] = d > 0.01 ? [dx / d, dy / d] : [0, 1];
     const by = Math.min(3, (least - d) * 0.25);

@@ -1,6 +1,7 @@
 // Players that think a little. The title shows one at work, the balance tool runs them all.
 import { ANIMALS, KINDS, type Cell, type Kind } from './data';
 import { DIRS, cells, type Pet, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Style {
   /** Drags the blocks about before the first wave, to make the road long. */
@@ -47,7 +48,7 @@ export class Bot {
   /** How much road an animal has within reach from here. */
   private reach(sim: Sim, kind: Kind, x: number, y: number, lv: number, roads: Cell[][]): number {
     const r = ANIMALS[kind].range[lv];
-    if (kind === 'capybara') return sim.s.pets.filter((p) => p.kind !== kind && Math.hypot(p.x - x, p.y - y) <= r && !sim.s.pets.some((q) => q !== p && q.kind === kind && Math.hypot(p.x - q.x, p.y - q.y) <= r)).length * 4 - 6;
+    if (kind === 'capybara') return sim.s.pets.filter((p) => p.kind !== kind && hyp(p.x - x, p.y - y) <= r && !sim.s.pets.some((q) => q !== p && q.kind === kind && hyp(p.x - q.x, p.y - q.y) <= r)).length * 4 - 6;
     if (kind === 'goat' || kind === 'crab' || kind === 'shark') {
       const road = new Set(roads.flat().map(String));
       const rows = DIRS.map(([dx, dy]) => {
@@ -70,7 +71,7 @@ export class Bot {
         const [dx, dy] = [Math.sign(u - x), Math.sign(v - y)];
         n += 0.3;
         for (let k = 1; k < d; k++) if (sim.isPit(x + dx * k, y + dy * k)) { n += 5; break; }
-      } else if (Math.hypot(u - x, v - y) <= r + 0.25) n++;
+      } else if (hyp(u - x, v - y) <= r + 0.25) n++;
     }
     // Slime and hammers do more where others work too.
     return n;
@@ -88,7 +89,7 @@ export class Bot {
       if (typeof d === 'string') continue;
       const roads = sim.paths(d);
       const gain = roads.reduce((n, r) => n + r.length, 0) - long;
-      const mates = sim.s.pets.filter((p) => Math.hypot(p.x - x, p.y - y) < 3).length;
+      const mates = sim.s.pets.filter((p) => hyp(p.x - x, p.y - y) < 3).length;
       const score = this.reach(sim, kind, x, y, 0, roads) + gain * this.style.maze + Math.min(3, mates) * 0.3;
       if (score > top) { top = score; best = [x, y]; }
     }
