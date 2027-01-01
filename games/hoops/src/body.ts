@@ -4,7 +4,7 @@
 import { CAST } from '../../../shared/content/cast';
 import { BEAT, HERO_OF, HZ, LURE, MOVE, QUICK, SHOT, TALL, TIP, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
-import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
+import { shade, type Card, type Rgb, type Solid, type Turn, type V3 } from './solid';
 import { SWAP, type Player, type State } from './sim';
 import { hyp, hyp3 } from '../../../shared/content/hyp';
 
@@ -39,7 +39,7 @@ export const armsOf = (h: HeroId): number => { const [leg, back] = build(h); ret
 export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
-const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, crab: true };
+const NO_LEGS: Partial<Record<HeroId, true>> = { octopus: true, crab: true };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixed = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
@@ -201,6 +201,13 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (a.x2 > 0) { const k = ease(hit / 5) * (1 - ease((hit - 12) / 10)); set({ twist: -side * 0.5 * k, bend: 0.1 + 0.4 * k, roll: -side * 0.18 * k, sharp: 52 }); }
         const low2: V3 = [-side * 17, hit > 0 ? -14 : 12, hit > 0 ? -6 : 9];
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
+        break;
+      }
+      if (a.style === 2) {
+        // The ball of a shot, plucked out of the air: both paws clap round it up high, then tear it down to the chest, elbows out, knees up.
+        const u = a.t - a.x2, clap = ease(u / 3), pull = ease((u - 4) / 8), v = (s: number): V3 => mixed([s * mix(15, 6, clap), 36, 12], [s * 8, 2, 12], pull);
+        set({ bend: mix(-0.2, 0.34, pull), twist: side * 0.32 * Math.sin(pull * Math.PI), roll: 0, tip: 6, sharp: 46, f0: [-12, 6 + 9 * pull, -4], f1: [12, 4 + 11 * pull, 2] });
+        o.h0 = v(-1); o.h1 = v(1); o.ball = mixed([0, 41, 13], [0, 4, 15], pull);
         break;
       }
       if (a.kind === 'tip') {
@@ -386,7 +393,7 @@ function joint(a: V3, c: V3, l1: number, l2: number, pole: V3): V3 {
 
 export interface Head { views: Card[]; fur: Rgb }
 /** Those on the sheet who are not in every game, in the order of MORE in shared/tools/heads.py. */
-const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey'] as const;
+const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey', 'wolf', 'hippo'] as const;
 /** Cuts the heads out of their sheet: five views for each animal, trimmed. */
 export function cut(sheet: ImageData): Map<HeroId, Head> {
   const [cw, ch] = [64, 48], out = new Map<HeroId, Head>(), last = (sheet.height - 1) * sheet.width * 4;
@@ -406,7 +413,7 @@ export function cut(sheet: ImageData): Map<HeroId, Head> {
 
 const DIGITS = ['75557', '26227', '71747', '71717', '55711', '74717', '74757', '71122', '75757', '75717'];
 /** Draws one player. `turn` is the way it looks: 0 at us, a quarter to the right. */
-export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: number | null, rim = true): [number, number] | null {
+export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: number, o: Pose, turn: number, ball: Turn | null, rim = true): [number, number] | null {
   const [leg, back, wide] = build(hero), shirt = TEAM[team], shorts = SHORTS[team], hip = leg * o.hip;
   const [cp, sp, cr, sr] = [Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.roll), Math.sin(o.roll)];
   /** From the hips, turned with the body. */

@@ -208,6 +208,8 @@ function startCup(): void {
 function fresh(): void {
   stage.set(sim.s.ground === 'full', look);
   stage.reset();
+  had = -1;
+  $('top').dataset.ball = '';
   loop.reset();
   endIn = 0;
   document.body.classList.toggle('drilling', !!sim.s.drill);
@@ -342,6 +344,17 @@ function finish(): void {
 }
 
 // ---- sounds and words for what happened --------------------------------------------------------------
+/** Which team had the ball in the last picture, or -1. */
+let had: number = -1;
+/** Marks on the scoreboard whose ball it is, with a soft sound when that changes. In practice it changes all the time. */
+function turnOf(): void {
+  const s = sim.s;
+  if (s.side === had) return;
+  const first = had < 0;
+  had = s.side;
+  $('top').dataset.ball = had < 0 ? '' : had ? 'red' : 'blue';
+  if (had >= 0 && !first && !s.drill && s.phase !== 'over') sound.play(had === own() ? 'ours' : 'theirs');
+}
 function tell(): void {
   const s = sim.s;
   for (const e of sim.events) {
@@ -370,9 +383,13 @@ function tell(): void {
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
       case 'board': sound.play('board', Math.min(1, e.speed / 5)); stage.knocks(s.ball.x, s.ball.y, s.ball.z); break;
       case 'bounce': sound.play('bounce', Math.min(1, e.speed / 6)); break;
-      case 'block': sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
+      case 'block': if (e.kept) { sound.play('catch'); sound.play('block', 0.7); stage.word(p!, T.kept, p!.team ? '#ffc2c7' : '#cfe3ff', true); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], false); break; }
+        sound.play('block'); if (e.hard) sound.play('dunk', 0.55); stage.word(p!, T.blocked, p!.team ? '#ffc2c7' : '#cfe3ff'); stage.swats(s.ball.x, s.ball.y, s.ball.z, TEAMS[p!.team], e.hard); break;
       case 'steal': sound.play('steal'); stage.word(p!, T.stolen, p!.team ? '#ffc2c7' : '#cfe3ff'); break;
-      case 'rebound': case 'grab': case 'catch': sound.play('catch', loud); break;
+      // A small word over whoever won the ball; the mark over the head stays as long as they have it.
+      case 'rebound': sound.play('catch', loud); stage.word(p!, p!.team === had ? T.boardOff : T.boardDef, p!.team ? '#ffc2c7' : '#cfe3ff', true); break;
+      case 'grab': sound.play('catch', loud); if (had >= 0 && p!.team !== had) stage.word(p!, T.got, p!.team ? '#ffc2c7' : '#cfe3ff', true); break;
+      case 'catch': sound.play('catch', loud); break;
       case 'pass': sound.play('pass', loud); break;
       case 'leap': if (mine) sound.play('leap'); break;
       case 'drive': if (!isTrick(e.how)) stage.word(p!, T.moves[e.how], mine ? '#ffffff' : '#ffffffb0'); sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 6, '#b8a273', 1.3, 0.45); break;
@@ -431,6 +448,7 @@ function around(): void {
   const s = sim.s;
   if (s.drill) { const p = s.players[me]; if (p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') done(p.pose); if (p.run) done('run'); }
   const left = Math.ceil(s.left / HZ);
+  turnOf();
   put('n-blue', `${s.score[0]}`);
   put('n-red', `${s.score[1]}`);
   put('clock', s.drill ? (s.drill === 'defend' ? T.drills.defend : `${T.drill.made} ${s.players[me].made}/${s.players[me].tried}`) : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);

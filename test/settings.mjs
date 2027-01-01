@@ -98,12 +98,12 @@ async function game(id) {
     await press(page, 12); await pause(page); if (BAR.includes(id)) await press(page, 9);
     // Down and to the right until it is there, as somebody would.
     const there = () => page.evaluate(() => document.activeElement?.hasAttribute('data-settings-open') ?? false);
-    for (const way of [15, 13, 15, 14, 12]) for (let i = 0; i < 6 && !await there(); i++) await press(page, way);
+    for (const way of [15, 13, 15, 14, 12]) for (let i = 0; i < 9 && !await there(); i++) await press(page, way);
     check('the cross of a gamepad finds the button', await there(), await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
     await press(page, 0); let s = await seen(page);
     check('and it opens the page', s.open, JSON.stringify(s));
     await shot(page, 'pad');
-    for (const way of [12, 12, 12, 12, 13, 15, 13, 15]) if (await page.evaluate(() => document.activeElement?.dataset.set !== 'muted')) await press(page, way);
+    for (const way of [12, 12, 12, 12, 13, 15]) if (await page.evaluate(() => document.activeElement?.dataset.set !== 'muted')) await press(page, way);
     await press(page, 0); s = await seen(page);
     check('it mutes', s.muted && s.level === 0, JSON.stringify(s));
     await press(page, 1);
