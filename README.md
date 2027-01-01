@@ -224,7 +224,7 @@ dist/           全部构建结果，一款一个文件夹
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
 | 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
-| 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，24 关，还没放进大厅 |
+| 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关，还没放进大厅 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |

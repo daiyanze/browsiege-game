@@ -1,7 +1,7 @@
 // Draws the tabs. The rules know nothing of it: places go over in 0.2 seconds here, while they have long changed there.
 import { ease, picture } from '../../../shared/engine';
-import type { Move } from './data';
-import { drawIcon } from './icons';
+import type { Keep, Move } from './data';
+import { FACES, drawIcon } from './icons';
 import type { Ev, Sim, Spot, Tile } from './sim';
 
 interface Shown { t: Tile; x: number; y: number; fx: number; fy: number; tx: number; ty: number; k: number; wait: number; /** Seconds of shaking, of coming up, of turning over that are left. */ shake: number; pop: number }
@@ -9,7 +9,7 @@ interface Gone { a: Tile; b: Tile; way: Spot[]; t: number; row: number }
 interface Bit { x: number; y: number; vx: number; vy: number; t: number; color: string; turn: number }
 /** The way for the eye, which is another one when the board is turned. */
 export type Seen = 'none' | 'down' | 'up' | 'left' | 'right' | 'apartX' | 'apartY' | 'inX' | 'inY';
-const TURNED: Record<Exclude<Move, 'turn'>, Seen> = { none: 'none', down: 'right', up: 'left', left: 'up', right: 'down', apartX: 'apartY', apartY: 'apartX', inX: 'inY', inY: 'inX' };
+const TURNED: Record<Exclude<Move, Keep>, Seen> = { none: 'none', down: 'right', up: 'left', left: 'up', right: 'down', apartX: 'apartY', apartY: 'apartX', inX: 'inY', inY: 'inX' };
 const BITS = ['#ffd447', '#ff7a59', '#7fe0c3', '#ffffff'], WAY = 0.32, SLIDE = 0.2;
 
 export class View {
@@ -17,6 +17,8 @@ export class View {
   turned = false;
   /** Pixels of the window for one place, and where the first one begins. */
   cell = 40; private ox = 0; private oy = 0;
+  /** By night. Call `fit` after a change. */
+  dark = false;
   picked: number | null = null;
   /** Where keys and gamepad are, as a place on the board, or null when a finger or the mouse is used. */
   cursor: number | null = null;
@@ -55,9 +57,10 @@ export class View {
   }
   /** The middle of a place in the window. */
   spot(x: number, y: number): Spot { const [u, v] = this.turned ? [y, x] : [x, y]; return [this.ox + (u + 0.5) * this.cell, this.oy + (v + 0.5) * this.cell]; }
+  private corner(x: number, y: number): Spot { const [u, v] = this.spot(x, y); return [u - this.cell / 2, v - this.cell / 2]; }
   /** Where a line around the outside runs: close to the board and not a whole place away. */
   private edge(sim: Sim, [x, y]: Spot): Spot { const { w, h } = sim.s, near = (v: number, n: number) => (v < 0 ? -0.67 : v >= n ? n - 0.33 : v); return this.spot(near(x, w), near(y, h)); }
-  seen(move: Move): Seen { return move === 'turn' ? 'none' : this.turned ? TURNED[move] : move; }
+  seen(move: Exclude<Move, Keep>): Seen { return this.turned ? TURNED[move] : move; }
   /** The tile under a place in the window, as it is drawn there. */
   tile(px: number, py: number): number | null {
     let best: number | null = null, low = this.cell * 0.62;
@@ -119,18 +122,26 @@ export class View {
   get busy(): boolean { if (this.gone.length || this.bits.length || this.hinted) return true; for (const o of this.all.values()) if (o.k < 1 || o.shake > 0 || o.pop > 0 || (o.t.cover && !this.still)) return true; return false; }
 
   /** A tab, drawn once for each look. */
-  private pic(k: number, look: 'plain' | 'picked' | 'cover'): HTMLCanvasElement {
-    const key = `${look === 'cover' ? 0 : k} ${look}`, had = this.pics.get(key);
+  private pic(k: number, look: 'plain' | 'picked' | 'cover' | 'wall'): HTMLCanvasElement {
+    const key = `${look === 'cover' || look === 'wall' ? 0 : k} ${look}`, had = this.pics.get(key);
     if (had) return had;
     const c = document.createElement('canvas'), n = this.cell, g = c.getContext('2d')!;
     c.width = c.height = Math.ceil(n * this.d);
     g.scale(this.d, this.d);
     const m = Math.max(1, n * 0.035), deep = Math.max(2.5, n * 0.085), r = n * 0.17, side = n - 2 * m;
-    const [face, edge, line] = look === 'cover' ? ['#aeb3d6', '#7b81b4', '#878dbd'] : look === 'picked' ? ['#ffe066', '#d08a00', '#8a5a00'] : ['#fffaf0', '#b7aedb', '#8f86bd'];
+    if (look === 'wall') {
+      // A banner with stripes, flat: nothing one could press.
+      g.beginPath(); g.roundRect(m, m, side, side, r * 0.5); g.fillStyle = this.dark ? '#3a3550' : '#2b2340'; g.fill(); g.save(); g.clip();
+      g.strokeStyle = this.dark ? '#a8741c' : '#f2a516'; g.lineWidth = n * 0.15;
+      for (let i = -1; i < 3; i++) { g.beginPath(); g.moveTo(i * n * 0.44 - n * 0.1, n * 1.1); g.lineTo(i * n * 0.44 + n * 1.1, -n * 0.1); g.stroke(); }
+      g.restore(); this.pics.set(key, c);
+      return c;
+    }
+    const day = FACES[this.dark ? 'dark' : 'light'], [face, edge, line] = look === 'picked' ? ['#ffe066', '#d08a00', '#8a5a00'] : look === 'plain' ? [day.face, day.edge, day.line] : this.dark ? ['#1e2042', '#15162f', '#41467c'] : ['#aeb3d6', '#7b81b4', '#878dbd'];
     g.fillStyle = edge; g.beginPath(); g.roundRect(m, m, side, side, r); g.fill();
     g.fillStyle = face; g.beginPath(); g.roundRect(m, m, side, side - deep, r); g.fill();
     g.strokeStyle = line; g.lineWidth = Math.max(0.75, n * 0.02); g.beginPath(); g.roundRect(m, m, side, side, r); g.stroke();
-    if (look !== 'cover') { g.translate(n / 2, m + (side - deep) / 2); drawIcon(g, k, (side - deep) * 0.76); }
+    if (look !== 'cover') { g.translate(n / 2, m + (side - deep) / 2); drawIcon(g, k, (side - deep) * 0.76, look === 'picked' ? { face, ink: FACES.light.ink } : day); }
     this.pics.set(key, c);
     return c;
   }
@@ -144,7 +155,7 @@ export class View {
       g.drawImage(this.pic(t.k, look), x - w / 2, y - w / 2, w, w);
       if (t.cover) {
         const r = n * 0.17 * size, a = this.still ? 0 : this.clock * 4;
-        g.lineCap = 'round'; g.lineWidth = Math.max(2, n * 0.07); g.strokeStyle = '#8a90bf'; g.beginPath(); g.arc(x, y - n * 0.04, r, 0, 6.3); g.stroke();
+        g.lineCap = 'round'; g.lineWidth = Math.max(2, n * 0.07); g.strokeStyle = this.dark ? '#4a4f8a' : '#8a90bf'; g.beginPath(); g.arc(x, y - n * 0.04, r, 0, 6.3); g.stroke();
         g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(x, y - n * 0.04, r, a, a + 1.7); g.stroke();
       }
       if (t.pin) {
@@ -154,6 +165,7 @@ export class View {
         g.fillStyle = '#ffc2cc'; g.beginPath(); g.arc(px - r * 0.3, py - r * 0.3, r * 0.3, 0, 6.3); g.fill();
       }
     };
+    for (const p of sim.s.walls) g.drawImage(this.pic(0, 'wall'), ...this.corner(p % sim.s.w, Math.floor(p / sim.s.w)), n, n);
     let lifted: Shown | null = null;
     for (const o of this.all.values()) {
       if (o.k < 1) { if (o.wait > 0) o.wait -= dt; else { o.k = Math.min(1, o.k + dt / SLIDE); const q = ease.both(o.k); o.x = o.fx + (o.tx - o.fx) * q; o.y = o.fy + (o.ty - o.fy) * q; } }

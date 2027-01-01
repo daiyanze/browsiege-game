@@ -1,5 +1,5 @@
 // Joining pairs: the rules on their own, then the page with mouse and keys, on an emulated phone and with a gamepad.
-// Needs `bun build.mjs --pairs` first. `rules`, `keys`, `touch`, `pad` or `words` runs one part.
+// Needs `bun build.mjs --pairs` first. `rules`, `keys`, `look`, `touch`, `pad` or `words` runs one part.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,13 +13,13 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (part('rules')) {
   const res = await build({ stdin: { contents: ['sim', 'bot', 'data', 'coins', 'icons'].map((f) => `export * from './games/pairs/src/${f}'`).join(';'), resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bot, GOOD, LEVELS, HARDS, ICONS, COUNT, HZ, MOVES, ROW, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
-  /** A board from a drawing: letters are pictures, small ones still load, `*` before one pins it. */
+  const { Sim, Bot, GOOD, LEVELS, HARDS, ICONS, COUNT, PAGE, HZ, MOVES, ROW, made, prize } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  /** A board from a drawing: letters are pictures, small ones still load, `*` before one pins it, `#` is blocked. */
   const board = (text, move = 'none', hard = 'normal') => {
     const rows = text.trim().split('\n').map((r) => r.trim().split(/\s+/)), w = rows[0].length, h = rows.length, sim = new Sim(1, 1, hard);
     let id = 0;
-    const at = rows.flat().map((c) => { if (c === '.') return null; const l = c.replace('*', ''); return { id: ++id, k: l.toUpperCase().charCodeAt(0) - 65, cover: l !== l.toUpperCase(), pin: c.startsWith('*') }; });
-    Object.assign(sim.s, { w, h, at, all: id, left: id });
+    const at = rows.flat().map((c) => { if (c === '.' || c === '#') return null; const l = c.replace('*', ''); return { id: ++id, k: l.toUpperCase().charCodeAt(0) - 65, cover: l !== l.toUpperCase(), pin: c.startsWith('*') }; });
+    Object.assign(sim.s, { w, h, at, walls: rows.flat().flatMap((c, i) => (c === '#' ? [i] : [])), all: id, left: id });
     Object.defineProperty(sim, 'move', { value: move });
     return sim;
   };
@@ -32,13 +32,14 @@ if (part('rules')) {
   check('around the outside', way('A B A') === '0,0 0,-1 2,-1 2,0', way('A B A'));
   check('not around three', way('B B B B\nB A B B\nB B A B\nB B B B') === null && way('A B\nB A') === null);
   check('what is loading is in the way and cannot go', way('B B B\nA b A\nB B B') === null && !board('A a').pair());
+  check('what is blocked is in the way, and one can go around it', way('A # A') === '0,0 0,-1 2,-1 2,0' && way('B B B\nA # A\nB B B') === null, way('A # A'));
   {
     // Against a slow search that tries every line with two corners.
     let wrong = 0, looked = 0;
     for (let seed = 1; seed < 40; seed++) {
       const sim = new Sim(seed, 8), { w, h, at } = sim.s;
-      for (let i = 0; i < at.length; i++) if ((i * 7 + seed * 13) % 5 < 2) at[i] = null;
-      const free = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !at[y * w + x];
+      for (let i = 0; i < at.length; i++) if ((i * 7 + seed * 13) % 5 < 2) { at[i] = null; if (i % 4 === 1) sim.s.walls.push(i); }
+      const free = (x, y) => x < 0 || y < 0 || x >= w || y >= h || (!at[y * w + x] && !sim.s.walls.includes(y * w + x));
       const slow = (p, q) => { const seen = new Set(), todo = [[p % w, Math.floor(p / w), -1, 0]]; while (todo.length) { const [x, y, d, n] = todo.shift(); for (const [i, [dx, dy]] of [[1, 0], [0, 1], [-1, 0], [0, -1]].entries()) { const t = d < 0 || d === i ? n : n + 1, X = x + dx, Y = y + dy, key = [X, Y, i, t].join(); if (t > 2 || X < -1 || Y < -1 || X > w || Y > h || seen.has(key)) continue; seen.add(key); if (Y * w + X === q && X >= 0 && X < w && Y >= 0) return true; if (free(X, Y)) todo.push([X, Y, i, t]); } } return false; };
       const all = at.flatMap((t, i) => (t ? [i] : []));
       for (let i = 0; i < 60; i++) { const p = all[(i * 31) % all.length], q = all[(i * 17 + 5) % all.length]; if (p === q) continue; looked++; const line = sim.way(p, q); if (!!line !== slow(p, q) || (line && (line.length > 4 || line.slice(1).some(([x, y], j) => x !== line[j][0] && y !== line[j][1])))) wrong++; }
@@ -50,16 +51,20 @@ if (part('rules')) {
   const V = 'A B\nQ Q\nC D\nA B', H = 'A Q B A\nC Q D C';
   for (const [move, text, want] of [['none', V, 'AB .. CD AB'], ['down', V, '.. AB CD AB'], ['up', V, 'AB CD AB ..'], ['left', H, 'ABA. CDC.'], ['right', H, '.ABA .CDC'], ['apartX', 'A Q Q A\nB C C B', 'A..A BCCB'], ['inX', 'A Q Q A\nB C C B', '.AA. BCCB'], ['apartY', 'A B\nQ C\nQ C\nA B', 'AB .C .C AB'], ['inY', 'A B\nQ C\nQ C\nA B', '.B AC AC .B']]) check(`the rest goes: ${move}`, after(text, move) === want, after(text, move));
   check('a pin holds, and what is above rests on it', after('A B\n*C B\nQ Q\nA C', 'down') === 'A. CB .B AC', after('A B\n*C B\nQ Q\nA C', 'down'));
+  check('nothing passes what is blocked', after('A B\n# C\nQ Q\nA C', 'down') === 'A. .B .C AC', after('A B\n# C\nQ Q\nA C', 'down'));
+  for (const [level, ways] of [[37, 'left right left'], [39, 'inX apartX inY apartY inX'], [19, 'down left up right down']]) { const sim = new Sim(4, level), seen = ways.split(' ').map(() => { const { move } = sim; sim.step({ pair: sim.pair().map((t) => t.id) }); return move; }); check(`level ${level} changes its mind`, seen.join(' ') === ways, seen.join(' ')); }
   check('what is beside a pair comes up', after('Q a\nQ a\nB b', 'none') === '.A .A Bb', after('Q a\nQ a\nB b', 'none'));
   {
     const sim = board('Q Q A B\n. . B A'); sim.step({ pair: [1, 2] });
     check('when nothing goes any more it is dealt anew for free', sim.events.some((e) => e.e === 'shuffled' && e.free) && !!sim.pair() && sim.s.shuffles === 2);
     const shut = board('Q Q a b\n. . b a'); shut.s.at[2].cover = shut.s.at[3].cover = true; shut.step({ pair: [1, 2] }); check('also when all of it is still loading', !!shut.pair());
+    const walled = board('Q Q . . .\n# # # # #\n# A # A #\n# # # # #'); walled.step({ pair: [1, 2] }); check('blocked places go when nothing could ever be joined past them, and only then', !!walled.pair() && !walled.s.walls.length && walled.events.some((e) => e.e === 'shuffled'));
     const no = board('A B\nB A\nC C'); no.step({ pair: [1, 4] }); check('two that cannot be joined stay', no.events[0].e === 'wrong' && no.s.left === 6);
     no.step({ pair: [1, 2] }); no.step({ pair: [1, 99] }); no.step({ pair: [1, 1] }); check('and so do others', no.s.left === 6);
   }
   check('there are as many pictures as the levels ask for', COUNT === ICONS && LEVELS.every((l) => l.kinds + 3 <= ICONS && MOVES.includes(l.move)));
   {
+    check('there are 60 levels, and blocked places lie in twos away from the rim', LEVELS.length === 60 && LEVELS.length % PAGE === 0 && LEVELS.every((l, i) => { const { walls, at, w, h } = new Sim(i, i + 1).s; return walls.length === l.walls && walls.every((p) => !at[p] && walls.includes(w * h - 1 - p) && p % w && p % w < w - 1 && p > w && p < w * (h - 1)); }));
     let odd = 0, stuck = 0, open = 0, same = true;
     for (let level = 1; level <= LEVELS.length; level++) for (const hard of HARDS) {
       const sim = new Sim(level * 7, level, hard), twin = new Sim(level * 7, level, hard), bot = new Bot(GOOD, 3), by = {};
@@ -72,8 +77,8 @@ if (part('rules')) {
     }
     check('every level can be played to its end on every difficulty', !odd && !stuck && !open, `${odd} ${stuck} ${open}`);
     check('the same seed is the same level', same);
-    const a = new Sim(5, 24), p = new Bot(GOOD, 1), q = new Bot(GOOD, 1); for (let i = 0; i < 900; i++) a.step(p.think(a));
-    const b = Sim.from(JSON.parse(JSON.stringify(a.s))), c = new Sim(5, 24); for (let i = 0; i < 900; i++) c.step(q.think(c));
+    const a = new Sim(5, 60), p = new Bot(GOOD, 1), q = new Bot(GOOD, 1); for (let i = 0; i < 900; i++) a.step(p.think(a));
+    const b = Sim.from(JSON.parse(JSON.stringify(a.s))), c = new Sim(5, 60); for (let i = 0; i < 900; i++) c.step(q.think(c));
     b.step({ shuffle: true }); a.step({ shuffle: true }); check('a kept round goes on the same', JSON.stringify(a.s) === JSON.stringify(b.s) && a.s.shuffles === 1);
   }
   {
@@ -109,6 +114,7 @@ const pair = (page) => page.evaluate(() => pairs.sim.pair().map((t) => t.id));
 if (part('keys')) {
   const { page, errors } = await open({ viewport: { width: 1100, height: 700 } });
   check('only the first level is open', await page.locator('#levels button:enabled').count() === 1);
+  await page.click('#after'); const far5 = await page.locator('#levels button:visible').allInnerTexts(); await page.click('#before'); check('the other levels are a page further', far5[0] === '13' && far5.length === 12 && await page.locator('#levels button:visible').first().innerText().then((t) => t.startsWith('1')));
   await page.click('#start'); await page.waitForTimeout(700);
   const n = await left(page), [a, b] = await ends(page);
   await page.mouse.click(...a); check('a click picks one', (await picked(page)) !== null);
@@ -136,13 +142,29 @@ if (part('keys')) {
   check('keys can be changed, and the button says so', await page.evaluate(() => pairs.sim.s.hints === 2 && document.querySelector('#hint [data-act]').textContent === 'G'));
   check('no errors', !errors.length, errors.join(' | ')); await page.context().close();
 }
+if (part('look')) {
+  const { page, errors } = await open({ viewport: { width: 1100, height: 700 }, colorScheme: 'dark' }), now = () => page.evaluate(() => [document.documentElement.dataset.look, pairs.view.dark].join());
+  const was = [await now()]; await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(100); was.push(await now()); check('it is as dark as the system, also when that changes', was.join(' ') === 'dark,true light,false', was.join(' '));
+  await page.click('#title .look'); await page.click('#title .look'); check('and can be set', await now() === 'dark,true');
+  await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('which is kept', await now() === 'dark,true');
+  /** The colour of the first tile that shows its picture, near its lower left corner. */
+  const face = () => page.evaluate(() => new Promise((ok) => setTimeout(() => { const { sim, view } = pairs, p = sim.s.at.findIndex((t) => t && !t.cover), [x, y] = view.spot(p % sim.s.w, Math.floor(p / sim.s.w)), c = document.querySelector('#stage'), k = c.width / innerWidth; ok([...c.getContext('2d').getImageData((x - view.cell * 0.38) * k, y * k, 1, 1).data].slice(0, 3).join()); }, 900)));
+  await page.evaluate(() => pairs.play(1)); const dark = await face(); await page.keyboard.press('Escape'); await page.click('#paused .look'); await page.click('#paused .look'); await page.keyboard.press('Escape'); const light = await face();
+  await page.keyboard.press('Escape'); await page.setViewportSize({ width: 800, height: 600 }); await page.keyboard.press('Escape'); await page.waitForTimeout(100); const sits = await page.evaluate(() => { const { view, sim } = pairs, [x, y] = view.spot(0, 0), [X, Y] = view.spot(sim.s.w - 1, sim.s.h - 1); return x > 0 && y > 50 && X < 800 && Y < 550 && view.cell > 40; }); check('a window that changes during a pause is no trouble', sits);
+  check('the tabs change too, in the middle of a round', dark === '47,51,94' && light === '255,250,240', `${dark} ${light}`);
+  const thin = []; for (const look of ['light', 'dark']) { await page.evaluate((l) => { while (document.querySelector('#title .look').dataset.is !== l) document.querySelector('#title .look').click(); }, look); thin.push(...await page.evaluate((look) => {
+    const lum = (c) => { const v = c.map((x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, rgb = (s) => s.match(/[\d.]+/g).map(Number);
+    const back = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] !== 0) return c.slice(0, 3); } return [255, 255, 255]; };
+    const out = []; for (const id of ['title', 'paused', 'game']) { const el = document.getElementById(id), hid = el.hidden; el.hidden = false; document.body.classList.toggle('ingame', id === 'game'); for (const e of el.querySelectorAll('*')) { if (!e.getClientRects().length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.closest(':disabled,#levels i')) continue; const a = lum(rgb(getComputedStyle(e).color).slice(0, 3)), b = lum(back(e)), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (r < 4) out.push(`${look} ${e.id || e.textContent.slice(0, 12)} ${r.toFixed(1)}`); } el.hidden = hid; } document.body.classList.remove('ingame'); return out; }, look)); }
+  check('all words can be read in both', !thin.length, thin.join(' | ')); check('no errors', !errors.length, errors.join(' | ')); await page.context().close();
+}
 if (part('touch')) for (const [name, device] of [['upright', 'iPhone 13'], ['on its side', 'iPhone SE landscape']]) {
   const { page, errors } = await open({ ...devices[device] });
   await page.tap('#start'); await page.waitForTimeout(700);
   check(`${name}: no words about keys`, !(await page.locator('kbd:visible').count()));
   const n = await left(page), [a, b] = await ends(page); await page.touchscreen.tap(...a); await page.touchscreen.tap(...b); await page.waitForTimeout(80); check(`${name}: two taps close a pair`, (await left(page)) === n - 2);
   await page.tap('#hint'); await page.tap('#shuffle'); await page.waitForTimeout(80); check(`${name}: the buttons help`, await page.evaluate(() => pairs.sim.s.hints === 2 && pairs.sim.s.shuffles === 1));
-  for (const level of [1, 24]) {
+  for (const level of [1, 60]) {
     await page.evaluate((l) => pairs.play(l), level); await page.waitForTimeout(100);
     const r = await page.evaluate(() => { const { sim, view } = pairs, { w, h } = sim.s, box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, [x1, y1] = view.spot(0, 0), [x2, y2] = view.spot(w - 1, h - 1), n = view.cell / 2, b = [x1 - n, y1 - n, x2 + n, y2 + n], all = [...document.querySelectorAll('#top,#tools>:not([hidden])')].map(box); return { cell: view.cell, turned: view.turned, hit: all.some((r) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]), out: [b, ...all].some((r) => r[0] < 0 || r[1] < 0 || r[2] > innerWidth || r[3] > innerHeight), small: [...document.querySelectorAll('#game button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width < 42 || r.height < 42; }).length }; });
     check(`${name}: level ${level} is all there, and nothing lies on it`, r.cell >= 30 && r.turned === (name === 'upright') && !r.hit && !r.out && !r.small, JSON.stringify(r));
@@ -175,9 +197,10 @@ if (part('words')) {
     for (const [kind, opts] of [['pc', { viewport: { width: 1000, height: 640 } }], ['upright', { ...devices['iPhone SE'], deviceScaleFactor: 1 }], ['side', { ...devices['iPhone SE landscape'], deviceScaleFactor: 1 }]]) {
       const { page, errors } = await open(opts, pathToFileURL(file).href), look = async (at) => { for (const w of await tight(page)) bad.push(`${kind} ${at}: ${w}`); };
       await page.waitForTimeout(150); await look('title'); if (await page.getAttribute('#title a.hall', 'href') !== 'games.html') bad.push('no way back');
-      for (let level = 1; level <= 24; level++) { await page.evaluate((l) => { pairs.play(l); pairs.sim.s.score = 1800; }, level); await page.waitForTimeout(40); await look(`level ${level}`); await page.evaluate(() => document.querySelector('#pause').click()); await look(`paused ${level}`); await page.evaluate(() => document.querySelector('#on').click()); }
+      const news = await page.evaluate(() => { const seen = new Set(); return pairs.LEVELS.flatMap((l, i) => { const k = [l.move, !!l.cover, !!l.pins, !!l.walls].join(); if (i && seen.has(k)) return []; seen.add(k); return [i + 1]; }); });
+      for (const level of news) { await page.evaluate((l) => { pairs.play(l); pairs.sim.s.score = 1800; }, level); await page.waitForTimeout(40); await look(`level ${level}`); await page.evaluate(() => document.querySelector('#pause').click()); await look(`paused ${level}`); await page.evaluate(() => document.querySelector('#on').click()); }
       for (const w of ['free', 'far', 'late']) { await page.evaluate((w) => { document.querySelector('#tell').hidden = true; document.querySelector('#say').textContent = pairs.words[w]; }, w); await look(w); }
-      await page.evaluate(() => { pairs.sim.s.rest = 2; pairs.byHand(() => ({})); }); await over(page); await look('lost'); await page.evaluate(() => { pairs.play(24); }); await last(page); await page.evaluate(() => pairs.byHand((s) => ({ pair: s.pair()?.map((t) => t.id) ?? undefined }))); await over(page); await look('won');
+      await page.evaluate(() => { pairs.sim.s.rest = 2; pairs.byHand(() => ({})); }); await over(page); await look('lost'); await page.evaluate(() => { pairs.play(60); }); await last(page); await page.evaluate(() => pairs.byHand((s) => ({ pair: s.pair()?.map((t) => t.id) ?? undefined }))); await over(page); await look('won');
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');
       bad.push(...errors); await page.context().close();
     }

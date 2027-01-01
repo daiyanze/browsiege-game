@@ -7,7 +7,7 @@ import { HZ, ICONS, LEVELS, MASKS, MORE, MOVES, POINTS, ROW, TIME, TOOLS, type M
 import type { Ev, Sim } from './sim';
 
 /** How large a level is stays: it has to fit on a phone. */
-const fit = (k: string) => ({ w: null, h: null, kinds: num(2, ICONS, true), cover: num(0, 0.6), pins: num(0, 20, true), move: pick(MOVES), mask: pick(Object.keys(MASKS) as Mask[]) })[k];
+const fit = (k: string) => ({ w: null, h: null, kinds: num(2, ICONS, true), cover: num(0, 0.6), pins: num(0, 20, true), walls: num(0, 20, true), move: pick(MOVES), mask: pick(Object.keys(MASKS) as Mask[]) })[k];
 /** The same for each number of a table, which itself comes first and has no key. */
 const all = (s: ReturnType<typeof num>) => (k: string) => (k ? s : undefined);
 export const KIND = new ModKind({
@@ -15,7 +15,7 @@ export const KIND = new ModKind({
   parts: {
     /** Seconds for each pair, pictures more or less, pairs in a row, points, and how often there is help. */
     time: like(TIME, all(num(0.5, 60))), more: like(MORE, all(num(-20, 20, true))), row: like(ROW), points: like(POINTS), tools: like(TOOLS, all(num(0, 99, true))),
-    /** All 24, in order; {} leaves one as it is. */
+    /** All 60, in order; {} leaves one as it is. */
     levels: like(LEVELS, fit),
     on: hooks('start', 'second', 'pair', 'opened', 'shuffled', 'hint', 'late'),
   },

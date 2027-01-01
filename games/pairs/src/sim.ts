@@ -1,6 +1,6 @@
 // The rules. A step is a sixtieth of a second, chance comes from the seed alone, and `s` is plain data. No page in here.
 import { Rng } from '../../../shared/engine';
-import { HZ, ICONS, LEVELS, MASKS, MORE, POINTS, ROUND, ROW, STARS, TIME, TOOLS, type Hard, type Move } from './data';
+import { HZ, ICONS, LEVELS, MASKS, MORE, POINTS, ROUNDS, ROW, STARS, TIME, TOOLS, keeps, type Hard, type Keep, type Move } from './data';
 
 export interface Tile { id: number; /** Which picture. */ k: number; /** Still loading: cannot be taken, and nobody sees what it is. */ cover: boolean; /** Stays where it is. */ pin: boolean }
 export type Spot = [x: number, y: number];
@@ -8,12 +8,14 @@ export interface State {
   seed: number; rng: number; level: number; hard: Hard; w: number; h: number;
   /** Row by row, null where nothing is. */
   at: (Tile | null)[];
+  /** Places where nothing ever is and no line goes through. */
+  walls: number[];
   /** At the beginning, and now. */
   all: number; left: number;
   /** In steps: since the beginning, for all of it, and what remains. */
   tick: number; time: number; rest: number;
   score: number; row: number; best: number; /** The step of the last pair. */ last: number;
-  hints: number; shuffles: number; /** Which way `turn` goes next. */ turn: number;
+  hints: number; shuffles: number; /** How often a level that changes its mind has done so. */ turn: number;
   phase: 'play' | 'won' | 'lost';
 }
 export interface Input { /** Two ids. */ pair?: [number, number]; hint?: boolean; shuffle?: boolean }
@@ -32,6 +34,14 @@ export class Sim {
   constructor(seed: number, level: number, hard: Hard = 'normal') {
     const n = Math.max(0, Math.min(LEVELS.length - 1, level - 1)), l = LEVELS[n], rng = new Rng(seed), spots: number[] = [];
     for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) if (MASKS[l.mask](x, y, l.w, l.h)) spots.push(y * l.w + x);
+    const walls: number[] = [];
+    // Never at the rim, so that there is always a way around, and each with another one across the middle.
+    if (l.walls) for (const p of rng.shuffle([...spots])) {
+      const x = p % l.w, y = (p - x) / l.w, q = l.w * l.h - 1 - p;
+      if (walls.length >= l.walls) break;
+      if (x && y && x < l.w - 1 && y < l.h - 1 && p !== q && !walls.includes(p) && spots.includes(q)) walls.push(p, q);
+    }
+    for (const p of walls) spots.splice(spots.indexOf(p), 1);
     if (spots.length % 2) spots.pop();
     const pairs = spots.length / 2, kinds = Math.max(2, Math.min(ICONS, pairs, l.kinds + MORE[hard]));
     const pics = rng.shuffle(Array.from({ length: ICONS }, (_, i) => i)).slice(0, kinds), ks = rng.shuffle(Array.from({ length: pairs * 2 }, (_, i) => pics[(i >> 1) % kinds]));
@@ -41,15 +51,15 @@ export class Sim {
     for (const p of some.slice(0, covers)) at[p]!.cover = true;
     for (const p of some.slice(covers, covers + l.pins)) at[p]!.pin = true;
     const time = Math.round(pairs * TIME[hard] * HZ);
-    this.s = { seed, rng: rng.state, level: n + 1, hard, w: l.w, h: l.h, at, all: spots.length, left: spots.length, tick: 0, time, rest: time, score: 0, row: 0, best: 0, last: -1e6, hints: TOOLS.hints, shuffles: TOOLS.shuffles, turn: 0, phase: 'play' };
+    this.s = { seed, rng: rng.state, level: n + 1, hard, w: l.w, h: l.h, at, walls, all: spots.length, left: spots.length, tick: 0, time, rest: time, score: 0, row: 0, best: 0, last: -1e6, hints: TOOLS.hints, shuffles: TOOLS.shuffles, turn: 0, phase: 'play' };
     if (!this.pair()) this.mix();
   }
   static from(s: State): Sim { const sim = Object.create(Sim.prototype) as Sim; sim.s = s; sim.events = []; return sim; }
 
-  get move(): Move { const { move } = LEVELS[this.s.level - 1]; return move === 'turn' ? ROUND[this.s.turn % 4] : move; }
+  get move(): Exclude<Move, Keep> { const { move } = LEVELS[this.s.level - 1]; return keeps(move) ? ROUNDS[move][this.s.turn % ROUNDS[move].length] : move; }
   get stars(): number { const { rest, time, phase } = this.s; return phase !== 'won' ? 0 : rest >= time * STARS[0] ? 3 : rest >= time * STARS[1] ? 2 : 1; }
   find(id: number): number { return this.s.at.findIndex((t) => t?.id === id); }
-  private free(x: number, y: number): boolean { const { w, h, at } = this.s; return x < 0 || y < 0 || x >= w || y >= h || !at[y * w + x]; }
+  private free(x: number, y: number): boolean { const { w, h, at, walls } = this.s; return x < 0 || y < 0 || x >= w || y >= h || (!at[y * w + x] && !walls.includes(y * w + x)); }
   /** The shortest line between two places with no more than two corners, also around the outside, or null. */
   way(p: number, q: number): Spot[] | null {
     const { w, h } = this.s, ax = p % w, ay = (p - ax) / w, bx = q % w, by = (q - bx) / w;
@@ -90,8 +100,9 @@ export class Sim {
     if (!this.pair()) {
       const two = () => { const open = rng.shuffle(there.filter((p) => !at[p]!.cover)); for (const p of open) for (const q of open) if (q > p && this.way(p, q)) return [p, q]; return null; };
       let ends = two();
-      // All that could be reached is still loading. Of what is outermost on one side two can always be joined.
+      // All that could be reached is still loading, or what is blocked lies between the last ones. Without both, of what is outermost on one side two can always be joined.
       if (!ends) { for (const p of there) at[p]!.cover = false; ends = two(); }
+      if (!ends) { this.s.walls = []; ends = two(); }
       const [p, q] = ends!, twin = there.find((o) => o !== p && at[o]!.k === at[p]!.k)!;
       [at[q]!.k, at[twin]!.k] = [at[twin]!.k, at[q]!.k];
     }
@@ -99,7 +110,7 @@ export class Sim {
   }
   /** Lets the rest go where this level sends it. */
   private settle(move: Move): boolean {
-    const { w, h, at } = this.s, lines: number[][] = [], hw = w >> 1, hh = h >> 1;
+    const { w, h, at, walls } = this.s, lines: number[][] = [], hw = w >> 1, hh = h >> 1;
     const line = (n: number, of: (i: number) => number) => lines.push(Array.from({ length: n }, (_, i) => of(i)));
     // Each line begins where things come to rest.
     if (move === 'down') for (let x = 0; x < w; x++) line(h, (i) => (h - 1 - i) * w + x);
@@ -115,6 +126,7 @@ export class Sim {
       let to = 0;
       ps.forEach((p, i) => {
         const t = at[p];
+        if (walls.includes(p)) to = i + 1;
         if (!t) return;
         // What is behind a pin stays behind it.
         if (t.pin) { to = i + 1; return; }

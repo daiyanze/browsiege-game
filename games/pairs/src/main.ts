@@ -10,27 +10,29 @@ import { Pay } from '../../../shared/content/pay';
 import { bestKey, scored, scores } from '../../../shared/content/scores';
 import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
 import * as value from './coins';
-import { HARDS, HZ, LEVELS, ROW, type Hard } from './data';
-import { drawIcon } from './icons';
+import { HARDS, HZ, LEVELS, PAGE, ROW, keeps, type Hard } from './data';
+import { FACES, drawIcon } from './icons';
 import { far, online, type Opts } from './online';
 import { Sim, type Input } from './sim';
 import { heard, sound } from './sound';
 import { View, type Seen } from './view';
-import { T, lang, name } from './words';
+import { T, lang, name, type Look } from './words';
 import { RULES } from './mods';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-let sim: Sim, level = 1, hard: Hard = 'normal', endIn = 0;
+let sim: Sim, level = 1, hard: Hard = 'normal', endIn = 0, look: Look = 'auto', page = 0;
+const LOOKS: Look[] = ['auto', 'light', 'dark'];
 const pay = new Pay();
 /** The most stars of each level, by its number. */
 const stars: number[] = Array(LEVELS.length + 1).fill(0);
 {
   const last = kept('pairs');
   if (HARDS.includes(last.hard as Hard)) hard = last.hard as Hard;
+  if (LOOKS.includes(last.look as Look)) look = last.look as Look;
   if (Array.isArray(last.stars)) last.stars.slice(0, stars.length).forEach((n, i) => { if ([1, 2, 3].includes(n)) stars[i] = n; });
   if (Number.isInteger(last.level)) level = Math.max(1, Math.min(open(), last.level as number));
 }
-function save(): void { keep('pairs', { level, hard, stars }); }
+function save(): void { keep('pairs', { level, hard, stars, look }); }
 /** The highest level one may play: the one after those that are done. */
 function open(): number { let n = 1; while (n < LEVELS.length && stars[n]) n++; return n; }
 
@@ -54,6 +56,8 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
     todo = {}; held = null;
     if (now === 'paused') $('about').textContent = about();
     $('stage').hidden = now !== 'play';
+    // The window or the look may have changed on another page, where the board has no size.
+    if (now === 'play') again();
   },
   hints: device,
 });
@@ -141,8 +145,8 @@ let waits = 0;
 function tell(text: string): void { waits = text ? 5 : 0; $('tell').hidden = !text; $('tell').textContent = text; }
 /** What is special about this level. */
 function about(): string {
-  const { move, cover, pins } = LEVELS[level - 1];
-  return [move === 'turn' ? T.turns : T.moves[view.seen(move)], cover ? T.cover : '', pins ? T.pin : ''].filter(Boolean).join('\n');
+  const { move, cover, pins, walls } = LEVELS[level - 1];
+  return [keeps(move) ? T.turns : T.moves[view.seen(move)], cover ? T.cover : '', pins ? T.pin : '', walls ? T.wall : ''].filter(Boolean).join('\n');
 }
 function finish(): void {
   const s = sim.s, won = s.phase === 'won', secs = Math.round(s.tick / HZ), m = `${level} ${hard}`, last = scores().totals.pairs?.best[bestKey({ u: 'time', m })];
@@ -191,7 +195,7 @@ const ARROWS: Record<Seen, string> = {
 };
 /** Where the rest goes, beside the buttons. */
 function rule(): void {
-  const turns = LEVELS[level - 1].move === 'turn', now = view.seen(sim.move);
+  const turns = keeps(LEVELS[level - 1].move), now = view.seen(sim.move);
   $('rule').hidden = now === 'none';
   $('rule').querySelector('path')!.setAttribute('d', ARROWS[now]);
   // On a phone there is only room for the arrows.
@@ -202,13 +206,41 @@ function levels(): void {
   for (const b of Array.from($('levels').children) as HTMLButtonElement[]) {
     const n = +b.dataset.level!, i = b.querySelector('i')!, got = document.createElement('b');
     b.disabled = n > most;
+    b.hidden = Math.floor((n - 1) / PAGE) !== page;
     b.setAttribute('aria-pressed', String(n === level));
     b.setAttribute('aria-label', `${T.level(n)}, ${b.disabled ? T.locked : T.stars(stars[n])}`);
     got.textContent = '★'.repeat(stars[n]);
     i.replaceChildren(...(b.disabled ? [] : [got, '☆'.repeat(3 - stars[n])]));
   }
+  const from = page * PAGE + 1, to = Math.min(LEVELS.length, from + PAGE - 1);
+  $('part').textContent = `${from}–${to}  ★ ${stars.slice(from, to + 1).reduce((a, b) => a + b, 0)}/${(to - from + 1) * 3}`;
+  ($('before') as HTMLButtonElement).disabled = !page; ($('after') as HTMLButtonElement).disabled = to === LEVELS.length;
   for (const b of Array.from($('hards').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hard === hard));
 }
+/** Turns to the page with the level that is chosen. */
+function turnTo(n = Math.floor((level - 1) / PAGE)): void { page = Math.max(0, Math.min(Math.ceil(LEVELS.length / PAGE) - 1, n)); levels(); }
+
+// ---- light and dark ---------------------------------------------------------------------------
+const night = matchMedia('(prefers-color-scheme:dark)');
+const SIGNS: Record<Look, string> = { auto: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6a6 6 0 0 1 0 12z', light: 'M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.600 4.6l2.100 2.100M17.300 17.3l2.100 2.100M19.400 4.6l-2.100 2.100M6.700 17.3l-2.100 2.100M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', dark: 'M14 3a9.5 9.5 0 1 0 7 12.5A8 8 0 0 1 14 3z' };
+function dress(): void {
+  const dark = look === 'dark' || (look === 'auto' && night.matches), day = FACES[dark ? 'dark' : 'light'];
+  document.documentElement.dataset.look = dark ? 'dark' : 'light';
+  view.dark = dark;
+  for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) { b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${SIGNS[look]}"/></svg><span>${T.looks[look]}</span>`; b.setAttribute('aria-label', `${T.look}: ${T.looks[look]}`); b.dataset.is = look; }
+  for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('h1 canvas'))) {
+    const g = c.getContext('2d')!;
+    c.width = c.height = 192;
+    g.fillStyle = day.line; g.beginPath(); g.roundRect(4, 4, 184, 184, 36); g.fill();
+    g.fillStyle = day.edge; g.beginPath(); g.roundRect(8, 8, 176, 176, 32); g.fill();
+    g.fillStyle = day.face; g.beginPath(); g.roundRect(8, 8, 176, 160, 32); g.fill();
+    g.translate(96, 88); drawIcon(g, 0, 124, day);
+  }
+  again();
+}
+/** Measures and draws the board anew. */
+function again(): void { if (!sim || shell.now !== 'play') return; view.fit(sim); rule(); view.draw(sim, 0); }
+night.addEventListener('change', dress);
 function words(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
   hints();
@@ -264,13 +296,8 @@ function next(): void { level = Math.min(LEVELS.length, level + 1); start(); }
 
 // ---- the start ---------------------------------------------------------------------------------------
 words();
-Array.from(document.querySelectorAll<HTMLCanvasElement>('h1 canvas')).forEach((c) => {
-  const g = c.getContext('2d')!;
-  c.width = c.height = 192;
-  g.fillStyle = '#b7aedb'; g.beginPath(); g.roundRect(6, 6, 180, 180, 34); g.fill();
-  g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(6, 6, 180, 164, 34); g.fill();
-  g.translate(96, 88); drawIcon(g, 0, 124);
-});
+dress();
+for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) b.addEventListener('click', () => { sound.wake(); sound.play('pick'); look = LOOKS[(LOOKS.indexOf(look) + 1) % 3]; save(); dress(); });
 $('levels').append(...LEVELS.map((_, i) => {
   const b = document.createElement('button'), n = document.createElement('span'), s = document.createElement('i');
   b.dataset.level = String(i + 1); n.textContent = String(i + 1); b.append(n, s);
@@ -279,7 +306,8 @@ $('levels').append(...LEVELS.map((_, i) => {
   return b;
 }));
 $('hards').append(...HARDS.map((h) => { const b = document.createElement('button'); b.textContent = T.hards[h]; b.dataset.hard = h; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); hard = h; levels(); }); return b; }));
-levels();
+turnTo();
+for (const [id, by] of [['before', -1], ['after', 1]] as const) { $(id).setAttribute('aria-label', T[id]); $(id).addEventListener('click', () => { sound.wake(); sound.play('pick'); turnTo(page + by); }); }
 $('start').addEventListener('click', start);
 $('again').addEventListener('click', start);
 $('retry').addEventListener('click', start);
@@ -292,13 +320,13 @@ $('shuffle').addEventListener('click', () => ask('shuffle'));
 for (const id of ['hint', 'shuffle', 'pause']) { $(id).tabIndex = -1; $(id).addEventListener('pointerdown', (e) => e.preventDefault()); $(id).addEventListener('click', () => $(id).blur()); }
 $('sound').addEventListener('click', () => settings.open());
 settings.page(controls, { up: T.up, down: T.down, left: T.left, right: T.right, take: T.take, hint: T.hint, shuffle: T.shuffle });
-for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); levels(); shell.show('title'); });
+for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); turnTo(); shell.show('title'); });
 device();
-addEventListener('resize', () => { if (!sim) return; view.fit(sim); if (shell.now === 'play') { rule(); view.draw(sim, 0); } });
+addEventListener('resize', again);
 // For the tests, which look at the state and cannot wait for a whole round.
-Object.assign(globalThis, { pairs: { words: T, party, settings, controls, sound, view, stars, begin, levels, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, play(n: number, h: Hard = 'normal', seed = 5) { level = n; hard = h; begin(seed); }, byHand(d: typeof driver) { driver = d; } } });
-fitted('title', { levels: 'map', how: 'keys' });
+Object.assign(globalThis, { pairs: { LEVELS, words: T, party, settings, controls, sound, view, stars, begin, levels, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, play(n: number, h: Hard = 'normal', seed = 5) { level = n; hard = h; begin(seed); }, byHand(d: typeof driver) { driver = d; } } });
+fitted('title', { map: 'map', how: 'keys' });
 shell.show('title');
 ruled(mod, Sim, RULES);
-mods({ id: 'pairs', samples, mod, party, put: beside('#start'), loop, sound, keys: ['pairs'], set: () => ({ pairs: { level, hard, stars } }) });
+mods({ id: 'pairs', samples, mod, party, put: beside('#start'), loop, sound, keys: ['pairs'], set: () => ({ pairs: { level, hard, stars, look } }) });
 loop.start();
