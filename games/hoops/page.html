@@ -34,7 +34,7 @@ h1{font-size:clamp(34px,6.4vmin,60px);white-space:nowrap}
 #pick{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px}
 #tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
 #tabs button,.set button,#cups button,.plain{min-height:44px;padding:4px 14px;border-radius:10px;background:var(--deep);font-weight:800;line-height:1.15}
-[aria-pressed=true]:is(#tabs button,.set button,#cups button,#skills button,#heroes button){background:var(--ball);color:var(--ink)}
+[aria-pressed=true]:is(#drills button,#tabs button,.set button,#cups button,#skills button,#heroes button){background:var(--ball);color:var(--ink)}
 .page{overflow:auto;touch-action:pan-y;padding:3px;margin:-3px;min-height:392px;align-content:start}
 #heroes{display:grid;gap:8px}
 #heroes div{display:grid;grid-template-columns:76px repeat(8,minmax(0,1fr));gap:8px;align-items:center}
@@ -45,7 +45,7 @@ h1{font-size:clamp(34px,6.4vmin,60px);white-space:nowrap}
 #p-skill{display:grid;gap:10px}#p-skill>p{color:#d6caf7;font-weight:700}
 #skills{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #skills button{display:grid;align-content:center;gap:2px;min-height:76px;padding:8px 14px;border-radius:10px;background:var(--deep);text-align:left;font-size:15px;line-height:1.3}
-#skills b{font-size:18px;color:#ffd23f}#skills [aria-pressed=true] b{color:inherit}#skills [data-full]{opacity:.62}
+#skills b{font-size:18px;color:#ffd23f}#skills small{margin-left:.5em;font-size:.78em;opacity:.85}#skills [aria-pressed=true] b{color:inherit}#skills [data-full]{opacity:.62}
 #p-match,#p-cup{display:grid;gap:14px}
 .set{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center;font-weight:800}
 .set>div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.off button{opacity:.55}
@@ -76,6 +76,12 @@ kbd{display:inline-block;min-width:1.8em;padding:0 7px;border-radius:6px;backgro
 #keys .off{opacity:.38}
 #tip{display:none;position:fixed;left:50%;translate:-50%;bottom:62px;padding:3px 12px;border-radius:8px;background:#17151fb8;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
 .playing #tip{display:block}
+#goals{display:none;position:fixed;left:calc(12px + var(--l));top:calc(76px + var(--t));width:max-content;max-width:330px;padding:8px 12px;border-radius:10px;background:#17151fc9;font-size:13px;pointer-events:none}
+.playing.drilling #goals{display:grid}.drilling #n-blue,.drilling #n-red,.drilling #shot{display:none!important}.drilling #clock{padding:0 18px;white-space:nowrap}
+.goals{display:grid;gap:3px 14px;font-size:15px;line-height:1.35}.goals div{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}.goals b{color:#ffd23f}.goals .did{opacity:.6}.goals .did b{color:#8df0a5}
+#drills{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#drills button{min-height:48px;border-radius:10px;background:var(--deep);font-size:16px;font-weight:800}
+#other-drill[hidden]{display:none}
+#p-drill:not([hidden]){display:grid;gap:12px;align-content:start}#todo{gap:7px 18px;font-size:16px}#drill-about{font-size:14px;opacity:.85}
 #hold{display:none;position:fixed;right:calc(8px + var(--r));top:calc(8px + var(--t));width:44px;height:44px;border-radius:10px;background:#17151f8c}
 .playing #hold{display:block}
 #hold::before{content:"";display:block;width:14px;height:16px;margin:auto;border:solid #fff;border-width:0 5px}
@@ -109,7 +115,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 #pad [data-b].long{font-size:17px}#pad #b-shoot.long{font-size:22px}
 .touch #top{height:36px;top:calc(6px + var(--t))}.touch #top b{min-width:50px;font-size:21px}.touch #top span{min-width:62px;font-size:18px}.touch #top #shot{min-width:32px;font-size:17px}
 .touch #hold{top:calc(2px + var(--t))}
-.touch #tip{bottom:calc(6px + var(--b));font-size:13px}
+.touch #tip{bottom:calc(6px + var(--b));font-size:13px}.touch #goals{top:calc(48px + var(--t));font-size:12px;padding:5px 9px;max-width:270px;line-height:1.25}.touch .goals{font-size:13px;gap:2px 10px;line-height:1.25}.touch #p-drill:not([hidden]){gap:7px}.touch #todo{font-size:14px;gap:4px 10px}.touch #drills button{min-height:44px}
 .turn{display:none}
 @media(max-height:700px) and (min-width:760px){.page{min-height:0}#heroes button{height:54px}#heroes canvas{height:46px}#skills button{min-height:62px;padding:5px 12px}#skills{gap:6px}}
 @media(max-width:899px) and (min-width:621px) and (min-height:501px){#title{grid-template-columns:200px minmax(0,1fr);gap:10px 20px}#heroes div{grid-template-columns:62px repeat(8,minmax(0,1fr));gap:5px}#heroes button{height:52px}#heroes canvas{height:42px}#title header p{display:none}}
@@ -148,7 +154,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 #p-skill{gap:4px}#p-skill>p{font-size:12px;line-height:1.2}#skills{gap:5px}#skills button{min-height:58px;padding:3px 8px;line-height:1.2}
 #p-match,#p-cup{gap:7px}.set{grid-template-columns:62px minmax(0,1fr);gap:6px;font-size:13px}.set button{min-height:42px}#cups button{min-height:42px;padding:2px 4px}#cup-info{font-size:12px}.tree{font-size:10.5px}.tree p{padding:0 5px;line-height:1.45}.tree>div{gap:4px}.tree h4{line-height:1.2}#anew{min-height:42px;padding:2px 8px;font-size:12px}
 .big{min-height:46px;font-size:19px}#title footer{gap:2px}}
-@media(orientation:landscape) and (max-height:340px){#p-skill>p{display:none}#skills button{min-height:42px;padding:1px 9px}.tree p{line-height:1.35;padding:0 6px}.tree>div{gap:3px}#anew{padding:0 8px;font-size:12px}#p-cup{gap:3px}#cup-info{line-height:1.2}#tree{margin-top:-2px}#pick{gap:3px}#heroes{gap:2px}#title{padding-top:calc(3px + var(--t));padding-bottom:calc(3px + var(--b));row-gap:2px}#p-match{gap:3px}.tree p{line-height:1.2}.tree h4{line-height:1.1}}
+@media(orientation:landscape) and (max-height:340px){#p-skill>p{display:none}#skills{grid-template-columns:repeat(3,1fr);gap:4px}#skills button{min-height:42px;padding:0 6px;line-height:1.08}.touch #todo{grid-template-columns:1fr 1fr;font-size:12px;gap:3px 10px}.touch #p-drill:not([hidden]){gap:4px}#drill-about{font-size:12px}.tree p{line-height:1.35;padding:0 6px}.tree>div{gap:3px}#anew{padding:0 8px;font-size:12px}#p-cup{gap:3px}#cup-info{line-height:1.2}#tree{margin-top:-2px}#pick{gap:3px}#heroes{gap:2px}#title{padding-top:calc(3px + var(--t));padding-bottom:calc(3px + var(--b));row-gap:2px}#p-match{gap:3px}.tree p{line-height:1.2}.tree h4{line-height:1.1}}
 @media(max-width:389px) and (orientation:portrait){#title{padding-left:8px;padding-right:8px}#heroes div{column-gap:1px}#heroes button{border-radius:6px}}
 @media(max-height:600px) and (orientation:portrait) and (max-width:620px){#body{height:58px}#about{display:none}#title{gap:4px}#pick{gap:4px}#heroes{gap:1px}#skills button{min-height:52px}.tree p{line-height:1.25}#p-match,#p-cup{gap:5px}#sum{font-size:12px;line-height:1.2}}
 /* Longer words than in Chinese. */
@@ -166,6 +172,7 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
 <div id="pad"><div id="stick"><i></i></div><div data-b="guard" id="b-guard"></div><div data-b="move" id="b-move"></div><div data-b="pass" id="b-pass"></div><div data-b="shoot" id="b-shoot"></div></div>
 <div id="top"><b id="n-blue"></b><span id="clock"></span><span id="shot"></span><b id="n-red"></b></div>
 <button id="hold"></button>
+<div id="goals" class="goals"></div>
 <p id="tip"></p>
 <p class="turn ph" data-t="wide"></p>
 <div id="keys"><div><kbd data-k="shoot"></kbd><span id="k-shoot"></span></div><div><kbd data-k="pass"></kbd><span id="k-pass"></span></div><div><kbd data-k="move"></kbd><span id="k-move"></span></div><div><kbd data-k="guard"></kbd><span id="k-guard"></span></div></div>
@@ -191,12 +198,14 @@ th{font-size:14px;color:#d6caf7}.blue td:first-child{box-shadow:inset 6px 0 var(
       <div class="set" id="look"><span data-set="look"></span><div id="looks"></div></div>
       <p id="wide"></p>
     </div>
+    <div id="p-drill" class="page"><div id="drills"></div><p id="drill-about"></p><div id="todo" class="goals"></div></div>
     <div id="p-cup" class="page"><div id="cups"></div><div class="row" style="justify-content:space-between"><p id="cup-info"></p><button id="anew" class="plain"></button></div><div id="tree" class="tree"></div></div>
   </div>
   <footer><button class="keyset pc"></button><p id="sum"></p><button id="start" class="big" data-first></button></footer>
 </main>
 <section id="pause" class="panel" hidden>
   <h2 data-t="paused"></h2>
+  <div class="set" id="other-drill" hidden><span id="drill-other"></span><div id="drills2"></div></div>
   <div class="how" id="how"></div>
   <p class="pc keys"><span><kbd data-k="steer"></kbd> <span data-t="steer"></span></span><span><kbd>M</kbd> <span data-t="mute"></span></span><span><kbd>Esc</kbd> <span data-t="resume"></span></span></p>
   <p class="gp keys"><span><kbd data-cap="lstick"></kbd> <span data-t="steer"></span></span><span><kbd data-cap="view"></kbd> <span data-t="mute"></span></span><span><kbd data-cap="menu"></kbd> <span data-t="resume"></span></span></p>

@@ -4,7 +4,7 @@
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, BOARD, COURTS, HEROES, HZ, RIM, type HeroId } from './data';
+import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, type HeroId } from './data';
 import { BALL_PX, PX, aim, cut, follow, paint, tall, type Head, type Pose } from './body';
 import { FOOT, H, MID, Solid, W } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
@@ -309,7 +309,7 @@ export class Stage {
     const target = h && h.id === me && s.phase === 'live' ? sim.aimPass(mine, i).id : -1;
     // Where a ball in the air will come down.
     if (!h && s.fly.kind !== 'pass' && s.fly.touched && s.phase === 'live' && b.z > 1.2) {
-      if (s.tick - this.landAt > 5 || !this.land) { this.landAt = s.tick; const path = foresee(s.ball, RULES, SOLIDS[s.ground], 1 / HZ, 50, 2); this.land = path.find((q, n) => n > 0 && q.z < 1.6 && q.vz < 0) ?? null; }
+      if (s.tick - this.landAt > 5 || !this.land) { this.landAt = s.tick; const path = foresee(s.ball, RULES, SOLIDS[s.ground], 1 / BEAT, 50, 2); this.land = path.find((q, n) => n > 0 && q.z < 1.6 && q.vz < 0) ?? null; }
       if (this.land) { this.disc(this.land.x, this.land.y, 0.55, 'rgba(240,138,44,.28)', '#f08a2c', true); }
     } else this.land = null;
 

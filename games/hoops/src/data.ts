@@ -1,6 +1,9 @@
 // Every number of the basketball game: the courts, the five positions, the 40 animals and the moves.
 // Lengths are metres. x goes to the right, y towards the camera from the end line, z up.
-export const HZ = 60;
+/** Steps in a real second. */
+export const HZ = 50;
+/** Steps in a second of the court: bodies and the ball live a little slower than the clock, so that there is time to see and to answer. */
+export const BEAT = 60;
 /** One basket and half a court, or two baskets at the ends of a whole one. */
 export const COURTS = { half: { half: 7.5, deep: 11 }, full: { half: 7.5, deep: 24 } } as const;
 export type Ground = keyof typeof COURTS;
@@ -20,7 +23,7 @@ export let MATCH = 4 * 60 * HZ;
 export let FIXED = false;
 export let OVERTIME = 60 * HZ;
 /** Ticks for an attack. */
-export const CLOCK: Record<Ground, number> = { half: 16 * HZ, full: 22 * HZ };
+export const CLOCK: Record<Ground, number> = { half: 20 * HZ, full: 24 * HZ };
 
 export const ROLES = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 export type Role = (typeof ROLES)[number];
@@ -30,8 +33,8 @@ const of = (run: number, jump: number, power: number, three: number, middle: num
 const g = (role: Role, stats: Stats): { role: Role; stats: Stats } => ({ role, stats });
 //                 run jump pow  3  mid near pass drib stl blk reb
 export const HERO_OF = {
-  rabbit: g('PG', of(9, 6, 2, 6, 5, 4, 7, 9, 6, 2, 2)),
-  fox: g('PG', of(8, 4, 3, 6, 6, 3, 9, 8, 9, 2, 2)),
+  rabbit: g('PG', of(9, 6, 2, 7, 6, 4, 7, 9, 6, 2, 3)),
+  fox: g('PG', of(8, 4, 3, 7, 6, 4, 9, 8, 9, 2, 2)),
   hamster: g('PG', of(9, 5, 2, 7, 6, 4, 7, 8, 7, 1, 3)),
   bee: g('PG', of(10, 7, 2, 6, 6, 5, 8, 8, 8, 2, 1)),
   raccoon: g('PG', of(7, 5, 4, 6, 5, 5, 7, 7, 10, 2, 3)),
@@ -65,7 +68,7 @@ export const HERO_OF = {
   elephant: g('C', of(4, 5, 10, 1, 4, 9, 5, 3, 3, 8, 10)),
   gorilla: g('C', of(5, 7, 9, 1, 3, 9, 3, 3, 4, 10, 8)),
   panda: g('C', of(4, 6, 9, 2, 6, 9, 5, 4, 3, 8, 8)),
-  capybara: g('C', of(5, 5, 8, 4, 6, 8, 8, 4, 4, 7, 8)),
+  capybara: g('C', of(5, 6, 9, 4, 6, 8, 8, 4, 4, 8, 9)),
   turtle: g('C', of(4, 5, 10, 3, 6, 9, 6, 4, 4, 9, 9)),
   octopus: g('C', of(4, 5, 7, 2, 5, 8, 7, 4, 8, 9, 9)),
   puffer: g('C', of(5, 6, 8, 3, 6, 8, 5, 4, 4, 9, 8)),
@@ -84,31 +87,50 @@ export const CAN: Record<Role, { through: boolean; fade: boolean; hook: boolean;
   C: { through: false, fade: false, hook: true, float: false, box: true, dunk: true },
 };
 
-export let RUN = 4.0;
-export const runOf = (s: Stats): number => RUN + s.run * 0.16;
+export let RUN = 3.75;
+export const runOf = (s: Stats): number => RUN + s.run * 0.15;
 /** Upward speed of a jump, m/s. */
-export const leapOf = (s: Stats): number => 4.3 + s.jump * 0.13;
+export const leapOf = (s: Stats): number => 6 + s.jump * 0.14;
 export let GRAVITY = 9.8;
+/** What pulls the players down. More than the ball, so that they go up high and still come down in time. */
+export let FALL = 14;
 /** How high the paws reach from the ground, standing with arms up. */
 export const REACH = 2.3;
 export const BODY = 0.33;
 
 /** Ticks of a jump shot: how long the button must be down for one, and from then on: leaving the ground, letting go, the end. */
-export const SHOT = { least: 8, up: 5, go: 17, end: 36 } as const;
-export const FAKE = 20;
+export const SHOT = { least: 8, up: 7, go: 23, end: 46 } as const;
+export const FAKE = 25;
+/** Ticks of a dunk or a layup before the feet leave the ground, and how high they go. */
+export const GATHER = { dunk: 13, layup: 8 } as const;
+export const HIGH = { dunk: 1.5, layup: 1.05 } as const;
 export const MOVES = ['dash', 'cross', 'behind', 'spin', 'back', 'hesi'] as const;
-export type Move = (typeof MOVES)[number];
+/** Moves that only a skill brings, now and then, in place of a plain one: each is called like its skill. */
+export const TRICKS = ['tunnel', 'loop', 'hop', 'buffer', 'hover', 'split', 'roller', 'whirl', 'bounce', 'rewind'] as const;
+export type Trick = (typeof TRICKS)[number];
+export type Move = (typeof MOVES)[number] | Trick;
+export const isTrick = (m: Move): m is Trick => (TRICKS as readonly string[]).includes(m);
 /** The moves past somebody: how long, how fast compared with running, after how many ticks the next thing can follow, and how well it fools. */
 export const MOVE: Record<Move, { t: number; k: number; next: number; fool: number }> = {
-  dash: { t: 20, k: 1.62, next: 9, fool: 0.2 },
-  cross: { t: 17, k: 1.3, next: 9, fool: 0.4 },
-  behind: { t: 19, k: 1.25, next: 10, fool: 0.44 },
-  spin: { t: 24, k: 1.35, next: 14, fool: 0.36 },
-  back: { t: 18, k: 1.45, next: 11, fool: 0.3 },
-  hesi: { t: 20, k: 0.35, next: 11, fool: 0.38 },
+  dash: { t: 24, k: 1.6, next: 12, fool: 0.2 },
+  cross: { t: 24, k: 1.2, next: 14, fool: 0.4 },
+  behind: { t: 27, k: 1.15, next: 16, fool: 0.44 },
+  spin: { t: 32, k: 1.2, next: 20, fool: 0.36 },
+  back: { t: 24, k: 1.35, next: 15, fool: 0.3 },
+  hesi: { t: 27, k: 0.35, next: 15, fool: 0.38 },
+  tunnel: { t: 38, k: 1.2, next: 30, fool: 0.62 },
+  loop: { t: 44, k: 0.8, next: 36, fool: 0.6 },
+  hop: { t: 42, k: 1.15, next: 34, fool: 0.62 },
+  buffer: { t: 42, k: 0.7, next: 30, fool: 0.6 },
+  hover: { t: 46, k: 0.75, next: 38, fool: 0.58 },
+  split: { t: 40, k: 0.9, next: 32, fool: 0.6 },
+  roller: { t: 44, k: 0.85, next: 36, fool: 0.6 },
+  whirl: { t: 46, k: 1.05, next: 38, fool: 0.58 },
+  bounce: { t: 42, k: 1, next: 34, fool: 0.6 },
+  rewind: { t: 44, k: 0.85, next: 34, fool: 0.62 },
 };
 /** After how many moves one after another a pause has to come, and how long it is. */
-export const CHAIN = { most: 2, wait: 46 } as const;
+export const CHAIN = { most: 2, wait: 40 } as const;
 export const STEAL = { hit: 6, end: 20, miss: 34, reach: 1.2 } as const;
 export const DIVE = { t: 44, go: 12, speed: 6.2, reach: 0.75 } as const;
 /** From where near the rim somebody on the run lays the ball up or dunks it. */
@@ -120,5 +142,5 @@ export function tune(t: { time?: number; extra?: number; clock?: number; pace?: 
   if (t.time !== undefined) { MATCH = Math.round(t.time * HZ); FIXED = true; }
   if (t.extra !== undefined) OVERTIME = Math.round(t.extra * HZ);
   if (t.clock !== undefined) CLOCK.half = CLOCK.full = Math.round(t.clock * HZ);
-  RUN = t.pace ?? RUN; GRAVITY = t.gravity ?? GRAVITY; LAYUP = t.layup ?? LAYUP;
+  RUN = t.pace ?? RUN; if (t.gravity !== undefined) { FALL *= t.gravity / GRAVITY; GRAVITY = t.gravity; } LAYUP = t.layup ?? LAYUP;
 }

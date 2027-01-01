@@ -30,7 +30,7 @@ const stand = (): Aim => ({ hip: 1, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0.08,
 
 /** Legs, back and breadth. Those under the hoop are the big ones. */
 const BUILD: Record<Role, [leg: number, back: number, wide: number]> = { PG: [30, 20, 3.4], SG: [32, 21, 3.8], SF: [33.5, 22, 4.6], PF: [35, 23, 5.6], C: [36, 24, 6.6] };
-export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 38 + (NECK[h] ?? 0); };
+export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 33 + (NECK[h] ?? 0); };
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
 const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, spider: true, crab: true };
@@ -48,8 +48,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
   const set = (more: Partial<Aim>) => Object.assign(o, more);
   o.has = has;
   o.hip = 1 + Math.sin(beat) * 0.012;
-  o.h0 = [-14, -25 + Math.sin(beat), 4]; o.h1 = [14, -25 + Math.sin(beat + 0.4), 4];
-  const crossed = a.do === 'drive' && a.how === 'behind';
+  o.h0 = [-15, -30 + Math.sin(beat), 4]; o.h1 = [15, -30 + Math.sin(beat + 0.4), 4];
 
   // Legs: they step the way it goes, which need not be the way it looks.
   if (speed > 0.5 && !air) {
@@ -59,7 +58,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     o.hip = 0.95 + Math.abs(Math.cos(w)) * 0.04;
     o.bend = 0.1 + Math.max(-0.1, mz * 0.035 * speed);
     const c = Math.sin(w) * Math.min(1, speed / 4);
-    o.h0 = [-13, -17 + c * 3, 5 - c * 14]; o.h1 = [13, -17 - c * 3, 5 + c * 14];
+    o.h0 = [-14, -19 + c * 4, 5 - c * 18]; o.h1 = [14, -19 - c * 4, 5 + c * 18];
     o.sharp = 30;
   }
   if (air) { o.f0 = [-6, 4, -5]; o.f1 = [6, 2, 1]; o.tip = 4; }
@@ -118,7 +117,14 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       break;
     }
     case 'rush': {
-      const t = a.t / a.go, slam = a.t >= a.go - 3;
+      if (a.t < a.pre) {
+        // Two long steps with the ball in both paws.
+        const c = Math.cos((a.t / a.pre) * Math.PI);
+        set({ hip: 0.74, bend: 0.42, f0: [-6, Math.max(0, c) * 7, -c * 20], f1: [6, Math.max(0, -c) * 7, c * 20], sharp: 34 });
+        both(-10, 13, side * 9);
+        break;
+      }
+      const t = (a.t - a.pre) / (a.go - a.pre), slam = a.t >= a.go - 3;
       set({ f0: [-5, 15, 9], f1: [5, 1, -7], tip: 5, bend: 0.08, sharp: 30 });
       if (a.kind === 'dunk' || a.kind === 'alley' || a.kind === 'putback') {
         const st = a.style, one = (v: V3) => { o.ball = [v[0], v[1] + 7, v[2] + 1]; if (side > 0) { o.h1 = v; o.h0 = [-14, 2, 6]; } else { o.h0 = v; o.h1 = [14, 2, 6]; } };
@@ -128,7 +134,8 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         else if (st === 3) { set({ turn: ease(Math.min(1, t * 1.1)) * Math.PI * 2 * side }); one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.8, [side * 12, 27, 2]], [1, [side * 6, 33, 6]])); }
         else if (st === 4) { set({ turn: ease(t * 1.2) * Math.PI }); const v = slam ? 22 : mix(-6, 32, ease(t * 1.3)), z = slam ? -15 : mix(11, 1, ease(t)); both(v, z); }
         else one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.6, [side * 12, 26, -7]], [1, [side * 6, 34, 4]]));
-        if (slam) set({ f0: [-6, 12, 11], f1: [6, 13, 9] });
+        if (slam) { const w = Math.sin((a.t - a.go) * 0.28) * Math.max(0, 1 - (a.t - a.go) / 26); set({ f0: [-6, 10, 9 + w * 9], f1: [6, 12, 7 + w * 9] }); }
+        if (a.t > a.go + 2) { const grip: V3 = [side * 4, 31, 11]; if (st === 1 || st === 4) { o.h0 = [-7, 31, st === 4 ? -10 : 11]; o.h1 = [7, 31, st === 4 ? -10 : 11]; } else if (side > 0) o.h1 = grip; else o.h0 = grip; }
         if (a.kind === 'alley' && !has) { o.h0 = [-7, 27, 9]; o.h1 = [7, 27, 9]; }
       } else {
         // A layup goes up with one paw; changed in the air it comes down and goes up with the other.
@@ -141,18 +148,59 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       break;
     }
     case 'throw': { const k = Math.max(0, 1 - a.t / 12); set({ bend: 0.12 + 0.12 * k }); o.h0 = [-5 - 8 * (1 - k), -7 - 14 * (1 - k), 8 + 19 * k]; o.h1 = [5 + 8 * (1 - k), -7 - 14 * (1 - k), 8 + 19 * k]; break; }
-    case 'leap': { const down = a.t > 26; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = down ? [-13, 8, 8] : [-6, 27, 5]; o.h1 = down ? [13, 10, 8] : [5, 34, 7]; if (a.t < 3) o.hip = 0.8; if (has) both(20, 11); break; }
+    case 'leap': {
+      if (a.style && !has) {
+        // Up with the paw drawn back, and then right through the ball.
+        const hit = a.x2 > 0 ? a.t - a.x2 : a.t - 21, v = way(hit, [-9, [side * 13, 24, -4]], [-2, [side * 12, 33, -9]], [3, [side * 3, 37, 15]], [9, [-side * 9, 6, 23]], [15, [-side * 13, -12, 14]]);
+        set({ f0: [-6, hit > 0 ? 3 : 11, hit > 0 ? 7 : -12], f1: [6, hit > 0 ? 4 : 7, hit > 0 ? 5 : -9], tip: 6, bend: hit > 0 ? 0.3 : -0.16, roll: side * (hit > 0 ? 0.16 : -0.1), sharp: 40 });
+        const low2: V3 = [-side * 17, hit > 0 ? -14 : 12, hit > 0 ? -6 : 9];
+        if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
+        break;
+      }
+       const down = a.t > 34; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = down ? [-13, 8, 8] : [-6, 27, 5]; o.h1 = down ? [13, 10, 8] : [5, 34, 7]; if (a.t < 3) o.hip = 0.8; if (has) both(20, 11); break; }
     case 'land': { set({ hip: 0.8, bend: 0.25 }); o.h0 = [-16, -16, 8]; o.h1 = [16, -16, 8]; if (has) both(-4, 12); break; }
     case 'steal': { const k = Math.sin(Math.min(1, a.t / 15) * Math.PI); low(0.76, 11); set({ bend: 0.28 + 0.3 * k, sharp: 30 }); const v: V3 = [side * 6 * (1 - k) + side * 3, -15, 11 + 22 * k]; if (side > 0) { o.h1 = v; o.h0 = [-17, -14, 3]; } else { o.h0 = v; o.h1 = [17, -14, 3]; } break; }
     case 'drive': {
-      const t = a.t / a.long, k = ease(t), from = side, tox = -side;
+      const t = a.t / a.long, k = ease(t), from = side, tox = -side, [leg, back] = BUILD[p.role], turn = Math.PI * 2;
+      // Where the floor is for the ball, from between the shoulders.
+      const floor = () => BALL_PX - (leg * o.hip + back), hop = (times: number) => Math.abs(Math.cos(t * Math.PI * times));
+      /** The ball where it should be, with the paw that is on its side on top of it, and the other one out for balance. */
+      const hold = (x: number, y: number, z: number, free: V3 = [0, -16, 7]) => {
+        o.ball = [x, y, z];
+        const on: V3 = [x, y + 8, z], off: V3 = [x < 0 ? 19 : -19, free[1], free[2]];
+        if (x < 0) { o.h0 = on; o.h1 = off; } else { o.h1 = on; o.h0 = off; }
+      };
+      const around = (x: number, y: number, z: number) => { o.ball = [x, y, z]; o.h0 = [x - 6, y - 1, z]; o.h1 = [x + 6, y - 1, z]; };
       o.sharp = 34;
-      if (a.how === 'cross') { low(0.72, 9); o.bend = 0.38; o.roll = Math.sin(t * Math.PI) * -from * 0.22; const x = mix(from * 17, tox * 17, k); bounce(x, 13, 0); o.ball[1] += Math.abs(Math.cos(t * Math.PI)) * 12; o.h0 = x < 0 ? [x, o.ball[1] + 9, 12] : [-14, -20, 8]; o.h1 = x >= 0 ? [x, o.ball[1] + 9, 12] : [14, -20, 8]; }
-      else if (crossed) { low(0.76, 9); o.bend = 0.26; o.roll = Math.sin(t * Math.PI) * from * 0.14; const x = mix(from * 16, tox * 16, k), z = mix(4, -15, Math.sin(t * Math.PI)); bounce(x, z, 0); o.ball[1] += Math.abs(Math.cos(t * Math.PI)) * 14; if (t < 0.5) { o.h0 = from < 0 ? [x, o.ball[1] + 8, z] : [-14, -18, 6]; o.h1 = from > 0 ? [x, o.ball[1] + 8, z] : [14, -18, 6]; } else { o.h0 = tox < 0 ? [x, o.ball[1] + 8, z] : [-14, -18, 6]; o.h1 = tox > 0 ? [x, o.ball[1] + 8, z] : [14, -18, 6]; } }
-      else if (a.how === 'spin') { low(0.8, 6); set({ turn: k * Math.PI * 2 * from, bend: 0.2 }); bounce(from * 13, 11, 14, 0.24); }
-      else if (a.how === 'back') { set({ pitch: -0.2 * Math.sin(t * Math.PI), bend: 0.05, hip: 0.84 }); o.f0 = [-8, 0, 12 * (1 - t)]; o.f1 = [8, 4 * Math.sin(t * Math.PI), -6]; if (t < 0.55) bounce(from * 14, 10, 20, 0.3); else both(-9, 11); }
-      else if (a.how === 'hesi') { set({ hip: 0.86 + 0.14 * Math.sin(t * Math.PI), bend: 0.12 }); o.f0 = [-8, 0, from * 9]; o.f1 = [8, 0, -from * 9]; const x = mix(from * 13, tox * 13, k); bounce(x, 4, 0); o.ball[1] += Math.abs(Math.cos(t * Math.PI)) * 16; }
-      else { low(0.8, 2); o.bend = 0.48; bounce(from * 14, 17, 20, 0.3); o[from > 0 ? 'h0' : 'h1'] = [-from * 14, -12, 10]; }
+      // The hero of the moment leans, sways and steps wide, so that each move can be told from the others.
+      switch (a.how) {
+        case 'cross': { low(0.64, 16); const s2 = Math.sin(t * Math.PI); set({ bend: 0.46, roll: mix(-from, from, ease(t * 1.3)) * -0.34, hx: mix(from, tox, k) * 6 }); hold(mix(from * 25, tox * 25, ease((t - 0.15) / 0.6)), floor() + hop(1) * 22, 15 + s2 * 4); break; }
+        case 'behind': { low(0.72, 14); set({ bend: 0.16, roll: Math.sin(t * Math.PI) * from * 0.3, hx: Math.sin(t * Math.PI) * from * 5 }); const w = ease((t - 0.12) / 0.7); hold(mix(from * 23, tox * 23, w), floor() + hop(1) * 26, mix(6, -19, Math.sin(w * Math.PI))); break; }
+        case 'spin': { low(0.74, 12); set({ turn: k * turn * from, bend: 0.24, roll: Math.sin(t * Math.PI) * from * 0.2 }); hold(from * 17, floor() + hop(2) * 22, 12, [0, -4, 5]); break; }
+        case 'back': { const s2 = Math.sin(t * Math.PI); set({ pitch: -0.3 * s2, bend: 0.05, hip: 0.82 + s2 * 0.1 }); o.f0 = [-9, 6 * s2, 20 * (1 - t)]; o.f1 = [9, 9 * s2, -12 * s2]; if (t < 0.5) hold(from * 17, floor() + hop(1.5) * 26, 11); else around(0, -7, 12); break; }
+        case 'hesi': { const s2 = Math.sin(t * Math.PI); set({ hip: 0.7 + 0.3 * s2, bend: 0.2 - 0.2 * s2, roll: -from * 0.12 * s2 }); o.f0 = [-9, 0, from * 15]; o.f1 = [9, 0, -from * 15]; hold(mix(from * 17, tox * 17, ease((t - 0.25) / 0.5)), floor() + hop(1) * 26, 2, [0, 2, 9]); break; }
+        // Through the legs of whoever stands there, and round them.
+        case 'tunnel': { low(0.66, 14); set({ bend: 0.5 * (1 - k), roll: Math.sin(t * Math.PI) * from * 0.3 }); const out = Math.sin(Math.min(1, t * 1.15) * Math.PI); o.ball = [from * 6 * (1 - out), floor() + Math.abs(Math.sin(t * Math.PI * 3)) * 6, 14 + out * 40]; o.h0 = t < 0.25 ? [-6, -24, 22] : [-22, -6 + out * 8, 6]; o.h1 = t < 0.25 ? [6, -24, 22] : [22, -6 + out * 8, 6]; break; }
+        // Once round the head, once round the waist.
+        case 'loop': { const high = t < 0.45, u = high ? t / 0.45 : (t - 0.45) / 0.55, c = u * turn * from; low(high ? 0.92 : 0.76, 13); set({ bend: 0.05, roll: Math.sin(c) * 0.16 }); around(Math.sin(c) * (high ? 17 : 19), high ? 17 : -16, Math.cos(c) * (high ? 15 : 17)); break; }
+        // Over the head of the one in front.
+        case 'hop': { const fly = ease((t - 0.14) / 0.72), up = Math.sin(fly * Math.PI); set({ hip: 0.78 + 0.22 * up, bend: 0.1, roll: up * from * 0.26 }); o.ball = [from * 5 * (1 - up), -8 + up * 56, 12 + up * 20]; o.h0 = up > 0.2 ? [-15, 22 * up, 12] : [-6, -10, 11]; o.h1 = up > 0.2 ? [15, 22 * up, 12] : [6, -10, 11]; break; }
+        // From one to the other and back, close to the floor.
+        case 'buffer': { low(0.54, 20); const x = Math.sin(t * Math.PI * 3 + Math.PI / 2) * from * 22; set({ bend: 0.56, roll: x * -0.008, hx: x * 0.2, sharp: 44 }); hold(x, floor() + Math.abs(Math.cos(t * Math.PI * 3)) * 12, 17); break; }
+        // On the tip of one finger.
+        case 'hover': { const u = ease(t / 0.3) * (1 - ease((t - 0.78) / 0.22)); set({ hip: 0.84 + 0.14 * u, bend: 0.1, roll: Math.sin(t * 14) * 0.07 * u }); const v: V3 = [from * mix(15, 12, u), mix(-20, 27, u), mix(10, 7, u)]; o.ball = [v[0], v[1] + 9 * u, v[2]]; if (from > 0) { o.h1 = v; o.h0 = [-22, -6 + u * 10, 5]; } else { o.h0 = v; o.h1 = [22, -6 + u * 10, 5]; } break; }
+        // Up, legs far apart, and the ball between them.
+        case 'split': { const u = Math.sin(Math.min(1, t * 1.25) * Math.PI); set({ hip: 0.74 + u * 0.5, bend: 0.34 * u, stiff: u > 0.25 ? 1 : 0, tip: 6 * u }); o.f0 = [-9 - 17 * u, 15 * u, 11 * u]; o.f1 = [9 + 17 * u, 15 * u, -7 * u]; o.ball = [mix(from * 18, tox * 18, k), -24 - 12 * u, 8]; o.h0 = [-9 - 3 * u, -23 - 4 * u, 9]; o.h1 = [9 + 3 * u, -23 - 4 * u, 9]; if (u < 0.25) hold(t < 0.5 ? from * 16 : tox * 16, floor() + 18, 10); break; }
+        // Along both arms and the shoulders.
+        case 'roller': { const x = mix(from * 34, tox * 34, ease((t - 0.14) / 0.72)), lean = -x * 0.008; set({ hip: 0.88, bend: 0.02, roll: lean }); o.f0 = [-12, 0, 0]; o.f1 = [12, 0, 1]; o.h0 = [-35, 1, 5]; o.h1 = [35, 1, 5]; o.ball = [x, 10 - Math.abs(x) * 0.05, 6 - Math.cos((x / 34) * 1.5) * 10]; break; }
+        // Twice round, the ball far out.
+        case 'whirl': { low(0.78, 12); set({ turn: k * turn * 2 * from, bend: 0.12 }); const up = Math.sin(t * Math.PI); around(from * 6, -14 + up * 22, 24); break; }
+        // Hard onto the floor and caught again over the head.
+        case 'bounce': { const u = t < 0.28 ? 0 : t < 0.78 ? Math.sin(((t - 0.28) / 0.5) * Math.PI * 0.62) : 1 - ease((t - 0.78) / 0.22); set({ hip: t < 0.28 ? 0.7 : 0.8 + u * 0.24, bend: t < 0.28 ? 0.5 : 0.04, tip: u * 5 }); const y = t < 0.2 ? mix(8, floor(), (t / 0.2) ** 2) : t < 0.28 ? floor() : mix(floor(), 38, u); o.ball = [0, y, 16 - u * 6]; o.h0 = t < 0.28 ? [-9, -18, 15] : [-9, mix(-8, 34, u), 9]; o.h1 = t < 0.28 ? [9, -18, 15] : [9, mix(-8, 34, u), 9]; break; }
+        // Half round, and back the other way.
+        case 'rewind': { const u = t < 0.45 ? ease(t / 0.45) : 1 - ease((t - 0.45) / 0.4); low(0.7, 15); set({ turn: u * Math.PI * 0.95 * from, bend: 0.3, roll: (t < 0.45 ? 1 : -1) * from * 0.24 * Math.sin(t * Math.PI), hx: (t < 0.45 ? from : tox) * 4 }); around(from * 11, -12 + Math.sin(t * Math.PI * 2) * 7, 14); break; }
+        default: low(0.72, 4); o.bend = 0.58; hold(from * 15, floor() + Math.abs(Math.cos(t * Math.PI * 1.5)) * 20, 21, [0, -10, 14]);
+      }
       break;
     }
     default:
@@ -160,7 +208,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         if (p.pose === 'post') { low(0.76, 11); o.bend = 0.18; bounce(side * 12, 15, 15, 0.17); o[side > 0 ? 'h0' : 'h1'] = [-side * 17, -10, -7]; }
         else if (p.dribble === 1) { low(speed > 2 ? 0.92 : 0.84, speed > 2 ? 0 : 9); o.bend = Math.max(o.bend, 0.24); bounce(side * 15, speed > 2 ? 14 : 8, speed > 2 ? 27 : 20, speed > 2 ? 0.2 : 0.16); if (speed < 2) o[side > 0 ? 'h0' : 'h1'] = [-side * 15, -13, 11]; }
         else { both(-12, 12); set({ hip: 0.9, bend: 0.14 }); }
-      } else if (p.slow > 8 && !air) { const w = Math.sin(tick * 0.5); set({ roll: w * 0.16, bend: -0.05, hip: 0.86 }); o.h0 = [-23, -2 + w * 6, 6]; o.h1 = [23, -2 - w * 6, 6]; }
+      } else if (p.slow > 8 && !air) { const w = Math.sin(tick * 0.42); set({ roll: w * 0.3, pitch: -0.16, bend: -0.12, hip: 0.82, hx: w * 4 }); o.f0 = [-11, Math.max(0, w) * 8, 4]; o.f1 = [11, Math.max(0, -w) * 8, -3]; o.h0 = [-27, 4 + w * 11, 4]; o.h1 = [27, 4 - w * 11, 4]; }
       else if (p.pose === 'hands') { low(0.92, 9); o.h0 = [-11, 22, 9]; o.h1 = [11, 25, 9]; }
       else if (p.pose === 'stance') { low(0.7, 14); o.bend = 0.34; const w = Math.sin(tick * 0.12) * 2; o.h0 = [-24, -12 + w, 11]; o.h1 = [24, -9 - w, 13]; }
       else if (p.pose === 'box') { low(0.74, 14); o.bend = 0.24; o.h0 = [-22, -13, -7]; o.h1 = [22, -13, -7]; }
@@ -223,7 +271,7 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   const [cb, sb] = [Math.cos(o.bend), Math.sin(o.bend)];
   const up = (x: number, y: number, z: number): V3 => from(x, y * cb - z * sb, y * sb + z * cb);
   /** From between the shoulders; only the back takes them along, so that a paw can stay where it is wanted. */
-  const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + v[1], back * sb + v[2]); };
+  const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + (v[1] > 0 ? v[1] * 1.16 : v[1]), back * sb + v[2]); };
   s.begin(turn);
 
   for (const side of [-1, 1]) {
@@ -253,8 +301,8 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   for (const side of [-1, 1]) {
     const a = up(side * (wide + 6.4), back - 2, 0), c = chest(side < 0 ? o.h0 : o.h1);
     // Those who reach far get longer arms, but not endless ones.
-    const far = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 36;
-    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 15.5, 15.5, [side * 0.8, -0.7, -0.7 - sb]);
+    const far = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 43;
+    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 18.5, 18.5, [side * 0.8, -0.7, -0.7 - sb]);
     s.rod(a, b, 3.9 + wide * 0.1, skin, 3.5 + wide * 0.08);
     s.rod(b, e, 3.4 + wide * 0.08, skin, 3, false);
     s.rod(e, e, 3.7, paw);

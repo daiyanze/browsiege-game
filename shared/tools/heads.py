@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 SW, SH = 58, 68                    # a frame of shared/assets/team.png
-WIDE = 32                          # how wide a head is
+WIDE = 27                          # how wide a head is
 TOP = 48                           # how high the picture of a head is
 CELL = 64
 INK = (24, 27, 40)
@@ -74,7 +74,7 @@ def rim(img, ink=INK):
 
 
 # Where a half is hidden by what they hold up: the middle, and the half that is seen (-1 is the left one).
-TWIN = {(4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1)}
+TWIN = {(1, 0): (29, -1), (4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1)}
 
 
 def head(sheet, k, view, like):
@@ -124,12 +124,19 @@ def round_off(img, turn=0.0):
 
 
 def turned(img, by):
-    """The head half turned: what is in the middle moves aside, the edge stays."""
+    """The head half turned: what is in the middle moves aside, the outline stays."""
     h, w = img.shape[:2]
-    out, c = np.zeros_like(img), (w - 1) / 2
-    for x in range(w):
-        q = (x - c) / (c + 0.5)
-        out[:, x] = img[:, int(round(max(0, min(w - 1, x - by * (1 - q * q)))))]
+    out, c, solid = img.copy(), (w - 1) / 2, np.pad(img[..., 3] > 0, 1)
+    # The dark line of the outline is no colour of the head.
+    inner = solid[1:-1, 1:-1] & solid[:-2, 1:-1] & solid[1:-1, :-2] & solid[1:-1, 2:]
+    for y in range(h):
+        xs = np.where(inner[y])[0]
+        if not len(xs):
+            continue
+        for x in np.where(img[y, :, 3] > 0)[0]:
+            q = (x - c) / (c + 0.5)
+            at = x - by * (1 - q * q)
+            out[y, x, :3] = img[y, xs[np.abs(xs - at).argmin()], :3]
     return rim(out)
 
 
@@ -152,7 +159,7 @@ def views(sheet, k):
     """The five pictures of one head, each in a cell of its own."""
     front = head(sheet, k, 0, None)
     side, back = head(sheet, k, 1, front), head(sheet, k, 2, front)
-    for v, h in enumerate((front, turned(front, 4.5), side, turned(back, -4.5), back)):
+    for v, h in enumerate((front, turned(front, 3.8), side, turned(back, -3.8), back)):
         h, cell = round_off(h), np.zeros((TOP, CELL, 4), np.uint8)
         w = h.shape[1]
         # A snout or a beak sticks out ahead; what counts is the middle of the head.
