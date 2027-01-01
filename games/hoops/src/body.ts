@@ -47,7 +47,7 @@ const way = (t: number, ...at: [number, V3][]): V3 => { for (let i = 1; i < at.l
  * far the round goes on for each metre. A foot on the ground stays where it is while the body goes over it. */
 export function stride(p: Player): { far: number; down: number; rate: number } {
   const v = Math.min(7.5, Math.hypot(p.vx, p.vy)) * (HZ / BEAT), side = Math.abs(Math.sin(Math.atan2(p.vy, p.vx) - p.face));
-  const far = Math.min(21, 6 + v * 3.4) * (1 - side * 0.35), down = Math.max(0.38, 0.62 - v * 0.055);
+  const far = Math.min(28, 7 + v * 4.8) * (1 - side * 0.35), down = Math.max(0.38, 0.62 - v * 0.055);
   return { far, down, rate: (Math.PI * 2 * down) / (2 * far * PX) };
 }
 
@@ -65,16 +65,16 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     const to = Math.atan2(p.vy, p.vx) - p.face, mz = Math.cos(to), mx = Math.sin(to), { far, down } = stride(p), v = speed * (HZ / BEAT);
     const round = (k: number) => { const u = gait / (Math.PI * 2) + (k < 0 ? 0 : 0.5); return u - Math.floor(u); };
     const foot = (k: number): V3 => {
-      const u = round(k), w = (u - down) / (1 - down), z = u < down ? far * (1 - (2 * u) / down) : far * (2 * ease(w) - 1), up = u < down ? 0 : Math.sin(Math.PI * w ** 0.7) * Math.min(17, 2 + v * 3.4);
+      const u = round(k), w = (u - down) / (1 - down), z = u < down ? far * (1 - (2 * u) / down) : far * (2 * ease(w) - 1), up = u < down ? 0 : Math.sin(Math.PI * w ** 0.7) * Math.min(25, 3 + v * 5.2);
       return [k * 6 + mx * z, up, mz * z];
     };
     o.f0 = foot(-1); o.f1 = foot(1);
     // Lowest over the foot that stands, highest between two steps; the shoulders go against the hips.
     const c = Math.cos(gait) * Math.min(1, v / 3.4) * (mz < -0.3 ? -0.6 : 1);
-    o.hip = 0.94 - Math.cos((round(-1) - down / 2) * Math.PI * 4) * Math.min(0.045, v * 0.012);
+    o.hip = 0.93 - v * 0.012 - Math.cos((round(-1) - down / 2) * Math.PI * 4) * Math.min(0.075, v * 0.02);
     o.bend = 0.08 + Math.max(-0.1, mz * 0.045 * v);
     o.twist = c * 0.34; o.roll = mx * 0.03 * v;
-    o.h0 = [-13, -17 - c * 5, 5 - c * 17]; o.h1 = [13, -17 + c * 5, 5 + c * 17];
+    o.h0 = [-14, -14 - c * 10, 4 - c * 22]; o.h1 = [14, -14 + c * 10, 4 + c * 22];
     o.sharp = 30;
   }
   if (air) { const up = p.vz > 0; o.f0 = [-6, up ? 2 : 5, up ? -8 : 1]; o.f1 = [6, up ? 0 : 3, up ? -3 : 5]; o.tip = up ? 7 : 3; }
@@ -104,26 +104,26 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     case 'aim': case 'fake': {
       const k = a.do === 'fake' ? Math.sin(Math.min(1, a.t / a.long) * Math.PI) : 0;
       if (a.kind === 'pass') { both(-8, 12 + 13 * k, -side * 4 * k); set({ hip: 0.88, bend: 0.15 }); break; }
-      set({ hip: a.do === 'fake' ? 0.76 + k * 0.24 : 0.74, bend: 0.26 - k * 0.24, twist: 0.12, f0: [-8, 0, -2], f1: [8, 0, 4] });
+      set({ hip: a.do === 'fake' ? 0.72 + k * 0.28 : 0.68, bend: 0.32 - k * 0.32, twist: 0.16, f0: [-9, 0, -4], f1: [9, 0, 7] });
       both(-11 + k * 32, 12);
       break;
     }
     case 'shot': {
       const t = a.t, gone = t >= a.go, k = ease(t / Math.max(6, a.go - 3));
-      set({ hip: t < SHOT.up ? 0.8 : 1, bend: 0.02, f0: [-6, 0, 1], f1: [6, 0, -2], tip: air ? 6 : 0, sharp: 30 });
+      set({ hip: t < SHOT.up ? 0.7 : 1, bend: 0.02, f0: [-6, 0, 1], f1: [6, 0, -2], tip: air ? 6 : 0, sharp: 30 });
       if (a.kind === 'hook') {
         set({ roll: -0.2 * side, turn: side * 1.2, twist: side * 0.3 });
-        if (air) { const knee: V3 = [side * 6, 15, 9]; if (side > 0) { o.f1 = knee; o.f0 = [-5, 0, -2]; } else { o.f0 = knee; o.f1 = [5, 0, -2]; } }
-        const up = way(t, [0, [side * 14, -8, 6]], [a.go - 3, [side * 17, 25, 0]], [a.go + 3, [side * 3, 33, 4]]), low2: V3 = [-side * 13, -4, 9];
+        if (air) { const knee: V3 = [side * 9, 20, 13]; if (side > 0) { o.f1 = knee; o.f0 = [-6, 1, -9]; } else { o.f0 = knee; o.f1 = [6, 1, -9]; } }
+        const up = way(t, [0, [side * 14, -8, 6]], [a.go - 3, [side * 17, 25, 0]], [a.go + 3, [side * 3, 33, 4]]), low2: V3 = [-side * 22, 2, 7];
         o.ball = [up[0], up[1] + 8, up[2]];
         if (side > 0) { o.h1 = up; o.h0 = low2; } else { o.h0 = up; o.h1 = low2; }
         break;
       }
       if (a.kind === 'float') {
         const up = way(t, [0, [side * 6, -10, 10]], [a.go, [side * 6, 29, 9]], [a.go + 5, [side * 6, 30, 15]]);
-        set({ f0: [-5, 14, 8], f1: [5, 0, -5] });
+        set({ f0: [-6, 20, 13], f1: [6, 2, -13] });
         o.ball = [up[0], up[1] + 8, up[2] + 1];
-        if (side > 0) { o.h1 = up; o.h0 = [-13, -8, 9]; } else { o.h0 = up; o.h1 = [13, -8, 9]; }
+        if (side > 0) { o.h1 = up; o.h0 = [-21, -2, 8]; } else { o.h0 = up; o.h1 = [21, -2, 8]; }
         break;
       }
       // Down a little, past the face, over the forehead, and out of the wrist; on the way down the paws come back in.
@@ -132,8 +132,8 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       o.h1 = gone ? way(after, [0, [4, 33, 15]], [0.5, [20, 14, 15]], [1, [15, -8, 10]]) : [h[0] + 3, h[1] - 2, h[2] - 3];
       o.h0 = gone ? way(after, [0, [-9, 24, 9]], [0.5, [-21, 10, 11]], [1, [-15, -10, 8]]) : [h[0] - 7, h[1], h[2] + 1];
       o.twist = 0.22 * (1 - after); o.bend = t < SHOT.up ? 0.24 : gone ? 0.08 + after * 0.12 : -0.04;
-      if (air) { const kick = ease((t - a.go + 6) / 8); o.f0 = [-6, 3 - kick, mix(-9, 3, kick)]; o.f1 = [6, 1, mix(-5, 6, kick)]; }
-      if (a.kind === 'fade') { const kick = ease((t - SHOT.up) / 11) * (1 - after); set({ pitch: air ? -0.38 : -0.1, stiff: air ? 1 : 0, f0: [-6, 2, 1], f1: [6, 4 + 13 * kick, 5 + 19 * kick], hz: -3 }); }
+      if (air) { const kick = ease((t - a.go + 6) / 8); o.f0 = [-7, mix(12, 2, kick), mix(-15, -9, kick)]; o.f1 = [7, mix(9, 5, kick), mix(-12, 11, kick)]; }
+      if (a.kind === 'fade') { const kick = ease((t - SHOT.up) / 11) * (1 - after); set({ pitch: air ? -0.38 : -0.1, stiff: air ? 1 : 0, f0: [-6, 2, 1], f1: [6, 4 + 17 * kick, 5 + 22 * kick], hz: -3 }); }
       break;
     }
     case 'rush': {
@@ -150,20 +150,20 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       const t = (a.t - a.pre) / (a.go - a.pre), slam = a.t >= a.go - 3;
       set({ tip: 5, bend: 0.08, sharp: 30 });
       // The knee under the paw with the ball goes up, the other leg stays long.
-      const knee: V3 = [side * 5, 17, 10], long: V3 = [-side * 5, 1, -8];
+      const knee: V3 = [side * 6, 22, 14], long: V3 = [-side * 6, 4, -17];
       if (side > 0) { o.f1 = knee; o.f0 = long; } else { o.f0 = knee; o.f1 = long; }
       if (a.kind === 'dunk' || a.kind === 'alley' || a.kind === 'putback') {
         // The back bends like a bow on the way up and snaps forwards onto the rim.
         const bow = ease(t * 1.5);
-        set({ bend: slam ? 0.42 : 0.1 - 0.3 * bow, twist: a.style === 1 || a.style === 4 ? 0 : side * (slam ? 0.4 : -0.45 * bow) });
-        if (a.style === 1 || a.style === 4) { o.f0 = [-9, 6 + 8 * bow, -4 - 9 * bow]; o.f1 = [9, 4 + 7 * bow, -2 - 9 * bow]; }
-        const st = a.style, one = (v: V3) => { o.ball = [v[0], v[1] + 7, v[2] + 1]; if (side > 0) { o.h1 = v; o.h0 = [-14, 2, 6]; } else { o.h0 = v; o.h1 = [14, 2, 6]; } };
+        set({ bend: slam ? 0.42 : 0.1 - 0.38 * bow, twist: a.style === 1 || a.style === 4 ? 0 : side * (slam ? 0.4 : -0.45 * bow) });
+        if (a.style === 1 || a.style === 4) { o.f0 = [-13, 6 + 13 * bow, -4 - 14 * bow]; o.f1 = [13, 4 + 10 * bow, -2 - 12 * bow]; }
+        const st = a.style, one = (v: V3) => { o.ball = [v[0], v[1] + 7, v[2] + 1]; if (side > 0) { o.h1 = v; o.h0 = [-23, 5, 8]; } else { o.h0 = v; o.h1 = [23, 5, 8]; } };
         const down: V3 = [side * 4, 25, 17];
         if (st === 1) { const v = slam ? 24 : mix(-6, 30, ease(t * 1.4)), z = slam ? 16 : mix(12, -9, ease(t * 1.6 - 0.4)); both(v, z); }
         else if (st === 2) one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.4, [side * 13, -14, -12]], [0.75, [side * 12, 24, -10]], [1, [side * 5, 33, 6]]));
         else if (st === 3) { set({ turn: ease(Math.min(1, t * 1.1)) * Math.PI * 2 * side }); one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.8, [side * 12, 27, 2]], [1, [side * 6, 33, 6]])); }
         else if (st === 4) { set({ turn: ease(t * 1.2) * Math.PI }); const v = slam ? 25 : mix(-6, 32, ease(t * 1.3)), z = slam ? -15 : mix(11, 1, ease(t)); both(v, z); }
-        else one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.6, [side * 12, 26, -7]], [1, [side * 6, 34, 4]]));
+        else one(slam ? down : way(t, [0, [side * 8, -8, 10]], [0.6, [side * 17, 27, -14]], [1, [side * 6, 34, 4]]));
         if (slam) { const w = Math.sin((a.t - a.go) * 0.26 + 0.9) * Math.max(0, 1 - (a.t - a.go) / 30); set({ f0: [-7, 9 + Math.max(0, w) * 7, 3 + w * 19], f1: [7, 11 + Math.max(0, w) * 7, 1 + w * 17], pitch: -w * 0.16, bend: 0.2 * Math.max(0, w) }); }
         if (a.t > a.go + 2) { const grip: V3 = [side * 4, 31, 11]; if (st === 1 || st === 4) { o.h0 = [-7, 31, st === 4 ? -10 : 11]; o.h1 = [7, 31, st === 4 ? -10 : 11]; } else if (side > 0) o.h1 = grip; else o.h0 = grip; }
         if (a.kind === 'alley' && !has) { o.h0 = [-7, 27, 9]; o.h1 = [7, 27, 9]; }
@@ -172,7 +172,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
         const up = a.kind === 'switch' ? way(a.t, [a.x2 - 1, [side * 7, 26, 10]], [a.x2 + 7, [0, -2, 15]], [a.go, [-side * 9, 28, 10]]) : way(t, [0, [side * 7, -8, 11]], [0.8, [side * 6, 29, 10]], [1, [side * 5, 32, 11]]);
         const on = a.kind === 'switch' && a.t > a.x2 + 7 ? -side : side;
         o.ball = [up[0], up[1] + 8, up[2] + 1];
-        if (on > 0) { o.h1 = up; o.h0 = [-13, -6, 8]; } else { o.h0 = up; o.h1 = [13, -6, 8]; }
+        if (on > 0) { o.h1 = up; o.h0 = [-22, 0, 7]; } else { o.h0 = up; o.h1 = [22, 0, 7]; }
         if (a.kind === 'switch') o.roll = -side * 0.14;
       }
       break;
@@ -183,13 +183,13 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
     case 'leap': {
       if (a.style && !has) {
         // Up with the paw drawn back, and then right through the ball.
-        const hit = a.x2 > 0 ? a.t - a.x2 : a.t - 21, v = way(hit, [-9, [side * 13, 24, -4]], [-2, [side * 12, 33, -9]], [3, [side * 3, 37, 15]], [9, [-side * 9, 6, 23]], [15, [-side * 13, -12, 14]]);
-        set({ f0: [-6, hit > 0 ? 3 : 11, hit > 0 ? 7 : -12], f1: [6, hit > 0 ? 4 : 7, hit > 0 ? 5 : -9], tip: 6, bend: hit > 0 ? 0.3 : -0.16, roll: side * (hit > 0 ? 0.16 : -0.1), sharp: 40 });
+        const hit = a.x2 > 0 ? a.t - a.x2 : a.t - 21, v = way(hit, [-9, [side * 18, 25, -9]], [-2, [side * 17, 32, -15]], [3, [side * 3, 37, 17]], [9, [-side * 12, 6, 26]], [15, [-side * 18, -14, 15]]);
+        set({ f0: [-10, hit > 0 ? 6 : 15, hit > 0 ? 12 : -18], f1: [10, hit > 0 ? 3 : 7, hit > 0 ? -6 : -8], tip: 6, bend: hit > 0 ? 0.36 : -0.24, roll: side * (hit > 0 ? 0.16 : -0.1), sharp: 40 });
         const low2: V3 = [-side * 17, hit > 0 ? -14 : 12, hit > 0 ? -6 : 9];
         if (side > 0) { o.h1 = v; o.h0 = low2; } else { o.h0 = v; o.h1 = low2; }
         break;
       }
-       const down = a.t > 34; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = a.t < 4 ? [-15, -20, -12] : down ? [-15, 2, 9] : [-7, 30, 6]; o.h1 = a.t < 4 ? [15, -20, -12] : down ? [15, 4, 9] : [6, 35, 8]; if (a.t > 4) { const tuck = Math.sin(Math.min(1, a.t / 40) * Math.PI); o.f0 = [-8, 3 + tuck * 9, -5 - tuck * 6]; o.f1 = [8, 2 + tuck * 6, -3 - tuck * 4]; } if (has) { both(mix(24, 4, ease((a.t - 24) / 14)), 11); o.h0[0] -= 2; o.h1[0] += 2; o.bend = 0.16; } break; }
+       const down = a.t > 34; set({ f0: [-6, 6, -6], f1: [6, 2, 1], tip: 6, bend: 0.02, sharp: 28 }); o.h0 = a.t < 4 ? [-18, -18, -18] : down ? [-22, 4, 9] : [-7, 30, 6]; o.h1 = a.t < 4 ? [18, -18, -18] : down ? [22, 6, 9] : [6, 35, 8]; if (a.t > 4) { const tuck = Math.sin(Math.min(1, a.t / 40) * Math.PI); o.f0 = [-12, 3 + tuck * 14, -5 - tuck * 10]; o.f1 = [12, 2 + tuck * 10, -3 - tuck * 6]; } if (has) { both(mix(24, 4, ease((a.t - 24) / 14)), 11); o.h0[0] -= 2; o.h1[0] += 2; o.bend = 0.16; } break; }
     case 'land': { const k = 1 - ease(a.t / Math.max(8, a.long)); set({ hip: 0.9 - 0.14 * k, bend: 0.14 + 0.18 * k, f0: [-10, 0, 1], f1: [10, 0, -2] }); o.h0 = [-19, -17 + 7 * k, 7]; o.h1 = [19, -17 + 7 * k, 7]; if (has) both(-4, 12); break; }
     case 'steal': { const k = Math.sin(Math.min(1, a.t / 15) * Math.PI); low(0.76, 11); set({ bend: 0.28 + 0.3 * k, twist: side * 0.55 * k, hz: 5 * k, sharp: 36 }); if (speed < 2) { const front: V3 = [side * 9, 0, 3 + 13 * k], rear: V3 = [-side * 11, 0, -5]; if (side > 0) { o.f1 = front; o.f0 = rear; } else { o.f0 = front; o.f1 = rear; } } const v: V3 = [side * 6 * (1 - k) + side * 3, -15, 11 + 22 * k]; if (side > 0) { o.h1 = v; o.h0 = [-17, -14, 3]; } else { o.h0 = v; o.h1 = [17, -14, 3]; } break; }
     case 'drive': {
@@ -260,6 +260,20 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
   return o;
 }
 
+/** Everything a good deal further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
+function big(o: Aim, p: Player): void {
+  if (p.act.do === 'fall' || p.act.do === 'dive') return;
+  const hip = Math.max(0.56, 1 - (1 - o.hip) * 1.4), down = BUILD[p.role][0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && Math.hypot(p.vx, p.vy) > 0.5;
+  o.hip = hip; o.pitch *= 1.35; o.roll *= 1.7; o.twist *= 1.7; o.hx *= 1.5; o.hz *= 1.5;
+  o.bend = Math.min(0.78, 0.08 + (o.bend - 0.08) * 1.45);
+  if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.25; f[1] *= 1.3; f[2] *= 1.4; }
+  for (const h of [o.h0, o.h1]) { h[0] *= 1.22; h[2] *= 1.25; }
+  o.ball[0] *= 1.22; o.ball[2] = Math.min(50, o.ball[2] * 1.25);
+  // Lower hips bring the floor closer: a ball that bounces goes along with it, and so does the paw on top.
+  const low = Math.max(0, Math.min(1, (-o.ball[1] - 12) / 15)) * down;
+  if (o.has && low) { o.ball[1] += low; if (Math.abs(o.h0[0] - o.ball[0]) < 9) o.h0[1] += low; if (Math.abs(o.h1[0] - o.ball[0]) < 9) o.h1[1] += low; }
+}
+
 /** What is remembered of a body from one picture to the next. */
 export interface Motion {
   pose: Pose; speed: Pose; gait: number;
@@ -278,17 +292,18 @@ export function animate(m: Motion | undefined, p: Player, s: State, tick: number
   const gait = (m?.gait ?? p.id) + Math.hypot(p.vx, p.vy) * (HZ / BEAT) * dt * stride(p).rate, o = aim(p, s, tick, gait);
   m ??= { pose: copy(o), speed: still(), gait, vx: p.vx, vy: p.vy, z: p.z, hit: 0 };
   m.gait = gait % (Math.PI * 2);
+  big(o, p);
   const calm = p.act.do !== 'fall' && p.act.do !== 'dive', k = 1 - Math.exp(-dt * 9);
   if (m.z > 0.12 && p.z <= 0.02 && calm) m.hit = 1;
   m.z = p.z > 0.02 ? Math.max(m.z, p.z) : 0;
   m.hit *= Math.exp(-dt * 6.5);
   m.vx += (p.vx - m.vx) * k; m.vy += (p.vy - m.vy) * k;
   if (calm && p.z <= 0.06) {
-    const ax = p.vx - m.vx, ay = p.vy - m.vy, c = Math.cos(p.face), d = Math.sin(p.face), limit = (v: number) => Math.max(-0.26, Math.min(0.26, v * 0.075));
+    const ax = p.vx - m.vx, ay = p.vy - m.vy, c = Math.cos(p.face), d = Math.sin(p.face), limit = (v: number) => Math.max(-0.4, Math.min(0.4, v * 0.11));
     o.pitch += limit(ax * c + ay * d); o.roll += limit(ay * c - ax * d);
-    o.hip -= m.hit * 0.24; o.bend += m.hit * 0.22;
+    o.hip -= m.hit * 0.36; o.bend += m.hit * 0.36;
   }
-  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w = o.sharp * 1.5, pull = w * w * h, drag = 1 / (1 + 1.46 * w * h);
+  const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, w = o.sharp * 1.5, pull = w * w * h, drag = 1 / (1 + 1.3 * w * h);
   for (let i = 0; i < n; i++) {
     for (const j of ONES) { m.speed[j] = (m.speed[j] + (o[j] - m.pose[j]) * pull) * drag; m.pose[j] += m.speed[j] * h; }
     for (const j of LIMBS) for (let q = 0; q < 3; q++) { m.speed[j][q] = (m.speed[j][q] + (o[j][q] - m.pose[j][q]) * pull) * drag; m.pose[j][q] += m.speed[j][q] * h; }
@@ -337,7 +352,7 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   const [cb, sb] = [Math.cos(o.bend), Math.sin(o.bend)];
   const up = (x: number, y: number, z: number): V3 => { const w = o.twist * Math.min(1, y / back), x1 = x * Math.cos(w) - z * Math.sin(w), z1 = z * Math.cos(w) + x * Math.sin(w); return from(x1, y * cb - z1 * sb, y * sb + z1 * cb); };
   /** From between the shoulders; only the back takes them along, so that a paw can stay where it is wanted. */
-  const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + (v[1] > 0 ? v[1] * 1.16 : v[1]), back * sb + v[2]); };
+  const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + (v[1] > 0 ? v[1] * 1.26 : v[1]), back * sb + v[2]); };
   s.begin(turn);
 
   for (const side of [-1, 1]) {
@@ -363,12 +378,12 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
     }
   }
   const skin = NO_ARMS_LIKE_FUR[hero] ?? head.fur, paw = shade(skin, 0.82);
-  if (ball !== null) s.globe(chest(o.ball), BALL_PX, ball);
+  if (ball !== null) { const b = chest(o.ball); b[1] = Math.max(BALL_PX, b[1]); s.globe(b, BALL_PX, ball); }
   for (const side of [-1, 1]) {
     const a = up(side * (wide + 6.4), back - 2, 0), c = chest(side < 0 ? o.h0 : o.h1);
     // Those who reach far get longer arms, but not endless ones.
-    const far = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 43;
-    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 18.5, 18.5, [side * 0.8, -0.7, -0.7 - sb]);
+    const far = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 47;
+    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 19.5, 19.5, [side * 0.8, -0.7, -0.7 - sb]);
     s.rod(a, b, 3.9 + wide * 0.1, skin, 3.5 + wide * 0.08);
     s.rod(b, e, 3.4 + wide * 0.08, skin, 3, false);
     s.rod(e, e, 3.7, paw);

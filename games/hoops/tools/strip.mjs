@@ -19,8 +19,9 @@ globalThis.sheet = async (src, who, only, each) => {
     layup: [{ ...run, dribble: 1 }, { do: 'rush', kind: 'layup', pre: 8, go: 31, long: 37 }, 37, rush(8, 31, 1.05), 31], ...Object.fromEntries([0, 1, 2, 3, 4].map((style) => ['dunk' + style, [{ ...run, dribble: 1 }, { do: 'rush', kind: 'dunk', style, pre: 13, go: 46, long: 70 }, 70, rush(13, 46, 1.5), 46]])),
     board: [{}, { do: 'leap' }, 52, rise(0, up)], block: [{ pose: 'stance' }, { do: 'leap', style: 1, x2: 21 }, 52, rise(0, up)], throw: [{}, { do: 'throw' }, 11], steal: [{ pose: 'stance' }, { do: 'steal' }, 20], fall: [{}, { do: 'fall', long: 52 }, 52], dive: [run, { do: 'dive', long: 44 }, 44],
     ...Object.fromEntries(['dash', 'cross', 'behind', 'spin', 'back', 'hesi', ...TRICKS].map((how) => [how === 'back' ? 'stepback' : how, [{ ...run, dribble: 1 }, { do: 'drive', how, long: MOVE[how].t }, MOVE[how].t, , 99]])) };
-  const rows = Object.entries(all).filter(([n]) => !only || only.split(',').includes(n)), across = 18, k = 1.5, cw = 100, ch = 190, out = document.body.appendChild(document.createElement('canvas')); document.body.style.margin = 0; out.style.cssText = 'display:block';
+  const rows = Object.entries(all).filter(([n]) => !only || only.split(',').includes(n)), across = 18, k = 1.5, cw = 124, ch = 190, out = document.body.appendChild(document.createElement('canvas')); document.body.style.margin = 0; out.style.cssText = 'display:block';
   out.width = across * cw * k; out.height = rows.length * ch * k; const o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.fillStyle = '#d8c9a8'; o.fillRect(0, 0, out.width, out.height); o.fillStyle = '#000'; o.font = '16px sans-serif';
+  const cut = new Set();
   rows.forEach(([name, [before, act, long, z, held = -1, more]], row) => {
     o.fillText(name, 4, row * ch * k + 16);
     let m, pose, gait = 0, n = 0;
@@ -35,18 +36,21 @@ globalThis.sheet = async (src, who, only, each) => {
       if (B.animate) { const r = B.animate(m, p, sim.s, t + 100, 0.02); m = r.m; a = r.o; pose = m.pose; } else { gait += Math.hypot(p.vx, p.vy) * 0.02 * 3.1; a = B.aim(p, sim.s, t + 100, gait); pose = B.follow(pose, a, 0.02); }
       if ((t + 12) % each) continue;
       B.paint(s, who, heads.get(who), 0, 7, pose, Math.PI / 2 - p.face + a.turn - 0.45, a.has ? t * 0.14 : null);
+      for (let y = 0; y < H; y++) if (s.px[(y * W) * 4 + 3] || s.px[(y * W + W - 1) * 4 + 3]) { cut.add(name); break; }
+      for (let x = 0; x < W; x++) if (s.px[x * 4 + 3] || s.px[((H - 1) * W + x) * 4 + 3]) { cut.add(name); break; }
       q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0);
-      o.drawImage(small, 14, 0, cw, H, n * cw * k, (row * ch + 38 - p.z * 24) * k, cw * k, H * k);
+      o.drawImage(small, 2, 0, cw, H, n * cw * k, (row * ch + 38 - p.z * 24) * k, cw * k, H * k);
       o.fillRect(n * cw * k, (row * ch + 38 + 128) * k, cw * k - 6, 1); n++;
     }
   });
-  return [out.width, out.height];
+  return [out.width, out.height, [...cut]];
 };`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false });
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }), page = await browser.newPage();
 page.on('pageerror', (e) => console.log(e.message));
 await page.setContent('<body></body>');
 await page.addScriptTag({ content: code.outputFiles[0].text });
-const [w, h] = await page.evaluate(([src, ...a]) => sheet(src, ...a), [`data:image/png;base64,${readFileSync('shared/assets/heads.png').toString('base64')}`, who, only, +each]);
+const [w, h, cut] = await page.evaluate(([src, ...a]) => sheet(src, ...a), [`data:image/png;base64,${readFileSync('shared/assets/heads.png').toString('base64')}`, who, only, +each]);
 await page.setViewportSize({ width: w, height: h });
 await page.screenshot({ path: to });
+if (cut.length) console.log('wider than the picture:', cut.join());
 await browser.close();
