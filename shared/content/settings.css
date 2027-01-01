@@ -2,14 +2,14 @@
 .settings{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr);align-content:safe center;justify-items:center;gap:14px;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) calc(14px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));background:var(--set-back,#1d1a24);color:var(--set-ink,#fff5dc);touch-action:pan-y}
 .settings[hidden],.settings [hidden]{display:none!important}
 .settings h2{margin:0}
-.settings .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
-.settings .rows{display:grid;gap:8px;width:min(460px,100%)}
-.settings .line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px;font-weight:700;text-align:left}
-.settings .line>span{display:flex;align-items:center;gap:6px}
+.settings .set-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.settings .set-rows{display:grid;gap:8px;width:min(460px,100%)}
+.settings .set-line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px;font-weight:700;text-align:left}
+.settings .set-line>span{display:flex;align-items:center;gap:6px}
 .settings button{min-width:48px;min-height:44px;padding:0 14px;border-radius:10px;background:var(--set-key,#fff2);font-weight:800}
 .settings button[aria-pressed=true],.settings button[data-waiting]{background:var(--set-on,#ffd447);color:#0b0f1a}
-.settings .switch::before{content:"○"}.settings .switch[aria-pressed=true]::before{content:"●"}
+.settings .set-switch::before{content:"○"}.settings .set-switch[aria-pressed=true]::before{content:"●"}
 .settings output{width:88px;line-height:44px;border-radius:10px;text-align:center;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,#c97a00 calc(var(--at)*100%),#fff2 0)}
-@media(orientation:landscape) and (max-height:500px){.settings{gap:8px}.settings h2{display:none}.settings .rows{grid-template-columns:1fr 1fr;gap:6px 26px;width:min(760px,100%)}.settings .line{font-size:15px}}
-@media(max-width:620px){.settings .line,.settings .line>span{gap:6px}.settings button{min-width:44px}.settings output{width:60px}}
+@media(orientation:landscape) and (max-height:500px){.settings{gap:8px}.settings h2{display:none}.settings .set-rows{grid-template-columns:1fr 1fr;gap:6px 26px;width:min(760px,100%)}.settings .set-line{font-size:15px}}
+@media(max-width:620px){.settings .set-line,.settings .set-line>span{gap:6px}.settings button{min-width:44px}.settings output{width:60px}}
 @media(max-width:400px){.settings h2{font-size:28px}}

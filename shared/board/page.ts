@@ -482,9 +482,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   $('see').onclick = () => { const on = $('done').classList.toggle('peek'); $('see').textContent = on ? T.unsee : T.see; };
   settings.page(controls, { left: T.left, right: T.right, up: T.up, down: T.down, ok: T.ok, hint: T.hint, undo: T.undo }, true);
   if (o.hand) {
-    const line = el('div', 'line'), b = el('button', 'switch'), span = el('span'), set = handed;
+    const line = el('div', 'set-line'), b = el('button', 'set-switch'), span = el('span'), set = handed;
     b.id = 'hands'; b.setAttribute('aria-label', T.hands); span.append(b); line.append(el('b', '', T.hands), span);
-    $('settings').querySelector('.rows [data-if=rumble]')!.after(line);
+    $('settings').querySelector('.set-rows [data-if=rumble]')!.after(line);
     handed = (on) => { set(on); b.setAttribute('aria-pressed', String(on)); save(); };
     b.onclick = () => { handed(!hands); sound.play('pick'); };
     $('settings').querySelector('[data-do=reset]')!.addEventListener('click', () => handed(false));

@@ -42,24 +42,28 @@ export function gameSettings(id: string, sounds: { level: number }[], heard: () 
   return Object.assign(settings, {
     /** Puts the page into the document. `acts` are the actions that may get another key, with their names: none for a game in which the page of controls is for that, and then `reset` leaves the keys alone. `shakes` is for a game that shakes the phone or the gamepad. */
     page(controls: Controls<any>, acts: Record<string, string>, shakes = false): void {
-      const t = SETTING_WORDS[document.documentElement.lang.slice(0, 2).toLowerCase() as Lang] ?? SETTING_WORDS.en, root = document.createElement('section'), rows = document.createElement('div'), foot = document.createElement('div'), h = document.createElement('h2');
-      const make = (tag: string, data: Record<string, string>, label = '', text = ''): HTMLElement => { const e = document.createElement(tag); Object.assign(e.dataset, data); if (label) e.setAttribute('aria-label', label); e.textContent = text; return e; };
-      const line = (name: string, on: string, ...what: HTMLElement[]) => { const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); d.className = 'line'; d.dataset.if = on; b.textContent = name; s.append(...what); d.append(b, s); return d; };
-      const onOff = (what: 'muted' | 'rumble') => { const b = make('button', { set: what }, t[what]); b.className = 'switch'; return line(t[what], what, b); };
+      const said: (() => void)[] = [], t = (): Words => SETTING_WORDS[document.documentElement.lang.slice(0, 2).toLowerCase() as Lang] ?? SETTING_WORDS.en, root = document.createElement('section'), rows = document.createElement('div'), foot = document.createElement('div'), h = document.createElement('h2');
+      /** Writes it now, and anew in games that change their language while they are open. */
+      const say = (write: () => void): void => { said.push(write); write(); };
+      const make = (tag: string, data: Record<string, string>, label?: keyof Words, text = ''): HTMLElement => { const e = document.createElement(tag); Object.assign(e.dataset, data); if (label) say(() => e.setAttribute('aria-label', t()[label])); e.textContent = text; return e; };
+      const named = (e: HTMLElement, name: keyof Words): HTMLElement => { say(() => { e.textContent = t()[name]; }); return e; };
+      const line = (b: HTMLElement, on: string, ...what: HTMLElement[]) => { const d = document.createElement('div'), s = document.createElement('span'); d.className = 'set-line'; d.dataset.if = on; s.append(...what); d.append(b, s); return d; };
+      const onOff = (what: 'muted' | 'rumble') => { const b = make('button', { set: what }, what); b.className = 'set-switch'; return line(named(make('b', {}), what), what, b); };
       root.id = 'settings'; root.className = 'settings'; root.hidden = true;
-      h.textContent = t.title;
-      rows.className = 'rows';
+      named(h, 'title');
+      rows.className = 'set-rows';
       rows.append(
-        line(t.sound, 'sound', make('button', { set: 'sound', by: '-1' }, t.less, '−'), make('output', { set: 'sound' }), make('button', { set: 'sound', by: '1' }, t.more, '+')),
+        line(named(make('b', {}), 'sound'), 'sound', make('button', { set: 'sound', by: '-1' }, 'less', '−'), make('output', { set: 'sound' }), make('button', { set: 'sound', by: '1' }, 'more', '+')),
         onOff('muted'), ...(shakes ? [onOff('rumble')] : []),
-        ...Object.entries(acts).map(([act, name]) => line(name, 'keys', make('button', { ask: act }, ''), make('button', { ask: act, on: 'pad', if: 'pad' }, ''))),
+        ...Object.entries(acts).map(([act, name]) => line(make('b', {}, undefined, name), 'keys', make('button', { ask: act }), make('button', { ask: act, on: 'pad', if: 'pad' }))),
       );
-      foot.className = 'row';
-      const reset = make('button', Object.keys(acts).length ? { do: 'reset' } : {}, '', t.reset);
+      foot.className = 'set-row';
+      const reset = named(make('button', Object.keys(acts).length ? { do: 'reset' } : {}), 'reset');
       if (!reset.dataset.do) reset.addEventListener('click', () => { settings.muted = false; settings.rumble = true; settings.sound = 1; });
-      foot.append(reset, make('button', { do: 'close', first: '' }, '', t.close));
+      foot.append(reset, named(make('button', { do: 'close', first: '' }), 'close'));
       root.append(h, rows, foot);
       document.body.append(root);
+      new MutationObserver(() => said.forEach((write) => write())).observe(document.documentElement, { attributeFilter: ['lang'] });
       settings.attach(root, controls);
       // The lobby moves its keys itself in a game in which nobody walks by key, see lobby/src/tune.ts.
       window.ownKeys = controls.keys('left').length > 0;
