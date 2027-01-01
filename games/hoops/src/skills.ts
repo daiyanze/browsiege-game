@@ -16,9 +16,9 @@ export const MOST = 5;
 export const BONUS: Record<SkillId, Partial<Stats>> = {
   tab: { run: 6 }, chain: { dribble: 8 }, link: { pass: 8 }, forward: { pass: 12 }, popup: { steal: 6 }, scroll: { steal: 10, run: 4 }, float: { close: 8 }, broken: { dribble: 10 }, tunnel: { dribble: 6 }, loop: { dribble: 8, pass: 4 }, cutin: { block: 8, pass: 4 }, resume: { close: 4, dribble: 4 },
   quick: { three: 5 }, back: { middle: 8 }, tilt: { middle: 7 }, trend: { three: 8 }, corner: { three: 10 }, remote: { three: 7 }, hide: { run: 5, three: 5 }, undo: { pass: 15, middle: 5 }, hop: { dribble: 6, jump: 4 }, buffer: { dribble: 9 }, mirror: { block: 6, three: 3 }, second: { run: 4, steal: 4 },
-  drag: { close: 9 }, full: { jump: 12 }, page: { middle: 9 }, patch: { close: 6, board: 6 }, adapt: { run: 3, pass: 3, dribble: 3, middle: 3, close: 3 }, chase: { block: 12 }, fast: { run: 7 }, spin: { dribble: 7, power: 5 }, hover: { dribble: 7 }, split: { jump: 8, dribble: 4 }, runback: { block: 8, run: 3 }, skip: { block: 6, jump: 4 },
-  refresh: { board: 7, jump: 5 }, pin: { board: 9 }, hook: { close: 7 }, pop: { middle: 12 }, wall: { power: 6, steal: 4 }, push: { pass: 10, board: 5 }, brute: { power: 8, close: 4 }, again: { jump: 10 }, roller: { dribble: 12 }, whirl: { dribble: 8, close: 4 }, snip: { block: 7 }, takeover: { block: 4, run: 4 },
-  blocker: { block: 5 }, root: { power: 10 }, magnet: { board: 5 }, wide: { power: 12 }, upload: { pass: 14 }, top: { close: 7 }, shock: { power: 8, jump: 6 }, guard: { block: 8 }, bounce: { dribble: 8, power: 6 }, rewind: { dribble: 10, middle: 4 }, sandbox: { block: 6, power: 3 }, vault: { block: 4, board: 4 },
+  drag: { close: 9 }, full: { jump: 5, dunk: 12 }, page: { middle: 9 }, patch: { close: 6, board: 6 }, adapt: { run: 3, pass: 3, dribble: 3, middle: 3, close: 3 }, chase: { block: 12 }, fast: { run: 7 }, spin: { dribble: 7, power: 5 }, hover: { dribble: 7 }, split: { jump: 8, dribble: 4 }, runback: { block: 8, run: 3 }, skip: { block: 6, jump: 4 },
+  refresh: { board: 7, jump: 5 }, pin: { board: 9 }, hook: { close: 7 }, pop: { middle: 12 }, wall: { power: 6, steal: 4 }, push: { pass: 10, board: 5 }, brute: { power: 6, dunk: 8 }, again: { jump: 10 }, roller: { dribble: 12 }, whirl: { dribble: 8, close: 4 }, snip: { block: 7 }, takeover: { block: 4, run: 4 },
+  blocker: { block: 5 }, root: { power: 10 }, magnet: { board: 5 }, wide: { power: 12 }, upload: { pass: 14 }, top: { close: 7 }, shock: { power: 6, jump: 4, dunk: 6 }, guard: { block: 8 }, bounce: { dribble: 8, power: 6 }, rewind: { dribble: 10, middle: 4 }, sandbox: { block: 6, power: 3 }, vault: { block: 4, board: 4 },
 };
 /** What somebody is good at together with what the skills add. Asked for all the time, so each is worked out once. */
 const sums = new Map<string, Stats>();
@@ -40,8 +40,8 @@ export function canOf(role: Role, skills: readonly SkillId[]): (typeof CAN)[Role
 const LEAN: Record<SkillId, keyof Stats> = {
   tab: 'run', chain: 'dribble', link: 'pass', forward: 'pass', popup: 'steal', scroll: 'steal', float: 'close', broken: 'dribble',
   quick: 'three', back: 'dribble', tilt: 'middle', trend: 'three', corner: 'three', remote: 'three', hide: 'run', undo: 'pass',
-  drag: 'close', full: 'jump', page: 'middle', patch: 'board', adapt: 'pass', chase: 'block', fast: 'run', spin: 'dribble',
-  refresh: 'board', pin: 'board', hook: 'close', pop: 'middle', wall: 'steal', push: 'pass', brute: 'power', again: 'jump',
+  drag: 'close', full: 'dunk', page: 'middle', patch: 'board', adapt: 'pass', chase: 'block', fast: 'run', spin: 'dribble',
+  refresh: 'board', pin: 'board', hook: 'close', pop: 'middle', wall: 'steal', push: 'pass', brute: 'dunk', again: 'jump',
   tunnel: 'dribble', loop: 'pass', hop: 'run', buffer: 'dribble', hover: 'pass', split: 'jump', roller: 'dribble', whirl: 'close', bounce: 'power', rewind: 'middle',
   blocker: 'block', root: 'power', magnet: 'board', wide: 'power', upload: 'pass', top: 'close', shock: 'jump', guard: 'block',
   snip: 'block', takeover: 'run', sandbox: 'block', vault: 'board',
