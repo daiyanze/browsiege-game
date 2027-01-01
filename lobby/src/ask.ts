@@ -7,7 +7,7 @@ import { prefs } from './prefs';
 import { WORDS } from './words';
 
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
-const LIKES = { kind: ['all', 'versus', 'adventure', 'table'], hero: ['any', 'mine'], seen: ['any', 'new', 'old'] } as const;
+const LIKES = { kind: ['all', 'versus', 'adventure', 'table', 'puzzle', 'sport'], hero: ['any', 'mine'], seen: ['any', 'new', 'old'] } as const;
 type What = keyof typeof LIKES;
 interface Asks { sing(what: 'tick' | 'move'): void; /** Shows everything about this game. */ about(id: string): void; art(id: string): string }
 
@@ -24,7 +24,7 @@ export class Ask {
   }
   show(): void {
     const t = WORDS[prefs.lang], now = document.activeElement as HTMLElement | null, back = now?.closest('#askRows') ? now.dataset.is : '';
-    const names: Record<string, string> = { all: t.askAny, versus: t.versus, adventure: t.adventure, table: t.table, any: t.askAny, mine: CAST[prefs.hero].name[prefs.lang], new: t.seenNew, old: t.seenOld };
+    const names: Record<string, string> = { all: t.askAny, versus: t.versus, adventure: t.adventure, table: t.table, puzzle: t.puzzle, sport: t.sport, any: t.askAny, mine: CAST[prefs.hero].name[prefs.lang], new: t.seenNew, old: t.seenOld };
     $('askRows').replaceChildren(...(Object.keys(LIKES) as What[]).map((k) => {
       const row = document.createElement('div'), name = document.createElement('span'), box = document.createElement('div');
       name.textContent = { kind: t.askWhat, hero: t.askHero, seen: t.askSeen }[k];

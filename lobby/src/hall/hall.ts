@@ -8,7 +8,7 @@ import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
 import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, MID, MIDZ, PLACES, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
 
-export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign> }
+export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: art.Zones }
 /** An animal is this high. The camera looks down, so what stands is drawn that much taller. */
 export const TALL = 1.75, LEAN = 1.24;
 const USUAL = 8.6;
@@ -251,7 +251,7 @@ export class Hall {
   }
   private lay(): void { for (const t of this.tiles) t.atlas.swap(t.at, this.paint(t.area)); this.stale.clear(); }
   private paint(area: art.Area): HTMLCanvasElement {
-    const c = art.floor(this.px, this.words.signs, area);
+    const c = art.floor(this.px, this.words.signs, this.words.zones, area);
     if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), area), 0, 0, c.width, c.height); g.restore(); }
     return c;
   }

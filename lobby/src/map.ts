@@ -1,6 +1,6 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
-import { ATRIUM, D, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
+import { ATRIUM, CUT, D, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
 import { FONT, region, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
@@ -55,7 +55,10 @@ export class HallMap {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     // The three floors as they are, with a line of gold along their edges. Around them is the night.
     g.save(); g.scale(kx, kz);
-    for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd'); g.strokeStyle = GOLD; g.lineWidth = large ? 0.5 : 0.8; g.stroke(); }
+    for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
+      // The small games and the sports have a colour of their own, as on the floor itself.
+      if (n === 1) { g.save(); g.clip('evenodd'); [['#1f4c7c', -1], ['#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
+      g.strokeStyle = GOLD; g.lineWidth = large ? 0.5 : 0.8; g.stroke(); }
     g.fillStyle = '#ecdec5'; g.beginPath(); g.ellipse(ATRIUM.x, ATRIUM.z, 16, 11, 0, 0, 7); g.fill(); g.fillRect(MID - 4.7, MIDZ + 8, 9.4, D - MIDZ - 8.6); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.5, MIDZ + 10.5, 5, D - MIDZ - 11.1);
     g.restore();
     for (const s of STAIRS) { box(GOLD, s.x - 0.4, s.z, s.w + 0.8, s.d); for (let i = 0; i < 5; i++) box(i % 2 ? '#b72c44' : '#ecdec5', s.x, s.z + (i * s.d) / 5, s.w, s.d / 5); }

@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import { plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
+import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, level } from './src/hall/plan.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -107,7 +108,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   let seen = 0;
   for (const id of ['#all', '#mods']) {
     await press(page, id);
-    for (let k = 1; k <= (id === '#all' ? 4 : 1); k++) {
+    for (let k = 1; k <= (id === '#all' ? 6 : 1); k++) {
       if (id === '#all') await press(page, `#kinds > :nth-child(${k})`);
       for (let n = 0; n < 40; n++) {
         for (const x of await page.locator('#games > :not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`${id} ${k} page ${n + 1}`); if (id === '#all' && k === 1) seen++; }
@@ -963,8 +964,13 @@ if (part('walk')) {
   walks.push(async () => { // Where things are: games around, the rest along the way in the middle, and room for more.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     const at = await page.evaluate((ids) => ids.map((i) => [i, ...window.__hall.where(i)]), [...GAMES.map((g) => g.id), 'gifts', 'bank', 'scores', 'bar', 'sofa', 'sofa2', 'mirror', 'exit']), [door] = at.filter(([i]) => i === 'exit').map(([, x]) => x);
-    const wrong = at.filter(([id, x]) => (id !== 'slots' && GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 14 : Math.abs(x - door) > 14));
+    const wrong = at.filter(([id, x]) => (id !== 'slots' && GAMES.some((g) => g.id === id) ? Math.abs(x - door) < 13 : Math.abs(x - door) > 13));
     check('the games are at both sides, everything else in the middle', !wrong.length, JSON.stringify(wrong));
+    // Each part of the hall has the games of its kind, and its name is at the foot of its stairs.
+    const part = ([, x, z]) => { const n = level(x, z - 1), s = +(x > MID), a = Math.atan2(Math.abs(x - MID), MIDZ - z); return n === 0 ? 'table' : n === 2 ? ['adventure', 'versus'][s] : a > CUT[s] ? ['puzzle', 'sport'][s] : ['adventure', 'versus'][s]; };
+    const stray = at.filter((p) => { const g = GAMES.find((o) => o.id === p[0]); return g && g.id !== 'slots' && part(p) !== g.kind; });
+    check('every game is in the part of its kind', !stray.length, JSON.stringify(stray.map((p) => [...p, part(p)])));
+    check('no name on the floor is under something', SAYS.length === 6 && SAYS.every((o) => PLACES.every((p) => Math.abs(p.x - o.x) > (p.w + 5) / 2 || Math.abs(p.z - o.z) > (p.d + 1.6) / 2) && STAIRS.every((p) => Math.abs(p.x + p.w / 2 - o.x) > 5 || o.z > p.z + p.d + 0.8)), JSON.stringify(SAYS));
     const long = await page.evaluate(() => { const h = window.__hall, t = performance.now(); for (let i = 0; i < 10; i++) { h.stand('exit'); h.go(...h.where('escape')); } return (performance.now() - t) / 10; });
     check('the way through the whole hall is found at once', long < 40, `${long.toFixed(1)} ms`);
     await page.context().close();
@@ -1438,7 +1444,7 @@ if (part('hands')) {
     await pad.press('west'); const told = await shows(page, '#facts'); await pad.press(no);
     check(`${kind}: one button tells about it, another goes back`, told && await page.locator('#facts').isHidden() && await page.locator('#shelf').isVisible());
     await pad.press('r1', 'r1', 'r1');
-    check(`${kind}: the shoulders change the category`, await page.locator('#kinds [aria-pressed=true]').innerText() === 'Cards & pool' && (await focus(page)) === 'go-partners', await focus(page));
+    check(`${kind}: the shoulders change the category`, await page.locator('#kinds [aria-pressed=true]').innerText() === 'Table games' && (await focus(page)) === 'go-partners', await focus(page));
     await pad.press('north');
     await pad.press('right', yes, no);
     check(`${kind}: another animal, and one button goes back`, (await kept(page)).hero === 'croc' && await page.locator('#cast').isHidden());

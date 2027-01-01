@@ -142,9 +142,9 @@ const parts = { quick: async () => {
   const made = () => page.evaluate(() => { const h = window.__hall; window.__old = h; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));
   // Seen from the middle of a wall, as high as its foot is.
   const wall = async (from, to, up = 5.2) => { await made(); const at = (p) => page.evaluate(([[a, b], c]) => window.__hall.stage.spot(a, c, b), [p, up]); await drag(page, await at(from), await at(to)); await anew(); await page.click('#editAll'); await page.waitForTimeout(200); };
-  const poker = await where(page, 'poker'), climb = await where(page, 'climb');
+  const poker = await where(page, 'poker'), tide = await where(page, 'tide');
   await wall([124, 44.5], [128, 44.5]); let h = (await kept(page)).house; check('the right wall is dragged, and the hall stays the same on both sides', near(h?.w, 133, 1.5), JSON.stringify(h)); await shot(page, 'wide');
-  const by = (h.w - 125) / 2; check('what is on the floor stays where it was, and the galleries go with the wall', near((await where(page, 'poker'))[0], poker[0] + by, 0.1) && near((await where(page, 'climb'))[0], climb[0], 0.1), `${by} ${await where(page, 'poker')} ${await where(page, 'climb')}`);
+  const by = (h.w - 125) / 2; check('what is on the floor stays where it was, and the galleries go with the wall', near((await where(page, 'poker'))[0], poker[0] + by, 0.1) && near((await where(page, 'tide'))[0], tide[0], 0.1), `${by} ${await where(page, 'poker')} ${await where(page, 'tide')}`);
   await wall([h.w / 2, h.d - 0.6], [h.w / 2, h.d + 4.4], 0); const d = h.d; h = (await kept(page)).house; check('the wall with the door is dragged', near(h.d, d + 5, 1.5), JSON.stringify(h)); check('nothing is wrong afterwards', !(await warned(page)), await warned(page));
   await wall([h.w / 2, 1.5], [h.w / 2, -2.5]); const d2 = h.d; h = (await kept(page)).house; check('the far wall is dragged', near(h.d, d2 + 4, 1.5), JSON.stringify(h)); await shot(page, 'large');
   const lost = []; for (const id of ['siege', 'poker', 'gifts', 'blockade', 'wheel']) if (!(await walks(page, id))) lost.push(id); check('one can walk everywhere in the larger house', !lost.length, lost.join());

@@ -1,6 +1,7 @@
 {
-  "floor": [["partners", "pool", "admin", "hearts", "xiangqi", "gomoku", "cache"], ["poker", "patience", "blackjack", "maximize", "chess", "mahjong", null]],
-  "first": [["bubbles", "brawl", "climb", "fighter", "hoops"], ["unpack", "legion", "busyline", "plug", "football"]],
-  "second": [["escape", "tide", "combo", "closeall", "run", "siege"], ["blockade", "history", "patch", "slide", "pinball", "pairs"]],
+  "floor": [["partners", "admin", "hearts", "maximize", "xiangqi", "gomoku", null], ["poker", "blackjack", "patience", "mahjong", "chess", null, null]],
+  "first": [["patch", "pinball", "pairs", "cache", "slide"], ["bubbles", "legion", "pool", "hoops", "football"]],
+  "second": [["escape", "tide", "combo", "closeall", "run", "siege", "history"], ["fighter", "brawl", "climb", "unpack", "busyline", "plug", "blockade"]],
+  "from": [1, 2],
   "wall": "slots"
 }

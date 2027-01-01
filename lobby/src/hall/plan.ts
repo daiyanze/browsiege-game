@@ -10,13 +10,15 @@ import OWN from './layout.json';
  * second. They go from the far end to the near one. `null` is one that waits for its game. With none left, a gallery takes
  * more of them, as many as `SPOTS` has places for.
  */
-export const BAYS: Record<'floor' | 'first' | 'second', (string | null)[][]> & { /** What stands against the wall of the first gallery, on both sides of the stairs. */ wall: string | null } = BAYS_OF;
+export const BAYS: Record<'floor' | 'first' | 'second', (string | null)[][]> & { /** What stands against the wall of the first gallery, on both sides of the stairs. */ wall: string | null; /** So many bays at the far end of the first gallery are no small games yet, and on the right no sports. */ from: number[] } = BAYS_OF;
 /** Where the bays on the right are, from the middle of the fountain. Those on the left are the same in a mirror. By how many there are on a side. */
 const SPOTS: Record<'floor' | 'first' | 'second', [x: number, z: number][][]> = {
   floor: [[[21, -9], [31, -1.5], [21, 0], [31, 7.5], [21, 9], [31, 16.5], [21, 18]]],
   first: [[[14.5, -25], [24, -21.5], [33, -16.4], [40.3, -8.4], [42.8, 2.6]], [[13.3, -25.2], [22.3, -22.2], [30.6, -18], [38, -11.5], [42.3, -3.6], [43, 4.5]]],
   second: [[[14.5, -36], [25, -32.8], [35, -28.2], [44.2, -21.6], [51.2, -12.5], [55.5, -0.5]], [[13.5, -36.2], [23.5, -33.3], [32.8, -29.4], [41.5, -23.9], [48.4, -17], [52.9, -8.8], [55.8, 1.5]]],
 };
+/** The places for so many on a side. */
+const spotsOf = (k: 'floor' | 'first' | 'second', n: number): [number, number][] => { const all = SPOTS[k].find((l) => l.length >= n); if (!all) throw new Error(`There is no room for ${n} games on a side of ${k}.`); return all; };
 /** How large the house is: all of it, and how far from the door the fountain is. What is wider or deeper than usual goes to the floor in the middle. */
 export interface House { w: number; d: number; near: number }
 export const BASE: House = { w: 125, d: 77.5, near: 33 };
@@ -36,6 +38,12 @@ export const STAIRS: { x: number; w: number; z: number; d: number; low: number; 
 export const ATRIUM = { x: MID, z: MIDZ, r: 8.4 };
 /** Where one comes in. */
 export const DOOR = { x: 0, z: 0 };
+/** The parts of the hall: every game has one of them as its `kind`. */
+export type Zone = 'table' | 'puzzle' | 'sport' | 'adventure' | 'versus';
+/** Where they begin: the tables are on the floor, and the other names are at the foot of the stairs up to them. */
+export const SAYS: { zone: Zone; x: number; z: number; w: number }[] = [];
+/** From here on, as an angle from the far end, the first gallery has the small games on the left and the sports on the right: between two bays. */
+export const CUT = BAYS.from.map((n, s) => { const all = spotsOf('first', BAYS.first[s].length), [a, b] = [all[n - 1], all[n]].map(([x, z]) => Math.atan2(x, -z)); return (a + b) / 2; });
 /** How much wider and deeper it is than usual. */
 let more = { x: 0, z: 0 };
 function house(h: House): void {
@@ -45,6 +53,8 @@ function house(h: House): void {
   const [one, two, out] = RINGS, side = (x: number, w: number, high: number, d: number) => [-1, 1].map((s) => ({ x: MID + s * x - w / 2, w, z: MIDZ + END, d, low: 0, high }));
   STAIRS.splice(0, 6, { x: MID - 5.5, w: 11, z: MIDZ - one.z, d: 6, low: 0, high: LEVELS[1] }, { x: MID - 5.5, w: 11, z: MIDZ - two.z, d: 6, low: LEVELS[1], high: LEVELS[2] }, ...side((one.x + two.x) / 2, 6, LEVELS[1], 5), ...side((two.x + out.x) / 2, 6, LEVELS[2], 9));
   DOOR.x = MID; DOOR.z = D - 2.6;
+  const foot = (n: number): number => STAIRS[n].z + STAIRS[n].d + 1.6, inner = (one.x + two.x) / 2, outer = (two.x + out.x) / 2;
+  SAYS.splice(0, 6, ...[-1, 1].map((s) => ({ zone: 'table' as const, x: MID + s * 21, z: MIDZ + 23.2, w: 7.4 })), { zone: 'puzzle', x: MID - inner, z: foot(2), w: 9 }, { zone: 'sport', x: MID + inner, z: foot(2), w: 9 }, { zone: 'adventure', x: MID - outer, z: foot(4), w: 7 }, { zone: 'versus', x: MID + outer, z: foot(4), w: 7 });
 }
 house(BASE);
 /** How far this side of the fountain the floor ends, `x` from the middle: straight, with round corners. */
@@ -75,8 +85,6 @@ export const spun = (p: { x: number; z: number; turn: Turn }, dx: number, dz: nu
 /** The same place before it has turned. */
 export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w, turn: 0 } : { ...p, turn: 0 });
 const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
-/** All bays by the rules, also those without a game. `k` is how many are wanted. */
-const spotsOf = (k: 'floor' | 'first' | 'second', n: number): [number, number][] => { const all = SPOTS[k].find((l) => l.length >= n); if (!all) throw new Error(`There is no room for ${n} games on a side of ${k}.`); return all; };
 /** Where everything is by the rules, in a house of the usual size. */
 const RULES: Place[] = (() => {
   const game = (['floor', 'first', 'second'] as const).flatMap((k) => BAYS[k].flatMap((side, s) => { const spots = spotsOf(k, side.length); return side.map((id, i): [string | null, Place] => {
