@@ -15,8 +15,8 @@ export interface Look {
   board(g: CanvasRenderingContext2D, u: number, flip: boolean, field?: Field): void;
   /** One piece with its middle at 0, 0. Not higher or wider than 1.3 cells. */
   piece(g: CanvasRenderingContext2D, code: number, u: number): void;
-  /** Shows what won, such as a line through five in a row: the middles of `Position.row()`, and `t` goes from 0 to 1. Without it each gets a ring. */
-  row?(g: CanvasRenderingContext2D, spots: [number, number][], u: number, t: number): void;
+  /** Shows what won, such as a line through five in a row: the middles of `Position.row()`, `t` goes from 0 to 1, and `code` is what lies there. Without it each gets a ring. */
+  row?(g: CanvasRenderingContext2D, spots: [number, number][], u: number, t: number, code: number): void;
   /** Colours of the marks. */
   last: string; may: string; pick: string; cursor: string; danger: string;
   /** How much of a cell a piece covers, 0.9 unless said. */
@@ -191,7 +191,7 @@ export class BoardView {
       put(code, x, y - (marks.pick === c ? u * 0.07 : 0), marks.pick === c ? 1.08 : 1);
     }
     for (const c of marks.barred) { const [x, y] = this.spot(c), r = u * 0.17; g.strokeStyle = look.danger; g.lineWidth = Math.max(2, u * 0.07); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
-    if (!moving && marks.row.length && look.row) { g.save(); look.row(g, marks.row.map((c) => this.spot(c)), u, this.won); g.restore(); }
+    if (!moving && marks.row.length && look.row) { g.save(); look.row(g, marks.row.map((c) => this.spot(c)), u, this.won, this.now[marks.row[0]]); g.restore(); }
     else if (!moving) for (const c of marks.row) { const [x, y] = this.spot(c); g.strokeStyle = look.pick; g.lineWidth = Math.max(3, u * 0.1); g.beginPath(); g.arc(x, y, u * size * 0.54, 0, 7); g.stroke(); }
     if (marks.pick >= 0) { const [x, y] = this.spot(marks.pick); g.strokeStyle = look.pick; g.lineWidth = Math.max(2.5, u * 0.07); g.beginPath(); g.arc(x, y - u * 0.07, u * size * 0.55, 0, 7); g.stroke(); }
     if (marks.ghost) { const [x, y] = this.spot(marks.ghost.cell); put(marks.ghost.code, x, y, 1, 0.55); }
