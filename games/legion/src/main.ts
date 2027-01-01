@@ -5,7 +5,9 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
-import { Loop, Menu, Nudges, Pad, Rng, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Menu, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { Bot, MINDS } from './bots';
 import {
@@ -34,7 +36,7 @@ const board$ = $<HTMLCanvasElement>('board'), map$ = $<HTMLCanvasElement>('map')
 let ME = 1;
 let view: View;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<Squad | 'drawn', Opts>({ game: online, sides: true, begin: together, back: () => leave() });
+const party = Party.here<Squad | 'drawn', Opts>({ game: online, sides: () => MOST, begin: together, back: () => leave() });
 let live: Live<Round, Input> | null = null;
 /** What the player wants, one after the other, and what has happened since the last picture. */
 let wishes: Order[] = [];
@@ -186,15 +188,49 @@ map$.addEventListener('click', (e) => { const r = map$.getBoundingClientRect(); 
 // A frame goes in steps of half a cell. One button leads into the lists at the side, which are a menu.
 let cell: [number, number] = [3, 3];
 let drawer = false;
-const pad = new Pad({}, () => false, (lost) => {
-  if (pad.active) sound.wake();
-  document.body.classList.toggle('gamepad', pad.active);
-  if (!pad.active) open(false);
-  keys();
-  if (lost) pause();
+// Shift turns Tab round. A command does not hear of it.
+let shifted = false;
+addEventListener('keydown', (e) => { shifted = e.shiftKey; }, true);
+const playing = (byPad: boolean): boolean => mode === 'play' && !(byPad && drawer);
+/** With the frame there is no need to pick an animal first. */
+const take = (byPad: boolean): void => { if (byPad || walking) picked = inFrame()?.id ?? picked; };
+const nextKind = (by: number): void => { const row = mine().kinds, i = shop ? row.indexOf(shop) : by < 0 ? row.length : -1; choose(row[i + by] ?? null); };
+const HIRE = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF'], ECO = ['KeyB', 'KeyN', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'];
+const io = inputs({
+  id: 'legion', lines: () => lines(T), on: () => mode === 'play',
+  change: (lost) => {
+    if (pad.active) sound.wake();
+    document.body.classList.toggle('gamepad', pad.active);
+    if (!pad.active) open(false);
+    keys();
+    if (lost) pause();
+  },
+  // Escape first lets go of what is chosen.
+  pause: (byPad, e) => {
+    if (byPad && party?.sheet) return;
+    if (e?.code === 'Escape' && mode === 'play' && (shop || picked || carried)) { shop = null; picked = carried = 0; } else if (mode === 'play') pause(); else if (mode === 'pause') resume();
+  },
+  runs: {
+    ...Object.fromEntries(HIRE.map((k, i) => [`hire${i}`, { keys: [k], run: () => { if (mode === 'play') hire(i); } }])),
+    ...Object.fromEntries(ECO.map((k, i) => [`eco${i}`, { keys: [k], run: () => { if (mode === 'play') eco[i](); } }])),
+    raise: { keys: ['KeyV'], pad: ['west'], run: (byPad) => { if (playing(byPad)) { take(byPad); raise(); } } },
+    sell: { keys: ['KeyX', 'Delete'], pad: ['l2'], run: (byPad) => { if (playing(byPad)) { take(byPad); sell(); } } },
+    before: { pad: ['l1'], run: () => { if (playing(true)) nextKind(-1); else if (drawer && document.body.classList.contains('tabbed')) turn(3 - tab); } },
+    after: { pad: ['r1'], run: () => { if (playing(true)) nextKind(1); else if (drawer && document.body.classList.contains('tabbed')) turn(3 - tab); } },
+    drawer: { pad: ['north'], run: () => { if (mode === 'play') open(!drawer); } },
+    go: { keys: ['Space'], pad: ['r2'], run: (byPad) => { if (mode !== 'play') return; if (!byPad) (document.activeElement as HTMLElement | null)?.blur(); go(); } },
+    speed: { keys: ['KeyT'], pad: ['view'], run: () => { if (mode === 'play') speed(); } },
+    own: { keys: ['KeyZ'], run: () => { if (mode === 'play') see({ lane: ME }, true); } },
+    host: { keys: ['KeyC'], run: () => { if (mode === 'play') see({ hall: us() }, true); } },
+    cycle: { keys: ['Tab'], pad: ['r3'], run: (byPad) => { if (mode === 'play') cycle(!byPad && shifted ? -1 : 1); } },
+    mute: { keys: ['KeyM'], run: () => mute() },
+  },
+  when: () => !party?.sheet,
+  stop: () => { if (mode !== 'play' || party) return; pause(); return () => { if (mode === 'pause') resume(); }; },
 });
+const { pad, guide } = io;
 const panels = ['title', 'paused', 'done'];
-const menu = new Menu(pad, () => (mode === 'play' ? (drawer ? $('side') : null) : party?.sheet ?? (panels.map($).find((el) => !el.hidden) ?? null)), () => { if (party?.back()) return; if (drawer) open(false); else if (mode === 'pause') resume(); else if (mode === 'done') leave(); });
+const menu = new Menu(pad, () => guide.front ?? (mode === 'play' ? (drawer ? $('side') : null) : party?.sheet ?? (panels.map($).find((el) => !el.hidden) ?? null)), () => { if (guide.close() || party?.back()) return; if (drawer) open(false); else if (mode === 'pause') resume(); else if (mode === 'done') leave(); });
 const nudges = new Nudges(pad);
 function open(on: boolean): void {
   if (drawer === on) return;
@@ -202,7 +238,11 @@ function open(on: boolean): void {
   document.body.classList.toggle('drawer', on);
   if (on) { if (!tab) turn(1); } else { (document.activeElement as HTMLElement | null)?.blur(); if (tab) turn(0); nudges.clear(); }
 }
-const keys = () => text('keys', pad.active ? pad.fill(T.padKeys) : T.keys);
+const keys = () => {
+  // The eight keys for hiring stand in two groups, as they lie on the keyboard.
+  const hires = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => io.controls.cap(`hire${i}`, 'keys'));
+  text('keys', pad.active ? io.named(T.padKeys) : io.hinted(T.keys.replace('Tab', '[Tab]')).replace('QWER ASDF', hires.every((k) => k.length === 1) ? `${hires.slice(0, 4).join('')} ${hires.slice(4).join('')}` : hires.join(' ')));
+};
 /** The arrow keys move the frame too, until the mouse or a finger does something. */
 let walking = false;
 function byKeys(on: boolean): void { if (walking !== on) { walking = on; carried = 0; drag = null; } }
@@ -222,23 +262,14 @@ function act(): void {
   else if (there && !(shop && !sim.inWay(ME, ...cell).length)) { if (picked === there.id) { carried = there.id; picked = 0; } else { picked = there.id; shop = null; } sound.play('pick'); } else if (shop) put(shop, cell);
 }
 function command(dt: number): void {
-  pad.read();
+  io.controls.read();
   if (!pad.active) return;
-  if (pad.pressed('menu') && !party?.sheet) return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
-  if (mode !== 'play') return menu.read(dt);
-  if (pad.pressed('r2')) go();
-  if (pad.pressed('view')) speed();
-  if (pad.pressed('r3')) cycle();
-  if (pad.pressed('north')) return open(!drawer);
-  if (drawer) { if (document.body.classList.contains('tabbed') && (pad.pressed('l1') || pad.pressed('r1'))) turn(3 - tab); return menu.read(dt); }
+  if (mode !== 'play' || guide.front || drawer) return menu.read(dt);
   if (pad.right.x || pad.right.y) view.pan(pad.right.x * 700 * dt, pad.right.y * 700 * dt);
   const way = nudges.read(dt);
   if (way) walk(way);
-  const row = mine().kinds;
-  if (pad.pressed('l1') || pad.pressed('r1')) { const i = shop ? row.indexOf(shop) : pad.pressed('l1') ? row.length : -1; choose(row[i + (pad.pressed('l1') ? -1 : 1)] ?? null); }
-  const there = inFrame();
   if (pad.pressed(pad.yes)) act();
-  else if (pad.pressed(pad.no)) { shop = null; picked = carried = 0; } else if (pad.pressed('west')) { picked = there?.id ?? picked; raise(); } else if (pad.pressed('l2')) { picked = there?.id ?? picked; sell(); }
+  else if (pad.pressed(pad.no)) { shop = null; picked = carried = 0; }
 }
 /** What was taken along in the frame. */
 let carried = 0;
@@ -248,29 +279,16 @@ function cycle(by = 1): void {
   see(sim.f.isHall(to) ? { hall: team } : { lane: team * n + (to % (n + 1)) }, true);
 }
 onPress((e) => {
-  if (e.code === 'KeyM') return mute();
-  if (e.code === 'Escape' && mode === 'play' && (shop || picked || carried)) { shop = null; picked = carried = 0; return; }
-  if (e.code === 'Escape' || e.code === 'KeyP') return void (mode === 'play' ? pause() : mode === 'pause' && resume());
-  if (mode !== 'play') return;
-  const row = mine().kinds, n = +e.key - 1, h = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF'].indexOf(e.code), c = ['KeyB', 'KeyN', 'KeyG', 'KeyH', 'KeyJ', 'KeyK'].indexOf(e.code);
+  if (mode !== 'play' || guide.front) return;
+  const row = mine().kinds, n = +e.key - 1;
   if (row[n]) choose(shop === row[n] ? null : row[n]);
-  else if (h >= 0) hire(h);
-  else if (c >= 0) eco[c]();
-  // In the frame there is no need to pick an animal first.
-  else if (e.code === 'KeyV') { if (walking) picked = inFrame()?.id ?? picked; raise(); }
-  else if (e.code === 'KeyX' || e.code === 'Delete') { if (walking) picked = inFrame()?.id ?? picked; sell(); }
   else if (e.code === 'Enter') { if (walking && document.activeElement?.tagName !== 'BUTTON') act(); }
-  else if (e.code === 'Space') { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); go(); }
-  else if (e.code === 'KeyT') speed();
-  else if (e.code === 'KeyZ') see({ lane: ME }, true);
-  else if (e.code === 'KeyC') see({ hall: us() }, true);
-  else if (e.code === 'Tab') { e.preventDefault(); cycle(e.shiftKey ? -1 : 1); }
 });
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 // Held down, they go on, at the pace of the keyboard.
 addEventListener('keydown', (e) => {
   const way = ARROWS[e.code];
-  if (!way || mode !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!way || mode !== 'play' || guide.front || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   (document.activeElement as HTMLElement | null)?.blur();
   // The first press only shows where the frame is.
@@ -383,7 +401,7 @@ function hud(): void {
     const [r, l] = [$<HTMLButtonElement>('raise'), $<HTMLButtonElement>('sell')];
     r.parentElement!.hidden = !q;
     if (q) {
-      const by = (b: 'west' | 'l2', w: string) => (pad.active ? `${pad.cap(b)} ${w}` : w);
+      const by = (b: 'west' | 'l2', w: string) => (pad.active ? `${io.button(b)} ${w}` : w);
       const cost = a.ups[q.lv]; text(r, cost ? by('west', T.raise(cost)) : T.raised); r.disabled = !cost || p.bytes < cost || !all;
       text(l, by('l2', q.fresh ? T.back(sellFor(q)) : T.sell(sellFor(q)))); l.disabled = !all;
     }
@@ -610,7 +628,7 @@ img.onload = () => {
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
   T.tabs.forEach((t, i) => { const b = make('button', t); b.addEventListener('click', () => { turn(i); sound.play('pick'); }); $('tabs').append(b); });
   HIRES.forEach((h, n) => { const b = make('button'), s = make('span', ' '); s.append(make('i')); const u = make('u'); u.hidden = true; b.append(mug(h.foe), make('b', T.foes[h.foe]), s, u); b.title = `${'QWERASDF'[n]}　${T.incoming}`; b.addEventListener('click', () => hire(n)); $('hires').append(b); });
-  eco.forEach((fn, i) => { const b = make('button'), s = make('span'); s.append(make('i', '', 'y'), ' ', make('i', '', 'c')); b.append(make('b'), s, make('small')); b.title = 'BNGHJK'[i]; b.addEventListener('click', () => { fn(); pulse(b); }); $('eco').append(b); });
+  eco.forEach((fn, i) => { const b = make('button'), s = make('span'); s.append(make('i', '', 'y'), ' ', make('i', '', 'c')); b.append(make('b'), s, make('small')); b.onpointerenter = () => { b.title = io.controls.cap(`eco${i}`, 'keys'); }; b.addEventListener('click', () => { fn(); pulse(b); }); $('eco').append(b); });
   picks(); keys(); loudness(); score(); turn(0);
   for (const [id, fn] of [['start', () => start()], ['again', () => start()], ['restart', () => start()], ['resume', resume], ['leave', leave], ['leave2', leave], ['pause', pause], ['fast', speed], ['go', go], ['raise', raise], ['sell', sell], ['home', () => see(atHome() ? { hall: us() } : { lane: ME }, true)]] as [string, () => void][]) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
@@ -627,7 +645,8 @@ img.onload = () => {
     get ME() { return ME; }, start, step, tick, see, YARD, get top() { return (p: number) => sim.f.top(p); }, set size(n: number) { size = n; }, set squad(k: Squad | 'drawn') { squad = k; }, byHand() { loop.stop(); }, helper() { bots.push(new Bot(ME, MINDS.normal, 5)); },
   };
   ruled(mod, Sim, RULES);
-  mods({ id: 'legion', samples, mod, party, loop, sound, keys: ['legion'], set: () => ({ legion: { squad, level, size } }) });
+  mods({ id: 'legion', samples, mod, party, loop, sound, keys: ['legion', 'legion-keys'], set: () => ({ legion: { squad, level, size } }) });
+  guideButtons(io, '#restart');
   fitted('title');
   loop.start();
 };

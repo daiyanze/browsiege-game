@@ -1,6 +1,6 @@
 // The match with friends: up to eight people, four on a side. Each steers one player and gets the one nearest to the ball; the
 // computer has all the others. Red is played by the computer unless friends play against each other.
-import type { LiveGame } from '../../../shared/online';
+import { sit, type LiveGame } from '../../../shared/online';
 import { one, stick } from '../../../shared/online/check';
 import { FORMATIONS } from './data';
 import { Sim, idle, type Input } from './sim';
@@ -13,8 +13,8 @@ export const online: LiveGame<Sim, Input, string, Opts> = {
   seats: [1, 8],
   pick: (raw) => one(raw, Object.keys(FORMATIONS)) ?? '4-3-3',
   opts: (raw) => ({ level: one(raw?.level, [0, 1, 2]) ?? 1, half: one(raw?.half, [2, 3, 5]) ?? 3, versus: raw?.versus === true }),
-  start(seed, picks, { level, half, versus }) {
-    const sides = picks.map((_, i) => ((versus ? i % 2 : i < 4 ? 0 : 1) as 0 | 1)), both = sides.includes(1), [a, b] = LEVELS[level];
+  start(seed, picks, { level, half, versus }, teams) {
+    const sides = sit(picks.length, 4, versus, teams).map((s) => (s < 4 ? 0 : 1) as 0 | 1), both = sides.includes(1), [a, b] = LEVELS[level];
     // The first one of a side says how it lines up.
     return { sim: new Sim({ seed, formation: picks[0], other: both ? picks[sides.indexOf(1)] : undefined, half: half * 60, level: both ? [a, a] : [a, b], human: true, sides }), seats: picks.map((_, i) => i) };
   },

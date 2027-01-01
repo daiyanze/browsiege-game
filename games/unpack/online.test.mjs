@@ -6,3 +6,5 @@ export const steps = 1800;
 export const start = async (g) => { await g.waitForFunction(() => document.querySelector('#looks button') && window.unpack?.view); await g.evaluate(() => document.querySelector('#looks [data-look=above]').click()); };
 export const same = () => { const s = unpack.sim.s; return [s.people.map((p) => p.hero), s.people.map((p) => [Math.round(p.x * 10), Math.round(p.z * 10)]), s.round, s.phase, Math.round(s.t * 2)]; };
 export const near = (a, b) => a[0].join() === b[0].join() && a[2] === b[2] && a[3] === b[3] && Math.abs(a[4] - b[4]) < 2 && a[1].every((p, i) => Math.hypot(p[0] - b[1][i][0], p[1] - b[1][i][1]) < 15);
+/** People in a team, for the rules. */
+export const sides = 5;

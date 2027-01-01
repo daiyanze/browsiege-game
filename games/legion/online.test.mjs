@@ -20,3 +20,5 @@ export async function play(a, b, check, page) {
 }
 export const same = () => { const s = __legion.sim.s; return [s.players.map((p) => p.squad), s.wave, s.phase, s.zones.map((z) => z.length), Math.round(s.tick / 15)]; };
 export const near = (a, b) => a[0].join() === b[0].join() && a[1] === b[1] && a[2] === b[2] && a[3].every((n, i) => Math.abs(n - b[3][i]) < 4) && Math.abs(a[4] - b[4]) < 3;
+/** People in a team, for the rules. */
+export const sides = 2;

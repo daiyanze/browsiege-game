@@ -2,6 +2,7 @@
 
 街头篮球，名字暂定。你操作一名球员，两名队友和三名对手由电脑打；5 分钟一局，20 秒进攻时限，平局加时 1 分钟。目前 10 个角色（五个位置各两个）、一块球场，五种语言，电脑用键盘、手机用触屏。外文名是 Popup Hoops，只写在 `words.ts` 的 `NAME`。
 
+- 和朋友分两队对打时，每个人在准备面板上自己选队，见根目录 README“多人联机”。
 - `bun build.mjs --hoops` 只生成 `dist/hoops/`（`index.html` 和 `hoops.js`），直接打开就能玩。
 - `games/hoops/src/data.ts` 是全部数值：球场、角色能力、各位置能做什么、动作快慢。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和画面分开：所有人（包括电脑）只通过 `Input` 行动，随机只来自种子，存成文本再用 `Sim.from` 读回后结果一样。

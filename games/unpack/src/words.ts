@@ -410,5 +410,4 @@ const BUTTONS: Record<string, string> = { V: 'right', N: 'left', E: 'north', F: 
 export const forPad = (s: string): string => s.replace(/\[(.+?)\]/g, (_, k: string) => `{${BUTTONS[k] ?? 'l2'}}`);
 /** The same for two thumbs, with what stands on the buttons. `right` is what the right mouse button would do. */
 export const forTouch = (s: string, right = S.zoom): string => s.replace(/\[(.+?)\]/g, (_, k: string) => S.quotes.join({ right: S.view, left: S.dark, north: S.use, east: S.fast, south: S.next }[BUTTONS[k]] ?? right));
-export const plain = (s: string): string => s.replace(/[[\]]/g, '');
 export const heroName = (id: HeroId): string => HERO_WORDS[LANG][id][0];

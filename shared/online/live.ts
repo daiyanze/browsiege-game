@@ -7,7 +7,8 @@ import { SERVER, type Table } from './table';
 /** What a game says about itself to be played together at the same time. It touches no page, so it can be tested without one. */
 export interface LiveGame<Sim, I, P, O> extends Together<P, O>, Pick<Rules<any, any>, 'glide' | 'turn' | 'leap'> {
   /** Begins a round. `seats` says which player of the rules each of the people is. Has to come out the same on every device. */
-  start(seed: number, picks: P[], opts: O): { sim: Sim; seats: number[] };
+  /** `teams` is there where people have picked theirs: 0 or 1 for each, see `sit`. */
+  start(seed: number, picks: P[], opts: O, teams?: number[]): { sim: Sim; seats: number[] };
   /** One step. A player without an entry has nobody who answers. */
   step(sim: Sim, inputs: Record<number, I>): void;
   /** What happened in the last step, for sounds and sparks. Plain data. */
@@ -77,7 +78,8 @@ export class Live<Sim, I> {
   private left = new Set<number>();
   /** `read` gives what one does in this step. `told` gets what happened, on every device. */
   constructor(private table: Table, deal: Deal<any, any>, private game: LiveGame<Sim, I, any, any>, read: () => I, told: (events: any[]) => void) {
-    const { sim, seats } = game.start(deal.seed, deal.who.map((w) => game.pick(w.pick)), game.opts(deal.opts));
+    const teams = deal.who.some((w) => w.team !== undefined) ? deal.who.map((w) => (w.team === 1 ? 1 : 0)) : undefined;
+    const { sim, seats } = game.start(deal.seed, deal.who.map((w) => game.pick(w.pick)), game.opts(deal.opts), teams);
     this.sim = sim;
     deal.who.forEach((w, i) => this.seat.set(w.id, seats[i]));
     this.mine = this.seat.get(table.me) ?? seats[0];

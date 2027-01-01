@@ -3,12 +3,14 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, ahead, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, ahead, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { online, type Opts } from './online';
+import { SIDE, online, type Opts } from './online';
 import TEAM from 'virtual:team';
 import { byteIcon, sign, signOf } from './art';
 import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS, PLUGS, PULL, WISH, need, TOP, ULT, type HeroId, type PluginId, type Team } from './data';
@@ -33,7 +35,7 @@ let endIn = 0;
 let beaten = 0;
 let ME = 0;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: pickAgain });
+const party = Party.here<HeroId, Opts>({ game: online, sides: () => SIDE, begin: together, back: pickAgain });
 let live: Live<Sim, Input> | null = null;
 /** What the other people are called, and what has happened since the last picture. */
 let names = new Map<number, string>(), news: Ev[] = [];
@@ -54,18 +56,30 @@ const save = () => keep('plug', { hero, level, played });
 
 // ---- what the player does --------------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 's0' | 's1' | 's2' | 'm0' | 'm1' | 'm2' | 'home' | 'shop' | 'one' | 'two' | 'come' | 'back' | 'boss';
-const keys = new Keys<Act>({
-  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyJ: 'hit', Space: 'hit',
-  KeyK: 's0', KeyL: 's1', KeyI: 's2', KeyQ: 'm0', KeyE: 'm1', KeyR: 'm2', KeyT: 'home', KeyB: 'shop', Digit1: 'one', Digit2: 'two', KeyZ: 'come', KeyX: 'back', KeyC: 'boss',
-}, () => mode === 'play', () => { if (touch) setTouch(false); });
 const thumbs = new Thumbs<'s0' | 's1' | 's2' | 'hit'>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const pad = new Pad<Act>({ r2: 'hit', south: 'hit', west: 's0', north: 's1', r1: 's2', up: 'shop', down: 'home', left: 'one', right: 'two', l1: 'boss' }, () => mode === 'play', (lost) => {
-  if (pad.active) { sound.wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  if (lost && mode === 'play') pause();
+const io = inputs<Act, Act>({
+  id: 'plug', lines: () => lines,
+  keys: {
+    KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyJ: 'hit', Space: 'hit',
+    KeyK: 's0', KeyL: 's1', KeyI: 's2', KeyQ: 'm0', KeyE: 'm1', KeyR: 'm2', KeyT: 'home', KeyB: 'shop', Digit1: 'one', Digit2: 'two', KeyZ: 'come', KeyX: 'back', KeyC: 'boss',
+  },
+  pad: { r2: 'hit', south: 'hit', west: 's0', north: 's1', r1: 's2', up: 'shop', down: 'home', left: 'one', right: 'two', l1: 'boss' },
+  on: () => mode === 'play',
+  used: () => { if (touch) setTouch(false); },
+  change: (lost) => {
+    if (pad.active) { sound.wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (mode === 'play') { if (!byPad || !party?.sheet) pause(); } else if (!byPad) goBack(); else if (!party?.sheet && (mode === 'paused' || mode === 'shop')) go(); },
+  mute: () => mute(),
+  when: () => !party?.sheet && mode !== 'shop',
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'paused') go(); }; },
 });
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' ? null : $(mode)), goBack);
+const { controls, keys, pad, guide } = io;
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $(mode)), () => { if (!guide.close()) goBack(); });
+/** The name of a key and of a button on the page, which change when the player chooses another one. */
+const keyed = (usual: string): HTMLElement => { const k = el('kbd', io.key(usual), 'pc'); k.dataset.key = usual; return k; }, padded = (usual: string): HTMLElement => { const k = el('kbd', io.button(usual), 'gp'); k.dataset.cap = usual; return k; };
 function goBack(): void { if (party?.back()) return; if (mode === 'paused' || mode === 'shop') go(); else if (mode === 'cast') toTitle(); else if (mode === 'done') pickAgain(); }
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; document.body.classList.toggle('touch', on); fit(); }
@@ -82,7 +96,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (mode !== 'play' && WAYS[e.code]) {
+  if (mode !== 'play' && WAYS[e.code] && !guide.front) {
     // Panels are used with the arrows, too.
     const root = $(mode), all = Array.from(root.querySelectorAll<HTMLElement>('button,a[href]')).filter((b) => !(b as HTMLButtonElement).disabled && b.getClientRects().length > 0), now = document.activeElement as HTMLElement;
     e.preventDefault();
@@ -91,9 +105,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else goBack(); }
-  else if (e.code === 'KeyB' && mode === 'shop') go();
-  else if (e.code === 'KeyM') mute();
+  if (mode === 'shop' && controls.keys('shop').includes(e.code)) go();
 });
 
 /** A skill that waits to be used, for a moment, should it not be possible at once. */
@@ -199,7 +211,7 @@ function choose(): void {
     const li = el('li'), head = el('div'), b = el('b', n), caps = [null, ['Q', 's0', 'west'], ['E', 's1', 'north'], ['R', 's2', 'r1']][i];
     if (id) li.append(signOf(id, 34)); else { const c = portrait(sheet, hero, true); li.append(c); }
     head.append(b);
-    if (caps) { const s = el('small'), k = el('kbd', caps[0]!, 'pc'), q = el('kbd', pad.cap(caps[2] as 'west'), 'gp'); q.dataset.cap = caps[2]!; s.append(k, q, ` ${Math.round(HEROES[hero].skills[i - 1].cd)} s${i === 3 ? ` · ${T.from}` : ''}`); head.append(s); }
+    if (caps) { const s = el('small'), k = keyed(caps[0]!), q = padded(caps[2]!); s.append(k, q, ` ${Math.round(HEROES[hero].skills[i - 1].cd)} s${i === 3 ? ` · ${T.from}` : ''}`); head.append(s); }
     li.append(head, el('p', about));
     return li;
   }));
@@ -265,7 +277,7 @@ function hudStart(): void {
   for (const k in shown) delete shown[k];
   faces();
   const caps = [['Q', 'west'], ['E', 'north'], ['R', 'r1']];
-  $('keys').replaceChildren(...[0, 1, 2].map((n) => { const d = el('div', '', `act${n === 2 ? ' big' : ''}`), k = el('kbd', caps[n][0], 'pc'), q = el('kbd', pad.cap(caps[n][1] as 'west'), 'gp'); q.dataset.cap = caps[n][1]; d.append(signOf(`${hero}${n}`, 42), el('i', '', 'cool'), k, q); d.title = T.skills[hero][n + 1][0]; return d; }));
+  $('keys').replaceChildren(...[0, 1, 2].map((n) => { const d = el('div', '', `act${n === 2 ? ' big' : ''}`), k = keyed(caps[n][0]), q = padded(caps[n][1]); d.append(signOf(`${hero}${n}`, 42), el('i', '', 'cool'), k, q); d.title = T.skills[hero][n + 1][0]; return d; }));
   for (let n = 0; n < 3; n++) { const b = $(`b-s${n}`); b.querySelector('canvas')?.remove(); b.prepend(signOf(`${hero}${n}`, 42)); }
   acts = [0, 1, 2].map((n) => [$('keys').children[n] as HTMLElement, $(`b-s${n}`)]);
   document.documentElement.style.setProperty('--mine', TINT[hero]);
@@ -319,7 +331,7 @@ function hud(dt: number): void {
   const owed = sim.owed(p);
   if (owed !== seenPerk) {
     seenPerk = owed; $('perk').hidden = owed < 0;
-    if (owed >= 0) $('perk').lastElementChild!.replaceChildren(...HEROES[p.who].perks[owed].map((c, n) => { const b = el('button'), d = el('span'), k = el('kbd', `${n + 1}`, 'pc'), q = el('kbd', pad.cap(n ? 'right' : 'left'), 'gp'); q.dataset.cap = n ? 'right' : 'left'; d.append(el('b', T.skills[p.who][owed + 1][0]), T.changes[c]); b.append(signOf(`${p.who}${owed}`, 38), d, k, q); b.addEventListener('click', () => perk(n)); return b; }));
+    if (owed >= 0) $('perk').lastElementChild!.replaceChildren(...HEROES[p.who].perks[owed].map((c, n) => { const b = el('button'), d = el('span'), k = keyed(`${n + 1}`), q = padded(n ? 'right' : 'left'); d.append(el('b', T.skills[p.who][owed + 1][0]), T.changes[c]); b.append(signOf(`${p.who}${owed}`, 38), d, k, q); b.addEventListener('click', () => perk(n)); return b; }));
   }
   if (p.pull > 0 && (pullAt -= dt) <= 0) { sound.play('pull'); pullAt = 0.4; }
 }
@@ -383,6 +395,7 @@ function board(id: string): void {
   $(id).replaceChildren(...rows);
 }
 function finish(): void {
+  guide.close();
   const own = us(), won = sim.s.won === own, score = [sim.s.kills[own], sim.s.kills[1 - own]] as const;
   live = null; party?.done();
   $('verdict').textContent = won ? T.won : T.lost;
@@ -395,8 +408,7 @@ function finish(): void {
 }
 
 function frame(dt: number): void {
-  pad.read();
-  if (pad.active && pad.pressed('menu') && !party?.sheet) { if (mode === 'play') return pause(); if (mode === 'paused' || mode === 'shop') return go(); }
+  controls.read();
   menu.read(dt);
   if (mode === 'title' && demo) {
     // The match behind the title begins in the middle of things.
@@ -433,7 +445,7 @@ $('how').replaceChildren(...T.how.map((v) => el('li', v)));
 { const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
 /** The keys of each kind of input, for the pause. */
 {
-  const group = (kind: string, list: [string[], string][]) => list.map(([caps, what]) => { const s = el('span', '', kind); for (const c of caps) { const k = el('kbd', kind === 'pc' ? c : ''); if (kind === 'gp') k.dataset.cap = c; s.append(k, ' '); } s.append(what); return s; });
+  const group = (kind: string, list: [string[], string][]) => list.map(([caps, what]) => { const s = el('span', '', kind); for (const c of caps) { const k = el('kbd'); k.dataset[kind === 'gp' ? 'cap' : 'key'] = c; s.append(k, ' '); } s.append(what); return s; });
   $('keys-p').replaceChildren(
     ...group('pc', [[['W', 'A', 'S', 'D'], T.move], [['J'], T.hit], [['Q', 'E'], T.skill], [['K', 'L'], T.skill], [['R', 'I'], T.ult], [['B'], T.shop], [['T'], T.home], [['Z', 'X', 'C'], T.call]]),
     ...group('gp', [[['lstick'], T.move], [['r2'], T.hit], [['west', 'north'], T.skill], [['r1'], T.ult], [['rstick'], T.aim], [['up'], T.shop], [['down'], T.home], [['left', 'right', 'l1'], T.call]]), el('span', T.touch, 'ph'));
@@ -447,7 +459,7 @@ void image(TEAM).then((img) => {
   $('grid').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(portrait(sheet, h), el('span', T.names[h]), el('small', T.roles[HEROES[h].role])); click(b, () => { hero = h; choose(); }); return b; }));
   $('levels').replaceChildren(...T.levels.map((v, n) => { const b = el('button', v); click(b, () => { level = n; choose(); }); return b; }));
   $('shelves').replaceChildren(...PLUGIN_IDS.map((id) => { const b = el('button'); b.append(el('em'), signOf(id, 46), el('span', T.plugins[id][0]), el('b')); click(b, () => { if (picked === id && (pad.active || document.body.classList.contains('keyed'))) return trade(`buy:${id}`); picked = id; stock(); }); b.addEventListener('focus', () => { if (picked !== id) { picked = id; stock(); } }); return b; }));
-  $('calls').replaceChildren(...(['come', 'back', 'boss'] as const).map((k, n) => { const b = el('button', T.calls[k]); b.append(' '); const q = el('kbd', 'ZXC'[n], 'pc'), g = el('kbd', '', 'gp'); g.dataset.cap = ['left', 'right', 'l1'][n]; b.append(q, g); click(b, () => say(k), ''); return b; }));
+  $('calls').replaceChildren(...(['come', 'back', 'boss'] as const).map((k, n) => { const b = el('button', T.calls[k]); b.append(' '); b.append(keyed('ZXC'[n]), padded(['left', 'right', 'l1'][n])); click(b, () => say(k), ''); return b; }));
   $('home-b').prepend(signOf('home', 27)); $('shop-b').prepend(signOf('shop', 27)); $('call-b').append(signOf('call', 27)); $('b-hit').append(signOf('hit', 60));
   byteIcon($<HTMLCanvasElement>('coin').getContext('2d')!, 16, 16, 30, true);
   click($('start'), pickAgain);
@@ -458,7 +470,7 @@ void image(TEAM).then((img) => {
   for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', mute);
   // Whether keys are in use, so that Enter on a chosen thing in the shop buys it.
   addEventListener('keydown', () => document.body.classList.add('keyed'), true); addEventListener('pointerdown', () => document.body.classList.remove('keyed'), true);
-  setTouch(touch); pad.caps();
+  setTouch(touch); io.caps();
   addEventListener('resize', fit);
   addEventListener('blur', () => { if (mode === 'play' && !touch && !live) pause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
@@ -466,6 +478,7 @@ void image(TEAM).then((img) => {
   // For the tests, which look at the state and cannot wait for a whole match.
   Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return mode; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
   ruled(mod, Sim, RULES);
-  mods({ id: 'plug', samples, mod, party, loop, sound, keys: ['plug'], set: () => ({ plug: { hero, level, played } }) });
+  mods({ id: 'plug', samples, mod, party, loop, sound, keys: ['plug', 'plug-keys'], set: () => ({ plug: { hero, level, played } }) });
+  guideButtons(io, '#resume');
   loop.start();
 });

@@ -13,10 +13,10 @@ export const SETTING_WORDS: Record<Lang, Words> = {
   pt: { title: 'Configurações', sound: 'Volume', muted: 'Mudo', rumble: 'Vibração', reset: 'Restaurar', close: 'Pronto', less: 'Mais baixo', more: 'Mais alto', pad: 'controle' },
 };
 
-declare global { interface Window { lobbyTuned?: { games?: unknown; buzz?: unknown; keys?: Record<string, unknown> }; ownTune?: boolean } }
+declare global { interface Window { lobbyTuned?: { games?: unknown; buzz?: unknown; keys?: Record<string, unknown> }; ownTune?: boolean; ownKeys?: boolean } }
 const WALK: Record<string, string> = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD' };
 /** What the player has set in the lobby, for a game that is open inside of it. */
-function lobby(): Host {
+export function lobby(): Host {
   if (document.documentElement.dataset.hall !== 'lobby:') return {};
   let set = window.lobbyTuned;
   try { set ??= JSON.parse(localStorage.getItem('lobby') ?? '{}') ?? {}; } catch { /* As it comes. */ }

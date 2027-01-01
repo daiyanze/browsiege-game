@@ -4,6 +4,9 @@ import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:bubbles';
 import '../../../shared/content/saving';
 import { Loop, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { keyNames } from '../../../shared/content/guide';
+import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import TEAM from 'virtual:team';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -31,7 +34,7 @@ let tip = 0;
 let tipIn = 0;
 let bigIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => shell.show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: (o, n) => (o.sides === 'solo' && o.mode === 'clear' ? 0 : o.sides === 'two' && n < 5 ? 2 : 4), begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
 let names = new Map<number, string>();
 
@@ -59,8 +62,9 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   skip: { keys: ['Enter'], run: skip },
 }, {
   thumbs: new Thumbs($('pad'), $('stick'), () => sound.wake(), 42, 0.5),
-  front: () => party?.sheet ?? null,
-  back: () => { if (!party?.back()) document.body.classList.remove('choosing', 'arming'); },
+  save: 'bubbles-keys', names: keyNames(),
+  front: () => guide.front ?? party?.sheet ?? null,
+  back: () => { if (!guide.close() && !party?.back()) document.body.classList.remove('choosing', 'arming'); },
   // With friends the round goes on while one looks at the pause page.
   alone: () => !live || party!.alone,
   change(now) {
@@ -72,10 +76,12 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
+const help = shellGuide(shell, () => lines, () => !party?.sheet), { guide } = help;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
   if (shell.device === 'pad') sound.wake();
+  controls.caps();
   fit();
 }
 function skip(): void { if (shell.playing && !$('skip').hidden) rush = true; }
@@ -384,9 +390,10 @@ void image(TEAM).then((img) => {
   device();
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  Object.assign(globalThis, { bubbles: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles', 'bubbles-keys'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  guideButtons(help, '#on');
   loop.start();
 });

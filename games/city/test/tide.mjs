@@ -80,6 +80,9 @@ try {
   await sleep(500);
   d = await dbg();
   check('pause stops the clock', d.dialog === '弹窗潮' && a.tide.left === d.tide.left);
+  await page.keyboard.press('KeyO'); await sleep(200); const on = (await dbg()).dialog;
+  await page.keyboard.press('KeyO'); await sleep(200);
+  check('O leads out of the pause, which names the keys, and in again', on === null && (await dbg()).dialog === '弹窗潮');
   await page.setViewportSize({ width: 1200, height: 760 });
   await page.keyboard.press('KeyE');
   await sleep(200);

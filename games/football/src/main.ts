@@ -4,14 +4,16 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
 import '../../../shared/content/saving';
-import { Keys, Loop, Menu, Pad, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
 import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
 import { crowd, sound } from './sound';
-import { T, forPad, plain } from './words';
+import { T, forPad } from './words';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
@@ -31,7 +33,7 @@ const pay = new Pay();
 let acted = false;
 let half = 3;
 /** Friends at this table, when a lobby is around the page, and the match with them. */
-const party = Party.here<string, Opts>({ game: online, sides: true, begin: together, back: title });
+const party = Party.here<string, Opts>({ game: online, sides: () => 4, begin: together, back: title });
 let live: Live<Sim, Input> | null = null;
 /** Which of the people one is, and on which side. */
 let mine = 0;
@@ -48,36 +50,41 @@ if (HALVES.includes(last.half as number)) half = last.half as number;
 // ---- keys and thumbs -------------------------------------------------------------------------------
 type Button = 'shoot' | 'pass' | 'through' | 'lob' | 'sprint';
 type Action = 'left' | 'right' | 'up' | 'down' | 'swap' | Button;
-const keys = new Keys<Action>(
-  { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyS: 'pass', KeyW: 'through', KeyA: 'lob', KeyD: 'shoot', KeyQ: 'swap' },
-  () => mode === 'play',
-  () => { if (touch) setTouch(false); if (replay) skip = true; },
-);
 const wake = () => { sound.wake(); crowd.wake(); };
 const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => { wake(); if (replay) skip = true; });
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-const pad = new Pad<'swap' | Button>({ south: 'pass', north: 'through', west: 'lob', east: 'shoot', l1: 'swap', l2: 'swap', r1: 'sprint', r2: 'sprint' }, () => mode === 'play', (lost) => {
-  if (pad.active) { wake(); if (touch) setTouch(false); }
-  document.body.classList.toggle('gamepad', pad.active);
-  pad.caps();
-  $('minds-how').textContent = pad.active ? T.mind.map((w, i) => `${pad.cap(MINDS[i])} ${w}`).join('　') : T.tactic;
-  if (lost && mode === 'play') pause();
-});
 /** The cross sets how blue plays: held back, as usual, forward. */
 const MINDS = ['left', 'up', 'right'] as const;
-const menu = new Menu(pad, () => party?.sheet ?? (mode === 'play' || mode === 'load' ? null : $(mode)), () => { if (party?.back()) return; if (mode === 'pause' || mode === 'turn') go(); else if (mode === 'done') title(); });
+const io = inputs<Action, 'swap' | Button>({
+  id: 'football', lines: () => lines.map(([acts, what, says]) => [acts, what, acts in T.buttons && says?.touch !== null ? { ...says, touch: [...new Set(T.buttons[acts as Button])].join(' / ') } : says]),
+  keys: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyS: 'pass', KeyW: 'through', KeyA: 'lob', KeyD: 'shoot', KeyQ: 'swap' },
+  pad: { south: 'pass', north: 'through', west: 'lob', east: 'shoot', l1: 'swap', l2: 'swap', r1: 'sprint', r2: 'sprint' },
+  on: () => mode === 'play',
+  used: () => { if (touch) setTouch(false); if (replay) skip = true; },
+  change: (lost) => {
+    if (pad.active) { wake(); if (touch) setTouch(false); }
+    document.body.classList.toggle('gamepad', pad.active);
+    minds();
+    if (lost && mode === 'play') pause();
+  },
+  pause: (byPad) => { if (mode === 'play') pause(); else if (mode === 'pause' || (byPad && mode === 'turn')) go(); else if (byPad && mode !== 'load' && !party?.sheet) start(); },
+  mute: () => { sound.muted = !sound.muted; },
+  when: () => !party?.sheet && mode !== 'load',
+  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
+});
+const { controls, keys, pad, guide } = io;
+function minds(): void { $('minds-how').textContent = pad.active ? T.mind.map((w, i) => `${pad.cap(MINDS[i])} ${w}`).join('　') : T.tactic; }
+const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' || mode === 'load' ? null : $(mode)), () => { if (guide.close() || party?.back()) return; if (mode === 'pause' || mode === 'turn') go(); else if (mode === 'done') title(); });
 /** What the buttons of a gamepad mean outside of the match. */
 function command(dt: number): void {
-  pad.read();
+  controls.read();
   if (mode === 'load') return;
   if (replay && mode === 'play' && (['south', 'east', 'west', 'north'] as const).some((b) => pad.pressed(b))) { skip = true; pad.clear(); }
-  if (pad.pressed('menu')) { if (mode === 'play') pause(); else if (mode === 'pause' || mode === 'turn') go(); else if (!party?.sheet) start(); }
-  else if (pad.pressed('view')) sound.muted = !sound.muted;
-  else if (mode === 'play') MINDS.forEach((b, i) => { if (pad.pressed(b)) setMind(i); });
+  if (mode === 'play') MINDS.forEach((b, i) => { if (pad.pressed(b)) setMind(i); });
   else menu.read(dt);
 }
 /** A line that is written for keys, for what the player holds. */
-const held = ([keyed, thumbed]: [string, string]): string => (touch ? thumbed : pad.active ? pad.fill(forPad(keyed)) : plain(keyed));
+const held = ([keyed, thumbed]: [string, string]): string => (touch ? thumbed : io.named(pad.active ? forPad(keyed) : keyed));
 function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on && Math.min(innerWidth, innerHeight) < 600;
@@ -97,8 +104,6 @@ document.body.addEventListener('touchstart', () => {}, { passive: true });
 addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') go(); return; }
-  if (e.code === 'KeyM') { sound.muted = !sound.muted; return; }
   const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
   if (n >= 0 && mode === 'play') setMind(n);
 });
@@ -358,6 +363,7 @@ function choice(id: string, names: readonly string[], picked: number, pick: (n: 
   mark(id, picked);
 }
 function finish(): void {
+  guide.close();
   const { score, tally } = sim.s;
   const [own_, other] = [score[us], score[1 - us]];
   const end = own_ > other ? 'won' : own_ < other ? 'lost' : 'draw';
@@ -396,7 +402,7 @@ function write(): void {
     const heads = [T.withBall, T.without].map((w) => { const b = document.createElement('b'); b.textContent = w; return b; });
     box.replaceChildren(...heads, ...ways[box.classList.contains('gp') ? 'gp' : 'pc'].map((row) => {
       const cell = document.createElement('span');
-      for (const [codes, what] of row) { const one = document.createElement('span'); for (const c of codes.split(' ')) { const k = document.createElement('kbd'); if (c[0] === '{') k.dataset.cap = c.slice(1, -1); else k.textContent = c; one.append(k, ' '); } one.append(what); cell.append(one); }
+      for (const [codes, what] of row) { const one = document.createElement('span'); for (const c of codes.split(' ')) { const k = document.createElement('kbd'); if (c[0] === '{') k.dataset.cap = c.slice(1, -1); else k.dataset.key = c; one.append(k, ' '); } one.append(what); cell.append(one); }
       return cell;
     }));
   }
@@ -423,9 +429,10 @@ void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   title();
   $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
-  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
+  mods({ id: 'football', samples, mod, party, loop, sound, keys: ['football', 'football-keys'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
+  guideButtons(io, '#on');
   fitted('title');
   loop.start();
   // For the tests.
-  Object.assign(window, { football: { get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });
+  Object.assign(window, { football: { guide, get sim() { return sim; }, get mode() { return mode; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });
 });
