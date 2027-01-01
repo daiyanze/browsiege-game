@@ -15,7 +15,6 @@
 - 改规则后一定要跑 `rules`：它数出几个局面后面一共有多少种走法，和公认的数字比，少一种规则都对不上。
 - 调平衡：`bun games/chess/tools/balance.mjs [局数] [一方水平] [另一方水平]`，水平 0 到 2，-1 是随便走。也在 `bun run auto chess` 里。
 - 测试：`bun games/chess/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；联机是 `bun test/online.mjs chess` 和 `bun test/two.mjs chess`。真手机、Safari 和真手柄没测过。
-- 还没放进大厅和 App。
 
 ## Mod
 

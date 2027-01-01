@@ -1,6 +1,6 @@
 # 分屏（中国象棋）
 
-外文名 Split Screen，两个名字都是暂定的。棋盘是两个隔河相对的浏览器窗口。可以对电脑（三档难度）、两人同屏，或和同一个局域网里的朋友下。五种语言。还没放进大厅和 App。
+外文名 Split Screen，两个名字都是暂定的。棋盘是两个隔河相对的浏览器窗口。可以对电脑（三档难度）、两人同屏，或和同一个局域网里的朋友下。五种语言。
 
 - `bun build.mjs --xiangqi` 生成 `dist/xiangqi/`（`index.html` 和 `xiangqi.js`），直接打开就能玩。
 - 页面、操作、悔棋、提和、联机、存档都在 `shared/board/`，和国际象棋、五子棋是同一份，改了三款都要测。这里只有象棋自己的：`src/rules.ts` 规则，`search.ts` 电脑，`look.ts` 画法，`notes.ts` 记谱，`words.ts` 五种语言的文字和规则页，`coins.ts` 字节币。
