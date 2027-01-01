@@ -1,7 +1,7 @@
 // Every word of the patiences, in the five languages of the website.
 const SUITS = ['红桃', '方块', '黑桃', '梅花'];
 const zh = {
-  title: '空标签页',
+  title: '纸牌接龙',
   lead: '十一种接龙，每一局都有办法赢。',
   card: (sign: string, suit: number) => `${SUITS[suit]} ${sign}`,
   no: (n: number) => `第 ${n} 局`,
@@ -140,7 +140,7 @@ const s = (n: number) => (n === 1 ? '' : 's');
 /** Card names: rank, then suit, joined as the language does it. */
 const named = (suits: string[], of: string) => (sign: string, suit: number) => `${sign}${of}${suits[suit]}`;
 const en: Words = {
-  title: 'Blank Tabs',
+  title: 'Solitaire',
   lead: 'Eleven kinds of solitaire. Every deal can be won.',
   card: named(['hearts', 'diamonds', 'spades', 'clubs'], ' of '),
   no: (n) => `Deal ${n}`,
@@ -274,7 +274,7 @@ const en: Words = {
   },
 };
 const fr: Words = {
-  title: 'Blank Tabs',
+  title: 'Solitaire',
   lead: 'Onze réussites. Chaque donne peut être gagnée.',
   card: named(['cœur', 'carreau', 'pique', 'trèfle'], ' de '),
   no: (n) => `Donne ${n}`,
@@ -408,7 +408,7 @@ const fr: Words = {
   },
 };
 const de: Words = {
-  title: 'Blank Tabs',
+  title: 'Solitär',
   lead: 'Elf Patiencen. Jede Runde ist lösbar.',
   card: (sign, suit) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][suit]} ${sign}`,
   no: (n) => `Spiel ${n}`,
@@ -542,7 +542,7 @@ const de: Words = {
   },
 };
 const pt: Words = {
-  title: 'Blank Tabs',
+  title: 'Paciência',
   lead: 'Onze paciências. Toda partida tem solução.',
   card: named(['copas', 'ouros', 'espadas', 'paus'], ' de '),
   no: (n) => `Partida ${n}`,

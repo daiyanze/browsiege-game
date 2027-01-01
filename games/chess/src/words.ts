@@ -12,7 +12,7 @@ const words = (lang: Lang, pieces: string[], w: Omit<BoardWords, 'piece' | 'note
 
 export const WORDS: Record<Lang, BoardWords> = {
   zh: words('zh', ['兵', '马', '象', '车', '后', '王'], {
-    title: '未响应', lead: '国际象棋。让对方的国王无路可走，他就再也不会响应了。', sides: ['白', '黑'],
+    title: '国际象棋', lead: '让对方的国王无路可走，他就再也不会响应了。', sides: ['白', '黑'],
     whys: { mate: '将死，国王未响应', stuck: '逼和：没有被将军，却一步也走不了，和棋', repeat: '同一个局面出现三次，和棋', fifty: '五十回合没有吃子也没有动兵，和棋', bare: '剩下的子不够将死，和棋', hill: '国王走到了正中间', checks: '将军的次数够了' },
     rules: [
       { head: '目标', text: '白方先走，两边轮流走一步。攻击对方的国王叫“将军”，对方必须马上解开。解不开就是“将死”，你赢了。' },
@@ -27,7 +27,7 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   en: words('en', ['Pawn', 'Knight', 'Bishop', 'Rook', 'Queen', 'King'], {
-    title: 'Not Responding', lead: 'Chess. Leave the other king nowhere to go, and he will never respond again.', sides: ['White', 'Black'],
+    title: 'Chess', lead: 'Leave the other king nowhere to go, and he will never respond again.', sides: ['White', 'Black'],
     whys: { mate: 'Checkmate: the king is not responding', stuck: 'Stalemate: no check, but no move either. A draw', repeat: 'The same position three times is a draw', fifty: 'Fifty moves without a capture or a pawn move: a draw', bare: 'Too few pieces left to mate: a draw', hill: 'A king reached the middle', checks: 'Enough checks were given' },
     rules: [
       { head: 'The goal', text: 'White moves first, then you take turns. Attacking the king is “check”, and it has to be dealt with at once. If it can’t be, that is checkmate and you win.' },
@@ -42,7 +42,7 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   fr: words('fr', ['Pion', 'Cavalier', 'Fou', 'Tour', 'Dame', 'Roi'], {
-    title: 'Ne répond pas', lead: 'Les échecs. Coincez le roi adverse, et il ne répondra plus jamais.', sides: ['Blancs', 'Noirs'],
+    title: 'Échecs', lead: 'Coincez le roi adverse, et il ne répondra plus jamais.', sides: ['Blancs', 'Noirs'],
     whys: { mate: 'Échec et mat : le roi ne répond pas', stuck: 'Pat : pas d’échec, mais aucun coup possible. Nulle', repeat: 'Trois fois la même position : nulle', fifty: 'Cinquante coups sans prise ni coup de pion : nulle', bare: 'Plus assez de pièces pour mater : nulle', hill: 'Un roi a atteint le centre', checks: 'Assez d’échecs ont été donnés' },
     rules: [
       { head: 'Le but', text: 'Les Blancs commencent, puis chacun joue à son tour. Attaquer le roi, c’est « échec » : il faut y répondre aussitôt. Si c’est impossible, c’est mat et vous gagnez.' },
@@ -57,7 +57,7 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   de: words('de', ['Bauer', 'Springer', 'Läufer', 'Turm', 'Dame', 'König'], {
-    title: 'Keine Rückmeldung', lead: 'Schach. Treib den gegnerischen König in die Enge, dann meldet er sich nie wieder.', sides: ['Weiß', 'Schwarz'],
+    title: 'Schach', lead: 'Treib den gegnerischen König in die Enge, dann meldet er sich nie wieder.', sides: ['Weiß', 'Schwarz'],
     whys: { mate: 'Schachmatt: der König gibt keine Rückmeldung', stuck: 'Patt: kein Schach, aber auch kein Zug. Remis', repeat: 'Dreimal dieselbe Stellung: Remis', fifty: 'Fünfzig Züge ohne Schlagen und ohne Bauernzug: Remis', bare: 'Zu wenige Figuren zum Mattsetzen: Remis', hill: 'Ein König hat die Mitte erreicht', checks: 'Oft genug Schach gegeben' },
     rules: [
       { head: 'Das Ziel', text: 'Weiß beginnt, dann zieht ihr abwechselnd. Wer den König angreift, gibt „Schach“, und das muss sofort abgewehrt werden. Geht das nicht, ist es Matt und du gewinnst.' },
@@ -72,7 +72,7 @@ export const WORDS: Record<Lang, BoardWords> = {
     ],
   }),
   pt: words('pt', ['Peão', 'Cavalo', 'Bispo', 'Torre', 'Dama', 'Rei'], {
-    title: 'Não está respondendo', lead: 'Xadrez. Deixe o rei adversário sem saída, e ele nunca mais vai responder.', sides: ['Brancas', 'Pretas'],
+    title: 'Xadrez', lead: 'Deixe o rei adversário sem saída, e ele nunca mais vai responder.', sides: ['Brancas', 'Pretas'],
     whys: { mate: 'Xeque-mate: o rei não está respondendo', stuck: 'Afogamento: sem xeque, mas sem jogada. Empate', repeat: 'A mesma posição três vezes: empate', fifty: 'Cinquenta lances sem captura nem lance de peão: empate', bare: 'Faltam peças para dar mate: empate', hill: 'Um rei chegou ao centro', checks: 'Xeques suficientes' },
     rules: [
       { head: 'O objetivo', text: 'As brancas começam e depois cada um joga na sua vez. Atacar o rei é dar “xeque”, e é preciso responder na hora. Se não der, é xeque-mate e você vence.' },

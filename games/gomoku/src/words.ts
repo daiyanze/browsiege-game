@@ -13,7 +13,7 @@ export const SKINS = {
 };
 export const words: Record<Lang, BoardWords> = {
   zh: {
-    title: '连上了', lead: `五子棋：轮流插上插头，先把 ${N} 个连成一线就赢`, sides: ['黑', '白'], note,
+    title: '五子棋', lead: `轮流插上插头，先把 ${N} 个连成一线就赢`, sides: ['黑', '白'], note,
     whys: { row: `${N} 个连成一线`, full: '没有地方可下了，和棋', threes: '三三禁手：黑棋不能一步做出两个活三', fours: '四四禁手：黑棋不能一步做出两个四', long: `长连禁手：黑棋不能连成 ${N} 个以上` },
     variant: '规则', variants: { free: '自由', renju: '黑棋禁手' },
     rules: [
@@ -24,7 +24,7 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   en: {
-    title: 'Connected', lead: `Five in a row: take turns to plug in, and the first to line up ${N} wins`, sides: ['Black', 'White'], note,
+    title: 'Gomoku', lead: `Five in a row: take turns to plug in, and the first to line up ${N} wins`, sides: ['Black', 'White'], note,
     whys: { row: `${N} in a row`, full: 'Draw: there is nowhere left to go', threes: 'Not allowed: Black may not make two open threes at once', fours: 'Not allowed: Black may not make two fours at once', long: `Not allowed: Black may not line up more than ${N}` },
     variant: 'Rules', variants: { free: 'Free', renju: 'Renju' },
     rules: [
@@ -35,7 +35,7 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   fr: {
-    title: 'Connected', lead: `Cinq à la suite : branchez à tour de rôle, le premier à en aligner ${N} gagne`, sides: ['Noir', 'Blanc'], note,
+    title: 'Gomoku', lead: `Cinq à la suite : branchez à tour de rôle, le premier à en aligner ${N} gagne`, sides: ['Noir', 'Blanc'], note,
     whys: { row: `${N} alignés`, full: 'Nulle : plus aucune place', threes: 'Interdit : Noir ne peut pas créer deux trois ouverts d’un coup', fours: 'Interdit : Noir ne peut pas créer deux quatre d’un coup', long: `Interdit : Noir ne peut pas en aligner plus de ${N}` },
     variant: 'Règles', variants: { free: 'Libre', renju: 'Renju' },
     rules: [
@@ -46,7 +46,7 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   de: {
-    title: 'Connected', lead: `Fünf in einer Reihe: abwechselnd einstecken, wer zuerst ${N} verbindet, gewinnt`, sides: ['Schwarz', 'Weiß'], note,
+    title: 'Gomoku', lead: `Fünf in einer Reihe: abwechselnd einstecken, wer zuerst ${N} verbindet, gewinnt`, sides: ['Schwarz', 'Weiß'], note,
     whys: { row: `${N} in einer Reihe`, full: 'Remis: kein Platz mehr frei', threes: 'Verboten: Schwarz darf nicht zwei offene Dreier zugleich bilden', fours: 'Verboten: Schwarz darf nicht zwei Vierer zugleich bilden', long: `Verboten: Schwarz darf nicht mehr als ${N} verbinden` },
     variant: 'Regeln', variants: { free: 'Frei', renju: 'Renju' },
     rules: [
@@ -57,7 +57,7 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   pt: {
-    title: 'Connected', lead: `Cinco em linha: cada um encaixa na sua vez, e quem alinhar ${N} primeiro vence`, sides: ['Preto', 'Branco'], note,
+    title: 'Gomoku', lead: `Cinco em linha: cada um encaixa na sua vez, e quem alinhar ${N} primeiro vence`, sides: ['Preto', 'Branco'], note,
     whys: { row: `${N} em linha`, full: 'Empate: não há mais lugar', threes: 'Proibido: o Preto não pode fazer dois três abertos de uma vez', fours: 'Proibido: o Preto não pode fazer dois quatros de uma vez', long: `Proibido: o Preto não pode alinhar mais de ${N}` },
     variant: 'Regras', variants: { free: 'Livre', renju: 'Renju' },
     rules: [

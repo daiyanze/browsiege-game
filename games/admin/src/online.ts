@@ -1,4 +1,4 @@
-// Run as Admin with friends: up to three at the table. Everybody sees it from their own chair and knows only their own cards.
+// Fight the Landlord with friends: up to three at the table. Everybody sees it from their own chair and knows only their own cards.
 import { Rng } from '../../../shared/engine';
 import { company, from, seen, type TurnGame } from '../../../shared/online';
 import { one, whole } from '../../../shared/online/check';

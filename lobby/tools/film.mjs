@@ -29,6 +29,7 @@ const toss = (p) => p.evaluate(() => { const m = mahjong; if (!m.mine) return; m
 const GAMES = {
   admin: { async before(p, run, turn) { await run(6.5); await last(p, -1); await run(2.2); }, every: 1.6, does: play },
   hearts: { async before(p, run, turn) { await run(1); await last(p, 0); await run(0.3); await last(p, -1); for (let i = 0; i < 6; i++) { await run(1); await play(p, turn); } }, every: 0.7, does: play },
+  partners: { async before(p, run, turn) { await run(6); for (let i = 0; i < 3; i++) { await play(p, turn); await run(1.6); } }, every: 1.6, does: play },
   maximize: { async before(p, run, turn) { await run(4.5); for (let i = 0; i < 3; i++) { await play(p, turn); await run(1.2); } }, every: 0.8, does: play },
   blackjack: { async before(p, run, turn) { await run(4); await p.evaluate(() => document.getElementById('b-bet').click()); await run(0.4); }, every: 1.4, does: (p) => p.evaluate(() => { const b = document.getElementById('b-bet'); if (b?.getClientRects().length && !b.disabled) return b.click(); const x = window.blackjack.game; void x; document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS', key: 's', bubbles: true })); }) },
   slots: { async before(p, run, turn) { await run(1); await p.keyboard.press('Space'); await run(3.4); }, every: 2.6, does: (p) => p.keyboard.press('Space') },
