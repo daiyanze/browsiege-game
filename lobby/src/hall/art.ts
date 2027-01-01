@@ -3,7 +3,7 @@ import { FIELDS } from '../goods';
 import { icon } from '../wear/dress';
 import { REPEAT, YARNS, carpet, type Yarn } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
-import { ATRIUM, D, END, MID, MIDZ, PLACES, RINGS, VACANT, W, brink, upright } from './plan';
+import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, VACANT, W, brink, upright, type Zone } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
@@ -217,8 +217,10 @@ export const arrow = (): HTMLCanvasElement => canvas(96, 96, (g) => {
 
 // ---- the floor ------------------------------------------------------------------------------------
 export interface Look { paint: string; name?: string }
+/** What the parts of the hall are called, in large letters on the floor where one goes to them. */
+export type Zones = Record<Zone, string>;
 /** `px` is how many pixels go to one unit. */
-export function floor(px: number, looks: Record<string, Look>, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
+export function floor(px: number, looks: Record<string, Look>, zones: Zones, [left, top, wide, deep]: Area = [0, 0, W, D]): HTMLCanvasElement {
   return canvas(wide * px, deep * px, (g) => {
     g.scale(px, px); g.translate(-left, -top);
     const inside = (n: 0 | 1 | 2, fn: () => void) => { g.save(); g.beginPath(); region(g, n); g.clip('evenodd'); fn(); g.restore(); };
@@ -238,6 +240,13 @@ export function floor(px: number, looks: Record<string, Look>, [left, top, wide,
     ([[2, YARNS.west], [1, PLUM], [0, YARNS.east]] as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
       const z = Math.max(0, Math.floor(top / REPEAT) * REPEAT), x = Math.max(0, Math.floor(left / REPEAT) * REPEAT);
       carpet(g, x, z, left + wide - x, top + deep - z, yarn);
+      if (n === 1) for (const [s, other] of [[-1, YARNS.puzzle], [1, YARNS.sport]] as [number, Yarn][]) {
+        // From where its first bay begins to the near end of the gallery.
+        const edge = (from: number): [number, number] => { const a = CUT[+(s > 0)]; return [MID + s * Math.sin(a) * from, MIDZ - Math.cos(a) * from]; };
+        g.save(); g.beginPath(); g.moveTo(...edge(20)); g.lineTo(...edge(70)); g.lineTo(MID + s * 70, MIDZ - 30); g.lineTo(MID + s * 70, MIDZ + END + 1); g.lineTo(MID, MIDZ + END + 1); g.closePath(); g.clip();
+        carpet(g, x, z, left + wide - x, top + deep - z, other); g.restore();
+        for (const [c, l] of [[DARK, 0.9], [GOLD, 0.5], [other[0], 0.2]] as [string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(...edge(20)); g.lineTo(...edge(70)); g.stroke(); }
+      }
       for (const [c, l] of [[DARK, 3.4], [GOLD, 2.3], [yarn[0], 2], [GOLD, 1.3], [DARK, 1.1]] as [string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); region(g, n); g.stroke(); }
     }));
     const { x: ax, z: az, r: ar } = ATRIUM, oval = (c: string, a: number, b: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ax, az, a, b, 0, 0, 7); g.fill(); };
@@ -273,6 +282,7 @@ export function floor(px: number, looks: Record<string, Look>, [left, top, wide,
       }
     }
     for (const p of VACANT) { const [x, z] = [p.x - p.w / 2, p.z - p.d / 2]; for (const [n, c] of [[0, DARK], [0.14, GOLD], [0.34, '#4a2a36'], [0.7, GOLD], [0.78, '#4a2a36']] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, p.w - n * 2, p.d - n * 2, 0.35); g.fill(); } }
+    for (const { zone, x, z, w } of SAYS) { if (!seen({ x, z, w, d: 3 })) continue; g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, zones[zone], 0, 3, 74, '#4a1524', w * 40); write(g, zones[zone], 0, 0, 74, '#ffe09a', w * 40); g.restore(); }
     // Pools of light, and dusk along the far wall.
     g.globalCompositeOperation = 'soft-light';
     for (const p of [...PLACES, { x: ax, z: az, w: 20, d: 20 }]) { if (!seen({ ...p, d: p.w })) continue; const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
