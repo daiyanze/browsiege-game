@@ -253,17 +253,25 @@ if (part('title')) {
     // The games know nothing of it, and still do as they are told.
     await page.evaluate(() => { location.hash = 'escape'; });
     await inGame(page, 'escape');
-    const inside = await page.evaluate(async () => {
+    const inside = await page.evaluate(() => {
       // The game's own page of controls says which keys walk there, and is opened and closed with O.
       const w = document.querySelector('iframe').contentWindow, o = () => w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyO', key: 'o', bubbles: true, cancelable: true }));
       o(); const got = ['up', 'left', 'down', 'right'].map((a) => w.document.querySelector(`[data-guide] [data-ask="${a}"]`)?.textContent); o();
-      const c = new w.OfflineAudioContext(1, 4410, 44100), s = c.createConstantSource(); s.connect(c.destination); s.start();
-      return { got: got.join(), loud: (await c.startRendering()).getChannelData(0)[2000] };
+      return { got: got.join(), own: w.ownTune };
     });
     check('in a game that key walks too', inside.got === 'I,A,S,D', inside.got);
-    check('and a game is as loud as it was set', Math.abs(inside.loud - 0.25) < 0.01, inside.loud);
-    await page.evaluate(() => history.back());
-    await page.waitForFunction(() => !document.querySelector('iframe'));
+    check('and its own settings see to how loud it is, see test/settings.mjs', inside.own === true);
+    const leave = async () => { await page.evaluate(() => history.back()); await page.waitForFunction(() => !document.querySelector('iframe')); };
+    await leave();
+    // The tide has no such settings, so there the lobby turns everything down.
+    await page.evaluate(() => { location.hash = 'tide'; });
+    await inGame(page, 'tide');
+    const loud = await page.evaluate(async () => {
+      const w = document.querySelector('iframe').contentWindow, c = new w.OfflineAudioContext(1, 4410, 44100), s = c.createConstantSource(); s.connect(c.destination); s.start();
+      return (await c.startRendering()).getChannelData(0)[2000];
+    });
+    check('and a game without is as loud as it was set', Math.abs(loud - 0.25) < 0.01, loud);
+    await leave();
     await press(page, '#cog', '#reset');
     k = await kept(page);
     check('settings: all of it can be as it was, but for the name', k.keys.up === 'KeyW' && k.shadows && k.games === 10 && k.name === 'Tester');
