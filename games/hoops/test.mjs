@@ -202,6 +202,24 @@ async function rules() {
     const ev = go(sim, me, 50, (i) => ({ pass: i === 0 }));
     check('a dive gets a ball on the ground', ev.some((e) => e.e === 'dive') && sim.s.ball.held === me && p.x > 0.8, p.x.toFixed(2));
   }
+  // A long high pass reaches somebody who is still running: every picture of them has a place for every bone, and so have those after it.
+  {
+    let early = false, wrong = '';
+    for (const x of [3, 5, 7]) {
+      const { sim, me } = alone('fox'), q = sim.s.players.find((o) => o.team === 0 && HERO_OF[o.hero].role === 'C');
+      Object.assign(q, { x: 0, y: 6.5 }); Object.assign(sim.s.players[me], { x, y: 10 });
+      let m, sent = false;
+      for (let i = 0; i < 170; i++) {
+        const now = !sent && sim.flies(q); sent ||= now;
+        if (now) sim.send(sim.s.players[me], q);
+        sim.step({ ...still(), [q.id]: { ...idle(), y: -1 } });
+        early ||= q.act.kind === 'alley' && q.act.t < 0;
+        ({ m } = animate(m, q, sim.s, i, 0.02));
+        if (!wrong && JSON.stringify(m.pose).includes('null')) wrong = `${x}: ${q.act.do} ${q.act.t}`;
+      }
+    }
+    check('nobody vanishes after a high pass', early && !wrong, `${early} ${wrong}`);
+  }
   {
     const { sim, me } = alone('fox');
     const q = sim.s.players.find((o) => o.team === 0 && HERO_OF[o.hero].role === 'C');

@@ -137,6 +137,8 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
       break;
     }
     case 'rush': {
+      // Still running while a high pass is on its way to it.
+      if (a.t < 0) break;
       if (a.t < a.pre) {
         // Two long steps with the ball in both paws.
         const c = Math.cos((a.t / a.pre) * Math.PI);
@@ -323,6 +325,8 @@ const still = (): Pose => ({ hip: 0, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0, t
  */
 export function animate(m: Motion | undefined, p: Player, s: State, tick: number, dt: number): { m: Motion; o: Aim } {
   const gait = (m?.gait ?? p.id) + Math.hypot(p.vx, p.vy) * (HZ / BEAT) * dt * stride(p).rate, o = aim(p, s, tick, gait);
+  // Whatever goes wrong in one picture is gone in the next: a pose that is no number would stay so, and nothing be drawn.
+  if (m && !Number.isFinite(m.pose.hip + m.pose.bend + m.pose.twist + m.speed.hip)) m = undefined;
   m ??= { pose: copy(o), speed: still(), gait, vx: p.vx, vy: p.vy, z: p.z, hit: 0 };
   m.gait = gait % (Math.PI * 2);
   big(o, p);
