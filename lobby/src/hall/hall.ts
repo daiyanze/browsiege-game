@@ -12,7 +12,7 @@ export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; 
 /** An animal is this high. The camera looks down, so what stands is drawn that much taller. */
 export const TALL = 1.75, LEAN = 1.24;
 const USUAL = 8.6;
-/** A jump takes one 2.3 high: over everything one can sit at or on, and over the rails of the galleries. */
+/** A jump takes one 2.3 high: over everything one can sit at or on, and over the rail up to the gallery. */
 const LEAP = 10.4, FALL = 23.5;
 /** How finely a slanting picture is read. One looks down steeply, so twice is as sharp as eight times, and half the work for a weak graphics card. */
 const SLANT = 2;
