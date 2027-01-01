@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 [data-guide]{--guide-back:var(--ink);--guide-on:var(--sun)}
-:root{--ink:#1b2440;--paper:#f3f5f9;--line:#c3ccdc;--soft:#55617c;--sun:#ffd43b;--hot:#e8441f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--set-back:#1b2440;--ink:#1b2440;--paper:#f3f5f9;--line:#c3ccdc;--soft:#55617c;--sun:#ffd43b;--hot:#e8441f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *,::before{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:#dde3ee;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -112,7 +112,7 @@ h2{font-size:clamp(38px,8vmin,68px);text-align:center}
 #done{align-content:stretch;grid-template-rows:auto auto minmax(0,1fr) auto;gap:8px;overflow:hidden;padding-top:calc(14px + var(--t));padding-bottom:calc(14px + var(--b))}
 #list{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;columns:auto;align-self:stretch;-webkit-mask:linear-gradient(#000 calc(100% - 22px),#0000);mask:linear-gradient(#000 calc(100% - 22px),#0000);padding-bottom:20px}
 #done .row{width:100%;gap:8px}#done .big{flex:1 0 100%;min-height:54px}#done .plain{flex:1;min-height:48px;padding:0 8px}
-#pause .row{width:min(320px,100%)}#pause .row>*{flex:1 0 100%}
+#pause .row{width:min(340px,100%);gap:10px}#pause .row>*{flex:1 0 calc(50% - 5px)}#pause .big{flex-basis:100%}#pause .plain{padding:0 8px}
 }
 @media(max-width:350px){#b-right{left:calc(88px + var(--l))}#pad #b-left,#pad #b-right{width:106px}#b-left::before,#b-right::before{width:82px;height:82px}#b-jump{width:94px;height:94px}.panel{padding-left:14px;padding-right:14px}#top p{display:none}}
 @media(max-width:560px) and (max-height:760px){#title{gap:10px;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}h1{font-size:34px}#title .keys{display:none}#who{padding:0 14px}#set{gap:10px}.field>b{margin-bottom:4px}.field small{font-size:13px;margin-top:3px}}
@@ -142,6 +142,7 @@ html:not([lang^=zh]) #b-jump{font-size:23px}html:not([lang^=zh]) #b-up{font-size
 /* The button for the controls is in that corner. */
 @media(orientation:landscape) and (max-height:500px) and (max-width:700px){#n-best{margin-right:32px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -167,7 +168,7 @@ html:not([lang^=zh]) #b-jump{font-size:23px}html:not([lang^=zh]) #b-up{font-size
 <section id="pause" class="panel" hidden>
   <h2 data-t="pause"></h2>
   <p class="keys"><span class="pc"><kbd data-key="A">A</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="twice"></i></span><span class="pc"><kbd data-key="W">W</kbd> <i data-t="climb"></i></span><span class="pc"><kbd data-key="S">S</kbd> <i data-t="drop"></i></span><span class="pc"><kbd data-key="M">M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="thumbsMore"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="climbStick"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="twice"></i></span></p>
-  <div class="row"><button id="on" class="big" data-t="resume"></button><button id="anew" class="plain" data-t="anew"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
+  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="anew" class="plain" data-t="anew"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
 </section>
 <section id="done" class="panel" hidden>
   <h2 id="result"></h2>

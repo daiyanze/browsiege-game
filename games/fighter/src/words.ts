@@ -29,7 +29,7 @@ export interface Words {
   hits: string; stuck: (name: string) => string;
   won: string; lost: string; wins: (who: string) => string; stats: [string, string, string, string];
   practice: string; dummy: string; dummies: [string, string, string]; damage: string; total: string; best: string;
-  again: string; other: string; hall: string; paused: string; resume: string; soundOn: string; soundOff: string; battery: string;
+  again: string; other: string; hall: string; paused: string; resume: string; battery: string;
 }
 
 const zh: Words = {
@@ -57,7 +57,7 @@ const zh: Words = {
   hits: '连击', stuck: (n) => `${n} 未响应`,
   won: '你们赢了', lost: '你们输了', wins: (w) => `${w}赢了`, stats: ['用时', '打出伤害', '最长连击', '撞破窗口'],
   practice: '练习', dummy: '对手', dummies: ['站着', '防守', '还手'], damage: '伤害', total: '一套', best: '最高',
-  again: '再打一场', other: '换人', hall: '所有游戏', paused: '暂停', resume: '继续', soundOn: '打开声音', soundOff: '关掉声音', battery: '电量',
+  again: '再打一场', other: '换人', hall: '所有游戏', paused: '暂停', resume: '继续', battery: '电量',
 };
 const en: Words = {
   title: NAME.en, intro: 'Pick a team of three. They fight one after another until all three on the other side stop responding.',
@@ -84,7 +84,7 @@ const en: Words = {
   hits: 'hits', stuck: (n) => `${n} is not responding`,
   won: 'Your team wins', lost: 'Your team lost', wins: (w) => `${w} wins`, stats: ['Time', 'Damage dealt', 'Longest combo', 'Windows broken'],
   practice: 'Practice', dummy: 'Opponent', dummies: ['Stands', 'Blocks', 'Fights back'], damage: 'Damage', total: 'Combo', best: 'Best',
-  again: 'Fight again', other: 'Change team', hall: 'All games', paused: 'Paused', resume: 'Go on', soundOn: 'Sound on', soundOff: 'Sound off', battery: 'Battery',
+  again: 'Fight again', other: 'Change team', hall: 'All games', paused: 'Paused', resume: 'Go on', battery: 'Battery',
 };
 const fr: Words = {
   title: NAME.fr, intro: 'Formez une équipe de trois. Ils se battent l’un après l’autre, jusqu’à ce que les trois d’en face ne répondent plus.',
@@ -111,7 +111,7 @@ const fr: Words = {
   hits: 'coups', stuck: (n) => `${n} ne répond pas`,
   won: 'Votre équipe gagne', lost: 'Votre équipe a perdu', wins: (w) => `${w} gagne`, stats: ['Temps', 'Dégâts infligés', 'Plus long combo', 'Fenêtres brisées'],
   practice: 'Entraînement', dummy: 'Adversaire', dummies: ['Immobile', 'Pare', 'Riposte'], damage: 'Dégâts', total: 'Combo', best: 'Record',
-  again: 'Rejouer', other: 'Changer d’équipe', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', soundOn: 'Activer le son', soundOff: 'Couper le son', battery: 'Batterie',
+  again: 'Rejouer', other: 'Changer d’équipe', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', battery: 'Batterie',
 };
 const de: Words = {
   title: NAME.de, intro: 'Stell ein Dreierteam auf. Sie kämpfen nacheinander, bis drüben alle drei nicht mehr reagieren.',
@@ -138,7 +138,7 @@ const de: Words = {
   hits: 'Treffer', stuck: (n) => `${n} reagiert nicht`,
   won: 'Dein Team gewinnt', lost: 'Dein Team verliert', wins: (w) => `${w} gewinnt`, stats: ['Zeit', 'Schaden', 'Längste Kombo', 'Fenster zerbrochen'],
   practice: 'Training', dummy: 'Gegner', dummies: ['Steht', 'Blockt', 'Wehrt sich'], damage: 'Schaden', total: 'Kombo', best: 'Rekord',
-  again: 'Noch ein Kampf', other: 'Team wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', soundOn: 'Ton an', soundOff: 'Ton aus', battery: 'Akku',
+  again: 'Noch ein Kampf', other: 'Team wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', battery: 'Akku',
 };
 const pt: Words = {
   title: NAME.pt, intro: 'Monte um time de três. Eles lutam um depois do outro até os três do outro lado pararem de responder.',
@@ -165,7 +165,7 @@ const pt: Words = {
   hits: 'golpes', stuck: (n) => `${n} não responde`,
   won: 'Seu time venceu', lost: 'Seu time perdeu', wins: (w) => `${w} venceu`, stats: ['Tempo', 'Dano causado', 'Maior combo', 'Janelas quebradas'],
   practice: 'Treino', dummy: 'Adversário', dummies: ['Parado', 'Defende', 'Revida'], damage: 'Dano', total: 'Combo', best: 'Recorde',
-  again: 'Lutar de novo', other: 'Trocar o time', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', soundOn: 'Ligar som', soundOff: 'Desligar som', battery: 'Bateria',
+  again: 'Lutar de novo', other: 'Trocar o time', hall: 'Todos os jogos', paused: 'Pausa', resume: 'Continuar', battery: 'Bateria',
 };
 
 export const ALL = { zh, en, fr, de, pt };

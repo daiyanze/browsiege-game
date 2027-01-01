@@ -10,3 +10,4 @@
 .settings .switch::before{content:"○"}.settings .switch[aria-pressed=true]::before{content:"●"}
 .settings output{width:88px;line-height:44px;border-radius:10px;text-align:center;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,#c97a00 calc(var(--at)*100%),#fff2 0)}
 @media(orientation:landscape) and (max-height:500px){.settings{gap:8px}.settings h2{display:none}.settings .rows{grid-template-columns:1fr 1fr;gap:6px 26px;width:min(760px,100%)}.settings .line{font-size:15px}}
+@media(max-width:620px){.settings .line,.settings .line>span{gap:6px}.settings button{min-width:44px}.settings output{width:60px}}
