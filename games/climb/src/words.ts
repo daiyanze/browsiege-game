@@ -48,8 +48,8 @@ const en: Words = {
   resume: 'Resume', anew: 'Restart', settings: 'Settings', again: 'Race again', same: 'Same tower', skip: 'See results', up: 'Climb', jump: 'Jump',
   names: {
     badger: 'Honey badger', croc: 'Crocodile', fox: 'Fox', kangaroo: 'Kangaroo', raccoon: 'Raccoon', goat: 'Goat', puffer: 'Puffer fish', penguin: 'Penguin', octopus: 'Octopus', bat: 'Bat', flamingo: 'Flamingo', snail: 'Snail',
-    beaver: 'Beaver', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Sloth', rooster: 'Rooster', elephant: 'Elephant', chameleon: 'Chameleon', crab: 'Crab', shark: 'Shark', bee: 'Bee', gorilla: 'Gorilla',
-    panda: 'Panda', rabbit: 'Rabbit', turtle: 'Turtle', frog: 'Frog', owl: 'Owl', peacock: 'Peacock', spider: 'Spider', snake: 'Snake', duck: 'Rubber duck', llama: 'Alpaca', pig: 'Piggy', lion: 'Lion',
+    beaver: 'Beaver', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Sloth', rooster: 'Rooster', elephant: 'Elephant', chameleon: 'Chameleon', crab: 'Crab', shark: 'Shark', squirrel: 'Squirrel', gorilla: 'Gorilla',
+    panda: 'Panda', rabbit: 'Rabbit', turtle: 'Turtle', frog: 'Frog', owl: 'Owl', peacock: 'Peacock', otter: 'Otter', snake: 'Snake', duck: 'Rubber duck', llama: 'Alpaca', pig: 'Piggy', lion: 'Lion',
   },
   go: 'Climb!', rank: (n, of) => `Place ${n} / ${of}`, hurry: (name, n) => `${name} is up! ${n} s left`, hurryShort: (n) => `${n} s left`, mine: (n) => `You are up! ${n} s left for the others`, made: (n) => `You are up, in place ${n}`,
   floor: (n) => `Floor ${n}`, bottom: 'Start', top: 'Top', you: 'You', yours: (name) => `${name} (you)`,
@@ -68,8 +68,8 @@ const fr: Words = {
   resume: 'Reprendre', anew: 'Recommencer', settings: 'Réglages', again: 'Rejouer', same: 'Même tour', skip: 'Voir le résultat', up: 'Grimpe', jump: 'Saut',
   names: {
     badger: 'Ratel', croc: 'Crocodile', fox: 'Renard', kangaroo: 'Kangourou', raccoon: 'Raton laveur', goat: 'Bouc', puffer: 'Poisson-globe', penguin: 'Manchot', octopus: 'Pieuvre', bat: 'Chauve-souris', flamingo: 'Flamant', snail: 'Escargot',
-    beaver: 'Castor', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Paresseux', rooster: 'Coq', elephant: 'Éléphant', chameleon: 'Caméléon', crab: 'Crabe', shark: 'Requin', bee: 'Abeille', gorilla: 'Gorille',
-    panda: 'Panda', rabbit: 'Lapin', turtle: 'Tortue', frog: 'Grenouille', owl: 'Hibou', peacock: 'Paon', spider: 'Araignée', snake: 'Serpent', duck: 'Canard', llama: 'Alpaga', pig: 'Cochon', lion: 'Lion',
+    beaver: 'Castor', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Paresseux', rooster: 'Coq', elephant: 'Éléphant', chameleon: 'Caméléon', crab: 'Crabe', shark: 'Requin', squirrel: 'Écureuil', gorilla: 'Gorille',
+    panda: 'Panda', rabbit: 'Lapin', turtle: 'Tortue', frog: 'Grenouille', owl: 'Hibou', peacock: 'Paon', otter: 'Loutre', snake: 'Serpent', duck: 'Canard', llama: 'Alpaga', pig: 'Cochon', lion: 'Lion',
   },
   go: 'Grimpez !', rank: (n, of) => `Place ${n} / ${of}`, hurry: (name, n) => `${name} : arrivée ! Encore ${n} s`, hurryShort: (n) => `Encore ${n} s`, mine: (n) => `Vous y êtes ! ${n} s pour les autres`, made: (n) => `Vous y êtes, place ${n}`,
   floor: (n) => `Étage ${n}`, bottom: 'Départ', top: 'Sommet', you: 'Vous', yours: (name) => `${name} (vous)`,
@@ -88,8 +88,8 @@ const de: Words = {
   resume: 'Weiter', anew: 'Neustart', settings: 'Optionen', again: 'Noch einmal', same: 'Gleicher Turm', skip: 'Zum Ergebnis', up: 'Hoch', jump: 'Sprung',
   names: {
     badger: 'Honigdachs', croc: 'Krokodil', fox: 'Fuchs', kangaroo: 'Känguru', raccoon: 'Waschbär', goat: 'Ziegenbock', puffer: 'Kugelfisch', penguin: 'Pinguin', octopus: 'Krake', bat: 'Fledermaus', flamingo: 'Flamingo', snail: 'Schnecke',
-    beaver: 'Biber', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Faultier', rooster: 'Hahn', elephant: 'Elefant', chameleon: 'Chamäleon', crab: 'Krabbe', shark: 'Hai', bee: 'Biene', gorilla: 'Gorilla',
-    panda: 'Panda', rabbit: 'Hase', turtle: 'Schildkröte', frog: 'Frosch', owl: 'Eule', peacock: 'Pfau', spider: 'Spinne', snake: 'Schlange', duck: 'Quietscheente', llama: 'Alpaka', pig: 'Schweinchen', lion: 'Löwe',
+    beaver: 'Biber', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Faultier', rooster: 'Hahn', elephant: 'Elefant', chameleon: 'Chamäleon', crab: 'Krabbe', shark: 'Hai', squirrel: 'Eichhörnchen', gorilla: 'Gorilla',
+    panda: 'Panda', rabbit: 'Hase', turtle: 'Schildkröte', frog: 'Frosch', owl: 'Eule', peacock: 'Pfau', otter: 'Otter', snake: 'Schlange', duck: 'Quietscheente', llama: 'Alpaka', pig: 'Schweinchen', lion: 'Löwe',
   },
   go: 'Hoch da!', rank: (n, of) => `Platz ${n} / ${of}`, hurry: (name, n) => `${name} ist oben! Noch ${n} s`, hurryShort: (n) => `Noch ${n} s`, mine: (n) => `Du bist oben! Noch ${n} s für die anderen`, made: (n) => `Du bist oben, Platz ${n}`,
   floor: (n) => `Etage ${n}`, bottom: 'Start', top: 'Ziel', you: 'Du', yours: (name) => `${name} (du)`,
@@ -108,8 +108,8 @@ const pt: Words = {
   resume: 'Continuar', anew: 'Recomeçar', settings: 'Ajustes', again: 'Jogar de novo', same: 'Mesma torre', skip: 'Ver resultado', up: 'Subir', jump: 'Pular',
   names: {
     badger: 'Ratel', croc: 'Crocodilo', fox: 'Raposa', kangaroo: 'Canguru', raccoon: 'Guaxinim', goat: 'Bode', puffer: 'Baiacu', penguin: 'Pinguim', octopus: 'Polvo', bat: 'Morcego', flamingo: 'Flamingo', snail: 'Caracol',
-    beaver: 'Castor', opossum: 'Gambá', capybara: 'Capivara', hamster: 'Hamster', sloth: 'Preguiça', rooster: 'Galo', elephant: 'Elefante', chameleon: 'Camaleão', crab: 'Caranguejo', shark: 'Tubarão', bee: 'Abelha', gorilla: 'Gorila',
-    panda: 'Panda', rabbit: 'Coelho', turtle: 'Tartaruga', frog: 'Sapo', owl: 'Coruja', peacock: 'Pavão', spider: 'Aranha', snake: 'Cobra', duck: 'Patinho', llama: 'Alpaca', pig: 'Porquinho', lion: 'Leão',
+    beaver: 'Castor', opossum: 'Gambá', capybara: 'Capivara', hamster: 'Hamster', sloth: 'Preguiça', rooster: 'Galo', elephant: 'Elefante', chameleon: 'Camaleão', crab: 'Caranguejo', shark: 'Tubarão', squirrel: 'Esquilo', gorilla: 'Gorila',
+    panda: 'Panda', rabbit: 'Coelho', turtle: 'Tartaruga', frog: 'Sapo', owl: 'Coruja', peacock: 'Pavão', otter: 'Lontra', snake: 'Cobra', duck: 'Patinho', llama: 'Alpaca', pig: 'Porquinho', lion: 'Leão',
   },
   go: 'Suba!', rank: (n, of) => `Lugar ${n} / ${of}`, hurry: (name, n) => `${name} no topo! Faltam ${n} s`, hurryShort: (n) => `Faltam ${n} s`, mine: (n) => `Você chegou! ${n} s para os outros`, made: (n) => `Você chegou, lugar ${n}`,
   floor: (n) => `Andar ${n}`, bottom: 'Início', top: 'Topo', you: 'Você', yours: (name) => `${name} (você)`,

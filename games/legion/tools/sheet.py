@@ -6,7 +6,7 @@ One row an animal, in the order of KINDS in games/legion/src/data.ts; one column
 from PIL import Image
 
 ANIMALS = ['pig', 'beaver', 'goat', 'crab', 'badger', 'elephant', 'hamster', 'frog', 'owl', 'bat', 'octopus', 'shark',
-           'duck', 'rabbit', 'bee', 'penguin', 'kangaroo', 'lion']
+           'duck', 'rabbit', 'squirrel', 'penguin', 'kangaroo', 'lion']
 FRAMES = ['down-0', 'down-1', 'down-hit', 'right-0', 'right-1', 'right-hit', 'up-0', 'up-1', 'up-hit']
 W, H = 58, 68
 sheet = Image.new('RGBA', (W * len(FRAMES), H * len(ANIMALS)))

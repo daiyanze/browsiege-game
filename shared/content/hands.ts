@@ -20,8 +20,6 @@ const SHAPES = {
   wing: '......c....... .....c#....... #....#a#.....# ##..#aaa#..##b #b##aa#aa##bb# #bb#a#b#a#bbb# .#bba#b#abbb#. .#bba#b#abb#.. ..#baaaaab#... ...#aaaaa#.... ...#dddddd#... ...#dddddd#...',
   tentacle: '...#####...... ..#aaaaa##.... .#aa###aaa#... .#a#..##aa#... .#aa#..#aca#.. ..##...#aca#.. ......#aaca#.. .....#aacaa#.. ....#aacaa#... ...#aacaa#.... ...#acaaa#.... ...#dddddd#...',
   pincer: '..##.....##... .#aa#...#aa#.. #aaa#...#aaa#. #aac#...#caa#. #aacc#.#ccaa#. #aaac#.#caaa#. #aaaa#.#aaaa#. .#aaaa#aaaa#.. ..#aaaaaaa#... ...#abbba#.... ....#aaa#..... ...#ddddd#....',
-  leg: '......#....... .....#c#...... .....#c#...... .....#a#...... ....#aa#...... ....#a#....... ...#ab#....... ...#aa##...... ....#aaa#..... ....#aaaa#.... ...#caaac#.... ...#dddddd#...',
-  sting: '....#...#..... ...#a#.#a#.... ...#a#.#a#.... ....#a#a#..... ....#aaa#..... ....#aaa#..... ....#ccc#..... ....#aaa#..... ....#ccc#..... ....#aaa#..... ...#cccccc#... ...#dddddd#...',
   block: '..#########... ..#aaaaaaa#... ..#accccca#... ..#acaaaca#... ..#acaaaca#... ..#accccca#... ..#aaaaaaa#... ..#########... ..#aaaaaaa#... ..#abbbbba#... ..#aaaaaaa#... ..#########...',
   slime: '....#####..... ..##aaaaa##... .#aaccaaaaa#.. .#acaaaaaaa#.. .#aaaaaaaaab#. .#aaaaaaaabb#. ..#aaaaaaab#.. ..#aaaaaabb#.. ...#aaaaab#... ..#aaaaaaab#.. .#dddddddddd#. ..#dddddddd#..',
   suckers: '.##...##...##. #cc#.#cc#.#cc# #cc#.#cc#.#cc# .#a#.#aa#.#a#. .#aa#.#a#.#a#. ..#a##aa##aa#. ..#aaaaaaaa#.. ..#aaaaaaaa#.. ...#aabbaa#... ...#aaaaaa#... ...#dddddd#... ...#dddddd#...',
@@ -40,10 +38,10 @@ const LOOKS: Record<HeroId, Look> = {
   beaver: ['claws', '#8a5530', '#6b3f22', '#3a2415', '#8a5530'], opossum: ['fingers', '#f2a7b4', '#d98292', '#fff', '#b9b2c6'], capybara: ['blunt', '#a8703f', '#80522c', '#3b2718', '#a8703f'],
   hamster: ['tiny', '#ffc4b0', '#eda18b', '#ffe3d8', '#f2a03e'], sloth: ['hooks', '#8c9a63', '#6c7949', '#f1e9d2', '#8c9a63'], rooster: ['feathers', '#fbf6ea', '#d8cdb8', '#1f8f86', '#fbf6ea'],
   elephant: ['foot', '#7fa8ea', '#5f86c9', '#f4f1ff', '#7fa8ea'], chameleon: ['tongs', '#a6d93a', '#7bb02a', '#5b6b2a', '#a6d93a'], crab: ['pincer', '#ee4a30', '#c23018', '#ffd9c9', '#ee4a30'],
-  shark: ['fin', '#4d86b8', '#35648f', '#eaf4fb', '#4d86b8'], bee: ['sting', '#3a3340', '#241f29', '#ffd23b', '#3a3340'], gorilla: ['knuckles', '#5a5a72', '#43435a', '#8a8aa2', '#4a4a60'],
+  shark: ['fin', '#4d86b8', '#35648f', '#eaf4fb', '#4d86b8'], squirrel: ['tiny', '#8a4520', '#6b3418', '#fff0d8', '#c9733a'], gorilla: ['knuckles', '#5a5a72', '#43435a', '#8a8aa2', '#4a4a60'],
   panda: ['soft', '#2c2f3a', '#1c1e27', '#fff', '#2c2f3a'], rabbit: ['fluff', '#fbf7fa', '#dcd3e2', '#fff', '#fbf7fa'], turtle: ['stubby', '#86b04c', '#648a34', '#fff1cf', '#86b04c'],
   frog: ['suckers', '#3b7bf0', '#2a5cc4', '#ffc93f', '#3b7bf0'], owl: ['feathers', '#7b5236', '#5a3a25', '#d9b48a', '#7b5236'], peacock: ['feathers', '#2f8fd6', '#1f6cab', '#4fd08a', '#2f6fd0'],
-  spider: ['leg', '#4b2f63', '#33204a', '#e2559a', '#4b2f63'], snake: ['block', '#f7b92c', '#d38f17', '#e08a1c', '#f7b92c'], duck: ['feathers', '#ffd93f', '#e5b01f', '#fff0a3', '#ffd93f'],
+  otter: ['webbed', '#4f3126', '#7b5140', '#f4dfc2', '#7b5140'], snake: ['block', '#f7b92c', '#d38f17', '#e08a1c', '#f7b92c'], duck: ['feathers', '#ffd93f', '#e5b01f', '#fff0a3', '#ffd93f'],
   llama: ['hoof', '#faf3e6', '#dccdb4', '#6b5a50', '#e8577a'], pig: ['hoof', '#ff9db0', '#e57890', '#a84f66', '#ff9db0'], lion: ['claws', '#f0a040', '#cf7c25', '#fff6e0', '#f0a040'],
 };
 const kept = new Map<HeroId, HTMLCanvasElement>();

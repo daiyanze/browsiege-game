@@ -135,12 +135,12 @@ const ROWS: Record<Late, Record<Lang, Row>> = {
     de: ['Surft direkt auf dich zu. Sein tiefer Biss heilt etwas.', 'Surfen', 'Luftsprung', 'Knöchelbiss', 'Große Welle'],
     pt: ['Surfa na sua direção. A mordida baixa devolve um pouco de vida.', 'Surfe', 'Salto da água', 'Mordida baixa', 'Onda grande'],
   },
-  bee: {
-    zh: ['又轻又快，空中也能突刺，蜂蜜会粘住人的脚。', '毒刺冲', '螺旋升空', '滴蜂蜜', '蜂群'],
-    en: ['Light and quick. Stings in midair, and its honey sticks.', 'Sting Dash', 'Corkscrew', 'Honey Drop', 'Swarm'],
-    fr: ['Légère et vive. Pique en vol, et son miel colle.', 'Dard éclair', 'Tire-bouchon', 'Goutte de miel', 'Essaim'],
-    de: ['Leicht und flink. Sticht im Flug, ihr Honig klebt.', 'Stachelflug', 'Korkenzieher', 'Honigtropfen', 'Schwarm'],
-    pt: ['Leve e veloz. Ferroa no ar, e o mel gruda.', 'Ferroada', 'Saca-rolhas', 'Gota de mel', 'Enxame'],
+  squirrel: {
+    zh: ['又轻又快，空中也能飞扑，松脂会粘住人的脚。', '滑翔飞扑', '螺旋升空', '滴松脂', '鼠群'],
+    en: ['Light and quick. Swoops in midair, and its resin sticks.', 'Glide Dash', 'Corkscrew', 'Resin Drop', 'Swarm'],
+    fr: ['Léger et vif. Fond en plein vol, et sa résine colle.', 'Vol éclair', 'Tire-bouchon', 'Goutte de résine', 'Nuée'],
+    de: ['Leicht und flink. Stößt im Flug zu, sein Harz klebt.', 'Gleitstoß', 'Korkenzieher', 'Harztropfen', 'Schwarm'],
+    pt: ['Leve e veloz. Ataca no ar, e a resina gruda.', 'Voo rasante', 'Saca-rolhas', 'Gota de resina', 'Bando'],
   },
   panda: {
     zh: ['又重又稳，肚子撞过来挨一下也不停。', '肚皮撞', '开关上挑', '翻滚', '深色模式'],
@@ -177,12 +177,12 @@ const ROWS: Record<Late, Record<Lang, Row>> = {
     de: ['Breiter Schweif und weit fliegende Federn. Wenig Leben.', 'Federpfeile', 'Radschlag', 'Tiefer Fächer', 'Volle Farbe'],
     pt: ['Cauda larga e penas que voam longe. Pouca vida.', 'Dardos de pena', 'Abrir a cauda', 'Leque baixo', 'Todas as cores'],
   },
-  spider: {
-    zh: ['用蛛丝把人拉过来，地上的网踩到就动不了。', '蛛丝拉人', '吊丝升空', '织网', '抓虫'],
-    en: ['Reels you in on a thread. Step in its web and you are stuck.', 'Thread Pull', 'Climb', 'Web', 'Bug Hunt'],
-    fr: ['Vous tire avec un fil. Un pas dans sa toile et vous êtes coincé.', 'Fil tireur', 'Grimpette', 'Toile', 'Chasse aux bugs'],
-    de: ['Zieht dich am Faden heran. Wer ins Netz tritt, hängt fest.', 'Fadenzug', 'Hochseilen', 'Netz', 'Bug-Jagd'],
-    pt: ['Puxa você pelo fio. Pisou na teia, ficou preso.', 'Fio puxador', 'Subir no fio', 'Teia', 'Caça aos bugs'],
+  otter: {
+    zh: ['撒网把人拖过来，地上的网踩到就动不了。', '撒网拖人', '捞网上挑', '铺网', '一网打尽'],
+    en: ['Hauls you in with a net. Step in the one on the floor and you are stuck.', 'Net Haul', 'Scoop Up', 'Laid Net', 'Full Catch'],
+    fr: ['Vous ramène au filet. Un pas dans celui du sol et vous êtes coincé.', 'Filet ramené', 'Coup d’épuisette', 'Filet posé', 'Pêche complète'],
+    de: ['Holt dich mit dem Netz heran. Wer ins Netz am Boden tritt, hängt fest.', 'Netzzug', 'Kescherhieb', 'Netz legen', 'Voller Fang'],
+    pt: ['Puxa você com a rede. Pisou na do chão, ficou preso.', 'Rede puxada', 'Puçá para cima', 'Rede no chão', 'Pesca cheia'],
   },
   snake: {
     zh: ['身子长，低着头也能打到很远。', '贴地猛冲', '弹簧', '甩尾', '越吃越长'],

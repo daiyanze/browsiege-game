@@ -139,9 +139,9 @@ const GIFTS: Partial<Record<HeroId, (sim: Sim, p: Person, foes: Foe[]) => boolea
     dart(sim, p, 'feather', to);
     sweep(sim, p, foes, 195, 0.75, a, 26, 230);
   },
-  spider(sim, p, [{ z }]) {
-    dart(sim, p, 'web', [[z.x, z.y]]);
-    sim.s.slime.push({ x: z.x, y: z.y, t: 5, web: true });
+  otter(sim, p, [{ z }]) {
+    dart(sim, p, 'net', [[z.x, z.y]]);
+    sim.s.slime.push({ x: z.x, y: z.y, t: 5, net: true });
   },
   duck(sim, p, [{ z }]) {
     const [x, y] = away(p, z);
@@ -286,7 +286,7 @@ export function dodges(sim: Sim, p: Person): boolean {
   return true;
 }
 
-/** Copies, bees and baits. */
+/** Copies, small squirrels and baits. */
 export function pals(sim: Sim): void {
   const s = sim.s;
   for (const q of s.pals) {
@@ -308,26 +308,26 @@ export function pals(sim: Sim): void {
     if (q.kind === 'mail' || q.kind === 'duck') continue;
     // Goes for the nearest one around its owner, and otherwise keeps to them.
     let foe: Body | null = null;
-    let best = q.kind === 'bee' ? 190 : 150;
+    let best = q.kind === 'squirrel' ? 190 : 150;
     for (const z of sim.zombies()) {
       const d = Math.hypot(z.x - q.x, z.y - q.y);
       if (d < best && Math.hypot(z.x - p.x, z.y - p.y) < 210) { best = d; foe = z; }
     }
     const side = q.id % 2 ? 1 : -1;
-    const to = foe || { x: p.x + side * 26, y: p.y + (q.kind === 'bee' ? -16 : 22) };
+    const to = foe || { x: p.x + side * 26, y: p.y + (q.kind === 'squirrel' ? -16 : 22) };
     const d = Math.hypot(to.x - q.x, to.y - q.y);
-    const v = q.kind === 'bee' ? 260 : 170;
+    const v = q.kind === 'squirrel' ? 260 : 170;
     if (d > (foe ? 22 : 6)) {
       const [x, y] = [((to.x - q.x) / d) * Math.min(v * DT, d), ((to.y - q.y) / d) * Math.min(v * DT, d)];
-      if (q.kind === 'bee' || sim.free(q.x + x, q.y, 10)) q.x += x;
-      if (q.kind === 'bee' || sim.free(q.x, q.y + y, 10)) q.y += y;
+      if (q.kind === 'squirrel' || sim.free(q.x + x, q.y, 10)) q.x += x;
+      if (q.kind === 'squirrel' || sim.free(q.x, q.y + y, 10)) q.y += y;
       q.face = x < 0 ? -1 : 1;
     }
     if (foe && !q.cd && d < 34) {
       const [x, y] = away(p, foe);
-      q.cd = q.kind === 'bee' ? 0.6 : 0.5;
-      const f = q.kind === 'bee' ? 110 : 240;
-      sim.hurt(foe, q.kind === 'bee' ? 9 : 26, x * f, y * f, p);
+      q.cd = q.kind === 'squirrel' ? 0.6 : 0.5;
+      const f = q.kind === 'squirrel' ? 110 : 240;
+      sim.hurt(foe, q.kind === 'squirrel' ? 9 : 26, x * f, y * f, p);
     }
   }
   s.pals = s.pals.filter((q) => q.t > 0 && q.hp > 0 && q.y < s.crash);

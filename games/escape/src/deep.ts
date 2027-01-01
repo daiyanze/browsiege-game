@@ -514,11 +514,11 @@ export class Deep {
     }
     for (const q of s.pals) {
       const [x, y] = at(q);
-      const small = q.kind === 'bee';
+      const small = q.kind === 'squirrel';
       this.shade(x, y, 0, small ? 6 : 13);
       if (q.kind === 'mail') { this.on(x, y, 0, (g) => mail(g, q, t)); continue; }
       const alpha = (q.t < 1 && Math.floor(q.t * 14) % 2 ? 0.45 : 1) * (q.kind === 'clone' ? 0.8 : 1);
-      this.card(false, CAST.indexOf(small ? 'bee' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' ? this.look(x, y) + Math.PI : q.face < 0 ? Math.PI : 0, q.kind === 'clone' && q.cd > 0.25 ? 3 : Math.floor(t * 8) % 2, x, y, small ? 16 + Math.sin(t * 11 + q.id) * 4 : 0, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(t * (q.t < 1 ? 40 : 10)) : 1.1, alpha);
+      this.card(false, CAST.indexOf(small ? 'squirrel' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' || small ? this.look(x, y) + Math.PI : q.face < 0 ? Math.PI : 0, small || (q.kind === 'clone' && q.cd > 0.25) ? 3 : Math.floor(t * 8) % 2, x, y, small ? 16 + Math.sin(t * 11 + q.id) * 4 : 0, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(t * (q.t < 1 ? 40 : 10)) : 1.1, alpha);
     }
     for (const b of s.bolts) {
       const [x, y] = at(b);

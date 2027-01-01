@@ -467,7 +467,7 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await b.waitForTimeout(500);
   await a.bringToFront();
   check(`${says}: the first sees that too`, await until(a, two), await names(a));
-  const c = await enter('bee', 4, 'Cleo');
+  const c = await enter('squirrel', 4, 'Cleo');
   await c.keyboard.type(code);
   const three = `${two} | P3 Cleo #b993ff`;
   check(`${says}: the third is P3`, await until(c, three), await names(c));

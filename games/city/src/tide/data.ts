@@ -523,11 +523,11 @@ export const rerollPrice = (wave: number): number => 3 + wave;
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 
 export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail'
-  | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'bee' | 'gorilla'
-  | 'panda' | 'rabbit' | 'turtle' | 'frog' | 'owl' | 'peacock' | 'spider' | 'snake' | 'duck' | 'llama' | 'pig' | 'lion'
+  | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'squirrel' | 'gorilla'
+  | 'panda' | 'rabbit' | 'turtle' | 'frog' | 'owl' | 'peacock' | 'otter' | 'snake' | 'duck' | 'llama' | 'pig' | 'lion'
   | 'cat' | 'dog' | 'sheep' | 'cow' | 'horse' | 'wolf' | 'tiger' | 'monkey' | 'mouse' | 'rhino' | 'giraffe' | 'zebra'
-  | 'hippo' | 'camel' | 'polar' | 'koala' | 'pangolin' | 'mole' | 'anteater' | 'platypus' | 'moose' | 'walrus' | 'unicorn' | 'butterfly'
-  | 'pelican' | 'parrot' | 'woodpecker' | 'ostrich' | 'pigeon' | 'seal' | 'jellyfish' | 'whale' | 'angler' | 'scorpion' | 'mantis' | 'axolotl';
+  | 'hippo' | 'camel' | 'polar' | 'koala' | 'pangolin' | 'mole' | 'anteater' | 'platypus' | 'moose' | 'walrus' | 'unicorn' | 'dragon'
+  | 'pelican' | 'parrot' | 'woodpecker' | 'ostrich' | 'pigeon' | 'seal' | 'jellyfish' | 'whale' | 'angler' | 'skunk' | 'redpanda' | 'axolotl';
 
 /**
  * Who a run can be played with. Health and speed are shares of the player's, `damage` is added to
@@ -558,7 +558,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   chameleon: { hp: 0.8, speed: 1, damage: -0.1, apart: 12 },
   crab: { hp: 1.15, speed: 0.92, damage: -0.15, apart: 16 },
   shark: { hp: 1.15, speed: 1, damage: -0.15, apart: 14 },
-  bee: { hp: 0.6, speed: 1.1, damage: -0.25, apart: 14, flies: true },
+  squirrel: { hp: 0.6, speed: 1.1, damage: -0.25, apart: 14, flies: true },
   gorilla: { hp: 1.25, speed: 0.88, damage: -0.15, apart: 14 },
   panda: { hp: 1.1, speed: 0.95, damage: -0.15, apart: 12 },
   rabbit: { hp: 0.75, speed: 1.1, damage: -0.15, apart: 12 },
@@ -566,7 +566,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   frog: { hp: 0.85, speed: 1, damage: -0.25, apart: 14 },
   owl: { hp: 0.9, speed: 1, damage: -0.15, apart: 14 },
   peacock: { hp: 0.9, speed: 1, damage: -0.15, apart: 18 },
-  spider: { hp: 0.95, speed: 1, damage: -0.15, apart: 18 },
+  otter: { hp: 0.95, speed: 1, damage: -0.15, apart: 18 },
   snake: { hp: 1, speed: 1.05, damage: -0.2, apart: 14 },
   duck: { hp: 0.95, speed: 0.95, damage: -0.1, apart: 14 },
   llama: { hp: 1, speed: 1, damage: -0.1, apart: 12 },
@@ -596,7 +596,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   walrus: { hp: 1.25, speed: 0.8, damage: -0.15, apart: 18 },
   unicorn: { hp: 0.9, speed: 1.05, damage: -0.15, apart: 14 },
   /** Its numbers change with its form, see FORMS. */
-  butterfly: { hp: 0.9, speed: 1, damage: -0.15, apart: 18 },
+  dragon: { hp: 0.9, speed: 1, damage: -0.15, apart: 18 },
   pelican: { hp: 1, speed: 0.95, damage: -0.15, apart: 18 },
   parrot: { hp: 0.9, speed: 1.05, damage: -0.1, apart: 16 },
   woodpecker: { hp: 0.9, speed: 1.08, damage: -0.15, apart: 16 },
@@ -606,8 +606,8 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   jellyfish: { hp: 0.8, speed: 1, damage: -0.15, apart: 14, flies: true },
   whale: { hp: 1.25, speed: 0.82, damage: -0.15, apart: 20 },
   angler: { hp: 1.05, speed: 0.92, damage: -0.15, apart: 18 },
-  scorpion: { hp: 1.2, speed: 0.95, damage: -0.15, apart: 20 },
-  mantis: { hp: 0.85, speed: 1.08, damage: -0.15, apart: 16 },
+  skunk: { hp: 1.2, speed: 0.95, damage: -0.15, apart: 20 },
+  redpanda: { hp: 0.85, speed: 1.08, damage: -0.15, apart: 16 },
   axolotl: { hp: 0.85, speed: 1, damage: -0.15, apart: 16 },
 };
 /** The crocodile's bite. `heal` is for each foe it finishes. `growth` is what every hero's own attack gains with a wave. */
@@ -650,7 +650,7 @@ export const HIDE = { every: 7, secs: 2.4, cd: 1.4, dmg: 22, range: 170, sneak: 
 export const SNIP = { cd: 1.15, dmg: 22, reach: 82, tall: 34, push: 140, side: 0.25 };
 /** The shark's dash. It needs someone ahead within `sight`, and nothing hurts it on the way, nor for `after` seconds more. */
 export const SURF = { cd: 3.3, secs: 0.36, speed: 640, dmg: 33, reach: 28, push: 260, sight: 230, after: 0.35 };
-/** The bee's helpers: how many at first, and after how many waves there is one more. */
+/** The squirrel's helpers: how many at first, and after how many waves there is one more. */
 export const SWARM = { first: 2, waves: 4, dmg: 7, cd: 0.5, speed: 270, reach: 16 };
 /** The gorilla's enter key comes down `ahead` of it. */
 export const SMASH = { cd: 2.5, dmg: 38, range: 98, ahead: 36, push: 420, near: 110 };
@@ -666,7 +666,7 @@ export const HOPS = { cd: 6, jumps: 3, near: 230, hop: 180, secs: 0.24, dmg: 18,
 export const SEARCH = { every: 4, secs: 3.2, range: 330, dmg: 22, more: 0.55 };
 /** The peacock's feathers, spread over `width` radians. */
 export const FEATHERS = { cd: 2.6, n: 7, width: 1.5, dmg: 11, range: 250, speed: 520 };
-/** The spider's webs: where one goes, how wide it is, and what it does to whoever is stuck in it. */
+/** The otter's webs: where one goes, how wide it is, and what it does to whoever is stuck in it. */
 export const WEB = { every: 4.2, secs: 5, max: 2, range: 250, r: 66, lag: 0.3, dmg: 5, again: 0.5, line: 190 };
 /** The snake's body: squares at first, one more for every `bytes`, and at most. */
 export const TAIL = { first: 5, waves: 4, bytes: 5, max: 16, step: 19, r: 17, dmg: 9, again: 0.6, push: 110 };
@@ -722,8 +722,8 @@ export const BRANCH = { cd: 2.4, dmg: 15, speed: 400, secs: 0.3, turn: 0.42, tim
 export const CRACK = { every: 4, len: 235, wide: 26, dmg: 25, stun: 1.2, secs: 1.1 };
 /** The unicorn's money: what it starts with, and what it pays back, wave by wave. */
 export const FUNDING = { start: 45, back: 5, waves: 11, cd: 2, dmg: 19, range: 290, speed: 540 };
-/** The butterfly: before which wave (from 0) it is a caterpillar, then a pupa. `soft` is the share of a blow that the shell takes. */
-export const FORMS = { pupa: 3, wings: 7, grubCd: 1.5, silk: 18, slow: 0.6, soft: 0.4, pulseCd: 2.2, pulse: 17, pulseR: 105, windCd: 2, wind: 12, n: 5, range: 250, speed: 480 };
+/** The dragon: before which wave (from 0) it is an egg, then a hatchling. `soft` is the share of a blow that the shell takes. */
+export const FORMS = { hatchling: 3, wings: 7, eggCd: 1.5, shard: 18, slow: 0.6, soft: 0.4, pulseCd: 2.2, pulse: 17, pulseR: 105, windCd: 2, wind: 12, n: 5, range: 250, speed: 480 };
 /** The pelican's bag: how many bullets fit, how near they have to be, and what it makes of them. */
 export const INBOX = { bag: 6, near: 52, gap: 0.35, wait: 5, dmg: 15, range: 330, speed: 520, cd: 2.2, one: 17 };
 /** The parrot repeats the last thing a weapon did. */
@@ -742,9 +742,9 @@ export const CHAIN = { cd: 2.3, dmg: 13, range: 200, jumps: 4, hop: 130, fade: 0
 export const JET = { every: 4, range: 260, r: 62, dmg: 14, up: 0.75, splash: 21, splashR: 88, push: 180 };
 /** The angler's lamp: how far ahead it hangs, and what its teeth do to whoever comes. */
 export const LAMP = { every: 8, secs: 2.6, ahead: 70, r: 74, dmg: 13, again: 0.5, cd: 1.9, bite: 27, reach: 78 };
-/** The scorpion's sting. The poison bites every half second and passes on to whoever is near. */
+/** What the skunk's tail does. The poison bites every half second and passes on to whoever is near. */
 export const VENOM = { cd: 1.5, dmg: 16, reach: 105, secs: 4, tick: 4.5, spread: 54, pass: 0.9, most: 14 };
-/** The mantis cuts out a piece of the page. */
+/** The red panda cuts out a piece of the page. */
 export const CROP = { cd: 3.1, w: 170, h: 130, wait: 0.45, dmg: 31, range: 240 };
 /** The axolotl's tail comes off with a blow. `heal` is per second. */
 export const REGROW = { rest: 9, secs: 2.2, dmg: 26, r: 95, push: 240, heal: 0.55, cd: 2.2, whip: 20, reach: 105 };

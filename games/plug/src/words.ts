@@ -47,7 +47,7 @@ const zh: Words = {
     flamingo: ['一直打同一个目标，越打越快。', ['摆拍', '站着不动时射得更快更远，一走就停。'], ['跳开', '跳出一段，下一次攻击更疼。'], ['闪光灯', '停下来蓄力，射出一道很长的光。']],
     octopus: ['放完技能，下一次攻击同时打三个目标。', ['墨水', '泼一滩墨水，站在里面会掉血、变慢。'], ['八只手', '连续抽打附近的敌人八下。'], ['漩涡', '把一片敌人往中间拉。']],
     fox: ['技能打中对手，会偷到字节。', ['钓鱼邮件', '放一封邮件，敌人踩上就炸，还会晕。最多三封。'], ['替身', '留下一个假的自己，真的隐身溜走。'], ['群发垃圾', '往一片地方连着扔 16 封邮件。']],
-    bee: ['附近的队友走得更快。', ['送蜜', '飞到队友身边，两个人都得到护盾。'], ['蜂蜜', '泼一滩蜂蜜，敌人变慢、掉血。'], ['蜂群', '一群蜜蜂围着队友转，蜇靠近的敌人。']],
+    squirrel: ['附近的队友走得更快。', ['送松果', '滑翔到队友身边，两个人都得到护盾。'], ['松脂', '泼一滩松脂，敌人变慢、掉血。'], ['鼠群', '一群小飞鼠围着队友转，咬靠近的敌人。']],
     capybara: ['被晕、被减速的时间更短。', ['加载中', '加载圈转满后，给周围的队友回血。'], ['泡泡', '推开身边的敌人，让他们变慢。'], ['温泉', '挖一池温泉，队友泡在里面一直回血。']],
   },
   plugins: {
@@ -78,7 +78,7 @@ const en: Words = {
     flamingo: ['Attacks faster and faster on the same target.', ['Pose', 'Shoots faster and further while standing still.'], ['Hop', 'Hops away. The next attack hurts more.'], ['Flash', 'Stops, charges and fires a very long beam.']],
     octopus: ['After a skill, the next attack hits three targets.', ['Ink', 'A puddle that slows and hurts whoever stands in it.'], ['Eight arms', 'Eight quick hits on enemies nearby.'], ['Whirlpool', 'Pulls everyone in an area to its middle.']],
     fox: ['Skills that hit opponents steal bytes.', ['Phishing mail', 'A mail that blows up and stuns when stepped on. Up to three.'], ['Double', 'Leaves a false fox behind and slips away unseen.'], ['Spam', 'Throws 16 mails at one area.']],
-    bee: ['Friends nearby walk faster.', ['Delivery', 'Flies to a friend. Both get a shield.'], ['Honey', 'A puddle of honey that slows and hurts enemies.'], ['Swarm', 'Bees circle a friend and sting whoever comes close.']],
+    squirrel: ['Friends nearby walk faster.', ['Delivery', 'Glides to a friend. Both get a shield.'], ['Resin', 'A puddle of sticky resin that slows and hurts enemies.'], ['Swarm', 'Small squirrels circle a friend and bite whoever comes close.']],
     capybara: ['Stuns and slows wear off sooner.', ['Loading', 'Heals friends around once the circle is full.'], ['Bubble', 'Pushes enemies away and slows them.'], ['Hot spring', 'A pool that keeps healing friends in it.']],
   },
   plugins: {
@@ -109,7 +109,7 @@ const fr: Words = {
     flamingo: ['Tire de plus en plus vite sur la même cible.', ['Pose', 'À l’arrêt, tire plus vite et plus loin.'], ['Saut', 'Saute plus loin. L’attaque suivante fait plus mal.'], ['Flash', 'S’arrête, charge et tire un très long rayon.']],
     octopus: ['Après une technique, l’attaque suivante touche trois cibles.', ['Encre', 'Une flaque qui ralentit et blesse.'], ['Huit bras', 'Huit coups rapides sur les ennemis proches.'], ['Tourbillon', 'Attire tout le monde vers le centre.']],
     fox: ['Ses techniques volent des octets aux adversaires.', ['Mail piégé', 'Explose et étourdit quand on marche dessus. Trois au plus.'], ['Double', 'Laisse un faux renard et s’éclipse, invisible.'], ['Spam', 'Lance 16 mails sur une zone.']],
-    bee: ['Les amis proches marchent plus vite.', ['Livraison', 'Vole vers un ami. Un bouclier pour les deux.'], ['Miel', 'Une flaque de miel qui ralentit et blesse.'], ['Essaim', 'Des abeilles tournent autour d’un ami et piquent.']],
+    squirrel: ['Les amis proches marchent plus vite.', ['Livraison', 'Plane vers un ami. Un bouclier pour les deux.'], ['Résine', 'Une flaque de résine qui ralentit et blesse.'], ['Nuée', 'De petits écureuils tournent autour d’un ami et mordent.']],
     capybara: ['Étourdi et ralenti moins longtemps.', ['Chargement', 'Soigne les amis autour quand l’anneau est plein.'], ['Bulle', 'Repousse et ralentit les ennemis.'], ['Source chaude', 'Un bassin qui soigne les amis.']],
   },
   plugins: {
@@ -140,7 +140,7 @@ const de: Words = {
     flamingo: ['Schießt auf dasselbe Ziel immer schneller.', ['Pose', 'Schießt im Stehen schneller und weiter.'], ['Hüpfer', 'Hüpft weg. Der nächste Angriff tut mehr weh.'], ['Blitzlicht', 'Bleibt stehen, lädt und feuert einen langen Strahl.']],
     octopus: ['Nach einer Fähigkeit trifft der nächste Angriff drei Ziele.', ['Tinte', 'Eine Pfütze, die bremst und schadet.'], ['Acht Arme', 'Acht schnelle Schläge auf Gegner in der Nähe.'], ['Strudel', 'Zieht alle im Umkreis in die Mitte.']],
     fox: ['Treffer mit Fähigkeiten stehlen Bytes.', ['Phishing-Mail', 'Explodiert und betäubt, wer darauf tritt. Bis zu drei.'], ['Doppelgänger', 'Lässt einen falschen Fuchs zurück und schleicht davon.'], ['Spam', 'Wirft 16 Mails auf eine Stelle.']],
-    bee: ['Freunde in der Nähe laufen schneller.', ['Lieferung', 'Fliegt zu einem Freund. Beide bekommen einen Schild.'], ['Honig', 'Eine Honigpfütze, die bremst und schadet.'], ['Schwarm', 'Bienen kreisen um einen Freund und stechen.']],
+    squirrel: ['Freunde in der Nähe laufen schneller.', ['Lieferung', 'Gleitet zu einem Freund. Beide bekommen einen Schild.'], ['Harz', 'Eine klebrige Harzpfütze, die bremst und schadet.'], ['Schwarm', 'Kleine Hörnchen kreisen um einen Freund und beißen.']],
     capybara: ['Betäubt und gebremst wird es kürzer.', ['Lädt noch', 'Heilt Freunde ringsum, sobald der Kreis voll ist.'], ['Blase', 'Stößt Gegner weg und bremst sie.'], ['Heiße Quelle', 'Ein Becken, das Freunde darin heilt.']],
   },
   plugins: {
@@ -171,7 +171,7 @@ const pt: Words = {
     flamingo: ['Atira cada vez mais rápido no mesmo alvo.', ['Pose', 'Parado, atira mais rápido e mais longe.'], ['Salto', 'Salta. O próximo ataque dói mais.'], ['Flash', 'Para, carrega e dispara um raio bem longo.']],
     octopus: ['Depois de uma habilidade, o próximo ataque atinge três alvos.', ['Tinta', 'Uma poça que deixa lento e fere.'], ['Oito braços', 'Oito golpes rápidos em quem está perto.'], ['Redemoinho', 'Puxa todos para o meio.']],
     fox: ['Habilidades que acertam roubam bytes.', ['E-mail falso', 'Explode e atordoa quem pisa. Até três.'], ['Sósia', 'Deixa uma raposa falsa e foge sem ser vista.'], ['Spam', 'Joga 16 e-mails numa área.']],
-    bee: ['Amigos próximos andam mais rápido.', ['Entrega', 'Voa até um amigo. Os dois ganham escudo.'], ['Mel', 'Uma poça de mel que deixa lento e fere.'], ['Enxame', 'Abelhas giram em volta de um amigo e picam.']],
+    squirrel: ['Amigos próximos andam mais rápido.', ['Entrega', 'Plana até um amigo. Os dois ganham escudo.'], ['Resina', 'Uma poça de resina que deixa lento e fere.'], ['Bando', 'Esquilinhos giram em volta de um amigo e mordem.']],
     capybara: ['Fica atordoada e lenta por menos tempo.', ['Carregando', 'Cura os amigos em volta quando o círculo enche.'], ['Bolha', 'Empurra os inimigos e deixa lentos.'], ['Águas termais', 'Uma piscina que cura os amigos.']],
   },
   plugins: {

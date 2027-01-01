@@ -30,9 +30,9 @@ const TEAMS: Record<Skill, HeroId[]> = {
   trade: ['fox', 'raccoon', 'opossum', 'penguin', 'crab'],
   smash: ['badger', 'gorilla', 'goat', 'rooster', 'kangaroo'],
   eat: ['hamster', 'pig', 'croc', 'shark', 'snake'],
-  lift: ['elephant', 'flamingo', 'bee', 'bat'],
+  lift: ['elephant', 'flamingo', 'squirrel', 'bat'],
   paint: ['chameleon', 'peacock', 'puffer', 'llama'],
-  lines: ['octopus', 'spider', 'beaver', 'lion'],
+  lines: ['octopus', 'otter', 'beaver', 'lion'],
   rest: ['sloth', 'snail', 'turtle', 'capybara', 'panda'],
   hop: ['frog', 'rabbit', 'duck', 'owl'],
 };

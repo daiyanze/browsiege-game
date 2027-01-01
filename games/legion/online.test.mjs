@@ -1,4 +1,4 @@
-const KINDS = ['pig', 'beaver', 'goat', 'hamster', 'frog', 'owl', 'duck', 'rabbit', 'bee'];
+const KINDS = ['pig', 'beaver', 'goat', 'hamster', 'frog', 'owl', 'duck', 'rabbit', 'squirrel'];
 export const picks = ['site', 'night', 'drawn'];
 export const opts = { level: 'normal', size: 2, versus: true };
 export const press = (r) => ({ o: r() < 0.5 ? null : r() < 0.6 ? { do: 'place', kind: KINDS[Math.floor(r() * 9)], x: Math.floor(r() * 18) / 2, y: Math.floor(r() * 12) / 2 } : [{ do: 'hire', n: 0 }, { do: 'ready' }, { do: 'thread' }, { do: 'host', part: 'hp' }][Math.floor(r() * 4)] });

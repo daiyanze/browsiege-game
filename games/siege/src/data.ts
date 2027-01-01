@@ -31,8 +31,8 @@ export const LIVES = 20;
 export const KINDS = [
   'badger', 'kangaroo', 'fox', 'flamingo', 'snail', 'puffer',
   'croc', 'raccoon', 'goat', 'penguin', 'octopus', 'bat', 'beaver', 'opossum', 'capybara',
-  'hamster', 'sloth', 'rooster', 'elephant', 'chameleon', 'crab', 'shark', 'bee', 'gorilla',
-  'panda', 'rabbit', 'turtle', 'frog', 'owl', 'peacock', 'spider', 'snake', 'duck', 'llama', 'pig', 'lion',
+  'hamster', 'sloth', 'rooster', 'elephant', 'chameleon', 'crab', 'shark', 'squirrel', 'gorilla',
+  'panda', 'rabbit', 'turtle', 'frog', 'owl', 'peacock', 'otter', 'snake', 'duck', 'llama', 'pig', 'lion',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 /** How many kinds one may take along. */
@@ -94,8 +94,8 @@ export const ANIMALS: Record<Kind, Animal> = {
   chameleon: { cost: 70, dmg: [14, 26, 46], cd: [1.4, 1.3, 1.15], range: [3.4, 3.8, 4.3], air: true, n: [2.5, 2.5, 3] },
   crab: { cost: 60, dmg: [19, 35, 63], cd: [1.15, 1.05, 0.95], range: [1, 2, 2], turns: true },
   shark: { cost: 80, dmg: [21, 39, 70], cd: [2, 1.85, 1.65], range: [3, 4, 5] },
-  /** A sting hurts by `dmg` a second for `n` seconds. */
-  bee: { cost: 60, dmg: [8, 14.5, 25], cd: [1, 0.9, 0.75], range: [2.8, 3.1, 3.5], air: true, raw: true, n: [3, 3, 3.5] },
+  /** A bite hurts by `dmg` a second for `n` seconds. */
+  squirrel: { cost: 60, dmg: [8, 14.5, 25], cd: [1, 0.9, 0.75], range: [2.8, 3.1, 3.5], air: true, raw: true, n: [3, 3, 3.5] },
   gorilla: { cost: 90, dmg: [33, 61, 110], cd: [2.5, 2.3, 2.1], range: [1.5, 1.7, 1.9], wide: 1.1, n: [0.3, 0.4, 0.5] },
   /** `n`: quick pats at one, before the blow around it that is DARK times as hard. */
   panda: { cost: 70, dmg: [9, 17, 30], cd: [0.5, 0.45, 0.4], range: [1.5, 1.5, 1.9], n: [4, 4, 4] },
@@ -108,8 +108,8 @@ export const ANIMALS: Record<Kind, Animal> = {
   /** `n`: share of damage that whoever is under the glass takes on top, for GLASS seconds. */
   owl: { cost: 60, dmg: [7, 13, 22], cd: [1.8, 1.6, 1.4], range: [3.2, 3.6, 4], air: true, n: [0.3, 0.42, 0.58] },
   peacock: { cost: 80, dmg: [15, 28, 49], cd: [1.9, 1.75, 1.55], range: [2.7, 3, 3.3], air: true, wide: 0.6 },
-  /** `n`: speed left to whoever walked into the web. */
-  spider: { cost: 50, dmg: [8, 15, 26], cd: [3.2, 2.8, 2.4], range: [2.3, 2.6, 2.9], n: [0.42, 0.36, 0.3] },
+  /** `n`: speed left to whoever walked into the net. */
+  otter: { cost: 50, dmg: [8, 15, 26], cd: [3.2, 2.8, 2.4], range: [2.3, 2.6, 2.9], n: [0.42, 0.36, 0.3] },
   /** `n`: how much harder it can bite in the end, after FED foes. */
   snake: { cost: 70, dmg: [14, 26, 46], cd: [0.95, 0.9, 0.8], range: [1.5, 1.5, 1.9], n: [1, 1, 1] },
   duck: { cost: 70, dmg: [32, 59, 104], cd: [3.4, 3.1, 2.7], range: [2.3, 2.6, 2.9], wide: 1.3 },
@@ -123,8 +123,8 @@ export const ANIMALS: Record<Kind, Animal> = {
 export const LAG = 1.6;
 /** Whoever was stopped cannot be stopped again for this long after. */
 export const CALM = 2.2;
-/** Seconds that a dam and a web stand, and until the duck's decoy goes off. */
-export const STAND = { beaver: 3, spider: 6, duck: 1.3 };
+/** Seconds that a dam and a net stand, and until the duck's decoy goes off. */
+export const STAND = { beaver: 3, otter: 6, duck: 1.3 };
 /** Seconds between two cookies out of the hamster's cheeks. */
 export const SPIT = 0.13;
 export const DARK = 2.2;

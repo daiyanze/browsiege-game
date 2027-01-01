@@ -94,20 +94,6 @@ const peacock = (() => {
   };
 })();
 
-// ---- spider: crawls the web for a living -----------------------------------------------------------------------
-const spider = (() => {
-  const c = '#51447a', d = '#2f2650', p1 = '#ff4fa0';
-  const legs = (p, k = 1) => { const a = sway(p, 16) * k; return MIR(S(`M150,330 L${60 + a},${200 - a} L0,${230 - a} M140,370 L${20 - a},330 L-24,${390 + a} M150,410 L${50 + a},440 L4,${526 + a} M176,440 L${110 - a},500 L84,556`, d, 28) + S(`M${100 + a / 2},${260 - a / 2} L${60 + a},${200 - a} M${74 - a / 2},348 L${20 - a},330 M${94 + a / 2},426 L${50 + a},440`, p1, 13)); };
-  const up = (p) => (p.act ? MIR(S('M160,320 L70,170 L96,60', d, 30) + S('M110,236 L70,170', p1, 13)) : '');
-  const ball = fuzz(250, 336, 150, 138, 28, 14, c);
-  const mark = P('M250,196 l34,48 h-68Z M176,218 l40,30 l-52,14Z M324,218 l-40,30 l52,14Z', p1);
-  return {
-    front: (p) => size(0.84, legs(p) + up(p) + bob(p, ball + mark + MIR(E(126, 270, 27, 27, W) + E(132, 274, 16, 17, p1)) + eyes(186, 314, 318, 50, { skin: c, iris: p1, slant: 0.45 }) + (p.act ? E(250, 410, 70, 48, RED) + teeth(192, 308, 374, 46, 2) : R(184, 384, 132, 38, 17, RED) + teeth(198, 302, 386, 34, 2)))),
-    side: (p) => size(0.84, legs(p, -1) + up(p) + bob(p, G('translate(-14,0)', ball + mark) + E(196, 270, 24, 24, W) + E(202, 274, 14, 15, p1) + eye(330, 306, 52, 1, { skin: c, iris: p1, dx: 11, slant: -0.42 }) + eye(236, 322, 34, -1, { skin: c, iris: p1, dx: 9 }) + (p.act ? P('M262,378 L384,366 Q378,452 316,452 Q268,444 262,378Z', RED) + teeth(276, 376, 374, 44, 2) : R(270, 378, 108, 36, 16, RED) + teeth(280, 370, 380, 32, 2)))),
-    back: (p) => size(0.84, legs(p) + up(p) + bob(p, ball + P('M250,220 L316,330 L250,440 L184,330Z', p1) + P('M250,280 L282,330 L250,384 L218,330Z', c))),
-  };
-})();
-
 // ---- snake: from the game on the old phones ------------------------------------------------------------------------
 const snake = (() => {
   const a = '#ffcf2f', b = '#f08a1f', d = '#a8500c', G2 = '#5cbf3a';
@@ -178,4 +164,4 @@ const lion = (() => {
   };
 })();
 
-export const THIRD = { panda, rabbit, turtle, frog, owl, peacock, spider, snake, duck, llama, pig, lion };
+export const THIRD = { panda, rabbit, turtle, frog, owl, peacock, snake, duck, llama, pig, lion };

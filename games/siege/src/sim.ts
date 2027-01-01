@@ -15,8 +15,8 @@ export interface Bug {
   slow: number; stun: number;
   /** Seconds of a slow walk left, and the speed; seconds until it can be stopped again. */
   lag: number; lagBy: number; calm: number;
-  /** A sting: seconds left, damage a second, and the bee. */
-  sting: number; stung: number; bee: number;
+  /** A bite that goes on: seconds left, damage a second, and the squirrel. */
+  sting: number; stung: number; squirrel: number;
   /** Seconds under the owl's glass, and the share of damage on top. */
   glass: number; seen: number;
   /** Has been sent back to the way in, and from which it came. */
@@ -44,14 +44,14 @@ export type Ev =
   | { t: 'leak'; kind: FoeKind; bite: number }
   | { t: 'wave'; n: number } | { t: 'clear'; n: number; pay: number } | { t: 'won' } | { t: 'lost' };
 
-export interface Dam { kind: 'beaver' | 'spider' | 'duck'; x: number; y: number; t: number; by: number; lv: number }
+export interface Dam { kind: 'beaver' | 'otter' | 'duck'; x: number; y: number; t: number; by: number; lv: number }
 export interface State {
   tick: number; next: number; money: number; lives: number;
   /** Waves begun so far. */
   wave: number;
   phase: 'build' | 'wave' | 'won' | 'lost';
   blocks: Block[]; pets: Pet[]; bugs: Bug[];
-  /** What the beavers, spiders and ducks put on the road, and for how long yet. */
+  /** What the beavers, otters and ducks put on the road, and for how long yet. */
   dams: Dam[];
   /** How many the turtles have kept out in this wave. */
   kept: number;
@@ -246,7 +246,7 @@ export class Sim {
   private spawn(kind: FoeKind, x: number, y: number, hp: number): Bug {
     const id = this.s.next++;
     const [tx, ty] = kind === 'note' ? this.map.home : [Math.round(x), Math.round(y)];
-    const b: Bug = { id, kind, x, y, hp, max: hp, tx, ty, slow: 0, stun: 0, lag: 0, lagBy: 1, calm: 0, sting: 0, stung: 0, bee: 0, glass: 0, seen: 0, back: false, from: 0, hot: false, lane: ((id * 7919) % 13) / 13 - 0.5, walk: 0, litter: LITTER, air: null };
+    const b: Bug = { id, kind, x, y, hp, max: hp, tx, ty, slow: 0, stun: 0, lag: 0, lagBy: 1, calm: 0, sting: 0, stung: 0, squirrel: 0, glass: 0, seen: 0, back: false, from: 0, hot: false, lane: ((id * 7919) % 13) / 13 - 0.5, walk: 0, litter: LITTER, air: null };
     this.s.bugs.push(b);
     return b;
   }
@@ -543,7 +543,7 @@ export class Sim {
         this.hurt(b, dmg * (whole.length ? a.n![lv] : 1), p);
         return true;
       }
-      case 'bee': {
+      case 'squirrel': {
         const fresh = all.filter((b) => b.sting <= 0);
         if (!fresh.length) return false;
         const b = this.first(fresh);
@@ -551,7 +551,7 @@ export class Sim {
         shot(b);
         b.sting = a.n![lv];
         b.stung = dmg;
-        b.bee = p.id;
+        b.squirrel = p.id;
         return true;
       }
       case 'hamster': {
@@ -608,7 +608,7 @@ export class Sim {
         }
         return true;
       }
-      case 'beaver': case 'spider': case 'duck': {
+      case 'beaver': case 'otter': case 'duck': {
         // Right before the first one that has not just been held up.
         const some = all.filter((b) => !b.air && (kind === 'beaver' ? b.calm <= 0 : kind === 'duck' || b.lag <= 0));
         if (!some.length) return false;
@@ -749,13 +749,13 @@ export class Sim {
         // Half a second's worth at a time.
         const half = Math.floor(b.sting * 2);
         b.sting -= DT;
-        if (Math.floor(b.sting * 2) < half) this.hurt(b, b.stung / 2, s.pets.find((p) => p.id === b.bee) ?? null);
+        if (Math.floor(b.sting * 2) < half) this.hurt(b, b.stung / 2, s.pets.find((p) => p.id === b.squirrel) ?? null);
       }
     }
     for (const d of s.dams) {
       d.t -= DT;
       const a = ANIMALS[d.kind];
-      if (d.kind === 'spider') {
+      if (d.kind === 'otter') {
         for (const b of s.bugs) if (b.hp > 0 && b.kind !== 'note' && !b.air && b.lag <= 0 && Math.hypot(b.x - d.x, b.y - d.y) < 0.6) { this.tire(b, a.n![d.lv]); this.hurt(b, a.dmg[d.lv], this.owner(d)); }
       } else if (d.kind === 'duck' && d.t <= 0) {
         this.events.push({ t: 'blast', kind: 'duck', x: d.x, y: d.y, r: a.wide! });

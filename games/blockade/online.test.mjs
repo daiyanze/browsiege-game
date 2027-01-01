@@ -1,4 +1,4 @@
-export const picks = [{ kind: 'ca', hero: 'badger', paint: 'badger' }, { kind: 'cv', hero: 'bee', paint: 'plain' }, { kind: 'dd', hero: 'fox', paint: 'plain' }];
+export const picks = [{ kind: 'ca', hero: 'badger', paint: 'badger' }, { kind: 'cv', hero: 'squirrel', paint: 'plain' }, { kind: 'dd', hero: 'fox', paint: 'plain' }];
 export const opts = { mode: 'duel', size: 5, chart: 'strip', level: 1, versus: true };
 export const press = (r, i) => ({ bell: 1 + Math.floor(r() * 4), helm: r() * 2 - 1, aim: { x: r() * 400 - 200, z: r() * 400 - 200, y: 0 }, fire: r() < 0.5 ? 2 : 0, ammo: 'he', torp: r() < 0.1 ? { yaw: r() * 6 - 3, wide: r() < 0.5 } : null, control: r() < 0.02, use: [r() < 0.02, r() < 0.02], fly: i === 1 ? { launch: r() < 0.1 ? 'rocket' : null, turn: r() * 2 - 1, push: 0, strike: r() < 0.05, home: false } : null });
 export const steps = 2400;

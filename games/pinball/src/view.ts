@@ -24,7 +24,7 @@ export const PAINT: Record<TableId, Paint> = {
 };
 /** Who watches at each table, left and right below the flippers. */
 export const HOSTS: Record<TableId, [HeroId, HeroId]> = {
-  home: ['badger', 'duck'], servers: ['octopus', 'beaver'], spam: ['raccoon', 'hamster'], firewall: ['turtle', 'rooster'], router: ['spider', 'bat'],
+  home: ['badger', 'duck'], servers: ['octopus', 'beaver'], spam: ['raccoon', 'hamster'], firewall: ['turtle', 'rooster'], router: ['otter', 'bat'],
   split: ['panda', 'crab'], loading: ['sloth', 'snail'], scroll: ['llama', 'frog'], feed: ['fox', 'owl'], chat: ['flamingo', 'penguin'],
 };
 const INK = '#0b0f1a';

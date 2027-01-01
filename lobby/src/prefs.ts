@@ -1,6 +1,7 @@
 // What a player has set, kept for the next visit under 'lobby'. src/tune.ts, inside of every game, reads the same.
 import { CAST, GAMES } from 'virtual:cast';
 import { keep, kept } from '../../shared/engine';
+import '../../shared/content/renamed';
 import { LANGS, type Lang } from './words';
 import { TINTS } from './hall/hall';
 import { randomName } from './names';

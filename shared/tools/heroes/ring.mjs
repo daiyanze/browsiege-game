@@ -8,6 +8,7 @@
 // Which pictures are drawn is what the moves in games/fighter/src/kits.ts ask for.
 import { E, G, K, P, R, RED, S, W } from './lib.mjs';
 import { common, limb, steps, svg } from './fight.mjs';
+import { mesh, nut, scoop } from './limbs.mjs';
 import { HEROES } from './shapes.mjs';
 
 // ---- taking a drawing apart ------------------------------------------------------------------------------------
@@ -50,7 +51,6 @@ const drop = (c, l) => P('M-10,-70 Q70,10 44,50 Q0,92 -48,48 Q-72,4 -10,-70Z', c
 const puddle = (c, l) => P('M-150,40 Q-140,-6 -80,0 Q-60,-34 0,-24 Q60,-40 84,0 Q150,-4 150,40Z', c) + E(-40, 6, 40, 8, l) + E(60, 14, 22, 6, l);
 const heart = (k = 1) => G(`scale(${2.2 * k})`, P('M0,34 Q-46,4 -36,-20 Q-24,-42 0,-18 Q24,-42 36,-20 Q46,4 0,34Z', '#ff3b5c') + E(-16, -14, 7, 6, '#ffb3c0'));
 const waves = (c, l) => S('M-50,-60 Q0,0 -50,60', c, 26) + S('M-2,-90 Q66,0 -2,90', c, 28) + S('M48,-116 Q128,0 48,116', l, 28);
-const web = S('M0,-100 V100 M-96,-40 L96,40 M-96,40 L96,-40', '#fffaf2', 12) + S('M0,-84 L80,-34 L80,34 L0,84 L-80,34 L-80,-34Z M0,-46 L44,-18 L44,18 L0,46 L-44,18 L-44,-18Z', '#d8d2ec', 11);
 const log = R(-90, -50, 170, 100, 40, '#8a5a2b') + E(70, 0, 34, 50, '#dda26b') + E(70, 0, 20, 31, '#b9783f') + E(70, 0, 8, 12, '#dda26b') + S('M-60,-20 H10 M-44,18 H-4', '#5f331b', 10);
 const orange = E(0, 0, 66, 62, '#ffb52e') + E(-20, -20, 18, 12, '#ffe2a0') + P('M0,-56 q30,-32 62,-8 q-26,30 -62,8Z', '#4f9a3c');
 const note = R(-92, -58, 184, 116, 24, '#2b2440') + P('M-50,40 h60 l-54,58Z', '#2b2440') + S('M-36,-24 L-62,0 L-36,24 M36,-24 L62,0 L36,24 M12,-30 L-12,30', '#6fe08a', 15);
@@ -65,7 +65,7 @@ const chick = E(-14, 26, 70, 44, '#ffd21f') + E(22, -26, 44, 42, '#ffd21f') + P(
 const seed = P('M-60,0 Q-20,-40 60,0 Q-20,40 -60,0Z', '#5a2f16') + S('M-30,0 H34', '#ffd9a0', 9);
 const tab = (c) => R(-72, -56, 144, 112, 12, c) + R(-60, -26, 120, 70, 6, W) + S('M-38,-4 H30 M-38,18 H4', '#c7cce3', 11);
 const lens = `<circle cx="0" cy="0" r="86" fill="#fff3c0"/><circle cx="0" cy="0" r="86" fill="none" stroke="#ffb01f" stroke-width="22"/>` + S('M-34,-34 L-10,-10 M34,-34 L10,-10 M0,46 V14', '#ffb01f', 12);
-const honey = drop('#ffb01f', '#ffe9a0'), ink = drop('#3a2350', '#7a5a9a');
+const resin = drop('#d9822b', '#ffd9a0'), ink = drop('#3a2350', '#7a5a9a');
 
 /** What of the side view is what, and what the limbs look like. */
 const WHO = {
@@ -87,13 +87,13 @@ const WHO = {
   chameleon: { size: 0.86, flat: 0, tail: '0-1', torso: '6-9', head: '10-16', wide: '10-16', leg: '#7f9c0d', arm: '#7f9c0d', dark: '#667f08', foot: paw('#7f9c0d', null), hand: hand('#7f9c0d', 27), hip: [240, 470], neck: [270, 330], thick: 40, wrist: 34, shoulder: [262, 420] },
   crab: { torso: '0-1,8-19', head: '', leg: '#b8240f', arm: '#b8240f', dark: '#8f1808', foot: () => '', nolegs: true, hand: (far) => G('rotate(90) scale(.92)', inside(parts('crab', false)[4]) + R(-46, -30, 92, 80, 14, '#39415c')), hip: [250, 460], shoulder: [130, 390], farShoulder: [370, 390], middle: [250, 400], thick: 40, wrist: 42, feet: [200, 300], still: { nh: [40, 200, -30, -100], fh: [470, 210, 30, -80] }, flat: 90 },
   shark: { size: 0.86, tail: '7', torso: '8-18', wide: '5-15', head: '', leg: '#1d4c7a', arm: '#1d4c7a', dark: '#153a5e', foot: paw('#1d4c7a', null), hand: () => '', limbs: (a, b, far, dark) => { const [x, y] = [b[0] - a[0], b[1] - a[1]], d = Math.hypot(x, y) || 1, n = [-y / d, x / d], q = (u, v) => `${(a[0] + x * u + n[0] * v).toFixed(1)},${(a[1] + y * u + n[1] * v).toFixed(1)}`; return P(`M${q(0, -34)} Q${q(0.7, -40)} ${q(1.1, 0)} Q${q(0.6, 30)} ${q(0, 40)}Z`, far ? dark : '#1d4c7a'); }, hip: [240, 500], shoulder: [230, 390], farShoulder: [330, 390], middle: [250, 300], thick: 34, prop: wave, flat: 80 },
-  bee: { size: 0.88, tail: '2', torso: '0-1', head: '3-12', wide: '2-13', leg: '#25232d', arm: '#25232d', dark: '#25232d', foot: hand('#25232d', 17), hand: hand('#25232d', 17), hip: [240, 400], neck: [260, 290], shoulder: [280, 330], farShoulder: [310, 330], thick: 17, wrist: 19, floor: 500, feet: [214, 262], middle: [250, 300], prop: honey, pivot: [250, 330] },
+  squirrel: { size: 0.84, tail: '0', torso: '3', head: '4', wide: '4', leg: '#8a4520', arm: '#c9733a', dark: '#6b3418', foot: paw('#8a4520'), hand: hand('#8a4520'), hip: [240, 490], thick: 48, prop: nut(0, 0, 0, 1.3), pivot: [170, 520], flat: -6 },
   panda: { size: 0.86, torso: '2-3', head: '4-13', wide: '4-16', leg: '#33313f', arm: '#33313f', dark: '#25232d', foot: paw('#33313f'), hand: hand('#5a566e'), tool: tool(last('panda', 14), 0, -70, -90, 0.8) },
   turtle: { size: 0.82, tail: '', torso: '0,3-4', head: '5', wide: '5', leg: '#55782a', arm: '#55782a', dark: '#40601c', foot: paw('#55782a', null), hand: hand('#55782a', 32), hip: [220, 500], neck: [310, 400], shoulder: [280, 450], farShoulder: [330, 440], feet: [170, 300], prop: wall, ball: '3', middle: [240, 330], flat: 60 },
   frog: { size: 0.82, torso: '3-4', head: '5-15', wide: '5-16', leg: '#1b3fae', arm: '#1b3fae', dark: '#142f86', foot: (far) => R(-50, -16, 126, 34, 16, far ? '#d98f0c' : '#ffb01f'), hand: hand('#ffb01f'), tool: tool(last('frog', 16), 0, -50, -90, 0.95), thick: 54 },
   owl: { torso: '6-7', head: '8-13', leg: '#ffb01f', arm: '#5f3c2d', dark: '#472b1f', foot: claws('#ffb01f'), hand: () => '', limbs: feathers('#5f3c2d'), tool: tool(last('owl', 14), 0, -150, 180, 0.9), hip: [240, 490], neck: [250, 360], shoulder: [220, 390], farShoulder: [290, 390], thick: 20, prop: lens },
   peacock: { size: 0.74, tail: '0', torso: '3-4', head: '5-10', wide: '5-11', leg: '#e8952a', arm: '#125a92', dark: '#0d4570', foot: claws('#e8952a'), hand: () => '', limbs: feathers('#125a92'), hip: [246, 480], neck: [262, 320], shoulder: [230, 380], farShoulder: [280, 380], thick: 17, prop: feather('#ff5a5a'), pivot: [240, 420], flat: 40 },
-  spider: { torso: '0-12', head: '', wide: '0-2,6-15', leg: '#2f2650', arm: '#2f2650', dark: '#221b3c', foot: () => '', nolegs: true, hand: hand('#ff4fa0', 15), hip: [250, 440], shoulder: [344, 410], farShoulder: [366, 350], middle: [250, 340], thick: 28, wrist: 28, prop: web, still: { nh: [440, 420, -90], fh: [480, 330, -90] }, flat: 90 },
+  otter: { size: 0.84, tail: '0', torso: '3', head: '4', wide: '4', leg: '#4f3126', arm: '#7b5140', dark: '#4f3126', foot: paw('#4f3126'), hand: hand('#4f3126'), tool: tool(scoop(0, 0, 0), 0, -40, 0, 0.92), hip: [240, 490], thick: 44, prop: mesh(0.8), flat: 0 },
   duck: { torso: '1-2', head: '4-9', wide: '4-10', leg: '#e09c00', arm: '#e09c00', dark: '#b87f00', foot: () => '', nolegs: true, hand: () => '', limbs: feathers('#e09c00'), hip: [230, 540], neck: [270, 350], shoulder: [170, 440], farShoulder: [320, 430], prop: note, flat: 24 },
   llama: { tail: '1', torso: '6-7', head: '8-16', wide: '8-18', leg: '#b98d72', arm: '#b98d72', dark: '#94694f', foot: hoof(), hand: hoof(), thick: 50, hip: [210, 480], neck: [280, 390], shoulder: [280, 440], farShoulder: [320, 436], middle: [250, 360], prop: say },
   pig: { tail: '0', torso: '5-6', head: '7-18', wide: '7-20', leg: '#dd6284', arm: '#dd6284', dark: '#b84a6a', foot: hoof(), hand: hand('#dd6284', 32), tool: tool(last('pig', 19), 0, -90, -90, 0.95), hip: [220, 470], feet: [186, 304], thick: 62, prop: coin },
@@ -326,11 +326,13 @@ const OWN = {
     bite0: { b: -18, at: [-30, 0], open: true, nh: [120, 460, 0], fh: [380, 420, 0] }, bite1: { b: 26, at: [110, 0], nh: [120, 330, 0], fh: [380, 480, 0], nf: [160, 540], ff: [370, 540] }, bitelow: { low: 0.7, b: 40, at: [110, 10], open: true, nh: [150, 360, 0], fh: [400, 520, 0], nf: [150, 540], ff: [360, 540] },
     leap1: { b: -40, at: [40, -80], open: true, nh: [100, 460, 0], fh: [350, 440, 0], nf: [150, 540, 60], ff: [220, 540, 60], back: P('M20,600 Q60,470 110,520 Q160,430 230,520 Q300,480 330,600Z', '#6fd3ff') }, leap2: { b: 60, at: [60, -90], open: true, nh: [120, 230, 0], fh: [430, 480, 0], nf: [40, 400, 80], ff: [60, 460, 80] },
   },
-  bee: {
-    stand0: { nh: [350, 400, 20], fh: [390, 380, 20] }, stand1: { at: [0, -16], b: 4, nh: [350, 390, 20], fh: [390, 370, 20], wag: 6 }, stand2: { at: [0, 4], b: 4, nh: [350, 410, 20], fh: [390, 390, 20], wag: -4 },
-    sting0: { b: -14, at: [-30, -30], h: 6, wag: 20, nh: [330, 330, 30], fh: [370, 310, 30] }, sting1: { b: -30, at: [40, -20], h: 26, wag: -74, open: true, nh: [250, 340, -20], fh: [340, 280, 20], nf: [330, 460], ff: [370, 440] }, stinglow: { low: 0.76, b: -20, at: [30, 0], h: 20, wag: -60, nh: [250, 380, -20], fh: [340, 340, 20], nf: [330, 500], ff: [370, 490] },
-    dart: { b: -58, at: [40, -40], h: 44, wag: -62, open: true, nh: [200, 300, -20], fh: [290, 260, 20], nf: [420, 420], ff: [440, 390] }, drop1: { b: 4, at: [0, -90], wag: -20, h: 6, open: true, nh: [200, 330, -20], fh: [370, 320, 20], nf: [220, 460], ff: [270, 460] }, corkscrew1: { b: 0, at: [20, -70], h: -10, wag: -30, open: true, nh: [400, 230, -20], fh: [420, 300, 20] }, corkscrew2: { b: 0, at: [20, -70], h: -10, wag: -30, open: true, flip: true, nh: [400, 230, -20], fh: [420, 300, 20] },
-    dance1: { b: -16, at: [10, -20], h: -10, open: true, nh: [160, 200, -20], fh: [420, 190, 20] },
+  squirrel: {
+    sting0: { b: -16, at: [-26, 0], h: 8, wag: 8, nh: [110, 320, 40], fh: [330, 420, 40], pr: [86, 262, -30, 1] }, sting1: { b: 16, at: [50, 0], h: -10, open: true, wag: -10, nh: [560, 420, 0], fh: [330, 440, 40], pr: [618, 420, -90, 1], nf: [176, 540], ff: [360, 540] },
+    stinglow: { low: 0.74, b: 20, at: [40, 0], h: -10, wag: -10, nh: [560, 470, 0], fh: [330, 490, 30], pr: [618, 472, -90, 1], ff: [340, 540] },
+    // On the skin between its hands and feet.
+    dart: { ...LIB.fly, wag: 40, back: P('M640,372 L40,340 Q60,500 220,560 Q460,590 640,420Z', '#8a4520') + P('M600,404 L90,380 Q120,490 240,526 Q450,550 600,424Z', '#fff0d8') },
+    drop1: { b: 12, at: [30, -10], h: -10, open: true, nh: [540, 400, 0], fh: [500, 320, 0], nf: [170, 540], ff: [350, 540] }, dance1: { b: -8, at: [0, -16], h: -10, open: true, wag: 10, nh: [140, 180, -40], fh: [400, 120, 40] },
+    corkscrew1: { ...LIB.rise1, wag: -28 }, corkscrew2: { ...LIB.rise2, wag: -28 },
   },
   panda: {
     belly: { b: -30, at: [130, 0], h: 10, open: true, nh: [130, 330, -30], fh: [280, 280, -30], nf: [180, 540, 20], ff: [420, 520, -20] },
@@ -359,12 +361,11 @@ const OWN = {
     fan0: { b: -14, at: [-20, 0], h: 4, fan: 8, fanK: 0.9, wag: -30, nh: [100, 300, -20], fh: [350, 380, 20] }, fan1: { b: 14, at: [40, 0], h: -8, open: true, fan: 12, fanK: 1.12, wag: 84, nh: [560, 380, 0], fh: [120, 330, -20] }, fanlow: { low: 0.72, b: 14, at: [30, 0], fan: 10, fanK: 1.12, wag: 100, nh: [500, 460, 0], fh: [120, 400, -20] },
     peck1: { b: 34, at: [80, 0], h: 4, open: true, nh: [90, 340, -20], fh: [150, 300, -20], nf: [170, 540], ff: [340, 540] }, peck0: { b: -18, at: [-30, 0], h: -14, nh: [90, 380, -20], fh: [150, 350, -20] },
   },
-  spider: Object.assign({}, ...[
-    { stand0: {}, stand1: { at: [0, -10], nh: [430, 440, -90], fh: [480, 350, -90] }, stand2: { at: [0, -2], nh: [450, 400, -90], fh: [470, 310, -90] } },
-    { stab0: { b: -8, at: [-20, 0], nh: [400, 170, -90], fh: [470, 220, -90] }, stab1: { b: 6, at: [40, 0], nh: [620, 400, -90], fh: [500, 220, -90], open: true }, stab2: { b: 8, at: [50, 0], fh: [660, 350, -90], nh: [420, 220, -90] }, both1: { b: 20, at: [80, 0], nh: [620, 480, -120], fh: [680, 420, -120], open: true }, low1: { low: 0.7, at: [40, 0], nh: [620, 480, -80], fh: [500, 320, -90] }, sweep: { low: 0.66, at: [60, 0], nh: [680, 540, -60], fh: [600, 480, -80] }, airstab: { b: 20, at: [10, -80], nh: [560, 480, -90], fh: [600, 390, -90], open: true }, airdrop: { b: 10, at: [0, -90], nh: [380, 570, -60], fh: [470, 560, -60], open: true } },
-    { thread0: { b: -14, at: [-20, 0], nh: [360, 200, -60], fh: [420, 210, -60], pr: [400, 150, 0, 0.6] }, thread1: { b: 10, at: [40, 0], nh: [600, 330, -40], fh: [600, 420, -40], open: true }, climb1: { b: -10, at: [30, -60], nh: [380, 20, -40], fh: [460, 40, -40], back: S('M420,20 V-240', W, 11), open: true }, climb2: { b: 10, at: [30, -60], nh: [400, 40, -40], fh: [440, 0, -40], flip: true, back: S('M420,20 V-240', W, 11) }, pounce: { b: 14, at: [60, -50], nh: [620, 300, -90], fh: [640, 420, -90], open: true }, grab: { b: 8, at: [50, 0], nh: [580, 430, -90], fh: [580, 270, -90], open: true }, hoist: { b: -16, at: [10, 0], nh: [330, 60, -70], fh: [430, 60, -70] } },
-    { crouch: { low: 0.72 }, block: { b: -8, at: [-20, 0], nh: [420, 230, -50], fh: [450, 440, 50] }, low: { low: 0.7, b: -6, nh: [420, 230, -50], fh: [450, 440, 50] }, hurt: { b: -22, at: [-40, 0], nh: [120, 130, 60], fh: [380, 130, -60], open: true }, gut: { b: 20, at: [-50, 0], nh: [330, 500, -60], fh: [420, 480, -60], open: true }, thrown: { whole: -60, nh: [430, 200, -90], fh: [480, 330, -90], open: true }, flat: { whole: -176, shift: '0,60', nh: [330, 180, -60], fh: [400, 200, -60] }, jump: { at: [0, -50], nh: [430, 430, -90], fh: [480, 350, -90] }, win: { at: [0, -20], nh: [90, 100, 90], fh: [420, 90, -90], open: true } },
-  ]),
+  otter: {
+    stab0: LIB.wpoke0, stab1: LIB.wpoke1, stab2: LIB.wcut1, both1: LIB.wover1, low1: LIB.wcjab, sweep: LIB.wsweep, airstab: LIB.wair, airdrop: LIB.wdown, climb1: LIB.wrise, climb2: LIB.wrise2, pounce: LIB.wdash,
+    grab: { b: 14, at: [40, 0], h: -8, open: true, w: [420, 400, 70], nf: [170, 540], ff: [350, 540] }, hoist: { b: -14, at: [10, -10], h: -14, open: true, w: [330, 300, 8], nf: [180, 540], ff: [330, 540] },
+    thread0: { ...LIB.cast0, pr: [90, 270, -20, 1] }, thread1: LIB.cast1,
+  },
   duck: {
     dip: { b: 46, at: [10, -80], h: 34, open: true, nh: [70, 300, 0], fh: [330, 330, 0] },
     stand0: { nh: [250, 490, 0], fh: [390, 470, 0] }, stand1: { b: -4, nh: [240, 480, 0], fh: [390, 460, 0] }, stand2: { b: 4, nh: [260, 500, 0], fh: [390, 480, 0] },
@@ -422,7 +423,7 @@ function snake([path, [hx, hy, r], open]) {
 }
 
 /** What flies, each around the middle of the picture. */
-const FLIES = { raccoon: { shot: trash }, puffer: { shot: spike }, octopus: { shot: ink, shot2: tab('#7a5cff') }, bat: { shot: G('scale(1.1)', waves('#22e0d0', '#c9fff8')) }, flamingo: { shot: heart() }, snail: { shot: puddle('#a5dc3c', '#e6ffb0') }, beaver: { shot: log }, capybara: { shot: orange }, hamster: { shot: seed }, sloth: { shot: G('scale(1.6)', bolt) }, rooster: { shot: waves('#ffb01f', '#fff3c0') }, elephant: { shot: drop('#6fd3ff', '#e9f4fb') }, shark: { shot: G('scale(1.7)', wave) }, bee: { shot: honey, shot2: G('scale(.42) translate(-250,-300)', parts('bee', true).join('')) }, turtle: { shot: G('scale(1.25)', wall) }, owl: { shot: lens }, peacock: { shot: feather('#ff5a5a'), shot2: feather('#28c3a2'), shot3: feather('#7a6bff') }, spider: { shot: web, shot2: G('scale(1.5,.5)', web) }, duck: { shot: note, shot2: chick }, llama: { shot: drop('#8fe3ff', '#e9f4fb'), shot2: say }, pig: { shot: coin }, opossum: {}, crab: {} };
+const FLIES = { raccoon: { shot: trash }, puffer: { shot: spike }, octopus: { shot: ink, shot2: tab('#7a5cff') }, bat: { shot: G('scale(1.1)', waves('#22e0d0', '#c9fff8')) }, flamingo: { shot: heart() }, snail: { shot: puddle('#a5dc3c', '#e6ffb0') }, beaver: { shot: log }, capybara: { shot: orange }, hamster: { shot: seed }, sloth: { shot: G('scale(1.6)', bolt) }, rooster: { shot: waves('#ffb01f', '#fff3c0') }, elephant: { shot: drop('#6fd3ff', '#e9f4fb') }, shark: { shot: G('scale(1.7)', wave) }, squirrel: { shot: resin, shot2: G('scale(.42) translate(-250,-300)', parts('squirrel', true).slice(0, 5).join('')) }, turtle: { shot: G('scale(1.25)', wall) }, owl: { shot: lens }, peacock: { shot: feather('#ff5a5a'), shot2: feather('#28c3a2'), shot3: feather('#7a6bff') }, otter: { shot: mesh(), shot2: G('scale(1.5,.5)', mesh()) }, duck: { shot: note, shot2: chick }, llama: { shot: drop('#8fe3ff', '#e9f4fb'), shot2: say }, pig: { shot: coin }, opossum: {}, crab: {} };
 
 /** One picture, or nothing if nobody has said how it looks. */
 function picture(id, name) {

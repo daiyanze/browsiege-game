@@ -22,7 +22,7 @@ export interface Ghost { kind?: Kind; block?: { kind: BlockKind; w: number; h: n
 /** The colour of what an animal does. */
 const TINT: Partial<Record<Kind, string>> = {
   croc: '#3fae49', raccoon: '#8a90a8', goat: '#c9a27a', penguin: '#e8263d', octopus: '#c05cff', bat: '#8b5cf6', opossum: '#ff5fa2', hamster: '#c98a4b', sloth: '#2f9bd8',
-  rooster: '#ff7a1a', elephant: '#7fa8d9', chameleon: '#ff5fa2', crab: '#ff5a3c', shark: '#2f9bd8', bee: '#ffc400', gorilla: '#5b6cc9', panda: '#27336b', frog: '#4fbf3a', owl: '#35d0e8',
+  rooster: '#ff7a1a', elephant: '#7fa8d9', chameleon: '#ff5fa2', crab: '#ff5a3c', shark: '#2f9bd8', squirrel: '#c9733a', gorilla: '#5b6cc9', panda: '#27336b', frog: '#4fbf3a', owl: '#35d0e8',
   peacock: '#12a89a', snake: '#3fae49', duck: '#ffc400', llama: '#c98a4b', pig: '#ffd43b', lion: '#e08a1e',
 };
 const TURN = [1, 0, 3, 2];
@@ -228,7 +228,7 @@ export class Board {
   /** Something on its way from an animal to a foe. */
   private shot(e: Extract<Ev, { t: 'shot' }>, where: (id: number) => Bug | undefined): void {
     const color = TINT[e.kind] ?? '#ff3d7f';
-    const tongue = e.kind === 'chameleon' || e.kind === 'octopus' || e.kind === 'spider';
+    const tongue = e.kind === 'chameleon' || e.kind === 'octopus' || e.kind === 'otter';
     const bite = e.kind === 'croc' || e.kind === 'snake' || e.kind === 'lion' || e.kind === 'panda';
     let end = { x: e.bx, y: e.by };
     this.fx.act(bite || tongue ? 0.2 : 0.15, (g, k) => {
@@ -251,7 +251,7 @@ export class Board {
       }
       const hop = e.kind === 'frog' || e.kind === 'raccoon' ? Math.sin(k * Math.PI) * c * 0.6 : 0;
       const [x, y] = [x1 + (x2 - x1) * k, y1 + (y2 - y1) * k - hop];
-      const s = c * (e.kind === 'raccoon' ? 0.2 : e.kind === 'bee' || e.kind === 'hamster' ? 0.1 : 0.15);
+      const s = c * (e.kind === 'raccoon' ? 0.2 : e.kind === 'squirrel' || e.kind === 'hamster' ? 0.1 : 0.15);
       g.strokeStyle = INK; g.lineWidth = c * 0.04;
       g.beginPath();
       if (e.kind === 'penguin') g.roundRect(x - s * 1.4, y - s, s * 2.8, s * 2, s * 0.5); else g.arc(x, y, s, 0, 7);
@@ -259,17 +259,20 @@ export class Board {
       if (e.kind === 'penguin') { g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(x - s * 0.5, y - s * 0.5); g.lineTo(x + s * 0.5, y + s * 0.5); g.moveTo(x + s * 0.5, y - s * 0.5); g.lineTo(x - s * 0.5, y + s * 0.5); g.stroke(); }
     }, e.wait);
   }
-  /** What stands on the road for a while: a dam, a web, a decoy. */
+  /** What stands on the road for a while: a dam, a net, a decoy. */
   private dam(d: Dam): void {
     const { g, c } = this;
     const [x, y] = [(d.x + 0.5) * c, (d.y + 0.55) * c];
     g.save();
     g.lineCap = 'round';
-    if (d.kind === 'spider') {
+    if (d.kind === 'otter') {
       g.globalAlpha = Math.min(0.9, d.t * 2);
-      g.strokeStyle = '#7d86ad'; g.lineWidth = c * 0.035;
-      for (let i = 0; i < 4; i++) { const a = i * 0.785; g.beginPath(); g.moveTo(x - Math.cos(a) * c * 0.46, y - Math.sin(a) * c * 0.46); g.lineTo(x + Math.cos(a) * c * 0.46, y + Math.sin(a) * c * 0.46); g.stroke(); }
-      for (const r of [0.16, 0.3, 0.42]) { g.beginPath(); for (let i = 0; i <= 8; i++) g[i ? 'lineTo' : 'moveTo'](x + Math.cos(i * 0.785) * r * c, y + Math.sin(i * 0.785) * r * c); g.stroke(); }
+      g.strokeStyle = '#3f8fa8'; g.lineWidth = c * 0.035;
+      const r = c * 0.42;
+      for (const q of [-0.5, 0, 0.5]) { const h = r * Math.sqrt(1 - q * q); g.beginPath(); g.moveTo(x + q * r, y - h); g.lineTo(x + q * r, y + h); g.moveTo(x - h, y + q * r); g.lineTo(x + h, y + q * r); g.stroke(); }
+      g.lineWidth = c * 0.05; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+      g.fillStyle = '#ff8a2f'; g.strokeStyle = INK; g.lineWidth = c * 0.02;
+      for (let i = 0; i < 6; i++) { const a = i * 1.047; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, c * 0.06, 0, 7); g.fill(); g.stroke(); }
     } else if (d.kind === 'beaver') {
       for (const i of [-1, 0, 1]) { g.strokeStyle = INK; g.lineWidth = c * 0.27; g.beginPath(); g.moveTo(x - c * 0.32, y + i * c * 0.2); g.lineTo(x + c * 0.32, y + i * c * 0.2); g.stroke(); g.strokeStyle = '#a8703a'; g.lineWidth = c * 0.2; g.stroke(); }
     } else {
@@ -541,7 +544,7 @@ export class Board {
       g.fillRect(x - w / 2, y - up * c - h, w, h * 0.85); g.globalAlpha = 1;
     } else this.flash.delete(b.id);
     if (b.glass > 0) { g.strokeStyle = '#35d0e8'; g.lineWidth = c * 0.07; g.beginPath(); g.arc(x, y - up * c - h * 0.5, Math.max(h * 0.62, c * 0.4), 0, 7); g.stroke(); g.beginPath(); g.moveTo(x + h * 0.45, y - up * c - h * 0.06); g.lineTo(x + h * 0.72, y - up * c + h * 0.2); g.stroke(); }
-    if (b.sting > 0) { g.fillStyle = '#ffc400'; g.strokeStyle = INK; g.lineWidth = 1.5; const q = this.time * 7 + b.id; g.beginPath(); g.ellipse(x + Math.cos(q) * c * 0.35, y - up * c - h * 0.6 + Math.sin(q * 1.7) * c * 0.15, c * 0.1, c * 0.07, 0, 0, 7); g.fill(); g.stroke(); }
+    if (b.sting > 0) { g.fillStyle = '#d9822b'; g.strokeStyle = INK; g.lineWidth = 1.5; const q = this.time * 7 + b.id; g.beginPath(); g.ellipse(x + Math.cos(q) * c * 0.35, y - up * c - h * 0.6 + Math.sin(q * 1.7) * c * 0.15, c * 0.1, c * 0.07, 0, 0, 7); g.fill(); g.stroke(); }
     if (b.hp < b.max) {
       // Yellow: light enough by now to be shoved about.
       const power = sim.s.pets.reduce((n, p) => Math.max(n, ANIMALS[p.kind].power?.[p.lv] ?? 0), 1);

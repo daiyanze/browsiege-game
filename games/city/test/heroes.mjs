@@ -405,17 +405,17 @@ try {
   });
   check('the shark dashes where it walks, unharmed, and bites all on the way', Object.values(shark).every(Boolean), JSON.stringify(shark));
 
-  const bee = await more(() => {
-    const p = stage('bee');
+  const squirrel = await more(() => {
+    const p = stage('squirrel');
     const two = [dummy('cookie', p.x + 200, p.y), dummy('cookie', p.x - 200, p.y)];
     step(2);
     const n = t.act.more.minis.length;
     const both = two.every((f) => f.hp < 1e6);
-    stage('bee', 9);
+    stage('squirrel', 9);
     step(0.1);
     return { n, both, later: t.act.more.minis.length, flies: p.flies };
   });
-  check('the bee flies, and its helpers take one foe each', bee.n === 2 && bee.both && bee.later === 4 && bee.flies, JSON.stringify(bee));
+  check('the squirrel flies, and its helpers take one foe each', squirrel.n === 2 && squirrel.both && squirrel.later === 4 && squirrel.flies, JSON.stringify(squirrel));
 
   const gorilla = await more(() => {
     const p = stage('gorilla');
@@ -512,13 +512,13 @@ try {
   });
   check('the peacock\'s feathers spread out ahead', peacock.fan && peacock.behind, JSON.stringify(peacock));
 
-  const spider = await more(() => {
-    const p = stage('spider');
+  const otter = await more(() => {
+    const p = stage('otter');
     const f = Object.assign(t.addFoe('cookie', p.x + 180, p.y), { hp: 1e6, maxHp: 1e6 });
     step(1.6);
     return { webs: t.act.last.webs.length, tied: t.act.last.webs[0].ends.length >= 3, slow: f.lagT > 0, hurt: f.hp < 1e6 };
   });
-  check('the spider\'s web is tied to something, holds and hurts', spider.webs === 1 && spider.tied && spider.slow && spider.hurt, JSON.stringify(spider));
+  check('the otter\'s net is tied to something, holds and hurts', otter.webs === 1 && otter.tied && otter.slow && otter.hurt, JSON.stringify(otter));
 
   const snake = await more(() => {
     const p = stage('snake');

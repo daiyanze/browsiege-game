@@ -220,8 +220,8 @@ export const MORE: Record<Exclude<HeroId, (typeof FIRST_SIX)[number]>, Kit> = {
     super: HAIL('surf0', 'surf1', 7, 8, () => ({ x: 60, y: 110, vx: 19, w: 180, h: 220, turn: 0, size: 1.25, life: 70, push: 13 }), { go: 6 }),
     finish: X('surf0', 'surf1', { go: 25, light: straight(260, 70, 120) }),
   },
-  // One sting is never enough.
-  bee: {
+  // One acorn is never enough.
+  squirrel: {
     l: L('jab0', 'jab1', 185, straight(185, 150, 44), { wait: 4, rest: 7, dmg: 27 }), l2: L('sting0', 'sting1', 185, straight(190, 90, 60), { wait: 5, rest: 9, dmg: 31 }),
     h: H('sting0', 'dart', 212, straight(215, 100, 80), { wait: 9, rest: 19, dmg: 68, go: 8 }), cl: CL('low', 'stinglow', 185, { wait: 5 }), ch: CH('low', 'csweep', 205, { dmg: 58 }),
     al: AL('jump', 'sting1', 175, straight(180, 80, 60, 0.4), { live: 20 }), ah: AH('sting0', 'dart', 178, straight(185, 70, 80, 0.7)),
@@ -293,7 +293,7 @@ export const MORE: Record<Exclude<HeroId, (typeof FIRST_SIX)[number]>, Kit> = {
     finish: X('fan0', 'fan1', { light: side(300, 130, 150) }),
   },
   // Finds every bug, and eats it.
-  spider: {
+  otter: {
     l: L('stab0', 'stab1', 215, straight(215, 120, 40), { wait: 5, rest: 9, dmg: 28 }), l2: L('stab0', 'stab2', 230, straight(230, 135, 40), { wait: 5, rest: 10, dmg: 30 }),
     h: H('stab0', 'both1', 240, straight(240, 100, 80), { wait: 11, rest: 21, dmg: 78 }), cl: CL('low', 'low1', 215), ch: CH('low', 'sweep', 240),
     al: AL('jump', 'airstab', 190, straight(195, 80, 60, 0.5)), ah: AH('jump', 'airdrop', 165, straight(160, 30, 110, 1.2)),
