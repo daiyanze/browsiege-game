@@ -15,7 +15,10 @@ import numpy as np
 from PIL import Image
 from legs import HIPS, LEGS
 sys.path.insert(0, 'shared/tools')
+import heads
 from heads import HEADS, INK, TOP, fur, over, rim, views
+
+heads.WIDE, heads.LEAN = 32, 4.5   # bigger heads than in hoops
 
 W, H, FOOT = 64, 104, 100          # as FRAME in games/busyline/src/paint.ts
 LOW = 30                           # how high the picture of the legs is

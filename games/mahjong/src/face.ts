@@ -6,7 +6,7 @@ import { kindOf, rankOf, suitOf, BAMBOO, CHARS, DOTS, FLOWER, HONOR, type Kind, 
 const BLUE = '#1f3fb5', GREEN = '#0d7d55', RED = '#d81e46', INK = '#141b4d';
 const FONT = 'font-family="Songti SC,Noto Serif CJK SC,Noto Serif SC,SimSun,STSong,serif" font-weight="900" text-anchor="middle"', PLAIN = 'font-family="system-ui,sans-serif" font-weight="900" text-anchor="middle"';
 /** The bamboo bird, and who is on the flowers: four that come with the seasons and four that live among plants. */
-const BIRD: HeroId = 'rooster', FLOWERS: HeroId[] = ['bee', 'frog', 'fox', 'penguin', 'panda', 'snail', 'sloth', 'goat'];
+const BIRD: HeroId = 'rooster', FLOWERS: HeroId[] = ['squirrel', 'frog', 'fox', 'penguin', 'panda', 'armadillo', 'sloth', 'goat'];
 const picture = (h: HeroId, y: number, w: number) => `<image href="${(FACES[h] ?? FACES.badger)[0]}" x="${30 - w / 2}" y="${y}" width="${w}" height="${w * 1.16}" style="image-rendering:pixelated"/>`;
 /** Where the signs of one to nine stand. */
 const SPOTS: [number, number][][] = [

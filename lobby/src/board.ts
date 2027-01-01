@@ -2,9 +2,11 @@
 // themselves (shared/content/scores.ts); this only shows them, here over the page and as a picture for the board in the hall.
 import { GAMES } from 'virtual:cast';
 import { bestKey, scores, type Round, type Total, type Unit } from '../../shared/content/scores';
+import { say } from './goods-words';
 import { scoreboard } from './hall/art';
 import { Pages } from './pages';
 import { prefs } from './prefs';
+import { icon } from './wear/dress';
 import { LANGS, WORDS } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,9 +20,9 @@ function tell(u: Unit, [a, b]: number[]): string {
   return put(WORDS[prefs.lang][`u_${u}`], { a: a.toLocaleString(LANGS[prefs.lang][0]), b });
 }
 function bestOf(t: Total, id: string, rounds: Round[]): string {
-  // Of several maps or lengths, the one that was played last.
-  const last = [...rounds].reverse().find((r) => r.g === id && r.u && bestKey(r) in t.best), k = last ? bestKey(last) : Object.keys(t.best)[0];
-  return k ? tell(k.split(':')[0] as Unit, k.startsWith('place') ? [t.best[k], last?.n?.[1] ?? 0] : [t.best[k]]).replace(/\D+0$/, '') : '';
+  // Of several maps or lengths, the one that was played last. What was done without any help comes first.
+  const last = [...rounds].reverse().find((r) => r.g === id && r.u && !r.k && bestKey(r) in t.best), all = Object.keys(t.best), k = last ? bestKey(last) : all.find((b) => !b.endsWith('+')) ?? all[0];
+  return k ? tell(k.split(/[:+]/)[0] as Unit, k.startsWith('place') ? [t.best[k], last?.n?.[1] ?? 0] : [t.best[k]]).replace(/\D+0$/, '') : '';
 }
 
 interface Asks { portrait(e: HTMLElement, id: string): void; knows(id: string): boolean; turned(byHand: boolean): void }
@@ -89,6 +91,7 @@ export class Board {
     name.textContent = nameOf(r.g);
     how.textContent = t[`r_${r.r}`]; how.style.color = INK[r.r];
     what.textContent = [r.u && r.n && r.u !== 'time' ? tell(r.u, r.n) : '', r.s ?? (r.u === 'time' && r.n) ? put(t.took, { t: clock(r.s ?? r.n![0]) }) : ''].filter(Boolean).join('  ');
+    if (r.k) { const c = icon('clover'); c.className = 'pix'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', say('helped')); c.title = say('helped'); how.before(c); }
     at.textContent = new Intl.DateTimeFormat(LANGS[prefs.lang][0], today ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : { hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(when);
     return e;
   }

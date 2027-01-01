@@ -2,7 +2,7 @@
 // It only presses the keys that a person has. `keen` sees everything in time, `slow` thinks four times
 // slower and errs, `still` never moves. What it looks at are the same numbers that the page draws.
 // eslint-disable-next-line no-unused-vars
-function playTide({ player, weapon, hero, most }) {
+function playTide({ player, weapon, hero, most, kit = {} }) {
   const g = window.__browsiege, t = g.layer, inp = g.input;
   t.ui.settled = () => true;
   const press = (k) => { inp.pressed.add(k); t.update(0.016); inp.pressed.clear(); };
@@ -111,6 +111,8 @@ function playTide({ player, weapon, hero, most }) {
   t.pickHero(hero);
   press('KeyE');
   press('Digit' + weapon);
+  // What is brought along from the lobby. On an article it would not count, so it is put in here.
+  if (Object.keys(kit).length) { t.kit = { ...kit }; t.hp = t.maxHp = Math.round(t.maxHp * (1 + (kit.health ?? 0))); t.along.used = () => {}; }
   let secs = 0, wave = -1, since = 0;
   // A wave lasts a minute or two. One that goes on for ten is never going to end.
   for (let n = 0; since < most && t.phase !== 'end'; n++) {

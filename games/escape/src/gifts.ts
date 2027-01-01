@@ -1,5 +1,6 @@
 // What each hero can do besides shooting. All of it goes off by itself, is over with the bite, and
 // lives in the state of the round like everything else: no closures, no clocks.
+import { times, use } from '../../../shared/boosts';
 import { HEROES, HZ, RAM, TAIL, type HeroId } from './heroes';
 import type { Body, Person, Sim } from './sim';
 import { hyp } from '../../../shared/content/hyp';
@@ -14,6 +15,11 @@ const angle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math
 /** The part of a turn between two directions, without its sign. */
 const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
+/** Until the next gift. With a spare battery from the lobby, the first long wait is only half as long. */
+function wait(sim: Sim, p: Person, secs: number): void {
+  p.gift = secs * (2 - times(p.boosts, 'cooldown'));
+  if (secs > 1 && use(p.boosts, 'again')) { p.gift /= 2; sim.events.push({ t: 'used', what: 'again', id: p.id, x: p.x, y: p.y }); }
+}
 /** Everybody in a circle, or in the part of it that lies ahead. */
 function sweep(sim: Sim, p: Person, foes: Foe[], r: number, half: number, a: number, dmg: number, push: number, then?: (z: Body) => void): void {
   for (const { z, d } of foes) {
@@ -140,9 +146,9 @@ const GIFTS: Partial<Record<HeroId, (sim: Sim, p: Person, foes: Foe[]) => boolea
     dart(sim, p, 'feather', to);
     sweep(sim, p, foes, 195, 0.75, a, 26, 230);
   },
-  spider(sim, p, [{ z }]) {
-    dart(sim, p, 'web', [[z.x, z.y]]);
-    sim.s.slime.push({ x: z.x, y: z.y, t: 5, web: true });
+  otter(sim, p, [{ z }]) {
+    dart(sim, p, 'net', [[z.x, z.y]]);
+    sim.s.slime.push({ x: z.x, y: z.y, t: 5, net: true });
   },
   duck(sim, p, [{ z }]) {
     const [x, y] = away(p, z);
@@ -224,18 +230,18 @@ export function gift(sim: Sim, p: Person): void {
       z.daze = 0.6;
       sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: z.x, y: z.y, a: p.aim });
     }
-  } else if (p.hero === 'snail') {
+  } else if (p.hero === 'armadillo') {
     const last = s.slime[s.slime.length - 1];
     if (moving && (s.tick + p.id) % 9 === 0 && (!last || hyp(last.x - p.x, last.y - p.y) > 8)) s.slime.push({ x: p.x, y: p.y, t: 5.5 });
   } else if (p.hero === 'panda' && !p.gift) {
-    p.gift = h.cd;
+    wait(sim, p, h.cd);
     p.mode = 1 - p.mode;
     sweep(sim, p, list(), 80, 4, 0, 6, 200);
     sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: p.x, y: p.y, a: 0 });
   } else if (p.hero === 'rabbit' && (s.tick + p.id) % 15 === 0) {
     p.trail.push([p.x, p.y]);
     if (p.trail.length > 12) p.trail.shift();
-  } else if (p.hero === 'snake') {
+  } else if (p.hero === 'lemur') {
     const [last] = p.trail;
     if (!last || hyp(last[0] - p.x, last[1] - p.y) > TAIL.gap) p.trail.unshift([p.x, p.y]);
     p.trail.length = Math.min(p.trail.length, 1 + TAIL.links + Math.min(TAIL.most - TAIL.links, Math.floor(p.kills / TAIL.every)));
@@ -259,7 +265,7 @@ export function gift(sim: Sim, p: Person): void {
   if (n) foes.unshift(...foes.splice(n, 1));
   const a = angle(p, foes[0].z);
   if (act(sim, p, foes) === false) return;
-  if (!p.gift) p.gift = h.cd * p.lag;
+  if (!p.gift) wait(sim, p, h.cd * p.lag);
   sim.events.push({ t: 'gift', id: p.id, hero: trick, x: p.x, y: p.y, a });
 }
 
@@ -281,13 +287,13 @@ export function dodges(sim: Sim, p: Person): boolean {
     for (const z of foes) if (hyp(z.x - p.x, z.y - p.y) < 130) { z.daze = 1.6; z.claw = 0; }
     dart(sim, p, 'reload', [[p.x, p.y]], from);
   } else return false;
-  p.gift = HEROES[p.hero].cd * p.lag;
+  wait(sim, p, HEROES[p.hero].cd * p.lag);
   p.kx = p.ky = 0;
   sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: p.x, y: p.y, a: 0 });
   return true;
 }
 
-/** Copies, bees and baits. */
+/** Copies, small squirrels and baits. */
 export function pals(sim: Sim): void {
   const s = sim.s;
   for (const q of s.pals) {
@@ -309,26 +315,26 @@ export function pals(sim: Sim): void {
     if (q.kind === 'mail' || q.kind === 'duck') continue;
     // Goes for the nearest one around its owner, and otherwise keeps to them.
     let foe: Body | null = null;
-    let best = q.kind === 'bee' ? 190 : 150;
+    let best = q.kind === 'squirrel' ? 190 : 150;
     for (const z of sim.zombies()) {
       const d = hyp(z.x - q.x, z.y - q.y);
       if (d < best && hyp(z.x - p.x, z.y - p.y) < 210) { best = d; foe = z; }
     }
     const side = q.id % 2 ? 1 : -1;
-    const to = foe || { x: p.x + side * 26, y: p.y + (q.kind === 'bee' ? -16 : 22) };
+    const to = foe || { x: p.x + side * 26, y: p.y + (q.kind === 'squirrel' ? -16 : 22) };
     const d = hyp(to.x - q.x, to.y - q.y);
-    const v = q.kind === 'bee' ? 260 : 170;
+    const v = q.kind === 'squirrel' ? 260 : 170;
     if (d > (foe ? 22 : 6)) {
       const [x, y] = [((to.x - q.x) / d) * Math.min(v * DT, d), ((to.y - q.y) / d) * Math.min(v * DT, d)];
-      if (q.kind === 'bee' || sim.free(q.x + x, q.y, 10)) q.x += x;
-      if (q.kind === 'bee' || sim.free(q.x, q.y + y, 10)) q.y += y;
+      if (q.kind === 'squirrel' || sim.free(q.x + x, q.y, 10)) q.x += x;
+      if (q.kind === 'squirrel' || sim.free(q.x, q.y + y, 10)) q.y += y;
       q.face = x < 0 ? -1 : 1;
     }
     if (foe && !q.cd && d < 34) {
       const [x, y] = away(p, foe);
-      q.cd = q.kind === 'bee' ? 0.6 : 0.5;
-      const f = q.kind === 'bee' ? 110 : 240;
-      sim.hurt(foe, q.kind === 'bee' ? 9 : 26, x * f, y * f, p);
+      q.cd = q.kind === 'squirrel' ? 0.6 : 0.5;
+      const f = q.kind === 'squirrel' ? 110 : 240;
+      sim.hurt(foe, q.kind === 'squirrel' ? 9 : 26, x * f, y * f, p);
     }
   }
   s.pals = s.pals.filter((q) => q.t > 0 && q.hp > 0 && q.y < s.crash);

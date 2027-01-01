@@ -260,8 +260,8 @@ export class Renderer {
     for (const k of s.pickups) if (k.back <= s.tick && k.y > y0 - 40 && k.y < y1 + 40) list.push([k.y, () => this.pickup(k.kind, k.x, k.y, !focus && hyp(k.x - me.x, k.y - me.y) < 190)]);
     for (const b of s.bolts) if (b.y > y0 - 60 && b.y < y1 + 60) list.push([b.kind === 'pin' ? b.y - 8 : b.y, () => this.bolt(b, mix)]);
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
-    for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'bee' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
-    for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
+    for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'squirrel' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
+    for (const p of s.people) if (p.hero === 'lemur' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
     for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([this.front(sim, p) + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
     for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([this.front(sim, z), () => this.popup(sim, z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
@@ -687,7 +687,7 @@ export class Renderer {
     const { g } = this;
     const x = q.ox + (q.x - q.ox) * mix;
     const y = q.oy + (q.y - q.oy) * mix;
-    const small = q.kind === 'bee';
+    const small = q.kind === 'squirrel';
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 1, small ? 7 : 16, small ? 3 : 7, 0, 0, TAU); g.fill();
     g.save();
     g.translate(x, y);
@@ -696,11 +696,11 @@ export class Renderer {
       if (small) g.translate(0, -14 + Math.sin(this.t * 11 + q.id) * 4);
       if (q.t < 1 && Math.floor(q.t * 14) % 2) g.globalAlpha = 0.45;
       if (q.kind === 'clone') g.globalAlpha *= 0.8;
-      this.body(this.team, CAST.indexOf(small ? 'bee' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' ? 0 : q.face < 0 ? 2 : 1, q.kind === 'clone' && q.cd > 0.25 ? 3 : Math.floor(this.t * 8) % 2, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(this.t * (q.t < 1 ? 40 : 10)) : 1.1);
+      this.body(this.team, CAST.indexOf(small ? 'squirrel' : q.kind === 'duck' ? 'duck' : 'kangaroo'), q.kind === 'duck' || small ? 0 : q.face < 0 ? 2 : 1, small || (q.kind === 'clone' && q.cd > 0.25) ? 3 : Math.floor(this.t * 8) % 2, small ? 0.52 : q.kind === 'duck' ? 0.85 + 0.1 * Math.sin(this.t * (q.t < 1 ? 40 : 10)) : 1.1);
     }
     g.restore();
   }
-  /** One part of the snake's body. */
+  /** One part of the lemur's body. */
   private link(p: Person, x: number, y: number, n: number): void {
     const { g } = this;
     const r = 15 - n * 0.7;
