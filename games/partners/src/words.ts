@@ -9,7 +9,7 @@ export interface Rule { head: string; text: string; cards?: string[] }
 
 const zh = {
   ...TABLE_WORDS.zh,
-  title: '谁是队友', lead: '两张红色的 10 决定谁和谁一队。先别说，慢慢猜。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
+  title: '红十', lead: '两张红色的 10 决定谁和谁一队。先别说，慢慢猜。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`,
   start: '发牌', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
   pad: '{lstick} 选牌，{yes} 拿起或放下，{west} 提示，{north} 出牌，{no} 不要，{menu} 规则、声音和首页',
@@ -63,7 +63,7 @@ const zh = {
 export type Words = typeof zh;
 const en: Words = {
   ...TABLE_WORDS.en,
-  title: 'Hidden Partners', lead: 'Two red tens decide who is on whose side. Nobody tells. Work it out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
+  title: 'Red Ten', lead: 'Two red tens decide who is on whose side. Nobody tells. Work it out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
   start: 'Deal', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer players', rules: 'Rules', quit: 'Front page', close: 'Got it',
   pad: '{lstick} chooses a card, {yes} picks it up or puts it back, {west} hint, {north} play, {no} pass, {menu} rules, sound and front page',
@@ -116,7 +116,7 @@ const en: Words = {
 };
 const fr: Words = {
   ...TABLE_WORDS.fr,
-  title: 'Hidden Partners', lead: 'Deux dix rouges décident des équipes. Personne ne dit rien. À vous de deviner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
+  title: 'Dix rouge', lead: 'Deux dix rouges décident des équipes. Personne ne dit rien. À vous de deviner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
   start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
   pad: '{lstick} pour choisir une carte, {yes} pour la prendre ou la reposer, {west} aide, {north} jouer, {no} passer, {menu} règles, son et accueil',
@@ -169,7 +169,7 @@ const fr: Words = {
 };
 const de: Words = {
   ...TABLE_WORDS.de,
-  title: 'Hidden Partners', lead: 'Zwei rote Zehnen entscheiden, wer zusammenspielt. Keiner verrät es. Find es heraus.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
+  title: 'Rote Zehn', lead: 'Zwei rote Zehnen entscheiden, wer zusammenspielt. Keiner verrät es. Find es heraus.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`,
   start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
   pad: '{lstick} wählt eine Karte, {yes} nimmt sie auf oder legt sie zurück, {west} Tipp, {north} legen, {no} passen, {menu} Regeln, Ton und Startseite',
@@ -222,7 +222,7 @@ const de: Words = {
 };
 const pt: Words = {
   ...TABLE_WORDS.pt,
-  title: 'Hidden Partners', lead: 'Dois dez vermelhos decidem quem joga com quem. Ninguém conta. Descubra.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
+  title: 'Dez vermelho', lead: 'Dois dez vermelhos decidem quem joga com quem. Ninguém conta. Descubra.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
   start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
   pad: '{lstick} escolhe uma carta, {yes} pega ou devolve, {west} dica, {north} jogar, {no} passar, {menu} regras, som e página inicial',
