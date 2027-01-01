@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside as next, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:cache';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
@@ -30,24 +30,31 @@ const whole = (v: unknown, least: number, most: number, or: number): number => (
 
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('cache');
-let mode: Mode = MODES.includes(last.mode as Mode) ? (last.mode as Mode) : 'level';
-let hero: HeroId = HEROES.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'fox';
-let many = whole(last.many, 2, 4, 2), effort = whole(last.effort, 0, 2, 1);
 /** Stars for each level, 0 where it is not done, and how often it was lost. */
 const stars = LEVELS.map((_, i) => whole((last.stars as number[] | undefined)?.[i], 0, 3, 0)), lost = LEVELS.map((_, i) => whole((last.lost as number[] | undefined)?.[i], 0, 1e6, 0));
 const tops: Partial<Record<Mode, number>> = last.tops && typeof last.tops === 'object' ? { ...(last.tops as object) } : {};
 /** Whoever has lost one three times may go on to the next. */
 const open = (i: number): boolean => i === 0 || stars[i - 1] > 0 || lost[i - 1] > 2;
-let level = whole(last.level, 0, LEVELS.length - 1, 0);
-if (!open(level)) level = 0;
-const save = (): void => keep('cache', { mode, hero, many, effort, stars, lost, tops, level });
+const save = (): void => keep('cache', { mode: mode.value, hero: hero.value, many: many.value, effort: effort.value, stars, lost, tops, level: level.value });
 
 let sim: Sim, view: View, mine = 0, endIn = 0, tipIn = 0, still = 0, quiet = false;
 let live: Live<Sim, Input> | null = null, names = new Map<number, string>();
 const pay = new Pay();
 const party = Party.here<Pick, Opts>({ game: online, begin: together, back: () => { away(); shell.show('title'); }, lang: () => lang });
-if (party) mode = 'duel';
 const settings = gameSettings('cache', [sound], () => { sound.wake(); sound.play('pick'); });
+
+// ---- what there is to choose ---------------------------------------------------------------------
+const picked = { change: () => chosen(), press: () => { sound.wake(); sound.play('pick'); } };
+const mode = new Choice<Mode>($('modes'), { of: MODES, usual: 'level', was: party ? 'duel' : last.mode, draw: (m) => T.modes[m][0], ...picked });
+const many = new Choice($('many'), { of: [2, 3, 4], was: last.many, draw: (n) => (party ? `${n}` : T.rivals(n - 1)), ...picked });
+const effort = new Choice($('efforts'), { of: T.efforts.map((_, n) => n), usual: 1, was: last.effort, draw: (n) => T.efforts[n], ...picked });
+const level = new Choice($('levels'), {
+  of: LEVELS.map((_, i) => i), was: last.level, may: open, name: (i) => T.level(i + 1),
+  draw(i, b) { const got = document.createElement('small'); got.textContent = '★'.repeat(stars[i]); b.classList.toggle('boss', i % 10 === 9); if (b.disabled) b.title = T.skip; return [`${i + 1}`, got]; },
+  ...picked, twice: () => start(),
+});
+/** Their pictures are there once the sheet has come. */
+const hero = new Choice<HeroId>($('heroes'), { of: HEROES, usual: 'fox', was: last.hero, draw: (h) => (view ? view.head(h) : ''), name: (h) => `${T.names[h]}: ${T.skills[skillOf(h)][0]}`, ...picked });
 
 // ---- what the player points at -------------------------------------------------------------------
 /** The cell the keys are on, the one that is held, whether a place for the skill is asked for, and the first of two of these. */
@@ -69,7 +76,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
     finger = null; release();
-    if (now === 'title' && view) chosen();
+    if (now === 'title' && view) { level.show(); chosen(); }
   },
   hints: device,
 });
@@ -168,11 +175,11 @@ function steer(dt: number): void {
 // ---- a game --------------------------------------------------------------------------------------
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
-  if (party) { away(); party.ready({ hero }, { many, effort }); return; }
-  const people: { hero: HeroId; bot?: number }[] = [{ hero }];
-  if (mode === 'duel') { const rest = HEROES.filter((h) => h !== hero); for (let i = 1; i < many; i++) people.push({ hero: rest.splice(Math.floor(Math.random() * rest.length), 1)[0], bot: effort }); }
+  if (party) { away(); party.ready({ hero: hero.value }, { many: many.value, effort: effort.value }); return; }
+  const people: { hero: HeroId; bot?: number }[] = [{ hero: hero.value }];
+  if (mode.value === 'duel') { const rest = HEROES.filter((h) => h !== hero.value); for (let i = 1; i < many.value; i++) people.push({ hero: rest.splice(Math.floor(Math.random() * rest.length), 1)[0], bot: effort.value }); }
   mine = 0; names.clear();
-  sim = new Sim({ seed, mode, level, people });
+  sim = new Sim({ seed, mode: mode.value, level: level.value, people });
   begin();
 }
 /** A game with friends begins on every device at once. */
@@ -185,7 +192,7 @@ function together(deal: Deal<Pick, Opts>): void {
 function away(): void { if (!party) return; live = null; party.done(); }
 function begin(): void {
   const { s } = sim;
-  pay.begin(s.mode === 'duel' ? EFFORTS[party ? 1 : effort] : s.mode === 'calm' ? 'easy' : 'normal');
+  pay.begin(s.mode === 'duel' ? EFFORTS[party ? 1 : effort.value] : s.mode === 'calm' ? 'easy' : 'normal');
   sent = idle(); hint = []; release();
   at = 3 * W + 3; endIn = tipIn = still = 0; quiet = false;
   for (const k of Object.keys(shown)) delete shown[k];
@@ -290,17 +297,14 @@ function hud(): void {
   for (const e of Array.from($('others').children) as HTMLElement[]) { const o = s.people[Number(e.dataset.id)]; put(`o${o.id}`, `${o.score} ${o.score === top}`, () => { e.querySelector('b')!.textContent = count(o.score); e.classList.toggle('top', o.score === top && top > 0); }); }
 }
 function chosen(): void {
-  const on = (id: string, yes: (e: HTMLElement) => boolean): void => { for (const b of Array.from($(id).querySelectorAll<HTMLElement>('button'))) b.setAttribute('aria-pressed', String(yes(b))); };
-  on('modes', (b) => b.dataset.id === mode); on('many', (b) => b.dataset.id === `${many}`); on('efforts', (b) => b.dataset.id === `${effort}`); on('heroes', (b) => b.dataset.id === hero); on('levels', (b) => b.dataset.id === `${level}`);
-  $('modes').hidden = !!party; $('levels').hidden = mode !== 'level'; $('versus').hidden = mode !== 'duel';
-  for (const b of Array.from($('levels').children) as HTMLButtonElement[]) { const i = Number(b.dataset.id); b.disabled = !open(i); b.title = b.disabled ? T.skip : T.level(i + 1); b.lastElementChild!.textContent = '★'.repeat(stars[i]); }
-  const top = tops[mode];
-  $('about').textContent = T.modes[mode][1] + (top ? `${lang === 'zh' ? '，' : '. '}${T.best} ${count(top)}` : '');
-  const k = skillOf(hero), d = document.createElement('div'), b = document.createElement('b'), m = document.createElement('small');
-  b.textContent = `${T.names[hero]} · ${T.skills[k][0]}`; m.textContent = T.need(need(k, mode));
+  $('modes').hidden = !!party; $('levels').hidden = mode.value !== 'level'; $('versus').hidden = mode.value !== 'duel';
+  const top = tops[mode.value];
+  $('about').textContent = T.modes[mode.value][1] + (top ? `${lang === 'zh' ? '，' : '. '}${T.best} ${count(top)}` : '');
+  const h = hero.value, k = skillOf(h), d = document.createElement('div'), b = document.createElement('b'), m = document.createElement('small');
+  b.textContent = `${T.names[h]} · ${T.skills[k][0]}`; m.textContent = T.need(need(k, mode.value));
   d.append(b, document.createElement('br'), T.skills[k][1], document.createElement('br'), m);
-  $('knack').replaceChildren(view.head(hero), d);
-  $('heroes').dataset.now = T.names[hero]; $('levels').dataset.now = T.level(level + 1);
+  $('knack').replaceChildren(view.head(h), d);
+  $('heroes').dataset.now = T.names[h]; $('levels').dataset.now = T.level(level.value + 1);
 }
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
@@ -367,17 +371,12 @@ const loop = new Loop(turn, HZ);
 // ---- the start ---------------------------------------------------------------------------------------------
 void image(team).then((sheet) => {
   view = new View($<HTMLCanvasElement>('stage'), $<HTMLCanvasElement>('back'), sheet, T.apps);
-  const button = (id: string | number, text: string | HTMLElement, fn: () => void, title = ''): HTMLButtonElement => { const b = document.createElement('button'); b.dataset.id = `${id}`; b.append(text); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.addEventListener('click', () => { sound.wake(); sound.play('pick'); fn(); chosen(); }); return b; };
-  $('modes').append(...MODES.map((m) => button(m, T.modes[m][0], () => { mode = m; })));
-  $('levels').append(...LEVELS.map((l, i) => { const b = button(i, `${i + 1}`, () => { level = i; }, T.level(i + 1)); b.append(document.createElement('small')); if (i % 10 === 9) b.className = 'boss'; b.addEventListener('dblclick', () => start()); return b; }));
-  $('many').append(...[2, 3, 4].map((n) => button(n, party ? `${n}` : T.rivals(n - 1), () => { many = n; })));
-  $('efforts').append(...T.efforts.map((t, n) => button(n, t, () => { effort = n; })));
-  $('heroes').append(...HEROES.map((h) => button(h, view.head(h), () => { hero = h; }, `${T.names[h]}: ${T.skills[skillOf(h)][0]}`)));
+  hero.show();
   $('heroes').dataset.once = $('levels').dataset.once = '';
-  for (const [id, text] of [['levels', T.levels], ['many', T.many], ['efforts', T.effort], ['heroes', T.hero]]) { $(id).setAttribute('role', 'group'); $(id).setAttribute('aria-label', text); }
+  for (const [id, text] of [['levels', T.levels], ['many', T.many], ['efforts', T.effort], ['heroes', T.hero]]) $(id).setAttribute('aria-label', text);
   say();
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
-  $('next').addEventListener('click', () => { level = Math.min(LEVELS.length - 1, sim.s.level + 1); start(); });
+  $('next').addEventListener('click', () => { level.value = Math.min(LEVELS.length - 1, sim.s.level + 1); start(); });
   $('on').addEventListener('click', () => shell.resume());
   $('pause').addEventListener('click', () => shell.pause());
   $('skill').addEventListener('click', skill);
@@ -395,7 +394,7 @@ void image(team).then((sheet) => {
   shell.show('title');
   ruled(mod, Sim, RULES);
   guideButtons(asks, '#on');
-  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache', 'cache-keys'], set: () => ({ cache: { mode, hero, many, effort, level } }), put: next('#start') });
+  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache', 'cache-keys'], set: () => ({ cache: { mode: mode.value, hero: hero.value, many: many.value, effort: effort.value, level: level.value } }), put: next('#start') });
   loop.start();
   // Enter is enough to begin. Not before the title has found its size, which takes the focus away.
   setTimeout(() => { if (shell.device === 'keys' && shell.now === 'title' && document.activeElement === document.body) $('start').focus({ preventScroll: true }); }, 60);

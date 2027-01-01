@@ -118,6 +118,14 @@ if (pages.length) {
     const { p, c, errors } = await open({ viewport: { width: 1280, height: 800 } });
     none('keys: the title has room for everything', await faults(p));
     check('keys: a first visit may only play the first level', await p.evaluate(() => document.querySelectorAll('#levels button:not(:disabled)').length) === 1);
+    const chosen = (q) => q.evaluate(() => ['modes', 'levels', 'many', 'efforts', 'heroes'].map((id) => Array.from(document.querySelectorAll(`#${id} [aria-pressed=true]`), (b) => b.dataset.value).join('+')).join());
+    check('keys: what is chosen in the beginning', await chosen(p) === 'level,0,2,1,fox', await chosen(p));
+    {
+      const o = await open({ viewport: { width: 1280, height: 800 } }), again = async (kept) => { await o.p.evaluate((k) => { localStorage.cache = JSON.stringify(k); }, kept); await o.p.reload(); await o.p.waitForFunction(() => globalThis.gems?.mode === 'title'); return chosen(o.p); };
+      const one = await again({ mode: 'duel', hero: 'owl', many: 4, effort: 0, level: 1, stars: [2] }); check('keys: the last choice is there again', one === 'duel,1,4,0,owl', one);
+      const two = await again({ mode: 'gone', hero: 7, many: 9, effort: 'x', level: 5 }); check('keys: what is not there any more or still locked is not', two === 'level,0,2,1,fox', two);
+      await o.p.focus('#heroes [data-value=fox]'); await o.p.keyboard.press('ArrowRight'); await o.p.keyboard.press('Enter'); const near = await o.p.evaluate(() => [document.activeElement.dataset.value, document.querySelector('#heroes [aria-pressed=true]').dataset.value]); check('keys: an arrow and Enter choose an animal', near[0] !== 'fox' && near[0] === near[1], near.join()); await o.c.close();
+    }
     await p.waitForFunction(() => document.activeElement.id === 'start', null, { timeout: 2000 }); await p.keyboard.press('Enter'); await ready(p);
     none('keys: nothing lies on anything during a level', await faults(p));
     // A move as one makes it: to the stone, take it, push it.
@@ -144,7 +152,7 @@ if (pages.length) {
     // Every way to play, at once to its end.
     const o = await open({ viewport: { width: 1100, height: 700 } });
     for (const m of ['duel', 'rush', 'calm']) {
-      await o.p.click(`#modes [data-id=${m}]`); if (m === 'duel') await o.p.click('#many [data-id="4"]');
+      await o.p.click(`#modes [data-value=${m}]`); if (m === 'duel') await o.p.click('#many [data-value="4"]');
       none(`${m}: the title fits`, await faults(o.p)); await o.p.click('#start'); await ready(o.p); none(`${m}: nothing lies on anything`, await faults(o.p));
       const boards = await o.p.evaluate(() => gems.view.boards.size); await o.p.evaluate(() => { const q = gems.swaps(); gems.act('swap', ...q); gems.sim.s.people[0].score = 9000; }); await o.p.waitForTimeout(400); await ready(o.p);
       if (m === 'calm') { await o.p.keyboard.press('KeyP'); await o.p.click('#leave'); } else await o.p.evaluate(() => { gems.sim.s.clock = 2; });
@@ -164,13 +172,15 @@ if (pages.length) {
       await p.evaluate(() => { gems.sim.s.people[0].charge = 99; }); await p.waitForTimeout(80); await p.tap('#skill'); await p.waitForTimeout(60); const aims = await p.evaluate(() => gems.aims); await tap(await p.evaluate(() => gems.sim.s.people[0].cells.findIndex((v, i) => i > 21 && v >= 0))); await p.waitForTimeout(150); check(`${name}: the skill is a button and a tap`, aims && await p.evaluate(() => gems.sim.s.people[0].used === 1)); await ready(p);
       await p.tap('#tipper'); await p.waitForTimeout(60); check(`${name}: the hint is a button`, await p.evaluate(() => gems.hint.length === 2));
       await p.screenshot({ path: `dist/out/cache/${name.replace(' ', '-')}.png` });
-      await p.tap('#pause'); await p.waitForFunction(() => gems.mode === 'paused'); none(`${name}: the pause fits`, await faults(p, true)); await p.tap('#leave'); await p.tap('#modes [data-id=duel]'); await p.tap('#many [data-id="4"]'); none(`${name}: the versus title fits`, await faults(p, true)); await p.tap('#start'); await ready(p); none(`${name}: four boards fit`, await faults(p, true));
+      await p.tap('#pause'); await p.waitForFunction(() => gems.mode === 'paused'); none(`${name}: the pause fits`, await faults(p, true)); await p.tap('#leave'); await p.tap('#modes [data-value=duel]'); await p.tap('#many [data-value="4"]'); none(`${name}: the versus title fits`, await faults(p, true)); await p.tap('#start'); await ready(p); none(`${name}: four boards fit`, await faults(p, true));
       await p.evaluate(() => { gems.sim.s.clock = 2; }); await p.waitForFunction(() => gems.mode === 'done', null, { timeout: 15000 }); none(`${name}: the last page fits`, await faults(p, true)); check(`${name}: no errors`, !errors.length, errors.join('; ')); await c.close();
     }
   };
   const pad = async () => {
     let to; const { p, c, errors } = await open({ viewport: { width: 1280, height: 720 } }, { before: async (q) => { to = await plug(q); } }), push = async (...b) => { await to.press(...b); await p.waitForTimeout(40); };
-    await push('up', 'down'); await push('menu');
+    await push('up', 'down');
+    const pick = () => p.evaluate(() => [document.activeElement.dataset.value, document.querySelector('#modes [aria-pressed=true]').dataset.value]); await p.evaluate(() => document.querySelector('#modes [data-value=level]').focus()); await push('right'); const went = await pick(); await push('south'); const took = await pick();
+    check('pad: the cross only goes to a choice, the lower button takes it', went[0] !== 'level' && went[1] === 'level' && took[1] === went[0], `${went} ${took}`); await p.click('#modes [data-value=level]'); await p.evaluate(() => document.getElementById('start').focus()); await push('menu');
     await ready(p); check('pad: begins without a key or a finger', await p.evaluate(() => document.body.classList.contains('gamepad')));
     const [a, b] = await p.evaluate(() => gems.swaps()), at = await p.evaluate(() => gems.at), dx = (a % 7) - (at % 7), dy = Math.floor(a / 7) - Math.floor(at / 7); for (let i = 0; i < Math.abs(dx); i++) await push(dx > 0 ? 'right' : 'left'); for (let i = 0; i < Math.abs(dy); i++) await push(dy > 0 ? 'down' : 'up');
     const there = await p.evaluate(() => gems.at) === a; await push('south'); await push(b - a === 1 ? 'right' : 'down'); check('pad: the cross goes, the lower button takes, the cross swaps', there && await moved(p, 1)); await ready(p);
@@ -186,7 +196,7 @@ if (pages.length) {
     await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
       for (const [w, h, t] of [[1280, 720, false], [360, 640, true], [667, 375, true]]) {
         const { p, c, errors } = await open({ viewport: { width: w, height: h }, hasTouch: t, isMobile: t }, { lang, kept: { stars: Array(20).fill(3), level: 17, hero: 'sloth', tops: { rush: 123456 } } }), tag = `${lang} ${w}x${h}`, bad = []; if (t) await p.touchscreen.tap(2, 2);
-        for (const m of ['rush', 'duel', 'level']) { await p.click(`#modes [data-id=${m}]`); bad.push(...(await faults(p, t)).map((v) => `${m} ${v}`)); }
+        for (const m of ['rush', 'duel', 'level']) { await p.click(`#modes [data-value=${m}]`); bad.push(...(await faults(p, t)).map((v) => `${m} ${v}`)); }
         seen[lang] = await p.evaluate(() => document.getElementById('title').innerText); await p.click('#start'); await ready(p); await p.evaluate(() => { gems.sim.s.people[0].score = 88888; gems.sim.s.people[0].charge = 99; }); await p.waitForTimeout(100); bad.push(...(await faults(p, t)).map((v) => `play ${v}`));
         if (!t) await p.screenshot({ path: `dist/out/cache/${lang}.png` }); await p.click('#pause'); bad.push(...(await faults(p, t)).map((v) => `pause ${v}`)); await p.click('#on'); await p.evaluate(() => { Object.assign(gems.sim.s, { phase: 'over', won: 0 }); gems.end(); }); await p.waitForTimeout(50); bad.push(...(await faults(p, t)).map((v) => `end ${v}`)); none(`${tag}: everything can be read`, bad); if (errors.length) check(`${tag}: no errors`, false, errors.join()); await c.close();
       }

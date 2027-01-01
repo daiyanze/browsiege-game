@@ -138,7 +138,7 @@ const phase = (page) => page.evaluate(() => `${slide.mode} ${slide.sim.s.phase} 
 
 if (part('keys')) {
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
-  await page.keyboard.press('ArrowDown'); await page.click('#heroes [data-hero=fox]'); await page.click('#start'); await clear(page);
+  await page.keyboard.press('ArrowDown'); await page.click('#heroes [data-value=fox]'); await page.click('#levels [data-value=hard]'); check('the animal and the level are marked', await page.evaluate(() => Array.from(document.querySelectorAll('#title [aria-pressed=true]'), (b) => b.dataset.value).join()) === 'fox,hard'); await page.click('#levels [data-value=normal]'); await page.click('#start'); await clear(page);
   await page.keyboard.down('KeyD'); await page.waitForTimeout(350); await page.keyboard.up('KeyD');
   const a = await x(page); check('D goes right', a > 1, a.toFixed(1));
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(500); await page.keyboard.up('ArrowLeft');
