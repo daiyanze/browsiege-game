@@ -119,7 +119,7 @@ export class Stage {
   remember(sim: Sim): void { this.was = sim.s.players.map((p) => ({ x: p.x, y: p.y, z: p.z })); this.ballWas = { x: sim.s.ball.x, y: sim.s.ball.y, z: sim.s.ball.z }; }
   word(p: Player, word: string, color = '#ffffff'): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word }); }
   /** The name of a skill, longer to be seen than other words and higher up. */
-  skill(p: Player, word: string): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 3.15, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
+  skill(p: Player, word: string): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
   dust(x: number, y: number, z: number, n: number, color: string, speed = 2): void {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: 0.1 + (i % 3) * 0.04, color }); }
   }
