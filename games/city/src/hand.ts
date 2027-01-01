@@ -3,6 +3,7 @@
 import { Input, Nudges, Pad, PadButton, ahead } from '../../../shared/engine';
 import { setPad } from '../i18n/game';
 import { clamp } from './types';
+import { hyp } from '../../../shared/content/hyp';
 
 /** What can be chosen on the screen right now. */
 export interface Choice {
@@ -131,7 +132,7 @@ export class Hand {
     const { pad, g } = this, p = g.player;
     if (p.car || p.dead) { this.cross = null; return; }
     const { x, y } = pad.right;
-    const r = Math.hypot(x, y), l = Math.hypot(pad.left.x, pad.left.y);
+    const r = hyp(x, y), l = hyp(pad.left.x, pad.left.y);
     if (r > 0.25) this.way = Math.atan2(y, x);
     else if (l > 0.2) this.way = Math.atan2(pad.left.y, pad.left.x);
     const far = 150 + 230 * Math.max(0, r - 0.25);
@@ -139,7 +140,7 @@ export class Hand {
     // A stick is less exact than a mouse, so it finds those who are nearly in line.
     let least = 0.24;
     for (const n of g.threats()) {
-      if (Math.hypot(n.x - p.x, n.y - p.y) > 440) continue;
+      if (hyp(n.x - p.x, n.y - p.y) > 440) continue;
       const a = Math.atan2(n.y - p.y, n.x - p.x) - this.way, d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
       if (d < least) { least = d; to = { x: n.x, y: n.y - 16 }; }
     }
@@ -169,7 +170,7 @@ export class Hand {
     const middle = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     // Screens are made anew all the time, so it is the place that stays.
     const { at } = this;
-    const far = (el: HTMLElement) => { const m = middle(el); return Math.hypot(m.x - at!.x, m.y - at!.y); };
+    const far = (el: HTMLElement) => { const m = middle(el); return hyp(m.x - at!.x, m.y - at!.y); };
     let now = at ? c.els.reduce<HTMLElement | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined) : c.first;
     if (now && way) now = ahead(c.els, now, way) ?? now;
     if (!now) return;

@@ -1,6 +1,7 @@
 // Round shapes set in pixels, seen from one side: every player of the basketball game is put together from them for each
 // picture. Nothing is a model on the graphics card, only a small picture with light from the upper left. Lengths are
 // pixels; x is to the right of who stands there, y up from the ground and z ahead.
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 export type V3 = [number, number, number];
 export type Rgb = readonly [number, number, number];
 export const W = 128, H = 150;
@@ -59,7 +60,7 @@ export class Solid {
   /** One limb, or a piece of it: `line` false goes on with the piece before, without a dark line between them. */
   rod(a: V3, b: V3, r: number, colour: Rgb, r2 = r, line = true): void {
     if (line) this.n++;
-    const p = this.see(a), q = this.see(b), far = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), n = Math.max(1, Math.ceil(far * 0.8));
+    const p = this.see(a), q = this.see(b), far = hyp3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), n = Math.max(1, Math.ceil(far * 0.8));
     for (let i = 0; i <= n; i++) { const t = i / n; this.spot(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, r + (r2 - r) * t, colour); }
   }
   /** Part of what was drawn last. */
@@ -68,7 +69,7 @@ export class Solid {
   blob(at: V3, colour: Rgb, flat: V3): void {
     this.n++;
     const p = this.see(at);
-    this.spot(p[0], p[1], p[2], 1, colour, Math.hypot(flat[0] * this.c, flat[2] * this.s), flat[1], Math.hypot(flat[0] * this.s, flat[2] * this.c));
+    this.spot(p[0], p[1], p[2], 1, colour, hyp(flat[0] * this.c, flat[2] * this.s), flat[1], hyp(flat[0] * this.s, flat[2] * this.c));
   }
   /** The ball, with its lines, turned by `spin`. */
   globe(at: V3, r: number, spin: number): void {
@@ -85,7 +86,7 @@ export class Solid {
   /** A picture that stands at `at` with the middle of its lower edge, turned by `turn` around it. */
   card(at: V3, img: Card, flip: boolean, turn = 0, near = 7, dx = 0): void {
     this.n++;
-    const p = this.see(at), cx = MID + p[0], cy = FOOT - p[1], cos = Math.cos(turn), sin = Math.sin(turn), far = Math.hypot(img.w / 2 + Math.abs(dx), img.h) + 1;
+    const p = this.see(at), cx = MID + p[0], cy = FOOT - p[1], cos = Math.cos(turn), sin = Math.sin(turn), far = hyp(img.w / 2 + Math.abs(dx), img.h) + 1;
     const ax = Math.max(0, Math.floor(cx - far)), bx = Math.min(W - 1, Math.ceil(cx + far)), ay = Math.max(0, Math.floor(cy - far)), by = Math.min(H - 1, Math.ceil(cy + far));
     for (let j = ay; j <= by; j++) for (let i = ax; i <= bx; i++) {
       const u = i + 0.5 - cx, v = j + 0.5 - cy;

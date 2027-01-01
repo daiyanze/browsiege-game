@@ -19,6 +19,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** How good blue's helpers are, and red. */
@@ -114,7 +115,7 @@ function hands(): Omit<Input, 'mind'> {
   if (touch) {
     const now = thumbs.take();
     const p = thumbs.pulled;
-    const far = p ? Math.hypot(p.dx, p.dy) : 0;
+    const far = p ? hyp(p.dx, p.dy) : 0;
     const ours = sim.ours(us);
     const k = far > 9 ? Math.min(1, far / 30) / far : 0;
     return { x: p ? p.dx * k : 0, y: p ? p.dy * k : 0, sprint: now.has('sprint'), pass: now.has('pass'), through: ours && now.has('through'), lob: now.has('lob'), shoot: now.has('shoot'), swap: !ours && now.has('through') };

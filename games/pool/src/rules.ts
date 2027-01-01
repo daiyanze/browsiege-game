@@ -4,6 +4,7 @@ import { Rng } from '../../../shared/engine';
 import { BLACK, D, type Kind } from './data';
 import { Physics, ball, type Ball, type Knock, type Shot } from './physics';
 import { table, type Table } from './table';
+import { hyp } from '../../../shared/content/hyp';
 
 export type Hand = 'any' | 'line' | 'd' | null;
 export type Option = 'accept' | 'back' | 'mine' | 'theirs' | 'place' | 'spot' | 'break' | 'play' | 'again' | 'replay';
@@ -141,7 +142,7 @@ export class Match {
     const { s, table: t } = this;
     if (!s.hand || Math.abs(x) > t.w / 2 - t.r || Math.abs(y) > t.h / 2 - t.r || !this.isFree(x, y, 0)) return false;
     if (s.hand === 'line') return x <= t.line;
-    if (s.hand === 'd') return x <= t.line && Math.hypot(x - t.line, y) <= D;
+    if (s.hand === 'd') return x <= t.line && hyp(x - t.line, y) <= D;
     return true;
   }
   /** Moves the white one there, or as near to it as it may lie. */
@@ -150,9 +151,9 @@ export class Match {
     if (!s.hand || s.phase !== 'aim') return false;
     const W = t.w / 2 - t.r, H = t.h / 2 - t.r;
     x = Math.max(-W, Math.min(s.hand === 'any' ? W : t.line, x)); y = Math.max(-H, Math.min(H, y));
-    if (s.hand === 'd') { const d = Math.hypot(x - t.line, y); if (d > D) { x = t.line + ((x - t.line) / d) * D * 0.9999; y = (y / d) * D * 0.9999; } }
+    if (s.hand === 'd') { const d = hyp(x - t.line, y); if (d > D) { x = t.line + ((x - t.line) / d) * D * 0.9999; y = (y / d) * D * 0.9999; } }
     // Around another ball that lies there.
-    for (const b of s.balls) if (b.on && b.id && Math.hypot(b.x - x, b.y - y) < 2 * t.r + 3 * GAP) { const dx = x - b.x || 1e-6, dy = y - b.y, d = Math.hypot(dx, dy); x = b.x + (dx / d) * (2 * t.r + 4 * GAP); y = b.y + (dy / d) * (2 * t.r + 4 * GAP); break; }
+    for (const b of s.balls) if (b.on && b.id && hyp(b.x - x, b.y - y) < 2 * t.r + 3 * GAP) { const dx = x - b.x || 1e-6, dy = y - b.y, d = hyp(dx, dy); x = b.x + (dx / d) * (2 * t.r + 4 * GAP); y = b.y + (dy / d) * (2 * t.r + 4 * GAP); break; }
     if (!this.allows(x, y)) return false;
     this.cue.x = x; this.cue.y = y;
     return true;
@@ -189,7 +190,7 @@ export class Match {
 
   /** Whether a straight way leads from there to anywhere on that ball, or, with `whole`, to both of its edges. */
   sees(x: number, y: number, id: number, whole = false): boolean {
-    const o = this.get(id)!, r = this.table.r, d = Math.hypot(o.x - x, o.y - y), on = this.legal();
+    const o = this.get(id)!, r = this.table.r, d = hyp(o.x - x, o.y - y), on = this.legal();
     if (d <= 2 * r + TOUCHES) return true;
     const a = Math.atan2(o.y - y, o.x - x), edge = Math.asin(Math.min(1, (2 * r) / d)) * 0.995;
     const clear = (at: number) => {
@@ -307,7 +308,7 @@ export class Match {
     // With a free ball the one that was named stands in for the one that is on.
     const real = was.free ? (wasRed ? before.left(1, 15) : [Math.min(...before.left(YELLOW, BLACKBALL))]) : on;
     const good = was.free ? [s.called, ...real] : was.stage === 'colour' ? [s.called] : on;
-    const beside = !first && real.some((id) => { const b = was.balls.find((q) => q.id === id)!; return Math.hypot(b.x - was.balls[0].x, b.y - was.balls[0].y) <= 2 * this.table.r + TOUCHES; });
+    const beside = !first && real.some((id) => { const b = was.balls.find((q) => q.id === id)!; return hyp(b.x - was.balls[0].x, b.y - was.balls[0].y) <= 2 * this.table.r + TOUCHES; });
     const hitGood = beside || (was.free ? first === s.called || (real.includes(first) && s.called < YELLOW) : good.includes(first));
     const bad = pots.filter((id) => !good.includes(id));
     const lastBlack = was.stage === 'clear' && before.left(YELLOW, BLACKBALL).length === 1;

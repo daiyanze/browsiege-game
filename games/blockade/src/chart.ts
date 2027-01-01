@@ -2,6 +2,7 @@
 // that nobody has the better side. An island is a hill with a wavy shore, and most have a browser
 // window or two that got stranded on them; both stop shells and sight.
 import { EDGE, MAP } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export interface Board { x: number; z: number; yaw: number; w: number; h: number; base: number; look: number }
 export interface Isle { x: number; z: number; r: number; h: number; seed: number; boards: Board[] }
@@ -26,7 +27,7 @@ export class Chart {
   height(x: number, z: number, boards = true): number {
     let best = -20;
     for (const i of this.isles) {
-      const dx = x - i.x, dz = z - i.z, d = Math.hypot(dx, dz);
+      const dx = x - i.x, dz = z - i.z, d = hyp(dx, dz);
       if (d > i.r * 1.9) continue;
       best = Math.max(best, rise(i, dx, dz, d));
       if (boards && d < i.r) for (const b of i.boards) {
@@ -38,7 +39,7 @@ export class Chart {
   }
   /** Whether nothing stands between two places at a height. */
   clear(x: number, z: number, x2: number, z2: number, y = 4): boolean {
-    const d = Math.hypot(x2 - x, z2 - z), ux = (x2 - x) / (d || 1), uz = (z2 - z) / (d || 1);
+    const d = hyp(x2 - x, z2 - z), ux = (x2 - x) / (d || 1), uz = (z2 - z) / (d || 1);
     for (const i of this.isles) {
       // Only along the part of the way that passes the island.
       const t = (i.x - x) * ux + (i.z - z) * uz, off = Math.abs((i.x - x) * uz - (i.z - z) * ux), r = i.r * 1.35;
@@ -78,14 +79,14 @@ export class Ways {
     this.shut = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = (i + 0.5) * cell - EDGE, z = (j + 0.5) * cell - EDGE;
-      if (chart.isles.some((s) => Math.hypot(s.x - x, s.z - z) < s.r * 1.22 + 22)) this.shut[j * n + i] = 1;
+      if (chart.isles.some((s) => hyp(s.x - x, s.z - z) < s.r * 1.22 + 22)) this.shut[j * n + i] = 1;
     }
   }
   private at(v: number): number { return Math.max(0, Math.min(this.n - 1, Math.floor((v + EDGE) / this.cell))); }
   open(x: number, z: number): boolean { return !this.shut[this.at(z) * this.n + this.at(x)]; }
   /** Whether one can sail straight there. */
   straight(x: number, z: number, x2: number, z2: number): boolean {
-    const d = Math.hypot(x2 - x, z2 - z), k = Math.ceil(d / (this.cell * 0.4));
+    const d = hyp(x2 - x, z2 - z), k = Math.ceil(d / (this.cell * 0.4));
     for (let i = 1; i <= k; i++) if (!this.open(x + ((x2 - x) * i) / k, z + ((z2 - z) * i) / k)) return false;
     return true;
   }
@@ -107,7 +108,7 @@ export class Ways {
         const i = ci + di, j = cj + dj, k = j * n + i;
         if ((!di && !dj) || i < 0 || j < 0 || i >= n || j >= n || shut[k]) continue;
         const f = far[c] + (di && dj ? 1.41 : 1);
-        if (f < far[k] - 1e-4) { far[k] = f; next[k] = c; open.push([f + Math.hypot(i - (from % n), j - Math.floor(from / n)), k]); }
+        if (f < far[k] - 1e-4) { far[k] = f; next[k] = c; open.push([f + hyp(i - (from % n), j - Math.floor(from / n)), k]); }
       }
     }
     // As far along as one sees from here.

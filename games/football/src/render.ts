@@ -4,6 +4,7 @@ import { image } from '../../../shared/content/image';
 import { Figures, GroundView, clamp, fillWindow, words, type Spot } from '../../../shared/engine';
 import { BALL, BOX, D, GH, GW, HZ, L, LOOKS, RING, SHIRTS, SIX, SPOT, TEAMS, type AnimalId, type Look } from './data';
 import type { Move, Player, Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 const MID = D / 2;
@@ -422,7 +423,7 @@ export class Stage {
     if (hud.aim && !replay) this.arrow(b.men[hud.aim.id]);
     if (hud.target >= 0 && !replay && !b.men[hud.target].off) { const m = b.men[hud.target]; const p = this.view.at(m.x, m.y); g.strokeStyle = 'rgba(255,225,77,.6)'; g.lineWidth = 0.1 * p.k; g.setLineDash([0.6 * p.k, 0.5 * p.k]); g.beginPath(); g.ellipse(p.x, p.y, 1.6 * p.k, 1.6 * p.k * this.view.flat(p), 0, 0, TAU); g.stroke(); g.setLineDash([]); }
     const things: { y: number; draw: () => void }[] = [];
-    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : Math.hypot(q.x - p.x, q.y - p.y) * b.rate);
+    const speed = (p: { x: number; y: number }, q: { x: number; y: number }) => (b.cut ? 0 : hyp(q.x - p.x, q.y - p.y) * b.rate);
     b.men.forEach((m, i) => {
       if (m.off) return;
       const p = a.men[i];

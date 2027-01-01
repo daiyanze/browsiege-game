@@ -7,6 +7,7 @@ import { foePic, windowPic } from '../../../shared/content/popups';
 import { ANIMALS, AURA, AURAS, BOSSES, FOES, HALL_W, HOST, KINDS, LANE_H, LANE_L, YARD, auraOf, type Attack, type Aura, type Gifts, type Kind, type Lv } from './data';
 import { hostMax, type Body, type Ev, type Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 const INK = '#0b0f1a';
 const FW = 58, FH = 68;
@@ -76,7 +77,7 @@ export class View {
   toScreen(x: number, y: number): [number, number] { const r = this.el.getBoundingClientRect(), [a, b] = this.at(x, y); return [r.left + a, r.top + b]; }
   pan(px: number, py: number): void { this.off.x += py / this.c; this.off.y += px / this.c; }
   recentre(): void { this.off = { x: 0, y: 0 }; }
-  get moved(): boolean { return Math.hypot(this.off.x, this.off.y) > 1; }
+  get moved(): boolean { return hyp(this.off.x, this.off.y) > 1; }
 
   private look(sim: Sim, l: Look, dt: number): void {
     const { s, f } = sim;
@@ -376,7 +377,7 @@ export class View {
       for (const q of pets) {
         const [x, y] = this.stand(sim, p, q.x, q.y), a = gives(q);
         if (a) this.aura(g, a, x, y, q.id);
-        const has = AURAS.filter((k) => pets.some((o) => (ANIMALS[o.kind].lv[o.lv].gifts as Gifts)[k] && Math.hypot(o.x - q.x, o.y - q.y) <= AURA));
+        const has = AURAS.filter((k) => pets.some((o) => (ANIMALS[o.kind].lv[o.lv].gifts as Gifts)[k] && hyp(o.x - q.x, o.y - q.y) <= AURA));
         all.push({ y, draw: () => { if (q.id === l.picked) this.mark(g, x, y); this.pet(g, q.kind, q.lv, x, y, 'down', false, Math.floor(this.time * 1.6 + q.id * 0.7) % 4 ? 0 : 1); this.blessed(g, has, x, y); } });
         if (q.id === l.picked && a) this.reach(g, a, x, y);
       }

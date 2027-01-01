@@ -3,6 +3,7 @@ import { Bits, Camera, Figures, FONT, fillWindow, words } from '../../../shared/
 import { H, HEROES, HZ, PLATS, SPOTS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
 import { bodyOf, type Ev, type Fighter, type Sim, type Thing } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 export const TEAMS = ['#2f7bff', '#ff7a1a'];
 const INK = '#141b4d';
@@ -217,7 +218,7 @@ export class Stage {
     const a = f.act;
     const tick = sim.s.tick;
     const old = this.from[f.id];
-    const near = old && Math.hypot(f.x - old[0], f.y - old[1]) < 120;
+    const near = old && hyp(f.x - old[0], f.y - old[1]) < 120;
     let x = near ? old[0] + (f.x - old[0]) * between : f.x;
     const y = near ? old[1] + (f.y - old[1]) * between : f.y;
     const b = bodyOf(f);
@@ -230,7 +231,7 @@ export class Stage {
     let middle = false;
     if (f.lag > 0 && f.stun > 0) x += (f.lag % 2 ? 3 : -3);
     if (f.stun > 0) {
-      const v = Math.hypot(f.vx, f.vy);
+      const v = hyp(f.vx, f.vy);
       if (v > 750) { turn = -(tick + between) * 0.42; middle = true; } else { turn = -0.4; sx = 1.08; sy = 0.92; }
     } else if (f.pin > 0 || a.do === 'held') { turn = Math.sin(tick * 0.9) * 0.1; sy = 0.94; }
     else if (a.do === 'dazed') turn = Math.sin(tick * 0.12) * 0.18;
@@ -255,7 +256,7 @@ export class Stage {
     else sy = 1 + Math.sin((tick + f.id * 9) * 0.09) * 0.018;
 
     if (a.do === 'rescue' && a.hx) { g.strokeStyle = INK; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y - 50); g.lineTo(a.hx, a.hy); g.stroke(); g.strokeStyle = '#ffd43b'; g.lineWidth = 4; g.stroke(); }
-    if (f.stun > 0 && Math.hypot(f.vx, f.vy) > 700 && tick % 2 === 0) this.bits.add({ kind: 'dot', x, y: y - 44, t: 0.4, r: 15, color: TEAMS[f.team] + '88' });
+    if (f.stun > 0 && hyp(f.vx, f.vy) > 700 && tick % 2 === 0) this.bits.add({ kind: 'dot', x, y: y - 44, t: 0.4, r: 15, color: TEAMS[f.team] + '88' });
 
     let alpha = f.safe > 0 && tick % 8 < 4 ? 0.45 : 1;
     if (a.do === 'dodge' && a.t < 18) alpha = 0.4;

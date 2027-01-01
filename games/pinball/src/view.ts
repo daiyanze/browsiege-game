@@ -6,6 +6,7 @@ import { foePic, type PopupKind } from '../../../shared/content/popups';
 import { BEAST, FLIP, PULL, R, WIDE, type TableId } from './data';
 import { EDGE, table, type P, type Table } from './tables';
 import { Sim, aim, moved, tip, where, type Ball } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 type Ctx = CanvasRenderingContext2D;
 /** Each table's own colours: the floor, what is printed on it, the walls from the side and from above, and what shines. */
@@ -144,7 +145,7 @@ function railsOf(t: Table, k: number): HTMLCanvasElement | null {
     const at = lifted(r.at, r.way, r.long);
     for (let i = 0; i < at.length; i += 6) { const q = at[i], f = r.at[i]; stroke(g, [[f[0] + 3, f[1]], [q[0] + 3, q[1]]], 0.7, p.side); }
     // Two rails of wire with hoops, so that one still sees what is below.
-    const edge = (side: number): P[] => at.map((q, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * side, q[1] + ((b[0] - a[0]) / l) * side]; }), l = edge(-2.3), q = edge(2.3);
+    const edge = (side: number): P[] => at.map((q, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - ((b[1] - a[1]) / l) * side, q[1] + ((b[0] - a[0]) / l) * side]; }), l = edge(-2.3), q = edge(2.3);
     g.globalAlpha = 0.28; stroke(g, at, 4.6, p.side); g.globalAlpha = 1;
     for (let i = 0, last = -9; i < at.length; i++) if (r.way[i] - last > 5) { last = r.way[i]; stroke(g, [l[i], q[i]], 0.9, INK); stroke(g, [l[i], q[i]], 0.5, p.top); }
     for (const w of [l, q]) { stroke(g, w, 1.5, INK); stroke(g, w, 0.9, p.top); stroke(g, w, 0.3, '#fff', -0.15, -0.15); }

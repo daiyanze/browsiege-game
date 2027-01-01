@@ -8,6 +8,7 @@ import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, 
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { FOOT, H, MID, Solid, W } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 export const TEAMS = ['#1f7bff', '#ff2d3f'];
 export type Look = 'front' | 'side';
@@ -290,7 +291,7 @@ export class Stage {
     // How much breath is left, on the ring at one's own feet, while it is not all there.
     if (me && p.wind < SPRINT.most - 1) { const k = p.wind / SPRINT.most, r = ground.k * 0.68; g.lineCap = 'round'; for (const [to, color] of [[1, 'rgba(20,15,30,.45)'], [k, p.spent ? '#ff5a5a' : k > 0.4 ? '#7dff9a' : '#ffd23f']] as const) { g.beginPath(); g.ellipse(ground.x, ground.y, r, r * this.view.flat(ground), 0, Math.PI * 0.94, Math.PI * (0.94 - 0.88 * to), true); g.strokeStyle = color; g.lineWidth = ground.k * 0.1; g.stroke(); } }
     if (target) this.disc(at.x, at.y, 0.8, null, '#ffffff', true);
-    if ((p.fast > 0 || p.run) && Math.hypot(p.vx, p.vy) > 3) {
+    if ((p.fast > 0 || p.run) && hyp(p.vx, p.vy) > 3) {
       // Lines behind somebody who has just got faster.
       const a = Math.atan2(p.vy, p.vx);
       for (const n of [-0.3, 0, 0.3]) this.line([[at.x - Math.cos(a) * 0.5 - Math.sin(a) * n, at.y - Math.sin(a) * 0.5 + Math.cos(a) * n, 0.5 + n], [at.x - Math.cos(a) * 1.3 - Math.sin(a) * n, at.y - Math.sin(a) * 1.3 + Math.cos(a) * n, 0.5 + n]], null, '#ffffffaa', ground.k * 0.05);
@@ -351,7 +352,7 @@ export class Stage {
       g.drawImage(h.c, Math.round(q.x - MID * w), Math.round(q.y - FOOT * w), W * w, H * w);
     }
     g.globalAlpha = 1;
-    for (let i = 1; i < f.trail.length; i++) { const [q, r] = [f.trail[i - 1], f.trail[i]], k = 1 - q.t / 0.26; if (Math.hypot(q.x - r.x, q.y - r.y) > 40 * u) continue; this.draws([q, r], null, `rgba(255,178,60,${(k * 0.75).toFixed(2)})`, BALL_PX * 1.5 * u * k); }
+    for (let i = 1; i < f.trail.length; i++) { const [q, r] = [f.trail[i - 1], f.trail[i]], k = 1 - q.t / 0.26; if (hyp(q.x - r.x, q.y - r.y) > 40 * u) continue; this.draws([q, r], null, `rgba(255,178,60,${(k * 0.75).toFixed(2)})`, BALL_PX * 1.5 * u * k); }
   }
 
   draw(sim: Sim, me: number, between: number, dt: number, i: Input): void {
@@ -361,7 +362,7 @@ export class Stage {
     this.pace += (Math.min(0.1, dt) - this.pace) * 0.02;
     if (this.pace > 1 / 45) this.slow = true;
     const mix = (a: number, b: number) => (Math.abs(a - b) > 1.2 ? b : a + (b - a) * between);
-    const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return Math.hypot(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
+    const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return hyp(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
     const o = this.ballWas;
     const b = { x: mix(o.x, s.ball.x), y: mix(o.y, s.ball.y), z: mix(o.z, s.ball.z) };
     // The picture leans a little towards the ball, and closer when somebody goes up to the rim.
@@ -397,7 +398,7 @@ export class Stage {
     const list: { y: number; draw: () => void }[] = s.players.map((p, n) => ({ y: this.spot(spots[n].x, spots[n].y)[1], draw: () => this.player(sim, p, spots[n], n === me, n === target, dt) }));
     for (const end of this.full ? [0, 1] : [0]) list.push({ y: this.look === 'side' ? 7.5 : BOARD.y, draw: () => this.hoop(end) });
     if (!h) {
-      const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = Math.hypot(b.x - rim[0], b.y - rim[1]);
+      const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = hyp(b.x - rim[0], b.y - rim[1]);
       g.beginPath(); g.ellipse(sh.x, sh.y, sh.k * (0.17 + b.z * 0.02), sh.k * (0.17 + b.z * 0.02) * this.view.flat(sh), 0, 0, TAU); g.fillStyle = `rgba(20,15,30,${dark})`; g.fill();
       const deep = this.spot(b.x, b.y)[1], y = this.look === 'side' ? (near < 1.2 && b.z > 2.2 ? Math.max(deep, 7.52) : deep) : b.z > 2.2 && b.y > BOARD.y ? Math.max(b.y, BOARD.y + 0.1) : b.y;
       list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155), s.tick * 0.3); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
