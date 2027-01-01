@@ -130,9 +130,9 @@ export function blockArt(n: number, res: number, labels: string[]): HTMLCanvasEl
     face('#1d1722', '#0d0a10');
     g.fillStyle = '#3a2d42'; g.fillRect(8, 8, w - 16, d - 30);
     for (let i = 0; i < 5; i++) bar(8, 8 + i * ((d - 30) / 5), w - 16, i % 2 ? '#40324a' : '#352940', (d - 30) / 5);
-    g.fillStyle = '#ff3d4d'; g.beginPath(); g.roundRect(w / 2 - 28, d / 2 - 26, 56, 38, 10); g.fill();
+    g.fillStyle = '#2fb8a6'; g.beginPath(); g.arc(w / 2, d / 2 - 7, 22, 0, 7); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w / 2 - 8, d / 2 - 17); g.lineTo(w / 2 + 12, d / 2 - 7); g.lineTo(w / 2 - 8, d / 2 + 3); g.fill();
-    bar(10, d - 14, w - 20, '#5a4d62'); bar(10, d - 14, w * (0.2 + chance(n, 3) * 0.5), '#ff3d4d');
+    bar(10, d - 14, w - 20, '#5a4d62'); bar(10, d - 14, w * (0.2 + chance(n, 3) * 0.5), '#2fb8a6');
   } else if (kind === 2) {
     // An advertisement.
     face('#ffcf33', '#a5371f');
@@ -185,7 +185,7 @@ export function wildArt(kind: 'cookie' | 'captcha' | 'video'): HTMLCanvasElement
       g.fillStyle = '#eab36e'; g.beginPath(); g.arc(22, 20, 12, 0, 7); g.fill();
       paint(g, [['#5a3018', 14, 12, 5, 4], ['#5a3018', 28, 10, 5, 5], ['#5a3018', 35, 24, 4, 4], ['#5a3018', 12, 30, 4, 4], ['#5a3018', 24, 34, 5, 3], [INK, 18, 20, 4, 5], [INK, 30, 20, 4, 5], ['#fff', 18, 20, 2, 2], ['#fff', 30, 20, 2, 2], [INK, 20, 28, 13, f === 2 ? 5 : 3], ['#fff', 22, 28, 2, 2], ['#fff', 28, 28, 2, 2]]);
     } else if (kind === 'captcha') paint(g, [[INK, 3, 9, 42, 30], ['#fffdf5', 5, 11, 38, 26], ['#c9b89a', 5, 34, 38, 3], [INK, 8, 16, 14, 14], ['#fff', 10, 18, 10, 10], ['#2f9e77', 12, 22, 3, 4], ['#2f9e77', 15, 23, 3, 3], ['#2f9e77', 17, 19, 3, 4], [INK, 27, 17, 3, 5], [INK, 36, 17, 3, 5], [INK, 27, 26, 12, f === 2 ? 6 : 3], ['#ff5a5f', 29, 27, 8, f === 2 ? 3 : 1]]);
-    else paint(g, [[INK, 3, 8, 42, 32], ['#33283c', 5, 10, 38, 24], ['#ff3d4d', 16, 14, 16, 12], ['#fff', 21, 16, 3, 8], ['#fff', 24, 18, 3, 4], ['#e9eef7', 8, 13, 4, 4], ['#e9eef7', 36, 13, 4, 4], [INK, 9, 14, 2, 3], [INK, 37, 14, 2, 3], ['#8d7a96', 6, 36, 36, 2], ['#ff3d4d', 6, 36, 14, 2], [INK, 18, 28, 12, f === 2 ? 5 : 3], ['#fff', 20, 28, 2, 2], ['#fff', 26, 28, 2, 2]]);
+    else paint(g, [[INK, 3, 8, 42, 32], ['#33283c', 5, 10, 38, 24], ['#2fb8a6', 16, 14, 16, 12], ['#fff', 21, 16, 3, 8], ['#fff', 24, 18, 3, 4], ['#e9eef7', 8, 13, 4, 4], ['#e9eef7', 36, 13, 4, 4], [INK, 9, 14, 2, 3], [INK, 37, 14, 2, 3], ['#8d7a96', 6, 36, 36, 2], ['#2fb8a6', 6, 36, 14, 2], [INK, 18, 28, 12, f === 2 ? 5 : 3], ['#fff', 20, 28, 2, 2], ['#fff', 26, 28, 2, 2]]);
     return c;
   });
 }
