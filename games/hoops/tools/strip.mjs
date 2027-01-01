@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/strip.png', who = 'tiger', only = '', each = '4'] = process.argv.slice(2), from = process.env.BODY ?? 'body';
 const code = await build({ stdin: { contents: `
-import { Solid, W, H } from './games/hoops/src/solid'; import * as B from './games/hoops/src/${from}'; import { HEROES, HERO_OF, TRICKS, MOVE, FALL, QUICK, leapOf } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+import { Solid, W, H, LEVEL, spun } from './games/hoops/src/solid'; import * as B from './games/hoops/src/${from}'; import { HEROES, HERO_OF, TRICKS, MOVE, FALL, QUICK, leapOf } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
 globalThis.sheet = async (src, who, only, each) => {
   const i = new Image(); i.src = src; await i.decode();
   const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
@@ -17,7 +17,7 @@ globalThis.sheet = async (src, who, only, each) => {
     run: [run, { do: 'free' }, 60], start: [{}, { do: 'free' }, 50, , , (t) => ({ vx: t < 24 ? Math.min(4.8, t * 0.5) : Math.max(0, 4.8 - (t - 24) * 0.6) })], slide: [{ pose: 'stance' }, { do: 'free' }, 50, , , () => ({ vy: 2.6, pose: 'stance' })], back: [{}, { do: 'free' }, 50, , , () => ({ vx: -2.6 })], dribble: [{ ...run, dribble: 1 }, { do: 'free' }, 56, , 99], stand: [{ dribble: 1 }, { do: 'free' }, 56, , 99],
     jump: [{ dribble: 1 }, { do: 'shot', kind: 'jump', go: 23, long: 46 }, 46, rise(7, up * 0.72), 23], side: [{ dribble: 1 }, { do: 'shot', kind: 'side', tx: 1, go: 23, long: 46 }, 46, rise(7, up * 0.72), 23], fade: [{ dribble: 1 }, { do: 'shot', kind: 'fade', go: 23, long: 46 }, 46, rise(7, up * 0.72), 23], hook: [{ dribble: 1 }, { do: 'shot', kind: 'hook', go: 23, long: 46 }, 46, rise(7, up * 0.58), 23], float: [{ ...run, dribble: 1 }, { do: 'shot', kind: 'float', go: 18, long: 41 }, 41, rise(7, up * 0.62), 18],
     layup: [{ ...run, dribble: 1 }, { do: 'rush', kind: 'layup', pre: 8, go: 32, best: 32, long: 44 }, 44, rush(8, 40, 1.05), 32], switch: [{ ...run, dribble: 1 }, { do: 'rush', kind: 'switch', pre: 8, x2: 15, go: 40, best: 40, long: 52 }, 52, rush(8, 50, 1.05), 40], ...Object.fromEntries([0, 1, 2, 3, 4].map((style) => ['dunk' + style, [{ ...run, dribble: 1 }, { do: 'rush', kind: 'dunk', style, pre: 13, go: 46, long: 70 }, 70, rush(13, 46, 1.5), 46]])),
-    board: [{}, { do: 'leap' }, 52, rise(0, up)], block: [{ pose: 'stance' }, { do: 'leap', style: 1, x2: 17 }, 52, rise(0, up)], swatted: [{}, { do: 'land', style: 1, long: 24 }, 24, (t) => Math.max(0, 1 - t * t / 200)], tipin: [{}, { do: 'leap', kind: 'tip', go: 24 }, 46, rise(0, up), 24], throw: [{}, { do: 'throw' }, 11], steal: [{ pose: 'stance' }, { do: 'steal' }, 20], fall: [{}, { do: 'fall', long: 52 }, 52], dive: [run, { do: 'dive', long: 44 }, 44],
+    board: [{}, { do: 'leap' }, 52, rise(0, up)], block: [{ pose: 'stance' }, { do: 'leap', style: 1, x2: 17 }, 52, rise(0, up)], keep: [{ pose: 'stance' }, { do: 'leap', style: 2, x2: 15 }, 52, rise(0, up), 99], swatted: [{}, { do: 'land', style: 1, long: 24 }, 24, (t) => Math.max(0, 1 - t * t / 200)], tipin: [{}, { do: 'leap', kind: 'tip', go: 24 }, 46, rise(0, up), 24], throw: [{}, { do: 'throw' }, 11], steal: [{ pose: 'stance' }, { do: 'steal' }, 20], fall: [{}, { do: 'fall', long: 52 }, 52], dive: [run, { do: 'dive', long: 44 }, 44],
     ...Object.fromEntries(['dash', 'cross', 'behind', 'under', 'spin', 'back', 'hesi', ...TRICKS].map((how) => [how === 'back' ? 'stepback' : how, [{ ...run, dribble: 1 }, { do: 'drive', how, long: MOVE[how].t }, MOVE[how].t, , 99]])) };
   const rows = Object.entries(all).filter(([n]) => !only || only.split(',').includes(n)), across = 18, k = 1.5, cw = 124, ch = 190, out = document.body.appendChild(document.createElement('canvas')); document.body.style.margin = 0; out.style.cssText = 'display:block';
   out.width = across * cw * k; out.height = rows.length * ch * k; const o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.fillStyle = '#d8c9a8'; o.fillRect(0, 0, out.width, out.height); o.fillStyle = '#000'; o.font = '16px sans-serif';
@@ -35,7 +35,7 @@ globalThis.sheet = async (src, who, only, each) => {
       let a;
       if (B.animate) { const r = B.animate(m, p, sim.s, t + 100, 0.02); m = r.m; a = r.o; pose = m.pose; } else { gait += Math.hypot(p.vx, p.vy) * 0.02 * 3.1; a = B.aim(p, sim.s, t + 100, gait); pose = B.follow(pose, a, 0.02); }
       if ((t + 12) % each) continue;
-      B.paint(s, who, heads.get(who), 0, 7, pose, Math.PI / 2 - p.face + a.turn - 0.45, a.has ? t * 0.14 : null);
+      B.paint(s, who, heads.get(who), 0, 7, pose, Math.PI / 2 - p.face + a.turn - 0.45, a.has ? spun(LEVEL, [1, 0, 0.5], t * 0.14) : null);
       for (let y = 0; y < H; y++) if (s.px[(y * W) * 4 + 3] || s.px[(y * W + W - 1) * 4 + 3]) { cut.add(name); break; }
       for (let x = 0; x < W; x++) if (s.px[x * 4 + 3] || s.px[((H - 1) * W + x) * 4 + 3]) { cut.add(name); break; }
       q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0);

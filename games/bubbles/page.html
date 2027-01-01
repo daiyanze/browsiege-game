@@ -138,7 +138,7 @@ body{--up:max(0px,(100vh - 700px)*.12)}#stick{bottom:calc(36px + var(--up) + var
 .touch #skip{bottom:calc(66px + var(--up) + var(--b))}.touch.outside #pad{display:none}
 #list span{width:64px}#items{font-size:13px;gap:5px 12px}
 #done .row{width:100%;gap:8px}#done .big{flex:1 0 100%}#done .plain{flex:1;min-height:48px;padding:0 8px}
-#paused .row{width:min(320px,100%)}#paused .row>*{flex:1 0 100%;min-height:50px}
+#paused .row{width:min(340px,100%);gap:10px}#paused .row>*{flex:1 0 calc(50% - 5px);min-height:50px}#paused .big{flex-basis:100%}#paused .plain{padding:0 8px}
 }
 @media(max-width:350px){#strip li{width:29px;height:32px}#strip img{width:31px;height:37px}.panel{padding-left:14px;padding-right:14px}#b-drop{width:88px;height:88px}#b-use{right:calc(106px + var(--r))}#stick{left:calc(14px + var(--l))}}
 @media(max-width:560px) and (max-height:760px){#title{gap:9px;padding-top:calc(12px + var(--t));padding-bottom:calc(12px + var(--b))}h1{font-size:36px}#title .keys{display:none}#who{padding:0 14px}#who img{width:46px;height:54px}#who b{font-size:18px}#set{gap:8px}.field>b{margin-bottom:3px;font-size:15px}.field small{font-size:13px;margin-top:2px}.panel{gap:9px}#done .plain{min-height:44px}.big{min-height:52px}}
@@ -163,7 +163,7 @@ h2{font-size:30px}#story{font-size:18px}#done{align-content:center}#list{width:m
 #done .row,#paused .row{flex-wrap:nowrap}#done .big,#paused .big{min-height:46px;font-size:18px;padding:0 26px}#done .plain,#paused .plain{min-height:46px;padding:0 14px}#items{grid-template-columns:repeat(3,1fr);font-size:12px;gap:4px 12px;width:min(760px,100%)}
 .link{position:static;justify-content:start;min-height:28px}
 }
-@media(orientation:landscape) and (max-height:500px) and (max-width:700px){#title{column-gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}#top p,#title .keys,#n-map{display:none}#who{flex-wrap:wrap;gap:2px 8px}#who i{margin:0}.picks button{font-size:12px}#set{gap:5px 10px}#items span{display:none}#items canvas{grid-row:1}#items{grid-template-columns:repeat(4,1fr)}#b-drop{width:80px;height:80px}#b-use{bottom:calc(102px + var(--b));width:56px;height:56px}#stick{left:6px;width:96px;height:96px}#stick b{left:25px;top:25px}#list li{height:29px;font-size:13px}#done .plain,#paused .plain{font-size:13px;padding:0 9px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:700px){#title{column-gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,2.3fr)}#top p,#title .keys,#n-map{display:none}#who{flex-wrap:wrap;gap:2px 8px}#who i{margin:0}.picks button{font-size:12px}#set{gap:5px 10px}#items span{display:none}#items canvas{grid-row:1}#items{grid-template-columns:repeat(4,1fr)}#b-drop{width:80px;height:80px}#b-use{bottom:calc(102px + var(--b));width:56px;height:56px}#stick{left:6px;width:96px;height:96px}#stick b{left:25px;top:25px}#list li{height:29px;font-size:13px}#done .plain,#paused .plain{font-size:13px;padding:0 9px}#paused .row{flex-wrap:wrap;gap:8px}}
 /* A tablet: larger, and where the thumbs are when it is held by its sides. */
 @media(min-width:700px) and (min-height:600px){.touch #b-drop{width:124px;height:124px;bottom:calc(90px + var(--b))}.touch #b-drop svg{width:80px}.touch #b-use{width:86px;height:86px;right:calc(150px + var(--r));bottom:calc(60px + var(--b))}.touch #stick{bottom:calc(90px + var(--b))}}
 /* Words are longer outside of Chinese. */
@@ -180,6 +180,8 @@ h2{font-size:30px}#story{font-size:18px}#done{align-content:center}#list{width:m
 @media(orientation:landscape) and (max-height:310px){#modes{margin-right:32px}}
 @media(max-width:350px){#title:has(.hall:not([hidden])) #top{margin-top:12px}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--night)}</style>
 </head>
 <body>
 <canvas id="stage"></canvas>
