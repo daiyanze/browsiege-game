@@ -29,6 +29,7 @@ const TITLE = { unpack: '#start', busyline: '#start', patience: '#list' };
 /** Nothing happens in these before the player does something: what that is, again and again. */
 const act = (f) => f.evaluate(() => { const b = [...document.querySelectorAll('#acts button:not([disabled])')].filter((b) => b.getClientRects().length); b[Math.floor(Math.random() * b.length)]?.click(); }).catch(() => 0);
 const ACT = {
+  xiangqi: (f) => f.evaluate(() => { const x = window.xiangqi, m = x?.mine ? x.match.p.moves() : []; if (m.length) x.act({ do: 'move', m: m[(x.match.count * 7) % m.length] }); }).catch(() => 0),
   admin: act, blackjack: act, maximize: act, partners: act, poker: act, slots: act, hearts: async (f) => { for (const i of [0, 1]) await f.evaluate((i) => document.querySelectorAll('#acts button')[i]?.click(), i).catch(() => 0); },
   /** What the hint means, else whatever can be pressed. */
   mahjong: (f) => f.evaluate(() => { const m = window.mahjong; if (!m?.mine) return; m.suggest(); (document.querySelector('#acts .meant') ?? document.querySelector('#acts .go:not(:disabled)'))?.click(); }).catch(() => 0),
