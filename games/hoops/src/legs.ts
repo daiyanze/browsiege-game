@@ -230,4 +230,25 @@ export const LEGS: Record<HeroId, Draw> = {
     s.rod(off(c, 0, 1, -2), off(c, 0, -3, -5), 2.4, [190, 92, 40], 1);
     paw(s, l, l.c, [252, 208, 132], { r: 4.6, long: 4, claws: [110, 70, 50] });
   },
+  cat: tiptoe([250, 158, 66], [250, 158, 66], [255, 240, 220], [5.4, 4, 2.7, 2.8], 5, { r: 3.4, toes: [255, 250, 240] }),
+  tiger(s, l) {
+    const fur: Rgb = [255, 150, 40], dark: Rgb = [52, 40, 48], c = heel(l, 4);
+    line(s, [l.a, l.b, c, off(l.c, 0, 3, 0)], [6.6, 5, 3.5, 3.5], [fur, fur, fur]);
+    for (const [p, q, t, r] of [[l.a, l.b, 0.25, 6.3], [l.a, l.b, 0.6, 5.7], [l.b, c, 0.1, 5], [l.b, c, 0.6, 4.2]] as const) s.rod(at(p, q, t, l.side * r * 0.1, 0, r * 0.45), at(p, q, t, l.side * r * 0.75, 1, -r * 0.1), r * 0.42, dark, 0.8);
+    paw(s, l, l.c, [255, 240, 214], { r: 4.5, long: 4, claws: [110, 70, 50] });
+  },
+  rhino(s, l) {
+    const hide: Rgb = [138, 146, 166], c = off(l.c, 0, 5, 0);
+    line(s, [l.a, l.b, c], [7.4, 6.2, 5.6], [hide, hide]);
+    // A fold of thick skin over the knee.
+    s.rod(off(l.b, -3.4, 1, 3.4), off(l.b, 3.4, 1, 3.4), 3, shade(hide, 0.84));
+    s.rod(off(c, 0, -0.6, 0), off(c, 0, -0.8 - l.tip * 0.3, 1.5), 5.8, shade(hide, 0.92));
+    for (const dx of [-3.4, 0, 3.4]) s.ball(off(c, dx, -3 - l.tip * 0.3, 6.6 - Math.abs(dx) * 0.4), 2, [214, 218, 230]);
+  },
+  giraffe(s, l) {
+    const fur: Rgb = [255, 205, 70], patch: Rgb = [184, 108, 38], c = heel(l, 3);
+    line(s, [l.a, l.b, c, off(l.c, 0, 4, 0)], [5.8, 4, 2.9, 2.6], [fur, fur, [255, 236, 190]]);
+    for (const [p, q, t, w] of [[l.a, l.b, 0.2, 0], [l.a, l.b, 0.5, 2], [l.a, l.b, 0.8, 4.4], [l.b, c, 0.25, 1], [l.b, c, 0.7, 3]] as const) s.ball(at(p, q, t, Math.sin(w) * 3, 0, Math.cos(w) * 3), 2.6, patch);
+    hoof(s, l, l.c, [120, 72, 44], 2.7);
+  },
 };

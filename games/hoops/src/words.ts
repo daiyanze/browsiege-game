@@ -187,5 +187,12 @@ const pt: Words = {
 export const ALL = { zh, en, fr, de, pt };
 const lang = (['zh', 'en', 'fr', 'de', 'pt'] as const).find((l) => document.documentElement.lang.toLowerCase().startsWith(l)) ?? 'en';
 export const T: Words = ALL[lang];
-export const nameOf = (h: HeroId): string => HERO_WORDS[lang][h][0];
+/** Those who are not in every game. */
+const MORE = {
+  cat: { zh: '猫', en: 'Cat', fr: 'Chat', de: 'Katze', pt: 'Gato' },
+  tiger: { zh: '老虎', en: 'Tiger', fr: 'Tigre', de: 'Tiger', pt: 'Tigre' },
+  rhino: { zh: '犀牛', en: 'Rhino', fr: 'Rhino', de: 'Nashorn', pt: 'Rinoceronte' },
+  giraffe: { zh: '长颈鹿', en: 'Giraffe', fr: 'Girafe', de: 'Giraffe', pt: 'Girafa' },
+};
+export const nameOf = (h: HeroId): string => (h in MORE ? MORE[h as keyof typeof MORE][lang] : HERO_WORDS[lang][h as Exclude<HeroId, keyof typeof MORE>][0]);
 export const SKILL = SKILL_WORDS[lang];

@@ -27,7 +27,7 @@ async function rules() {
     const [a, b] = lineup(h, new Rng(3));
     if (!a.includes(h)) check(`line-up of ${h}`, false, `${a} ${b}`);
   }
-  check('36 animals, at least seven for every position', HEROES.length === 36 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length >= 7));
+  check('40 animals, eight for every position', HEROES.length === 40 && ROLES.every((r) => HEROES.filter((h) => HERO_OF[h].role === r).length === 8));
   check('40 skills, eight for every position', COUNT === 40 && ROLES.every((r) => new Set(SKILLS[r]).size === 8));
   for (const n of SIZES) check(`${n} against ${n}: the same positions on both sides, nobody twice`, HEROES.every((h) => { const [a, b] = lineup(h, new Rng(3), n); return a.includes(h) && new Set([...a, ...b]).size === n * 2 && a.every((x, i) => HERO_OF[x].role === HERO_OF[b[i]].role && slotOf(HERO_OF[x].role, n) === i); }));
   check('nobody takes more than three skills, or those of another position', allowed('fox', [...SKILLS.PG]).length === MOST && !allowed('fox', ['shock', 'link']).includes('shock'));
@@ -247,7 +247,7 @@ const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; 
 
 async function keys() {
   await page({ viewport: { width: 1000, height: 640 } }, async (p) => {
-    check('36 animals to pick from', await p.locator('#heroes button').count() === 36);
+    check('40 animals to pick from', await p.locator('#heroes button').count() === 40);
     await p.click('[data-hero=fox]');
     await p.click('[data-tab=skill]');
     check('three skills are taken along', await p.locator('#skills [aria-pressed=true]').count() === 3 && await p.locator('#skills button').count() === 8);

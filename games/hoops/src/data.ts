@@ -1,4 +1,4 @@
-// Every number of the basketball game: the courts, the five positions, the 36 animals and the moves.
+// Every number of the basketball game: the courts, the five positions, the 40 animals and the moves.
 // Lengths are metres. x goes to the right, y towards the camera from the end line, z up.
 export const HZ = 60;
 /** One basket and half a court, or two baskets at the ends of a whole one. */
@@ -39,12 +39,13 @@ export const HERO_OF = {
   snake: g('PG', of(8, 3, 3, 6, 7, 6, 7, 10, 6, 2, 2)),
   spider: g('PG', of(7, 6, 4, 5, 6, 5, 10, 7, 8, 3, 2)),
   frog: g('SG', of(7, 8, 3, 9, 7, 4, 6, 6, 7, 3, 3)),
-  penguin: g('SG', of(6, 4, 4, 10, 6, 3, 6, 6, 5, 2, 3)),
-  owl: g('SG', of(7, 5, 4, 9, 9, 3, 7, 6, 7, 3, 3)),
+  penguin: g('SG', of(5, 4, 4, 10, 6, 3, 5, 5, 4, 2, 3)),
+  owl: g('SG', of(7, 6, 4, 9, 9, 3, 7, 6, 7, 4, 3)),
   peacock: g('SG', of(6, 6, 4, 8, 9, 4, 6, 7, 5, 2, 2)),
   chameleon: g('SG', of(7, 5, 3, 8, 7, 4, 5, 6, 9, 3, 2)),
-  llama: g('SG', of(6, 5, 6, 8, 7, 5, 6, 6, 5, 3, 3)),
-  flamingo: g('SG', of(7, 7, 2, 9, 6, 4, 6, 6, 5, 4, 2)),
+  llama: g('SG', of(6, 5, 6, 9, 7, 5, 6, 6, 5, 3, 3)),
+  flamingo: g('SG', of(6, 7, 2, 9, 6, 4, 5, 6, 5, 3, 2)),
+  cat: g('SG', of(8, 8, 3, 9, 6, 5, 6, 7, 8, 3, 2)),
   badger: g('SF', of(6, 6, 6, 6, 8, 6, 5, 6, 6, 5, 5)),
   kangaroo: g('SF', of(7, 9, 4, 4, 7, 7, 5, 6, 5, 5, 5)),
   lion: g('SF', of(6, 7, 7, 5, 7, 8, 5, 6, 4, 5, 5)),
@@ -52,6 +53,7 @@ export const HERO_OF = {
   rooster: g('SF', of(8, 7, 4, 6, 8, 6, 6, 6, 7, 5, 4)),
   shark: g('SF', of(7, 6, 6, 5, 6, 8, 4, 6, 7, 6, 4)),
   opossum: g('SF', of(6, 6, 4, 7, 8, 5, 7, 6, 6, 4, 5)),
+  tiger: g('SF', of(7, 8, 7, 4, 6, 8, 4, 6, 5, 5, 5)),
   croc: g('PF', of(5, 7, 8, 2, 6, 9, 4, 4, 4, 7, 7)),
   pig: g('PF', of(6, 6, 7, 3, 7, 8, 5, 5, 4, 7, 7)),
   goat: g('PF', of(6, 8, 7, 2, 5, 7, 4, 5, 4, 6, 7)),
@@ -59,6 +61,7 @@ export const HERO_OF = {
   beaver: g('PF', of(5, 5, 8, 4, 7, 7, 6, 4, 4, 7, 8)),
   sloth: g('PF', of(3, 6, 7, 6, 8, 8, 6, 4, 4, 7, 7)),
   snail: g('PF', of(4, 5, 9, 6, 8, 9, 6, 5, 4, 7, 9)),
+  rhino: g('PF', of(5, 5, 10, 2, 5, 8, 4, 4, 4, 8, 7)),
   elephant: g('C', of(4, 5, 10, 1, 4, 9, 5, 3, 3, 8, 10)),
   gorilla: g('C', of(5, 7, 9, 1, 3, 9, 3, 3, 4, 10, 8)),
   panda: g('C', of(4, 6, 9, 2, 6, 9, 5, 4, 3, 8, 8)),
@@ -66,6 +69,7 @@ export const HERO_OF = {
   turtle: g('C', of(4, 5, 10, 3, 6, 9, 6, 4, 4, 9, 9)),
   octopus: g('C', of(4, 5, 7, 2, 5, 8, 7, 4, 8, 9, 9)),
   puffer: g('C', of(5, 6, 8, 3, 6, 8, 5, 4, 4, 9, 8)),
+  giraffe: g('C', of(4, 4, 7, 4, 6, 8, 7, 3, 4, 9, 10)),
 };
 export type HeroId = keyof typeof HERO_OF;
 /** Those with the ball in their hands first, those under the hoop last. */

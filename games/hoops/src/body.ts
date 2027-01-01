@@ -1,6 +1,7 @@
 // How the players stand and move. A pose is a handful of numbers: where the hips, the feet and the paws are. What a player
 // does gives the pose it should have, the picture runs after it, so that every move flows into the next, and the
 // limbs find their own way between hip and foot and between shoulder and paw. Lengths are pixels of the picture.
+import { CAST } from '../../../shared/content/cast';
 import { HERO_OF, SHOT, type HeroId, type Role } from './data';
 import { LEGS } from './legs';
 import { shade, type Card, type Rgb, type Solid, type V3 } from './solid';
@@ -29,7 +30,9 @@ const stand = (): Aim => ({ hip: 1, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0.08,
 
 /** Legs, back and breadth. Those under the hoop are the big ones. */
 const BUILD: Record<Role, [leg: number, back: number, wide: number]> = { PG: [30, 20, 3.4], SG: [32, 21, 3.8], SF: [33.5, 22, 4.6], PF: [35, 23, 5.6], C: [36, 24, 6.6] };
-export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 38; };
+export const tall = (h: HeroId): number => { const [a, b] = BUILD[HERO_OF[h].role]; return a + b + 38 + (NECK[h] ?? 0); };
+/** Who carries the head higher than the others, by how much. */
+const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
 const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, spider: true, crab: true };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -191,10 +194,12 @@ function joint(a: V3, c: V3, l1: number, l2: number, pole: V3): V3 {
 }
 
 export interface Head { views: Card[]; fur: Rgb }
+/** Those on the sheet who are not in every game, in the order of MORE in shared/tools/heads.py. */
+const MORE = ['cat', 'tiger', 'rhino', 'giraffe'] as const;
 /** Cuts the heads out of their sheet: five views for each animal, trimmed. */
-export function cut(sheet: ImageData, order: readonly HeroId[]): Map<HeroId, Head> {
+export function cut(sheet: ImageData): Map<HeroId, Head> {
   const [cw, ch] = [64, 48], out = new Map<HeroId, Head>(), last = (sheet.height - 1) * sheet.width * 4;
-  order.forEach((h, k) => {
+  [...CAST, ...MORE].forEach((h, k) => {
     const views = [0, 1, 2, 3, 4].map((v): Card => {
       const at = (x: number, y: number) => ((k * ch + y) * sheet.width + v * cw + x) * 4;
       let top = ch, wide = 0;
@@ -254,10 +259,12 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
     s.rod(b, e, 3.4 + wide * 0.08, skin, 3, false);
     s.rod(e, e, 3.7, paw);
   }
-  s.rod(up(0, back, 0), up(0, back + 4, 0.5), 5, skin);
+  const neck = (NECK[hero] ?? 0) * (Math.abs(o.pitch) > 0.9 ? 0.2 : 1);
+  s.rod(up(0, back, 0), up(0, back + 4 + neck, 0.5), 5, skin);
+  if (neck) for (let i = 0; i < 6; i++) s.ball(up(Math.sin(i * 2.2) * 4, back + 3 + i * 2, Math.cos(i * 2.2) * 4), 1.9, [184, 108, 38]);
   // The head keeps to the pictures there are: one for every eighth of a turn, and mirrored on the other side.
   const eighth = ((Math.round(turn / (Math.PI / 4)) % 8) + 8) % 8, view = eighth > 4 ? 8 - eighth : eighth;
-  const n0 = up(0, back + 2, 0), n1 = up(0, back + 12, 0), p0 = s.see(n0), p1 = s.see(n1);
+  const n0 = up(0, back + 2 + neck, 0), n1 = up(0, back + 12 + neck, 0), p0 = s.see(n0), p1 = s.see(n1);
   s.card(n0, head.views[view], eighth > 4, Math.atan2(p1[0] - p0[0], p1[1] - p0[1]) * (Math.abs(o.pitch) > 0.9 ? 0.6 : 0.9), 8);
   s.end(rim ? shirt : null);
 }

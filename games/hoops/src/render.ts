@@ -1,7 +1,6 @@
 // Draws the court on one canvas, from behind the middle line at the basket or from the side. Every player is put together from
 // round shapes for each picture (body.ts) and set in pixels; the court is lines and areas. `spot` brings a place of the rules
 // to where it is seen: from the side the end line is on the left and what is closest to us is the line at x = -7.5.
-import { CAST } from '../../../shared/content/cast';
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
@@ -22,7 +21,7 @@ const balls: HTMLCanvasElement[] = [];
 export async function load(): Promise<void> {
   const i = await image(SHEET), [c, g] = sheet(i.width, i.height);
   g.drawImage(i, 0, 0);
-  heads = cut(g.getImageData(0, 0, c.width, c.height), CAST);
+  heads = cut(g.getImageData(0, 0, c.width, c.height));
   for (let n = 0; n < 8; n++) {
     solid.begin(0); solid.globe([0, 20, 0], BALL_PX, (n * Math.PI) / 16); solid.end(null);
     const [b, q] = sheet(18, 18);

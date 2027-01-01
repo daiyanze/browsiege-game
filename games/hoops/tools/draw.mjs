@@ -4,11 +4,11 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/hoops.png', who = ''] = process.argv.slice(2);
 const code = await build({ stdin: { contents: `
-import { Solid, W, H } from './games/hoops/src/solid'; import { cut, paint, aim, follow } from './games/hoops/src/body'; import { HEROES } from './games/hoops/src/data'; import { CAST } from './shared/content/cast'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+import { Solid, W, H } from './games/hoops/src/solid'; import { cut, paint, aim, follow } from './games/hoops/src/body'; import { HEROES } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
 globalThis.sheet = async (src, who) => {
   const i = new Image(); i.src = src; await i.decode();
   const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
-  const heads = cut(g.getImageData(0, 0, c.width, c.height), CAST), s = new Solid(), Q = Math.PI / 4;
+  const heads = cut(g.getImageData(0, 0, c.width, c.height)), s = new Solid(), Q = Math.PI / 4;
   const sim = new Sim(1, lineup('badger', new Rng(1))), base = sim.s.players[0];
   const small = document.createElement('canvas'); small.width = W; small.height = H; const q = small.getContext('2d');
   const shots = [];

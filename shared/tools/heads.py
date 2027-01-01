@@ -1,7 +1,7 @@
 """The heads of all animals from five sides, for games that put them on a body of their own: python3 shared/tools/heads.py
 
 Cut out of shared/assets/team.png and turned a little for the views in between, with light from the upper left. Writes
-shared/assets/heads.png: a line for every animal in the order of shared/content/cast.ts, with the front, front and side, side,
+shared/assets/heads.png: a line for every animal in the order of shared/content/cast.ts and then those of MORE, with the front, front and side, side,
 back and side, and back, CELL wide and TOP high each. In the last row is one pixel for each with the colour of its fur.
 """
 import numpy as np
@@ -36,6 +36,12 @@ HEADS = [
 ]
 AWAY = {2: (None, (44, 0, 60, 27), None), 4: ((35, 0, 60, 28), None, None), 6: ((32, 0, 60, 33), (12, 0, 26, 32), (32, 0, 60, 33)), 13: ((0, 0, 21, 34), (30, 0, 60, 34), (36, 0, 60, 33)),
         32: ((34, 0, 60, 31), (0, 0, 24, 35), (0, 0, 24, 31)), 33: ((38, 0, 60, 32), (0, 0, 24, 32), (0, 0, 19, 32))}
+
+# More of them, straight from shared/assets/heroes: in this order after the others.
+MORE = {
+    'cat': ((14, 20, 45, 49), (15, 20, 46, 49), (14, 20, 45, 49)), 'tiger': ((12, 23, 47, 49), (14, 22, 48, 50), (12, 23, 47, 49)),
+    'rhino': ((12, 15, 46, 50), (20, 17, 53, 50), (12, 13, 46, 44)), 'giraffe': ((10, 3, 48, 34), (17, 3, 50, 34), (10, 3, 48, 32)),
+}
 
 
 def biggest(mask):
@@ -156,6 +162,12 @@ def views(sheet, k):
 
 if __name__ == '__main__':
     sheet = np.array(Image.open('shared/assets/team.png').convert('RGBA'))
+    HEADS += MORE.values()
+    for h in MORE:
+        row = np.zeros((SH, sheet.shape[1], 4), np.uint8)
+        for v, way in enumerate(('down', 'right', 'up')):
+            row[:, v * 4 * SW:(v * 4 + 1) * SW] = np.array(Image.open(f'shared/assets/heroes/{h}/{way}-0.png').convert('RGBA'))
+        sheet = np.concatenate([sheet[:SH * 36] if h == 'cat' else sheet, row])
     n = len(HEADS)
     out = np.zeros((n * TOP + 1, 5 * CELL, 4), np.uint8)
     for k in range(n):
