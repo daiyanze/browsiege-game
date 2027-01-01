@@ -38,6 +38,7 @@ const ACT = {
   gomoku: (f) => f.evaluate(() => { const g = window.gomoku; if (g?.mine) g.tap(g.match.p.moves()[g.match.count * 7 % 40], true); }).catch(() => 0),
   pairs: (f) => f.evaluate(() => { const p = window.pairs?.sim?.pair(); if (p) pairs.byHand(() => { pairs.byHand(null); return { pair: [p[0].id, p[1].id] }; }); }).catch(() => 0),
   patience: (f) => f.evaluate(() => { const p = window.patience; p?.hint?.(); }).catch(() => 0),
+  chess: (f) => f.evaluate(() => { const g = window.chess; if (g?.mine && !g.view.moving) { const all = g.match.p.moves(); g.act({ do: 'move', m: all[Math.floor(Math.random() * all.length)] }); } }).catch(() => 0),
 };
 /** These cannot be paused, and the page around them does not say that they could. */
 const GOES_ON = ['hearts', 'mahjong', 'maximize', 'partners'];
