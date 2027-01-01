@@ -1,14 +1,14 @@
 import { Fit } from '../engine';
 
 /** What a part of a title can be. */
-type Part = 'hero' | 'map' | 'match' | 'keys' | 'rules' | 'cars' | 'more' | 'look';
+type Part = 'hero' | 'map' | 'match' | 'keys' | 'rules' | 'cars' | 'more' | 'look' | 'level';
 type Lang = 'zh' | 'en' | 'fr' | 'de' | 'pt';
 const WORDS: Record<Lang, Record<Part | 'done', string>> = {
-  zh: { hero: '角色', map: '地图', match: '对局', keys: '操作', rules: '玩法', cars: '载具', more: '更多', look: '外观', done: '好了' },
-  en: { hero: 'Animal', map: 'Map', match: 'Match', keys: 'Controls', rules: 'How to play', cars: 'Vehicles', more: 'More', look: 'Looks', done: 'Done' },
-  fr: { hero: 'Animal', map: 'Carte', match: 'Partie', keys: 'Commandes', rules: 'Règles', cars: 'Véhicules', more: 'Plus', look: 'Apparence', done: 'OK' },
-  de: { hero: 'Tier', map: 'Karte', match: 'Partie', keys: 'Steuerung', rules: 'Anleitung', cars: 'Fahrzeuge', more: 'Mehr', look: 'Aussehen', done: 'Fertig' },
-  pt: { hero: 'Animal', map: 'Mapa', match: 'Partida', keys: 'Controles', rules: 'Como jogar', cars: 'Veículos', more: 'Mais', look: 'Visual', done: 'Pronto' },
+  zh: { hero: '角色', map: '地图', match: '对局', keys: '操作', rules: '玩法', cars: '载具', more: '更多', look: '外观', level: '关卡', done: '好了' },
+  en: { hero: 'Animal', map: 'Map', match: 'Match', keys: 'Controls', rules: 'How to play', cars: 'Vehicles', more: 'More', look: 'Looks', level: 'Level', done: 'Done' },
+  fr: { hero: 'Animal', map: 'Carte', match: 'Partie', keys: 'Commandes', rules: 'Règles', cars: 'Véhicules', more: 'Plus', look: 'Apparence', level: 'Niveau', done: 'OK' },
+  de: { hero: 'Tier', map: 'Karte', match: 'Partie', keys: 'Steuerung', rules: 'Anleitung', cars: 'Fahrzeuge', more: 'Mehr', look: 'Aussehen', level: 'Level', done: 'Fertig' },
+  pt: { hero: 'Animal', map: 'Mapa', match: 'Partida', keys: 'Controles', rules: 'Como jogar', cars: 'Veículos', more: 'Mais', look: 'Visual', level: 'Fase', done: 'Pronto' },
 };
 /** They come first in the page, so whatever a game writes about the same thing wins. */
 const LOOK = `[data-unfold],[data-fold-close]{min-height:44px;padding:4px 14px;border-radius:11px;background:#ffffff24;color:inherit;font-weight:700;line-height:1.25}
