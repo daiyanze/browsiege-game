@@ -240,6 +240,19 @@ export const GAMES = [
     },
   },
   {
+    id: 'pairs', name: '关闭重复标签页', coins: 'average',
+    jobs: (long) => ['average', 'good', 'slow', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pairs/tools/balance', n: k === 'still' ? 4 : long ? 200 : 40, lot: 20, args: (n) => [n, k] })),
+    judge(r, c) {
+      const all = (k, from = 1, to = 24) => { const sum = { n: 0, won: 0, secs: 0, stars: 0, free: 0 }; for (let l = from; l <= to; l++) { const q = r[k].cells[`${k} ${l}`]; for (const f in sum) sum[f] += q[f]; } return sum; };
+      c.sound('没有能连的、或打不完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      const a = all('average'), rate = (k) => { const q = all(k); return q.won / q.n; };
+      c.fact('普通玩家一局', `${Math.round(a.secs / a.n)} 秒，过关时平均 ${(a.stars / Math.max(1, a.won)).toFixed(1)} 颗星，免费重排 ${(a.free / a.n).toFixed(1)} 次`);
+      for (const [k, name, from, to, want] of [['average', '普通难度，普通玩家过前 8 关', 1, 8, [0.9, 1]], ['average', '普通难度，普通玩家过后 8 关', 17, 24, [0.6, 0.98]], ['good', '普通难度，熟练玩家过后 8 关', 17, 24, [0.9, 1]], ['slow', '普通难度，慢的玩家过前 4 关', 1, 4, [0.8, 1]], ['easy', '轻松难度，普通玩家全部关卡', 1, 24, [0.95, 1]], ['hard', '困难难度，普通玩家全部关卡', 1, 24, [0.3, 0.8]]]) { const q = all(k, from, to); c.rate(name, q.won, q.n, want); }
+      c.order('普通比困难容易', rate('average'), rate('hard'), PCT);
+      const s = all('still'); c.rate('什么都不做', s.won, s.n, [0, 0]);
+    },
+  },
+  {
     id: 'slide', name: '滑动验证', coins: 'all',
     jobs: (long) => ['normal', 'easy', 'hard', 'ways', 'arms', ...(long ? ['ups'] : [])].map((k) => ({ key: k, script: 'games/slide/tools/balance', n: long ? 96 : 24, lot: 12, args: (n) => [n, k] })),
     judge(r, c) {
@@ -253,7 +266,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'pinball', name: '跳出率', coins: 'average good',
+    id: 'pinball', name: '跳出率', coins: 'average',
     jobs: (long) => ['average', 'good', 'easy', 'hard', 'still'].map((k) => ({ key: k, script: 'games/pinball/tools/balance', n: long ? 96 : 16, lot: 8, args: (n) => [n, k] })),
     judge(r, c) {
       const NAMES = { home: '首页', servers: '机房', spam: '垃圾邮件', firewall: '防火墙', router: '路由器', split: '分屏', loading: '正在加载', scroll: '无限下滑', feed: '推荐算法', chat: '群聊' };
@@ -403,6 +416,25 @@ export const GAMES = [
     },
   },
   {
+    id: 'chess', name: '未响应', coins: 'even',
+    jobs: (long) => [
+      { key: 'even', script: 'games/chess/tools/balance', n: long ? 240 : 40, lot: 5, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/chess/tools/balance', n: long ? 100 : 20, lot: 5, args: (n) => [n, 1, 0] },
+      // The hard one thinks for about a second a move.
+      { key: 'hard', script: 'games/chess/tools/balance', n: long ? 40 : 8, lot: 1, args: (n) => [n, 2, 1] },
+      { key: 'still', script: 'games/chess/tools/balance', n: 60, lot: 20, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, still }, c) {
+      c.fact('一局', `每边平均 ${(e.moves / e.games).toFixed(0)} 步；将死 ${e.mate}，逼和 ${e.stuck}，三次重复 ${e.repeat}，五十回合 ${e.fifty}，子力不足 ${e.bare}`);
+      c.between('一局每边几步', e.moves / e.games, [30, 100], (v) => v.toFixed(0));
+      c.rate('白方赢（和棋不算）', e.white, e.white + e.black, [0.35, 0.68]);
+      c.rate('普通对普通：和棋', e.draws, e.games, [0, 0.35]);
+      c.rate('普通打赢轻松', easy.first, easy.games, [0.85, 1]);
+      c.rate('困难打赢普通', hard.first, hard.games, [0.75, 1]);
+      c.rate('随便走打赢轻松', still.first, still.games, [0, 0.03]);
+    },
+  },
+  {
     id: 'patience', name: '空标签页',
     jobs: (long) => ['klondike', 'spider', 'freecell', 'peaks', 'pyramid', 'golf', 'yukon', 'scorpion', 'canfield', 'forty', 'baker'].map((g) => ({ key: g, script: 'games/patience/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, g] })),
     judge(r, c) {
@@ -454,6 +486,21 @@ export const GAMES = [
     },
   },
   {
+    id: 'mahjong', name: '碎片整理', coins: 'gb',
+    jobs: (long) => ['gb', 'sc'].flatMap((rule) => [['', 1, 1, 1], ['Easy', 0, 1, 1], ['Hard', 2, 1, 2], ['Still', -1, 0, 1]].map(([key, me, them, more]) => ({ key: `${rule}${key}`, script: 'games/mahjong/tools/balance', n: (long ? 1600 : 160) / more, lot: 20, args: (n) => [rule, n, me, them] }))),
+    judge(r, c) {
+      for (const [rule, name] of [['gb', '国标'], ['sc', '四川']]) {
+        const e = r[rule], rate = (key) => [r[`${rule}${key}`].odd, r[`${rule}${key}`].games];
+        c.fact(`${name}一盘`, `平均打出 ${Math.round(e.drops / e.hands)} 张牌，胡牌平均 ${(e.worth / e.wins).toFixed(1)} ${rule === 'gb' ? '番' : '分'}，自摸占 ${PCT(e.self / e.wins)}`);
+        c.rate(`${name}：没有人胡的盘`, e.dry, e.hands, rule === 'gb' ? [0.02, 0.2] : [0, 0.05]);
+        c.bars(`${name}：每个座位赢的比例（平均 25%）`, [0, 1, 2, 3].map((p) => ({ name: ['下', '右', '上', '左'][p], won: e[`seat${p}`], n: e.games })), [0.19, 0.31]);
+        c.rate(`${name}：简单电脑坐进普通桌能赢`, ...rate('Easy'), [0.02, 0.2]);
+        c.rate(`${name}：困难电脑坐进普通桌能赢`, ...rate('Hard'), [0.24, 0.55]);
+        c.rate(`${name}：摸什么打什么，坐进简单桌能赢`, ...rate('Still'), [0, 0.12]);
+      }
+    },
+  },
+  {
     id: 'hearts', name: '取消点赞', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
@@ -471,6 +518,25 @@ export const GAMES = [
       c.rate('总出第一张能出的牌，坐进简单桌能赢', still.odd, still.games, [0, 0.18]);
       c.rate('普通电脑一轮里有人爆红', e.viral, e.rounds, [0.003, 0.06]);
       c.rate('困难电脑一轮里有人爆红', top.viral, top.rounds, [0.01, 0.15]);
+    },
+  },
+  {
+    id: 'xiangqi', name: '分屏', coins: 'even',
+    jobs: (long) => [
+      { key: 'even', script: 'games/xiangqi/tools/balance', n: long ? 400 : 100, lot: 10, args: (n) => [n, 1, 1] },
+      { key: 'easy', script: 'games/xiangqi/tools/balance', n: long ? 200 : 40, lot: 20, args: (n) => [n, 1, 0] },
+      { key: 'hard', script: 'games/xiangqi/tools/balance', n: long ? 40 : 10, lot: 1, args: (n) => [n, 2, 1] },
+      { key: 'still', script: 'games/xiangqi/tools/balance', n: 40, lot: 40, args: (n) => [n, -1, 0] },
+    ],
+    judge({ even: e, easy, hard, still }, c) {
+      c.sound('没有下完的局', e.stuck + easy.stuck + hard.stuck + still.stuck);
+      c.fact('一局', `${(e.moves / e.games).toFixed(0)} 步，和棋 ${PCT(e.draws / e.games)}`);
+      c.between('水平相同时一局几步', e.moves / e.games, [80, 220], (v) => v.toFixed(0));
+      c.rate('水平相同时红方赢', e.red, e.games, [0.3, 0.6], '红方先走，略占便宜');
+      c.rate('水平相同时和棋', e.draws, e.games, [0.05, 0.4]);
+      c.rate('普通打赢轻松', easy.won, easy.games, [0.8, 1]);
+      c.rate('困难打赢普通', hard.won, hard.games, [0.7, 1]);
+      c.rate('总走第一步能走的，能赢轻松', still.won, still.games, STILL);
     },
   },
   {
