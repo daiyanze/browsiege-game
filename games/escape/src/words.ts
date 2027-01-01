@@ -10,7 +10,7 @@ export interface Words {
   keys: [string, string][]; fingers: [string, string][];
   /** The same for a gamepad, with {south} and the like for what is printed on its buttons. */
   padKeys: [string, string][]; padJump: string; padTurned: string;
-  start: string; again: string; resume: string; restart: string; paused: string; soundOff: string; soundOn: string; hall: string; useIt: string;
+  start: string; again: string; resume: string; restart: string; paused: string; hall: string; useIt: string;
   /** The first one is the player. */
   names: string[]; guns: Record<GunKind, string>; items: Record<'freeze' | 'wall' | 'nade', string>;
   shop: ShopWords;
@@ -49,7 +49,7 @@ const zh: Words = {
   fingers: [['按住屏幕拖动', '走'], ['开枪', '自动'], ['跳跃', '走到箱子或缺口边自动跳，另一只手点屏幕也能跳，掉下去就变丧尸'], ['右下按钮', '用道具，变丧尸后是猛扑'], SHOP_WORDS.zh.fetch],
   padKeys: [['{lstick}', '走'], ['{rstick}', '瞄准，不推时自动对准最近的丧尸'], ['{r2}', '开枪'], ['{south}', '跳上箱子和台阶，跳过缺口，掉下去就变丧尸'], ['{l2} 或 {east}', '用道具，变丧尸后是猛扑'], ['{west}', '装弹'], ['{north}', SHOP_WORDS.zh.key], ['{menu}', '暂停'], SHOP_WORDS.zh.fetch],
   padJump: '按 {south} 跳', padTurned: '去抓剩下的人，按 {r2} 可以猛扑',
-  start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', soundOff: '关闭声音', soundOn: '打开声音', hall: '全部游戏', useIt: '使用道具',
+  start: '开始撤离', again: '再来一局', resume: '继续', restart: '重新开始', paused: '暂停', hall: '全部游戏', useIt: '使用道具',
   names: ['你', '已读不回', '旁观者', '第一名', '原作者', '路人', '优等生', '夜猫子', '懒骨头', '前排观众', '置顶', '匿名用户'],
   guns: { ...SHOP_WORDS.zh.guns, rifle: '步枪', shotgun: '霰弹枪', smg: '冲锋枪', hammer: 'DEL 键锤', shield: '广告拦截盾', rocket: 'DDoS 火箭筒', dart: '光标飞镖', loadBeam: '加载条光束', pinMine: '置顶图钉', webCrawler: '网络爬虫', wifiRouter: 'Wi-Fi 路由器', scrollSaw: '滚动条电锯', lagGun: '卡顿枪' }, items: { nade: SHOP_WORDS.zh.nade, freeze: '冰冻', wall: '火墙' },
   shop: SHOP_WORDS.zh, heroes: HERO_WORDS.zh, pick: '选一个角色', pickSub: '绝活会自己触发，变成丧尸后就没有了。队友也各有绝活。', leave: '出发', change: '换角色', traits: (s, d) => `走路 ${share(s, '标准')}，枪伤 ${share(d, '标准')}`,
@@ -77,7 +77,7 @@ const en: Words = {
   fingers: [['Hold and drag', 'walk'], ['Shooting', 'automatic'], ['Jumping', 'automatic at boxes and gaps, or tap with the other thumb. Falling in turns you zombie'], ['Bottom right', 'use item, or pounce as a zombie'], SHOP_WORDS.en.fetch],
   padKeys: [['{lstick}', 'walk'], ['{rstick}', 'aim, or let go to aim at the nearest zombie'], ['{r2}', 'shoot'], ['{south}', 'jump onto boxes and over gaps, falling in turns you zombie'], ['{l2} or {east}', 'use item, or pounce as a zombie'], ['{west}', 'reload'], ['{north}', SHOP_WORDS.en.key], ['{menu}', 'pause'], SHOP_WORDS.en.fetch],
   padJump: 'Press {south} to jump', padTurned: 'Catch the others. Press {r2} to pounce',
-  start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', soundOff: 'Sound off', soundOn: 'Sound on', hall: 'All games', useIt: 'Use item',
+  start: 'Start running', again: 'Play again', resume: 'Resume', restart: 'Restart', paused: 'Paused', hall: 'All games', useIt: 'Use item',
   names: ['You', 'Seen 21:04', 'Lurker', 'First!', 'OP', 'Passerby', 'Hall Monitor', 'Night Owl', 'Slacker', 'Front Row', 'Pinned', 'Anonymous'],
   guns: { ...SHOP_WORDS.en.guns, rifle: 'Rifle', shotgun: 'Shotgun', smg: 'SMG', hammer: 'DEL hammer', shield: 'Ad block shield', rocket: 'DDoS launcher', dart: 'Cursor dart', loadBeam: 'Loading beam', pinMine: 'Pinned post', webCrawler: 'Web crawler', wifiRouter: 'Wi-Fi router', scrollSaw: 'Scrollbar saw', lagGun: 'Lag gun' }, items: { nade: SHOP_WORDS.en.nade, freeze: 'Freeze', wall: 'Firewall' },
   shop: SHOP_WORDS.en, heroes: HERO_WORDS.en, pick: 'Choose your hero', pickSub: 'Gifts go off by themselves and are gone once you turn. Your teammates have theirs too.', leave: 'Go', change: 'Change hero', traits: (s, d) => `Speed ${share(s, 'normal')}, gun damage ${share(d, 'normal')}`,
@@ -106,7 +106,7 @@ const fr: Words = {
   fingers: [['Glisser le doigt', 'marcher'], ['Tir', 'automatique'], ['Saut', 'automatique devant une caisse ou un trou, ou touchez avec l’autre pouce. Y tomber rend zombie'], ['Bouton en bas à droite', 'objet, ou attaque en zombie'], SHOP_WORDS.fr.fetch],
   padKeys: [['{lstick}', 'marcher'], ['{rstick}', 'viser, ou relâcher pour viser le zombie le plus proche'], ['{r2}', 'tirer'], ['{south}', 'sauter sur les caisses et les trous, y tomber rend zombie'], ['{l2} ou {east}', 'objet, ou attaque en zombie'], ['{west}', 'recharger'], ['{north}', SHOP_WORDS.fr.key], ['{menu}', 'pause'], SHOP_WORDS.fr.fetch],
   padJump: '{south} pour sauter', padTurned: 'Attrapez les autres. {r2} pour attaquer',
-  start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', soundOff: 'Couper le son', soundOn: 'Activer le son', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
+  start: 'Fuir', again: 'Rejouer', resume: 'Reprendre', restart: 'Recommencer', paused: 'Pause', hall: 'Tous les jeux', useIt: 'Utiliser l’objet',
   names: ['Vous', 'Vu à 21h04', 'Fantôme', 'Preums', 'Auteur', 'Passant', 'Premier rang', 'Insomniaque', 'Glandeur', 'Spectateur', 'Épinglé', 'Anonyme'],
   guns: { ...SHOP_WORDS.fr.guns, rifle: 'Fusil', shotgun: 'Fusil à pompe', smg: 'Mitraillette', hammer: 'Marteau DEL', shield: 'Bouclier antipub', rocket: 'Lance-DDoS', dart: 'Fléchette curseur', loadBeam: 'Rayon de chargement', pinMine: 'Post épinglé', webCrawler: 'Robot d’indexation', wifiRouter: 'Routeur Wi-Fi', scrollSaw: 'Scie de défilement', lagGun: 'Pistolet à lag' }, items: { nade: SHOP_WORDS.fr.nade, freeze: 'Gel', wall: 'Pare-feu' },
   shop: SHOP_WORDS.fr, heroes: HERO_WORDS.fr, pick: 'Choisissez un héros', pickSub: 'Les dons se déclenchent seuls et disparaissent une fois zombie. Vos coéquipiers ont aussi les leurs.', leave: 'Partir', change: 'Changer de héros', traits: (s, d) => `Vitesse ${share(s, 'normale')}, dégâts ${share(d, 'normaux')}`,
@@ -135,7 +135,7 @@ const de: Words = {
   fingers: [['Halten und ziehen', 'laufen'], ['Schießen', 'automatisch'], ['Springen', 'automatisch an Kisten und Lücken, oder mit dem anderen Daumen tippen. Wer hineinfällt, wird Zombie'], ['Knopf unten rechts', 'Gegenstand, als Zombie Angriff'], SHOP_WORDS.de.fetch],
   padKeys: [['{lstick}', 'laufen'], ['{rstick}', 'zielen, losgelassen zielst du auf den nächsten Zombie'], ['{r2}', 'schießen'], ['{south}', 'auf Kisten und über Lücken springen, wer hineinfällt, wird Zombie'], ['{l2} oder {east}', 'Gegenstand, als Zombie Angriff'], ['{west}', 'nachladen'], ['{north}', SHOP_WORDS.de.key], ['{menu}', 'Pause'], SHOP_WORDS.de.fetch],
   padJump: '{south} zum Springen', padTurned: 'Fang die anderen. {r2} zum Angreifen',
-  start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', soundOff: 'Ton aus', soundOn: 'Ton an', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
+  start: 'Los, raus hier', again: 'Noch eine Runde', resume: 'Weiter', restart: 'Neu starten', paused: 'Pause', hall: 'Alle Spiele', useIt: 'Gegenstand benutzen',
   names: ['Du', 'Gelesen 21:04', 'Mitleser', 'Erster!', 'OP', 'Passant', 'Streber', 'Nachteule', 'Faulpelz', 'Erste Reihe', 'Angepinnt', 'Anonym'],
   guns: { ...SHOP_WORDS.de.guns, rifle: 'Gewehr', shotgun: 'Schrotflinte', smg: 'MP', hammer: 'DEL-Hammer', shield: 'Werbeblocker-Schild', rocket: 'DDoS-Werfer', dart: 'Cursor-Pfeil', loadBeam: 'Ladebalken-Strahl', pinMine: 'Angepinnter Post', webCrawler: 'Web-Crawler', wifiRouter: 'WLAN-Router', scrollSaw: 'Scrollbalken-Säge', lagGun: 'Lag-Pistole' }, items: { nade: SHOP_WORDS.de.nade, freeze: 'Frost', wall: 'Firewall' },
   shop: SHOP_WORDS.de, heroes: HERO_WORDS.de, pick: 'Wähle deinen Helden', pickSub: 'Gaben wirken von selbst und sind weg, sobald du Zombie bist. Dein Team hat auch welche.', leave: 'Los', change: 'Anderer Held', traits: (s, d) => `Tempo ${share(s, 'normal')}, Waffenschaden ${share(d, 'normal')}`,
@@ -164,7 +164,7 @@ const pt: Words = {
   fingers: [['Segure e arraste', 'andar'], ['Tiro', 'automático'], ['Pulo', 'automático em caixas e buracos, ou toque com o outro polegar'], ['Botão no canto direito', 'usar item, ou atacar como zumbi'], SHOP_WORDS.pt.fetch],
   padKeys: [['{lstick}', 'andar'], ['{rstick}', 'mirar, ou solte para mirar no zumbi mais próximo'], ['{r2}', 'atirar'], ['{south}', 'pular em caixas e sobre buracos, quem cai vira zumbi'], ['{l2} ou {east}', 'usar item, ou atacar como zumbi'], ['{west}', 'recarregar'], ['{north}', SHOP_WORDS.pt.key], ['{menu}', 'pausar'], SHOP_WORDS.pt.fetch],
   padJump: '{south} para pular', padTurned: 'Pegue os outros. {r2} para atacar',
-  start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', soundOff: 'Desligar som', soundOn: 'Ligar som', hall: 'Todos os jogos', useIt: 'Usar item',
+  start: 'Começar a fuga', again: 'Jogar de novo', resume: 'Continuar', restart: 'Recomeçar', paused: 'Pausa', hall: 'Todos os jogos', useIt: 'Usar item',
   names: ['Você', 'Visto às 21:04', 'Fantasma', 'Primeiro!', 'Autor', 'Figurante', 'CDF', 'Coruja', 'Enrolão', 'Plateia', 'Fixado', 'Anônimo'],
   guns: { ...SHOP_WORDS.pt.guns, rifle: 'Fuzil', shotgun: 'Espingarda', smg: 'Submetralhadora', hammer: 'Martelo DEL', shield: 'Escudo antianúncio', rocket: 'Lança-DDoS', dart: 'Dardo de cursor', loadBeam: 'Raio de carregamento', pinMine: 'Post fixado', webCrawler: 'Rastreador web', wifiRouter: 'Roteador Wi-Fi', scrollSaw: 'Serra de rolagem', lagGun: 'Arma de lag' }, items: { nade: SHOP_WORDS.pt.nade, freeze: 'Gelo', wall: 'Firewall' },
   shop: SHOP_WORDS.pt, heroes: HERO_WORDS.pt, pick: 'Escolha seu herói', pickSub: 'Os dons disparam sozinhos e somem quando você vira zumbi. Seus colegas também têm os deles.', leave: 'Partir', change: 'Trocar de herói', traits: (s, d) => `Velocidade ${share(s, 'normal')}, dano das armas ${share(d, 'normal')}`,
