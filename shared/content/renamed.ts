@@ -1,6 +1,6 @@
-// Five heroes were insects or spiders, and made way for animals with four limbs. Whoever had chosen one of them, or had
+// Seven heroes had more legs than four or none, and made way for animals with four limbs. Whoever had chosen one of them, or had
 // a game with one lying about, goes on with the animal that took over its tricks.
-const NOW: Record<string, string> = { bee: 'squirrel', spider: 'otter', butterfly: 'dragon', mantis: 'redpanda', scorpion: 'skunk' };
+const NOW: Record<string, string> = { bee: 'squirrel', spider: 'otter', butterfly: 'dragon', mantis: 'redpanda', scorpion: 'skunk', snail: 'armadillo', snake: 'lemur' };
 
 /** The hero that goes by this name today. */
 export const heroNow = (id: string): string => (Object.hasOwn(NOW, id) ? NOW[id] : id);
@@ -17,7 +17,7 @@ function walk(v: unknown): unknown {
 export function rename(kept: Storage): void {
   for (const key of Object.keys(kept)) {
     const was = kept.getItem(key) ?? '';
-    if (key.startsWith('patience') || !/bee|spider|butterfly|mantis|scorpion/.test(was)) continue;
+    if (key.startsWith('patience') || !/bee|spider|butterfly|mantis|scorpion|snail|snake/.test(was)) continue;
     let now = heroNow(was);
     if (now === was) try { now = JSON.stringify(walk(JSON.parse(was))); } catch { continue; }
     if (now !== was) kept.setItem(key, now);

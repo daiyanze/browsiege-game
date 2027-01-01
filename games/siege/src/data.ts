@@ -29,10 +29,10 @@ export const LIVES = 20;
 
 /** In the order of the rows of games/siege/assets/animals.png. The first six are the team to begin with. */
 export const KINDS = [
-  'badger', 'kangaroo', 'fox', 'flamingo', 'snail', 'puffer',
+  'badger', 'kangaroo', 'fox', 'flamingo', 'armadillo', 'puffer',
   'croc', 'raccoon', 'goat', 'penguin', 'octopus', 'bat', 'beaver', 'opossum', 'capybara',
   'hamster', 'sloth', 'rooster', 'elephant', 'chameleon', 'crab', 'shark', 'squirrel', 'gorilla',
-  'panda', 'rabbit', 'turtle', 'frog', 'owl', 'peacock', 'otter', 'snake', 'duck', 'llama', 'pig', 'lion',
+  'panda', 'rabbit', 'turtle', 'frog', 'owl', 'peacock', 'otter', 'lemur', 'duck', 'llama', 'pig', 'lion',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 /** How many kinds one may take along. */
@@ -64,7 +64,7 @@ export const ANIMALS: Record<Kind, Animal> = {
   fox: { cost: 70, dmg: [10, 18, 32], cd: [2.4, 1.9, 1.5], range: [4, 5, 6], power: [1.2, 1.9, 2.8] },
   flamingo: { cost: 60, dmg: [6.5, 11, 17], cd: [0.65, 0.6, 0.55], range: [2.8, 3.1, 3.5], air: true },
   /** `n`: speed left to whoever walks through the slime. */
-  snail: { cost: 50, dmg: [2.5, 4.5, 8], cd: [0.5, 0.5, 0.5], range: [1.5, 1.5, 1.9], raw: true, n: [0.62, 0.54, 0.45] },
+  armadillo: { cost: 50, dmg: [2.5, 4.5, 8], cd: [0.5, 0.5, 0.5], range: [1.5, 1.5, 1.9], raw: true, n: [0.62, 0.54, 0.45] },
   puffer: { cost: 80, dmg: [13, 24, 40], cd: [1.7, 1.55, 1.4], range: [2.1, 2.3, 2.6], air: true },
   /** Bites the healthiest one in reach. */
   croc: { cost: 80, dmg: [46, 88, 165], cd: [1.9, 1.75, 1.6], range: [1.5, 1.5, 1.9], raw: true },
@@ -111,7 +111,7 @@ export const ANIMALS: Record<Kind, Animal> = {
   /** `n`: speed left to whoever walked into the net. */
   otter: { cost: 50, dmg: [8, 15, 26], cd: [3.2, 2.8, 2.4], range: [2.3, 2.6, 2.9], n: [0.42, 0.36, 0.3] },
   /** `n`: how much harder it can bite in the end, after FED foes. */
-  snake: { cost: 70, dmg: [14, 26, 46], cd: [0.95, 0.9, 0.8], range: [1.5, 1.5, 1.9], n: [1, 1, 1] },
+  lemur: { cost: 70, dmg: [14, 26, 46], cd: [0.95, 0.9, 0.8], range: [1.5, 1.5, 1.9], n: [1, 1, 1] },
   duck: { cost: 70, dmg: [32, 59, 104], cd: [3.4, 3.1, 2.7], range: [2.3, 2.6, 2.9], wide: 1.3 },
   llama: { cost: 70, dmg: [12, 22, 38], cd: [1.15, 1.05, 0.95], range: [2.4, 2.7, 3], air: true, wide: 0.9, n: [0.6, 0.5, 0.42] },
   /** `n`: times the damage on top, with RICH bytes saved. */

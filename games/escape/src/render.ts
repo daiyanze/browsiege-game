@@ -260,7 +260,7 @@ export class Renderer {
     for (const b of s.bolts) if (b.y > y0 - 60 && b.y < y1 + 60) list.push([b.kind === 'pin' ? b.y - 8 : b.y, () => this.bolt(b, mix)]);
     for (const w of s.walls) list.push([w.y, () => (w.dam ? dam(g, w) : this.fire(w))]);
     for (const q of s.pals) if (q.y > y0 - 60 && q.y < y1 + 60) list.push([q.kind === 'squirrel' ? q.y + 60 : q.y, () => this.pal(q, mix)]);
-    for (const p of s.people) if (p.hero === 'snake' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
+    for (const p of s.people) if (p.hero === 'lemur' && p.human && !p.escaped) p.trail.slice(1).forEach(([x, y], n) => list.push([y - 1, () => this.link(p, x, y, n)]));
     for (const p of s.people) if (!p.escaped && p.y > y0 - 80 && p.y < y1 + 100) list.push([this.front(sim, p) + (p.human && sim.over(p.x, p.y) ? 200 : 0), () => this.person(sim, p, mix)]);
     for (const z of s.popups) if (z.y > y0 - 80 && z.y < y1 + 100) list.push([this.front(sim, z), () => this.popup(sim, z, mix)]);
     list.sort((a, b) => a[0] - b[0]);
@@ -699,7 +699,7 @@ export class Renderer {
     }
     g.restore();
   }
-  /** One part of the snake's body. */
+  /** One part of the lemur's body. */
   private link(p: Person, x: number, y: number, n: number): void {
     const { g } = this;
     const r = 15 - n * 0.7;

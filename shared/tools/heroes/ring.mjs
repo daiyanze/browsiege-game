@@ -8,7 +8,7 @@
 // Which pictures are drawn is what the moves in games/fighter/src/kits.ts ask for.
 import { E, G, K, P, R, RED, S, W } from './lib.mjs';
 import { common, limb, steps, svg } from './fight.mjs';
-import { mesh, nut, scoop } from './limbs.mjs';
+import { block, bottle, mesh, nut, scoop, shell } from './limbs.mjs';
 import { HEROES } from './shapes.mjs';
 
 // ---- taking a drawing apart ------------------------------------------------------------------------------------
@@ -76,7 +76,7 @@ const WHO = {
   octopus: { size: 0.86, torso: '8-19', head: '', leg: '#f0527a', arm: '#c22f5b', dark: '#a02048', foot: hand('#f0527a', 24), hand: hand('#ffb0c0', 24), hip: [226, 412], shoulder: [180, 390], farShoulder: [340, 390], middle: [250, 270], feet: [180, 330], thick: 46, wrist: 42, prop: ink, more: true, flat: 60 },
   bat: { tail: '', torso: '5-6', head: '7-19', leg: '#4a2a86', arm: '#4a2a86', dark: '#38206a', foot: paw('#4a2a86'), hand: () => '', limbs: skin('#4a2a86', '#7146b8'), hip: [240, 480], feet: [214, 280], thick: 20, floor: 486, neck: [250, 370], shoulder: [220, 390], farShoulder: [280, 390], prop: waves('#22e0d0', '#c9fff8') },
   flamingo: { tail: '2', torso: '3,5-6', head: '4,7-13', leg: '#d93079', arm: '#ffa6cb', dark: '#b02462', foot: claws('#d93079'), hand: () => '', limbs: feathers('#ffa6cb'), hip: [220, 400], neck: [306, 316], shoulder: [190, 330], farShoulder: [240, 330], thick: 19, feet: [214, 250], middle: [250, 300], prop: heart(), flat: 40 },
-  snail: { torso: '3-5', head: '1-2,6-11', wide: '1-2,6-12', leg: '#ffd36b', arm: '#ffd36b', dark: '#e09a2b', foot: () => '', hand: () => '', limbs: () => '', nolegs: true, hip: [200, 540], neck: [390, 440], middle: [184, 330], prop: puddle('#a5dc3c', '#e6ffb0'), ball: '5', flat: 60 },
+  armadillo: { size: 0.82, tail: '1', torso: '4-5', head: '6', wide: '6', leg: '#a8653f', arm: '#efb98c', dark: '#7d4527', foot: paw('#a8653f'), hand: hand('#a8653f'), hip: [226, 486], neck: [270, 350], shoulder: [286, 440], farShoulder: [326, 430], middle: [184, 330], feet: [190, 290], thick: 54, wrist: 42, prop: bottle(0, 0, 0, 1.2), curled: G('translate(184,330)', shell(0.98)), flat: 30 },
   beaver: { size: 0.86, flat: 6, tail: '0', torso: '3', head: '4-12', leg: '#5f331b', arm: '#5f331b', dark: '#432312', foot: paw('#5f331b'), hand: hand('#5f331b'), tool: tool(last('beaver', 13), 0, -110, -90, 0.86), prop: log },
   opossum: { flat: 4, tail: '0', torso: '4-5', head: '6-14', leg: '#aaa3c4', arm: '#aaa3c4', dark: '#7e7699', foot: paw('#ff9fb0', null), hand: hand('#ff9fb0', 27), tool: tool(last('opossum', 1) + S('M0,-34 V4 M0,28 V29', W, 20), 0, -190), thick: 34, wrist: 32 },
   capybara: { torso: '2', head: '3-14', leg: '#8c552a', arm: '#8c552a', dark: '#6e4120', foot: paw('#8c552a', null), hand: hand('#8c552a', 27), hip: [220, 510], prop: orange, feet: [180, 290] },
@@ -93,6 +93,7 @@ const WHO = {
   frog: { size: 0.82, torso: '3-4', head: '5-15', wide: '5-16', leg: '#1b3fae', arm: '#1b3fae', dark: '#142f86', foot: (far) => R(-50, -16, 126, 34, 16, far ? '#d98f0c' : '#ffb01f'), hand: hand('#ffb01f'), tool: tool(last('frog', 16), 0, -50, -90, 0.95), thick: 54 },
   owl: { torso: '6-7', head: '8-13', leg: '#ffb01f', arm: '#5f3c2d', dark: '#472b1f', foot: claws('#ffb01f'), hand: () => '', limbs: feathers('#5f3c2d'), tool: tool(last('owl', 14), 0, -150, 180, 0.9), hip: [240, 490], neck: [250, 360], shoulder: [220, 390], farShoulder: [290, 390], thick: 20, prop: lens },
   peacock: { size: 0.74, tail: '0', torso: '3-4', head: '5-10', wide: '5-11', leg: '#e8952a', arm: '#125a92', dark: '#0d4570', foot: claws('#e8952a'), hand: () => '', limbs: feathers('#125a92'), hip: [246, 480], neck: [262, 320], shoulder: [230, 380], farShoulder: [280, 380], thick: 17, prop: feather('#ff5a5a'), pivot: [240, 420], flat: 40 },
+  lemur: { size: 0.84, tail: '0', torso: '3', head: '4', wide: '4', leg: '#a8500c', arm: '#ffcf2f', dark: '#7d3a06', foot: paw('#a8500c'), hand: hand('#a8500c'), hip: [240, 490], thick: 46, pivot: [180, 510], flat: 0 },
   otter: { size: 0.84, tail: '0', torso: '3', head: '4', wide: '4', leg: '#4f3126', arm: '#7b5140', dark: '#4f3126', foot: paw('#4f3126'), hand: hand('#4f3126'), tool: tool(scoop(0, 0, 0), 0, -40, 0, 0.92), hip: [240, 490], thick: 44, prop: mesh(0.8), flat: 0 },
   duck: { torso: '1-2', head: '4-9', wide: '4-10', leg: '#e09c00', arm: '#e09c00', dark: '#b87f00', foot: () => '', nolegs: true, hand: () => '', limbs: feathers('#e09c00'), hip: [230, 540], neck: [270, 350], shoulder: [170, 440], farShoulder: [320, 430], prop: note, flat: 24 },
   llama: { tail: '1', torso: '6-7', head: '8-16', wide: '8-18', leg: '#b98d72', arm: '#b98d72', dark: '#94694f', foot: hoof(), hand: hoof(), thick: 50, hip: [210, 480], neck: [280, 390], shoulder: [280, 440], farShoulder: [320, 436], middle: [250, 360], prop: say },
@@ -110,13 +111,18 @@ for (const [id, who] of Object.entries(WHO)) {
   const open = who.wide ? (r.head ? { head: take(wide, r.wide) } : { torso: take(wide, r.wide) }) : id === 'hamster' || id === 'raccoon' ? {} : r.head ? { head: take(wide, r.head) } : {};
   if (['goat', 'rooster', 'flamingo', 'capybara'].includes(id)) delete open.head;
   if (id === 'rooster') open.head = take(wide, '4-11');
-  RIGS[id] = { ...r, id, ...rest, ...Object.fromEntries(Object.entries(open).map(([k, v]) => [`${k}Open`, v])), ball: who.ball ? take(shut, who.ball) : '' };
+  RIGS[id] = { ...r, id, ...rest, ...Object.fromEntries(Object.entries(open).map(([k, v]) => [`${k}Open`, v])), ball: who.curled ?? (who.ball ? take(shut, who.ball) : '') };
 }
 
 const about = ([x, y], deg, [cx, cy]) => { const [c, s] = [Math.cos(deg * rad), Math.sin(deg * rad)]; return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
 const at = (q, s) => G(`translate(${q[0]},${q[1]}) rotate(${q[3] ?? 0})`, s);
 /** The trunk of the elephant, along a path of its own. */
 const trunk = (path) => S(path, '#6690c8', 82) + S(path, '#93b7e6', 60);
+/** The lemur's tail: squares at even distances along a line. */
+function squares(path) {
+  const all = path.split(' ').map((q) => q.split(',').map(Number)), len = all.slice(1).map((q, i) => Math.hypot(q[0] - all[i][0], q[1] - all[i][1])), sum = len.reduce((a, b) => a + b, 0), n = Math.max(5, Math.round(sum / 82));
+  return Array.from({ length: n + 1 }, (_, i) => { let d = (sum * i) / n, k = 0; while (k < len.length - 1 && d > len[k]) d -= len[k++]; const u = d / (len[k] || 1); return block(all[k][0] + (all[k + 1][0] - all[k][0]) * u, all[k][1] + (all[k + 1][1] - all[k][1]) * u, i, 76 - i); }).join('');
+}
 function put(r, p) {
   const [dx, dy] = p.at ?? [0, 0], low = r.floor ?? 540;
   const on = (q) => { const [x, y] = about(q, p.b ?? 0, r.hip); return [x + dx, y + dy]; };
@@ -133,10 +139,11 @@ function put(r, p) {
   const lift = (q) => (r.floor && q[1] > r.floor ? [q[0], r.floor, q[2]] : q);
   const more = r.more ? [[nf, -70, 30], [ff, 70, -30]].map(([q, x, b]) => limb(on([r.hip[0] + 40 + x * 0.6, r.hip[1] - 14]), [q[0] + x, Math.min(540, q[1])], b, '#c22f5b', 40)).join('') : '';
   const pivot = r.pivot ?? [r.hip[0] - 40, r.hip[1] - 10];
-  const s = (p.back ?? '') + arm(fh, true) + body(G(`rotate(${p.wag ?? 0},${pivot})`, p.fan ? '' : r.tail) + (p.fan ? FANS.map((c, i) => G(`translate(240,400) rotate(${(i - 3) * p.fan + (p.wag ?? 0)}) scale(${p.fanK ?? 1})`, P('M-22,0 Q-76,-230 -58,-318 Q-44,-376 0,-378 Q44,-376 58,-318 Q76,-230 22,0Z', c) + E(0, -314, 34, 40, W) + E(0, -308, 21, 26, '#1b3a8f'))).join('') : '')) + more +
+  const tail = p.sq ? squares(p.sq) : '';
+  const s = (p.back ?? '') + arm(fh, true) + (p.over ? '' : tail) + body(G(`rotate(${p.wag ?? 0},${pivot})`, p.fan || p.sq ? '' : r.tail) + (p.fan ? FANS.map((c, i) => G(`translate(240,400) rotate(${(i - 3) * p.fan + (p.wag ?? 0)}) scale(${p.fanK ?? 1})`, P('M-22,0 Q-76,-230 -58,-318 Q-44,-376 0,-378 Q44,-376 58,-318 Q76,-230 22,0Z', c) + E(0, -314, 34, 40, W) + E(0, -308, 21, 26, '#1b3a8f'))).join('') : '')) + more +
     foot(lift(ff), true) + foot(lift(nf), false) +
     body((p.open && r.torsoOpen) || r.torso) + body(G(`rotate(${p.h ?? 0},${r.neck})`, ((p.open && r.headOpen) || r.head) + (r.trunk ? trunk(p.trunk ?? 'M390,270 Q400,420 440,400 Q476,380 460,300') : ''))) +
-    held + arm(nh, false) + (p.pr && r.prop ? G(`translate(${p.pr[0]},${p.pr[1]}) rotate(${p.pr[2] ?? 0}) scale(${p.pr[3] ?? 0.8})`, r.prop) : '') + (p.front ?? '');
+    (p.over ? tail : '') + held + arm(nh, false) + (p.pr && r.prop ? G(`translate(${p.pr[0]},${p.pr[1]}) rotate(${p.pr[2] ?? 0}) scale(${p.pr[3] ?? 0.8})`, r.prop) : '') + (p.front ?? '');
   const all = p.whole ? G(`translate(${p.shift ?? '0,0'}) rotate(${p.whole},${r.middle})`, s) : s;
   return G(`translate(250,560) scale(${r.size * (p.low ? 1.06 : 1) * (p.sx ?? 1)},${r.size * (p.low ?? 1) * (p.sy ?? 1)}) translate(-250,-560)`, p.flip ? G('translate(480,0) scale(-1,1)', all) : all);
 }
@@ -271,10 +278,16 @@ const OWN = {
     wheel1: { b: -80, at: [40, -40], h: 50, nf: [520, 60, -110], ff: [610, 300, -60], knee: 0, nh: [60, 460, -20], fh: [180, 260, 20] }, wheel2: { b: 60, at: [40, -60], h: 10, nf: [60, 130, 110], ff: [-60, 330, 80], knee: 0, nh: [420, 520, -20], fh: [440, 260, 20] },
     csweep: { low: 0.7, b: -16, h: 20, nf: [660, 540, 0], ff: [220, 540], knee: 0, nh: [70, 380, -20], fh: [320, 330, 20] },
   },
-  snail: Object.assign({}, ...[
-    { jab0: { b: -8, at: [-30, 0], h: -20 }, jab1: { b: 8, at: [60, 0], h: 26, open: true }, bump1: { b: 4, at: [80, 0], sx: 1.08, h: 10, open: true }, over0: { b: -26, at: [-20, 0], h: -20 }, over1: { b: 14, at: [70, 0], h: 30, open: true }, shell1: { ball: true, whole: 40, at: [40, 50] }, shell2: { ball: true, whole: 160, at: [40, 50] }, shell3: { ball: true, whole: 280, at: [40, 50] }, low1: { low: 0.66, b: 4, at: [90, 0], h: 20, open: true }, sweep: { low: 0.6, at: [90, 0], sx: 1.24, h: 14 }, afall: { b: 50, at: [0, -90], h: -10, open: true }, akick: { b: 20, at: [10, -80], h: 10, open: true }, ooze0: { b: -14, at: [-30, 0], h: 10 }, ooze1: { b: 6, at: [40, 0], h: 24, open: true, sx: 1.06 }, rear: { b: -40, at: [40, -20], h: -10, open: true }, hug: { b: 6, at: [80, 0], h: 16, open: true } },
-    { hurt: { b: -18, at: [-40, 0], h: -24, open: true }, gut: { b: 10, at: [-50, 0], h: 40, open: true, sx: 0.92 }, thrown: { b: -10, h: -20, whole: -60, open: true, at: [20, -20] }, flat: { whole: -164, shift: '40,20', h: 10 }, win: { b: -12, at: [0, -10], h: -20, open: true }, block: { ball: true, at: [20, 50], whole: -10 }, low: { ball: true, at: [20, 60], whole: 10 }, crouch: { low: 0.72, h: 14, at: [-10, 0] }, jump: { b: -10, at: [0, -50], h: -8 }, stand0: {}, stand1: { sx: 1.05, sy: 0.97, h: 4 }, stand2: { sx: 0.95, sy: 1.02, h: -4 } },
-  ]),
+  armadillo: {
+    jab0: { b: -10, at: [-20, 0], h: 4, nh: [300, 440, 40], fh: [360, 420, 40] }, jab1: { b: 14, at: [50, 0], h: -8, nh: [590, 400, 0], fh: [350, 440, 40], nf: [176, 540], ff: [360, 540] },
+    bump1: { b: 30, at: [110, 0], h: -6, open: true, nh: [330, 500, 50], fh: [420, 470, 50], nf: [150, 540, 20], ff: [420, 530, -10] },
+    shell1: { ball: true, whole: 40, at: [40, 50] }, shell2: { ball: true, whole: 160, at: [40, 50] }, shell3: { ball: true, whole: 280, at: [40, 50] }, afall: { ball: true, whole: 120, at: [50, 0] },
+    sweep: { low: 0.66, b: -24, at: [30, 0], h: 20, nh: [120, 500, -20], fh: [280, 400, 30], nf: [660, 540, -4], ff: [290, 540], knee: 0 },
+    akick: { b: -10, at: [30, -80], h: 8, open: true, nh: [200, 380, 30], fh: [390, 330, 40], nf: [590, 440, -20], ff: [290, 490, 30], knee: -10 },
+    ooze0: { b: -14, at: [-20, 0], h: 4, nh: [300, 300, 30], fh: [360, 340, 30], pr: [320, 250, 20, 0.9], nf: [170, 540], ff: [300, 540] }, ooze1: { b: 20, at: [50, 0], h: -8, open: true, nh: [520, 400, 20], fh: [470, 440, 20], pr: [560, 420, 140, 0.9], nf: [150, 540], ff: [370, 540] },
+    rear: { b: -30, at: [20, -10], h: -10, open: true, nh: [200, 110, -30], fh: [350, 90, 30], nf: [180, 540], ff: [330, 540] },
+    block: { ball: true, at: [20, 50], whole: -10 }, low: { ball: true, at: [20, 60], whole: 10 },
+  },
   beaver: {
     tailup: { b: 40, at: [-20, -30], h: -30, flip: true, wag: -74, open: true, nh: [340, 500, 20], fh: [390, 480, 20], nf: [220, 540], ff: [320, 540] },
     logs1: { low: 0.8, b: 30, at: [50, 10], h: -14, nh: [540, 510, 10], fh: [500, 460, 30], nf: [150, 540], ff: [370, 540] }, logs0: { b: -16, at: [-20, 0], nh: [180, 400, 30], fh: [330, 400, 20], pr: [250, 460, 0, 1] },
@@ -361,6 +374,27 @@ const OWN = {
     fan0: { b: -14, at: [-20, 0], h: 4, fan: 8, fanK: 0.9, wag: -30, nh: [100, 300, -20], fh: [350, 380, 20] }, fan1: { b: 14, at: [40, 0], h: -8, open: true, fan: 12, fanK: 1.12, wag: 84, nh: [560, 380, 0], fh: [120, 330, -20] }, fanlow: { low: 0.72, b: 14, at: [30, 0], fan: 10, fanK: 1.12, wag: 100, nh: [500, 460, 0], fh: [120, 400, -20] },
     peck1: { b: 34, at: [80, 0], h: 4, open: true, nh: [90, 340, -20], fh: [150, 300, -20], nf: [170, 540], ff: [340, 540] }, peck0: { b: -18, at: [-30, 0], h: -14, nh: [90, 380, -20], fh: [150, 350, -20] },
   },
+  // `sq` is the way its tail runs, from the hip on; `over`: in front of it.
+  lemur: {
+    stand1: { at: [0, 6], h: 3, sq: '220,500 100,520 30,440 50,340 20,250 30,160 100,110' }, stand0: { sq: '220,500 100,510 40,430 50,330 30,240 40,160 110,110' }, stand2: { at: [0, -6], h: -3, sq: '220,500 100,500 46,420 56,324 40,230 56,150 126,110' },
+    bite0: { b: -18, at: [-40, 0], h: 4, open: true, nh: [200, 340, -30], fh: [300, 330, 30], nf: [160, 540], ff: [290, 540], sq: '200,500 60,450 0,330 30,200 120,110' },
+    nip1: { b: 22, at: [90, 0], h: -12, open: true, nh: [650, 400, 0], fh: [330, 460, 30], nf: [140, 540, 10], ff: [410, 540], sq: '270,500 140,470 20,430 -80,360' },
+    bite1: { b: 20, at: [30, 0], h: -6, open: true, nh: [350, 500, 30], fh: [400, 480, 30], nf: [150, 540], ff: [360, 540], sq: '230,490 90,420 60,230 190,60 390,30 560,130 690,300', over: true },
+    over0: { b: -14, at: [-20, 0], h: -8, open: true, nh: [330, 440, 30], fh: [380, 420, 30], nf: [170, 540], ff: [310, 540], sq: '200,500 60,440 0,290 40,130 160,20 310,-20' },
+    over1: { b: 24, at: [30, 0], h: -10, open: true, nh: [350, 510, 30], fh: [400, 490, 30], nf: [150, 540], ff: [360, 540], sq: '230,490 90,400 90,200 240,40 440,50 590,190 670,360 690,510', over: true },
+    low1: { low: 0.72, b: 34, at: [90, 10], h: -16, open: true, nh: [670, 510, 10], fh: [380, 510, 30], nf: [140, 540], ff: [400, 540], sq: '270,500 130,500 10,480 -90,430' },
+    tail0: { b: 16, at: [10, 10], h: -12, flip: true, nh: [350, 460, 30], fh: [390, 440, 30], nf: [200, 540], ff: [300, 540], sq: '220,500 100,520 60,420 130,330 90,230' },
+    tail1: { b: 28, at: [-20, 16], h: -20, flip: true, open: true, nh: [350, 470, 30], fh: [390, 450, 30], nf: [230, 540], ff: [320, 540], sq: '200,500 80,490 -60,500 -200,480 -310,490' },
+    taillow: { low: 0.74, b: 24, at: [-20, 16], h: -14, flip: true, nh: [350, 500, 30], fh: [390, 480, 30], nf: [230, 540], ff: [320, 540], sq: '200,510 80,540 -60,530 -200,540 -310,530' },
+    air1: { b: 20, at: [40, -90], h: -8, open: true, nh: [640, 420, 0], fh: [220, 300, -30], nf: [170, 500, 40], ff: [260, 510, 20], sq: '230,420 100,400 10,310 -70,230' },
+    air2: { b: 30, at: [0, -100], h: -4, open: true, nh: [340, 430, 30], fh: [390, 400, 30], nf: [110, 450, 50], ff: [190, 490, 40], sq: '200,390 60,310 80,140 250,40 420,110 500,270 520,430 530,540', over: true },
+    rush1: { b: 62, at: [110, 10], h: -44, open: true, nh: [600, 530, -10], fh: [420, 540, 10], nf: [20, 480, 60], ff: [230, 540, 10], sq: '240,470 110,440 -10,460 -130,420 -240,440' }, rush2: { b: 62, at: [110, -6], h: -44, open: true, nh: [430, 530, -10], fh: [610, 530, 10], nf: [220, 530, 20], ff: [60, 500, 50], sq: '240,460 110,470 -10,430 -130,450 -240,410' },
+    coil: { b: 6, at: [10, -40], h: 8, nh: [330, 420, 40], fh: [380, 400, 40], nf: [190, 470, 10], ff: [310, 470, 10], sq: '180,450 110,480 130,540 250,550 370,540 380,480 260,480', over: true },
+    spring1: { b: -10, at: [30, -190], h: -16, open: true, nh: [420, -70, -30], fh: [460, 30, 20], nf: [180, 370, 40], ff: [310, 360, 20], sq: '240,310 340,380 180,430 330,490 190,540' }, spring2: { b: -6, at: [30, -190], h: -16, open: true, nh: [440, -60, -30], fh: [400, -80, 20], nf: [200, 380, 40], ff: [300, 370, 20], sq: '250,310 160,370 330,430 170,490 320,540' },
+    ring1: { b: 4, at: [0, -10], h: -8, open: true, nh: [470, 400, 0], fh: [60, 400, 0], sq: '230,480 380,560 560,500 620,330 560,150 400,30 200,0 20,70' }, ring2: { b: 4, at: [0, -10], h: -8, open: true, flip: true, nh: [470, 400, 0], fh: [60, 400, 0], sq: '230,480 380,560 560,500 620,330 560,150 400,30 200,0 20,70' },
+    hug: { b: 14, at: [50, 0], h: -8, open: true, nh: [560, 430, 40], fh: [570, 340, 20], nf: [170, 540], ff: [360, 540], sq: '250,500 110,500 20,420 0,310 60,220' },
+    lift: { b: -16, at: [0, 0], h: -14, open: true, nh: [230, 110, -30], fh: [380, 100, 30], nf: [180, 540], ff: [330, 540], sq: '220,500 90,520 0,440 -20,320 50,220' },
+  },
   otter: {
     stab0: LIB.wpoke0, stab1: LIB.wpoke1, stab2: LIB.wcut1, both1: LIB.wover1, low1: LIB.wcjab, sweep: LIB.wsweep, airstab: LIB.wair, airdrop: LIB.wdown, climb1: LIB.wrise, climb2: LIB.wrise2, pounce: LIB.wdash,
     grab: { b: 14, at: [40, 0], h: -8, open: true, w: [420, 400, 70], nf: [170, 540], ff: [350, 540] }, hoist: { b: -14, at: [10, -10], h: -14, open: true, w: [330, 300, 8], nf: [180, 540], ff: [330, 540] },
@@ -399,36 +433,12 @@ const steady = (id) => {
   return s;
 };
 
-// ---- the snake is made of squares, so it has poses of its own: where its body runs, and where the head is ----------------
-const SNAKE = {
-  stand0: ['30,512 200,512 330,512 240,430 150,420', [264, 260, 0]], stand1: ['20,512 190,506 320,512 250,430 160,420', [280, 250, 3]], stand2: ['44,512 200,512 330,506 240,424 150,420', [256, 266, -3]],
-  jump: ['60,540 140,480 240,470 220,400 200,330', [300, 190, -8]], crouch: ['10,520 160,520 330,520 250,470 160,470', [280, 380, 0]], block: ['20,520 120,520 240,520 330,470 330,380', [180, 330, -12]], low: ['10,520 160,520 330,520 330,450 300,430', [190, 400, -8]],
-  hurt: ['40,512 180,512 280,500 200,420 130,340', [110, 220, -34], 1], gut: ['0,512 120,500 200,440 260,400 300,420', [330, 440, 40], 1], thrown: ['520,470 440,400 340,400 250,360 200,300', [120, 240, -60], 1], flat: ['480,524 400,524 310,524 220,520 160,500', [60, 460, -90]], win: ['30,512 200,512 330,512 260,400 240,300', [270, 130, -10], 1],
-  bite0: ['40,512 180,512 300,512 220,440 120,400', [130, 270, -10], 1], bite1: ['20,512 150,512 270,490 380,440 460,400', [560, 340, 6], 1], nip1: ['20,512 160,512 290,500 350,420 380,380', [480, 280, 8]],
-  tail0: ['330,330 240,420 120,512 260,512 330,470', [250, 300, 10]], tail1: ['700,470 570,500 420,512 280,512 160,470', [150, 330, -4]], taillow: ['730,530 600,530 450,530 300,530 180,500', [150, 400, 0]],
-  over0: ['20,512 160,512 260,470 240,360 200,240', [180, 90, -30], 1], over1: ['20,512 170,500 300,420 420,400 520,430', [590, 470, 34], 1], low1: ['0,524 130,524 260,524 380,510 460,490', [550, 450, 4], 1],
-  air1: ['60,470 160,430 270,390 380,390 450,400', [540, 400, 20], 1], air2: ['230,180 250,260 300,320 370,370 420,390', [470, 440, 60], 1],
-  rush1: ['-120,500 20,520 160,480 300,500 420,460', [540, 420, 0], 1], rush2: ['-120,520 20,490 160,520 300,470 420,480', [540, 420, 0], 1],
-  coil: ['120,530 250,530 370,530 370,470 130,470', [260, 400, 0]], spring1: ['240,560 260,470 240,380 270,280 260,190', [300, 60, -16], 1], spring2: ['260,560 230,470 270,380 230,280 270,190', [300, 60, -8], 1],
-  ring1: ['250,70 480,170 520,370 300,530 60,440', [60, 230, -20], 1], ring2: ['60,440 60,200 250,70 480,170 520,370', [330, 480, 100], 1], hug: ['20,512 150,512 270,480 400,470 500,480', [540, 330, 4], 1], lift: ['20,512 170,512 280,470 300,340 280,230', [320, 110, -20], 1],
-};
-const snakeHead = (open) => { const all = parts('snake', open); return inside(all[all.length - 1]); };
-function snake([path, [hx, hy, r], open]) {
-  const pts = path.split(' ').map((q) => q.split(',').map(Number)), tip = [hx, hy], all = [...pts, tip];
-  const seg = [];
-  // Squares at even distances along the line.
-  const len = all.slice(1).map((q, i) => Math.hypot(q[0] - all[i][0], q[1] - all[i][1])), sum = len.reduce((a, b) => a + b, 0), n = Math.max(5, Math.round(sum / 88));
-  for (let i = 0; i < n; i++) { let d = (sum * i) / n, k = 0; while (k < len.length - 1 && d > len[k]) d -= len[k++]; const u = d / (len[k] || 1), s = i ? 84 : 58; seg.push(G(`translate(${all[k][0] + (all[k + 1][0] - all[k][0]) * u},${all[k][1] + (all[k + 1][1] - all[k][1]) * u})`, R(-s / 2 - 7, -s / 2 - 7, s + 14, s + 14, 12, '#a8500c') + R(-s / 2, -s / 2, s, s, 6, i % 2 ? '#f08a1f' : '#ffcf2f'))); }
-  return G('translate(250,560) scale(.84) translate(-250,-560)', seg.join('') + G(`translate(${hx},${hy}) rotate(${r}) scale(.86) translate(-250,-233)`, snakeHead(!!open)));
-}
-
 /** What flies, each around the middle of the picture. */
-const FLIES = { raccoon: { shot: trash }, puffer: { shot: spike }, octopus: { shot: ink, shot2: tab('#7a5cff') }, bat: { shot: G('scale(1.1)', waves('#22e0d0', '#c9fff8')) }, flamingo: { shot: heart() }, snail: { shot: puddle('#a5dc3c', '#e6ffb0') }, beaver: { shot: log }, capybara: { shot: orange }, hamster: { shot: seed }, sloth: { shot: G('scale(1.6)', bolt) }, rooster: { shot: waves('#ffb01f', '#fff3c0') }, elephant: { shot: drop('#6fd3ff', '#e9f4fb') }, shark: { shot: G('scale(1.7)', wave) }, squirrel: { shot: resin, shot2: G('scale(.42) translate(-250,-300)', parts('squirrel', true).slice(0, 5).join('')) }, turtle: { shot: G('scale(1.25)', wall) }, owl: { shot: lens }, peacock: { shot: feather('#ff5a5a'), shot2: feather('#28c3a2'), shot3: feather('#7a6bff') }, otter: { shot: mesh(), shot2: G('scale(1.5,.5)', mesh()) }, duck: { shot: note, shot2: chick }, llama: { shot: drop('#8fe3ff', '#e9f4fb'), shot2: say }, pig: { shot: coin }, opossum: {}, crab: {} };
+const FLIES = { raccoon: { shot: trash }, puffer: { shot: spike }, octopus: { shot: ink, shot2: tab('#7a5cff') }, bat: { shot: G('scale(1.1)', waves('#22e0d0', '#c9fff8')) }, flamingo: { shot: heart() }, armadillo: { shot: puddle('#a5dc3c', '#e6ffb0') }, beaver: { shot: log }, capybara: { shot: orange }, hamster: { shot: seed }, sloth: { shot: G('scale(1.6)', bolt) }, rooster: { shot: waves('#ffb01f', '#fff3c0') }, elephant: { shot: drop('#6fd3ff', '#e9f4fb') }, shark: { shot: G('scale(1.7)', wave) }, squirrel: { shot: resin, shot2: G('scale(.42) translate(-250,-300)', parts('squirrel', true).slice(0, 5).join('')) }, turtle: { shot: G('scale(1.25)', wall) }, owl: { shot: lens }, peacock: { shot: feather('#ff5a5a'), shot2: feather('#28c3a2'), shot3: feather('#7a6bff') }, otter: { shot: mesh(), shot2: G('scale(1.5,.5)', mesh()) }, duck: { shot: note, shot2: chick }, llama: { shot: drop('#8fe3ff', '#e9f4fb'), shot2: say }, pig: { shot: coin }, opossum: {}, crab: {} };
 
 /** One picture, or nothing if nobody has said how it looks. */
 function picture(id, name) {
   if (FLIES[id]?.[name]) return G('translate(330,190)', FLIES[id][name]);
-  if (id === 'snake') return SNAKE[name] && snake(SNAKE[name]);
   const r = RIGS[id], p = OWN[id]?.[name] ?? steady(id)[name] ?? (r.tool && id !== 'owl' ? ARMED : BARE)[name];
   if (!p) return null;
   return put(r, name === 'flat' && !OWN[id]?.flat ? { ...p, shift: `10,${r.flat}` } : p);

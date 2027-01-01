@@ -231,7 +231,7 @@ export class Sim {
 
     // Walking, and steering in the air.
     if (steer > 0 || (f.on >= 0 && f.act.do !== 'trick' && f.act.do !== 'rescue')) {
-      const lag = f.slow > 0 ? TRICKS.snail.slow : 1;
+      const lag = f.slow > 0 ? TRICKS.armadillo.slow : 1;
       const want = now.x * st.run * steer * lag;
       const hard = f.on >= 0 ? (now.x && steer ? MOVE.ground : MOVE.stop) : now.x ? MOVE.air : MOVE.drift;
       // What is left of a push carries on in the air.
@@ -649,8 +649,8 @@ export class Sim {
         if (t > 10) done();
         return [0, 0];
       }
-      case 'snail': {
-        const m = TRICKS.snail;
+      case 'armadillo': {
+        const m = TRICKS.armadillo;
         if (t === m.wait) this.add({ kind: 'blob', by: f.id, y: f.y - 50, x: f.x + f.face * 30, vx: f.face * m.speed, vy: m.up, t: 2 });
         if (t > m.wait + m.rest) done();
         return [slide, 1];
@@ -685,7 +685,7 @@ export class Sim {
       for (const o of this.foes(t.team)) {
         if (o.on < 0 || Math.abs(o.y - t.y) > 4 || o.x < t.l || o.x > t.r || o.safe > 0) continue;
         o.slow = Math.max(o.slow, 0.15);
-        if (this.s.tick % (TRICKS.snail.again * HZ) === 0) { o.pct = Math.min(999, o.pct + TRICKS.snail.dmg); by.dealt += TRICKS.snail.dmg; o.lastBy = by.id; o.lastAt = this.s.tick; }
+        if (this.s.tick % (TRICKS.armadillo.again * HZ) === 0) { o.pct = Math.min(999, o.pct + TRICKS.armadillo.dmg); by.dealt += TRICKS.armadillo.dmg; o.lastBy = by.id; o.lastAt = this.s.tick; }
       }
       return;
     }
@@ -699,8 +699,8 @@ export class Sim {
       if (p) {
         t.t = 0;
         this.boom('plop', t);
-        const half = TRICKS.snail.half;
-        this.add({ kind: 'puddle', by: t.by, x: t.x, y: p.y, t: TRICKS.snail.secs, l: Math.max(p.x, t.x - half), r: Math.min(p.x + p.w, t.x + half) });
+        const half = TRICKS.armadillo.half;
+        this.add({ kind: 'puddle', by: t.by, x: t.x, y: p.y, t: TRICKS.armadillo.secs, l: Math.max(p.x, t.x - half), r: Math.min(p.x + p.w, t.x + half) });
       }
       return;
     }

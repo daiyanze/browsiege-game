@@ -30,7 +30,7 @@ export const HEROES = {
   octopus: hero(0.97, 0.86, 0.3, 330),
   bat: hero(1.04, 0.93, 5, 120, true),
   flamingo: hero(1.02, 0.85, 0.9, 320),
-  snail: hero(0.98, 0.88, 0, 0),
+  armadillo: hero(0.98, 0.88, 0, 0),
   beaver: hero(0.98, 0.9, 13, 150),
   opossum: hero(1.02, 0.9, 50, 0),
   capybara: hero(0.97, 0.88, 6.5, 88),
@@ -50,7 +50,7 @@ export const HEROES = {
   owl: hero(1, 0.9, 5, 380),
   peacock: hero(1, 0.95, 5, 150),
   otter: hero(1, 0.88, 9, 210),
-  snake: hero(1, 0.85, 0, 0),
+  lemur: hero(1, 0.85, 0, 0),
   duck: hero(1, 0.88, 13, 190),
   llama: hero(1, 0.88, 6.5, 120),
   pig: hero(1, 0.92, 0, 0),
@@ -61,7 +61,7 @@ export const HEROES = {
 export const RAM = { after: 1.1, speed: 1.1 };
 /** Seconds that wings carry somebody over a block. */
 export const WINGS = 1.6;
-/** The snake's tail: links to begin with, kills for one more, and the most of them. */
+/** The lemur's tail: links to begin with, kills for one more, and the most of them. */
 export const TAIL = { links: 3, every: 4, most: 9, gap: 20 };
 /** What the pig's guns gain with each kill, and at most. */
 export const SAVINGS = { each: 0.02, most: 0.5 };

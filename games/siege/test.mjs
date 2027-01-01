@@ -33,7 +33,7 @@ if (part('rules')) {
     const n = sim.path().length;
     check('a block can be dragged, and the road gets longer', sim.move(sim.s.blocks[1], 4, 3) && sim.path().length > n, `${n - 1} -> ${sim.path().length - 1}`);
     for (let y = 0; y < 9; y++) if (!sim.blockAt(10, y)) sim.place('badger', 10, y);
-    check('the last gap cannot be closed', sim.fits([[10, 9]]) === 'closed' && !sim.place('snail', 10, 9));
+    check('the last gap cannot be closed', sim.fits([[10, 9]]) === 'closed' && !sim.place('armadillo', 10, 9));
     check('nothing stands on a pit, the way in or the home page', ['12,8', '0,4', '17,5'].every((c) => sim.fits([c.split(',').map(Number)]) === 'taken'));
     const m = sim.s.money;
     sim.sell(sim.s.pets[0]);
@@ -166,14 +166,14 @@ if (part('mouse')) {
   check('all 36 fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('#all button')].map((e) => e.getBoundingClientRect()); const f = document.getElementById('foot').getBoundingClientRect(); return c.length === 36 && c.every((r) => r.top >= 0 && r.bottom <= f.top) && f.bottom <= innerHeight; }));
   await page.click('#all [data-kind=lion]');
   check('a seventh has no room', (await page.textContent('#told')).includes('满了') && await page.evaluate(() => !__siege.team.includes('lion')));
-  await page.click('#all [data-kind=snail]');
+  await page.click('#all [data-kind=armadillo]');
   await page.click('#all [data-kind=lion]');
   await page.screenshot({ path: 'dist/out/siege-team.png' });
   await page.click('#ready');
   check('the bar shows the new team', await page.evaluate(() => [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.dataset.kind).join()) === 'badger,kangaroo,fox,flamingo,puffer,lion');
   await page.reload();
   await page.waitForFunction('window.__siege');
-  check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('snail')));
+  check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('armadillo')));
   await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
   await page.click('[data-level=shop]');
   await page.click('#shop [data-kind=badger]');
@@ -219,7 +219,7 @@ if (part('mouse')) {
   await page.evaluate(() => {
     const { sim } = __siege;
     sim.s.money = 9999; sim.s.wave = 8;
-    for (const [k, x, y, n] of [['flamingo', 9, 3, 1], ['kangaroo', 10, 8, 2], ['snail', 6, 5, 1], ['badger', 3, 5, 2], ['puffer', 13, 4, 1], ['badger', 14, 4, 0]]) { const p = sim.place(k, x, y); while (p && n > p.lv) sim.raise(p); }
+    for (const [k, x, y, n] of [['flamingo', 9, 3, 1], ['kangaroo', 10, 8, 2], ['armadillo', 6, 5, 1], ['badger', 3, 5, 2], ['puffer', 13, 4, 1], ['badger', 14, 4, 0]]) { const p = sim.place(k, x, y); while (p && n > p.lv) sim.raise(p); }
     sim.call();
     for (let i = 0; i < 60 * 15; i++) { sim.step(); __siege.board.take(sim, sim.events); }
   });

@@ -24,7 +24,7 @@ const WORTH: Record<HeroId, (dx: number, dy: number, f: Fighter, o: Fighter) => 
   shark: (dx, dy) => dx < 360 && dx > 60 && Math.abs(dy) < 60,
   pig: (dx, dy) => dx < 430 && dx > 70 && Math.abs(dy) < 45,
   rabbit: (_dx, _dy, f) => f.past.length > 10 && f.pct - f.past[0][2] > 22,
-  snail: (dx, dy) => dx < 420 && dx > 110 && Math.abs(dy) < 60,
+  armadillo: (dx, dy) => dx < 420 && dx > 110 && Math.abs(dy) < 60,
   elephant: (dx, dy) => dx < 290 && Math.abs(dy) < 80,
   lion: (dx, dy) => dx < 480 && dx > 70 && Math.abs(dy) < 40,
 };

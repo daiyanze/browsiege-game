@@ -89,7 +89,7 @@ export const MORE: Record<Exclude<HeroId, (typeof FIRST_SIX)[number]>, Kit> = {
     finish: X('leg0', 'leg2', { light: straight(280, 110, 70) }),
   },
   // Slow by itself, quick as a ball, and everybody else is slow on its trail.
-  snail: {
+  armadillo: {
     l: L('jab0', 'jab1', 200, straight(200, 130, 80), { wait: 6, rest: 11, dmg: 33 }), l2: L('jab0', 'bump1', 205, straight(205, 120, 110), { wait: 7, rest: 12, dmg: 40, go: 4 }),
     h: H('over0', 'over1', 215, down(210, 110), { wait: 12, rest: 22, dmg: 88 }), cl: CL('low', 'low1', 200), ch: CH('low', 'sweep', 235, { wait: 11 }),
     al: AL('jump', 'akick', 180, straight(180, 80, 90, 0.5)), ah: AH('jump', 'afall', 175, straight(170, 40, 160, 1.1), { dmg: 86 }),
@@ -305,7 +305,7 @@ export const MORE: Record<Exclude<HeroId, (typeof FIRST_SIX)[number]>, Kit> = {
     finish: X('stab0', 'pounce', { light: straight(260, 120, 110) }),
   },
   // The longer the fight, the longer it seems.
-  snake: {
+  lemur: {
     l: L('bite0', 'nip1', 235, straight(235, 120, 50), { wait: 5, rest: 10, dmg: 28 }), l2: L('bite0', 'bite1', 265, straight(265, 110, 80), { wait: 7, rest: 13, dmg: 34 }),
     h: H('over0', 'over1', 260, down(260, 100), { wait: 12, rest: 22, dmg: 80 }), cl: CL('low', 'low1', 250, { wait: 6, rest: 11 }), ch: CH('tail0', 'taillow', 290, { wait: 12, rest: 26, dmg: 64 }),
     al: AL('jump', 'air1', 215, straight(220, 90, 60, 0.4)), ah: AH('over0', 'air2', 185, straight(190, 40, 90, 1)),

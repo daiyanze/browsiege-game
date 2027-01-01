@@ -676,11 +676,11 @@ export class Sim {
         this.hurt(b, dmg, p);
         return true;
       }
-      case 'snake': case 'pig': {
+      case 'lemur': case 'pig': {
         const b = this.first(all);
         this.face(p, b);
         shot(b);
-        this.hurt(b, dmg * (1 + a.n![lv] * Math.min(1, kind === 'snake' ? p.kills / FED : this.s.money / RICH)), p);
+        this.hurt(b, dmg * (1 + a.n![lv] * Math.min(1, kind === 'lemur' ? p.kills / FED : this.s.money / RICH)), p);
         return true;
       }
       case 'llama': {
@@ -738,11 +738,11 @@ export class Sim {
       else b.y = (b.lane * 0.8 + 0.5) * (this.map.rows - 1);
     }
     const noisy = s.bugs.filter((b) => b.kind === 'video');
-    const snails = s.pets.filter((p) => p.kind === 'snail');
+    const armadillos = s.pets.filter((p) => p.kind === 'armadillo');
     for (const b of s.bugs) {
       b.hot = b.kind !== 'video' && b.kind !== 'boss' && noisy.some((v) => Math.hypot(v.x - b.x, v.y - b.y) < NOISE.range);
       b.slow = 0;
-      if (b.kind !== 'note') for (const p of snails) if (Math.hypot(p.x - b.x, p.y - b.y) <= ANIMALS.snail.range[p.lv] + 0.25) b.slow = b.slow ? Math.min(b.slow, ANIMALS.snail.n![p.lv]) : ANIMALS.snail.n![p.lv];
+      if (b.kind !== 'note') for (const p of armadillos) if (Math.hypot(p.x - b.x, p.y - b.y) <= ANIMALS.armadillo.range[p.lv] + 0.25) b.slow = b.slow ? Math.min(b.slow, ANIMALS.armadillo.n![p.lv]) : ANIMALS.armadillo.n![p.lv];
       if (b.glass > 0) b.glass -= DT;
       if (b.lag > 0) { b.lag -= DT; b.slow = b.slow ? Math.min(b.slow, b.lagBy) : b.lagBy; }
       if (b.sting > 0) {

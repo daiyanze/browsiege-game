@@ -19,11 +19,11 @@ type Coat = [how: 'stripes' | 'rings' | 'spots' | 'patches' | 'scales' | 'shell'
 const COATS: Record<HeroId, Coat> = {
   badger: ['back', '#2b2d38', '#f4f1ea', '#8c8f9c', true], croc: ['scales', '#4f9a4a', '#2f6b38', '#d8e29a', true], fox: ['back', '#fff3e2', '#e8792b', '#3a2a28'], kangaroo: ['back', '#f0cfa4', '#b06f3c', '#7a4a2a'],
   raccoon: ['rings', '#a7aab2', '#3b3d47', '#e8e9ee'], goat: ['patches', '#f2ead9', '#a98a63', '#5d4a3a'], puffer: ['spots', '#f6e08a', '#a9822c', '#fff8dc'], penguin: ['back', '#fbfbfd', '#2a2f3f', '#f7b733'], octopus: ['dots', '#8d5bb8', '#e7c6f5', '#5f3a86'],
-  bat: ['zigzag', '#5b3f86', '#2c2145', '#a58ad0', true], flamingo: ['feathers', '#f58fb0', '#d95f8a', '#ffd9e4'], snail: ['rings', '#d9b07a', '#8a5a34', '#f3dcb4'], beaver: ['scales', '#8a5a36', '#5c3a22', '#c99a68'], opossum: ['back', '#d9d6d2', '#77727a', '#f0b8bf'],
+  bat: ['zigzag', '#5b3f86', '#2c2145', '#a58ad0', true], flamingo: ['feathers', '#f58fb0', '#d95f8a', '#ffd9e4'], armadillo: ['rings', '#efb98c', '#a8653f', '#fff0dc'], beaver: ['scales', '#8a5a36', '#5c3a22', '#c99a68'], opossum: ['back', '#d9d6d2', '#77727a', '#f0b8bf'],
   capybara: ['back', '#c8925c', '#8f5f38', '#5b3b24'], hamster: ['patches', '#fbe6c6', '#e59a48', '#c1702c'], sloth: ['stripes', '#b89a78', '#7a6048', '#5b7a4a'], rooster: ['feathers', '#f0d9b0', '#b8642a', '#2f6b5a'],
   elephant: ['stripes', '#a9b0ba', '#8b93a0', '#c9ced6'], chameleon: ['stripes', '#a6d23c', '#4f9a4a', '#f08a24'], crab: ['spots', '#f08a4a', '#c4582a', '#ffd9b8'], shark: ['back', '#f3f6f9', '#66788c', '#4d5c6e', true], squirrel: ['back', '#fff0d8', '#b8672f', '#5dbb3f'],
   gorilla: ['zigzag', '#4a4d59', '#2c2e37', '#8f93a3'], panda: ['patches', '#fbfbf8', '#22242c', '#22242c'], rabbit: ['patches', '#fbf6f2', '#d8c2b4', '#f3b8c4'], turtle: ['shell', '#7fae4e', '#3f6b36', '#cfe08a'],
-  frog: ['spots', '#6fc24f', '#357a38', '#d8f0a0'], owl: ['feathers', '#c89a68', '#7a5236', '#f3e2c4'], peacock: ['dots', '#1f8f86', '#f2c640', '#17544f'], otter: ['net', '#7b5140', '#c9ece8', '#ff9a3d'], snake: ['shell', '#c9b45a', '#6b5426', '#2f2a22'],
+  frog: ['spots', '#6fc24f', '#357a38', '#d8f0a0'], owl: ['feathers', '#c89a68', '#7a5236', '#f3e2c4'], peacock: ['dots', '#1f8f86', '#f2c640', '#17544f'], otter: ['net', '#7b5140', '#c9ece8', '#ff9a3d'], lemur: ['rings', '#ffcf2f', '#a8500c', '#f08a1f'],
   duck: ['feathers', '#ffd84a', '#f0a92a', '#fff2a8'], llama: ['zigzag', '#f6eedf', '#c0713c', '#3f8f8a'], pig: ['patches', '#f7b6bd', '#e08a98', '#c96f80'], lion: ['zigzag', '#eec06a', '#b0652a', '#7a3f1c'],
 };
 const maker = (seed: number) => (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;

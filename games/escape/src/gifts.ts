@@ -223,7 +223,7 @@ export function gift(sim: Sim, p: Person): void {
       z.daze = 0.6;
       sim.events.push({ t: 'gift', id: p.id, hero: p.hero, x: z.x, y: z.y, a: p.aim });
     }
-  } else if (p.hero === 'snail') {
+  } else if (p.hero === 'armadillo') {
     const last = s.slime[s.slime.length - 1];
     if (moving && (s.tick + p.id) % 9 === 0 && (!last || Math.hypot(last.x - p.x, last.y - p.y) > 8)) s.slime.push({ x: p.x, y: p.y, t: 5.5 });
   } else if (p.hero === 'panda' && !p.gift) {
@@ -234,7 +234,7 @@ export function gift(sim: Sim, p: Person): void {
   } else if (p.hero === 'rabbit' && (s.tick + p.id) % 15 === 0) {
     p.trail.push([p.x, p.y]);
     if (p.trail.length > 12) p.trail.shift();
-  } else if (p.hero === 'snake') {
+  } else if (p.hero === 'lemur') {
     const [last] = p.trail;
     if (!last || Math.hypot(last[0] - p.x, last[1] - p.y) > TAIL.gap) p.trail.unshift([p.x, p.y]);
     p.trail.length = Math.min(p.trail.length, 1 + TAIL.links + Math.min(TAIL.most - TAIL.links, Math.floor(p.kills / TAIL.every)));

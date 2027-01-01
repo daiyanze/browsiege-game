@@ -54,7 +54,7 @@ export class LastActs {
   private markT = 0;
   /** Otter. */
   webs: Web[] = [];
-  /** Snake: its body, the bytes it has eaten in this wave, and the way it came. */
+  /** Lemur: its tail, the bytes it has eaten in this wave, and the way it came. */
   tail: { x: number; y: number }[] = [];
   private eaten = 0;
   private way: { x: number; y: number }[] = [];
@@ -148,7 +148,7 @@ export class LastActs {
         return this.fan();
       case 'otter':
         return this.weave(dt);
-      case 'snake':
+      case 'lemur':
         return this.slither();
       case 'duck':
         return this.lure(dt);
@@ -387,7 +387,7 @@ export class LastActs {
     return ends;
   }
 
-  // ---- snake -----------------------------------------------------------------------------------------
+  // ---- lemur -----------------------------------------------------------------------------------------
 
   private slither(): void {
     const m = this.m;

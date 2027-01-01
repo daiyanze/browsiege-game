@@ -214,22 +214,6 @@ def flamingo(s, side, k):
     claw(s, d, (214, 62, 122), web=(255, 150, 192), long=7, wide=4.6)
 
 
-def snail(s, side, k):
-    # One foot for both: it glides, and draws itself together with every step.
-    if side < 0:
-        return
-    skin, pale, pull = (255, 211, 107), (255, 236, 178), abs(k)
-    s.rod((0, 28, 0), (0, 9, -1), 8.6, skin, 9)
-    for i in range(3):
-        s.rod((-6, 23 - i * 5, 5.4), (6, 23 - i * 5, 5.4), 1.9, shade(skin, 0.86))
-    s.rod((0, 5, -10 + pull * 3), (0, 5, 9 - pull * 2), 5, skin, 6)
-    for i in range(7):
-        s.ball(s.see((-9 + i * 3, 2.4, 11 - abs(i - 3) * 1.6 - pull * 2 + (i + k) % 2)), 2.4, pale)
-    for i in range(6):
-        for x in (-1, 1):
-            s.ball(s.see((x * (8.5 - max(0, 1 - i) * 3), 2.2, 6 - i * 3.6 + pull)), 2.2, pale)
-
-
 def beaver(s, side, k):
     a, b, c = flat(side, k)
     line(s, (a, b, c), (6.8, 5.8, 3.4), ((154, 90, 51), (132, 74, 42)))
@@ -379,27 +363,6 @@ def otter(s, side, k):
     claw(s, (c[0], 3.5 + lift(k), c[2]), dark, web=(112, 74, 58), long=8, r=1.8, back=False, wide=5)
 
 
-def snake(s, side, k):
-    # No legs at all: the body goes down and lies in a coil, which turns as it moves.
-    if side < 0:
-        return
-    skin, mark, turn = (255, 207, 47), (232, 142, 40), k * 0.9
-    last = None
-    for i in range(65):
-        t = i / 64
-        if t < 0.34:
-            u = t / 0.34
-            now, r = (math.sin(u * 3 + turn) * 2.6, 29 - u * 17, math.cos(u * 3) * 1.4), 6.4 - u * 0.8
-        else:
-            u = (t - 0.34) / 0.66
-            w = u * 11.4 + turn
-            now, r = (math.sin(w) * (4 + u * 4.4), 12 - u * 8.8, 1 + math.cos(w) * (4 + u * 5)), 5.4 - u * 2.6
-        if last:
-            s.rod(last, now, r, mark if i // 4 % 2 else skin, line=i % 8 == 1)
-        last = now
-    s.rod(last, (last[0] * 1.1, 2, last[2] + 4), 2.2, mark, 0.8)
-
-
 def llama(s, side, k):
     wool, p = (255, 246, 234), high(side, k, 3)
     line(s, (p[1], p[2], p[3]), (2.8, 2.5, 2.4), ((196, 158, 122), (196, 158, 122)))
@@ -431,19 +394,22 @@ LEGS = [
     tiptoe((242, 98, 42), (48, 40, 50), (48, 40, 50), toes=(82, 70, 82)),  # a fox in black socks
     kangaroo, raccoon, goat, puffer,
     bird((38, 46, 84), (255, 154, 50), web=(255, 186, 92), thin=2.4, fluff=7.4, low=13, long=9, back=False),  # a penguin
-    octopus, bat, flamingo, snail, beaver,
+    octopus, bat, flamingo,
+    plain((239, 185, 140), (205, 140, 98), (168, 101, 63), r=(6, 5, 4), long=6, toes=(116, 66, 38)),  # an armadillo with long claws
+    beaver,
     plain((150, 148, 166), (112, 108, 128), (255, 176, 188), r=(5.2, 4, 3), n=4, long=5),  # an opossum with bare feet
     plain((201, 133, 73), (168, 106, 58), (92, 66, 56), r=(6.8, 5.6, 4.4), long=5, toes=(126, 92, 74)),  # a capybara
     hamster, sloth, rooster, elephant, chameleon, crab, shark, squirrel, gorilla, panda, rabbit, turtle, frog, owl,
     bird((36, 150, 150), (156, 146, 132), thin=1.8, low=16, long=8, nail=DARK),  # a peacock
-    otter, snake,
+    otter,
+    tiptoe((255, 207, 47), (168, 80, 12), (168, 80, 12), toes=(112, 50, 10)),  # a lemur in brown socks
     bird((255, 210, 31), (255, 138, 40), web=(255, 164, 70), thin=2.6, fluff=7, low=15, long=10, back=False, wide=5.6),  # a duck
     llama, pig, lion,
 ]
 # What is between the legs and the belt.
 HIPS = [
     (58, 54, 64), (53, 176, 74), (242, 98, 42), (201, 96, 58), (125, 136, 163), (243, 227, 201), (20, 168, 157), (38, 46, 84), (226, 74, 112),
-    (113, 70, 184), (255, 92, 158), (255, 211, 107), (154, 90, 51), (150, 148, 166), (201, 133, 73), (250, 240, 226), (142, 160, 95), (255, 246, 234),
+    (113, 70, 184), (255, 92, 158), (239, 185, 140), (154, 90, 51), (150, 148, 166), (201, 133, 73), (250, 240, 226), (142, 160, 95), (255, 246, 234),
     (147, 183, 230), (195, 224, 44), (236, 122, 52), (86, 118, 146), (201, 115, 58), (79, 85, 124), (44, 42, 54), (244, 241, 250), (112, 164, 72),
     (38, 72, 140), (150, 101, 77), (36, 150, 150), (123, 81, 64), (255, 207, 47), (255, 210, 31), (255, 246, 234), (255, 157, 181), (240, 178, 78),
 ]

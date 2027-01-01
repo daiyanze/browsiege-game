@@ -14,7 +14,7 @@ import { ANTLER, BALL, DISC, HORSE, LETTER, MAIL, RAIN, RIDER, SHARD, SPIT, WIND
 
 /** Whom the platypus can be for a wave: everyone whose trick needs no body of its own. */
 const BORROWED: HeroId[] = [
-  'croc', 'fox', 'kangaroo', 'goat', 'puffer', 'penguin', 'snail', 'beaver', 'capybara', 'hamster', 'sloth', 'rooster', 'elephant', 'shark', 'gorilla', 'turtle', 'frog', 'peacock', 'otter', 'duck', 'llama', 'lion',
+  'croc', 'fox', 'kangaroo', 'goat', 'puffer', 'penguin', 'armadillo', 'beaver', 'capybara', 'hamster', 'sloth', 'rooster', 'elephant', 'shark', 'gorilla', 'turtle', 'frog', 'peacock', 'otter', 'duck', 'llama', 'lion',
   'cat', 'dog', 'sheep', 'horse', 'wolf', 'tiger', 'monkey', 'mouse', 'giraffe', 'zebra', 'hippo', 'polar', 'pangolin', 'mole', 'anteater', 'moose', 'walrus', 'woodpecker', 'pigeon', 'seal', 'whale', 'angler', 'skunk', 'redpanda',
 ];
 

@@ -245,8 +245,8 @@ try {
   });
   check('the flamingo shoots faster the longer it stands', flamingo.warm >= flamingo.cold * 2, JSON.stringify(flamingo));
 
-  const snail = await more(() => {
-    const p = stage('snail');
+  const armadillo = await more(() => {
+    const p = stage('armadillo');
     p.x -= 200;
     g.input.keys.add('KeyD');
     step(1.2);
@@ -259,7 +259,7 @@ try {
     step(5);
     return { ...r, dried: t.act.trail.every((s) => s.x > p.x - 60) };
   });
-  check('the snail leaves slime that slows and hurts, for a while', Object.values(snail).every(Boolean), JSON.stringify(snail));
+  check('the armadillo leaves glue that slows and hurts, for a while', Object.values(armadillo).every(Boolean), JSON.stringify(armadillo));
 
   // ---- the third batch ----
   const beaver = await more(() => {
@@ -520,8 +520,8 @@ try {
   });
   check('the otter\'s net is tied to something, holds and hurts', otter.webs === 1 && otter.tied && otter.slow && otter.hurt, JSON.stringify(otter));
 
-  const snake = await more(() => {
-    const p = stage('snake');
+  const lemur = await more(() => {
+    const p = stage('lemur');
     p.x -= 300;
     g.input.keys.add('KeyD');
     step(1.5);
@@ -537,7 +537,7 @@ try {
     g.input.keys.clear();
     return { n, longer: t.act.last.tail.length - n, hurt: f.hp < 1e6, off: off.hp === 1e6 };
   });
-  check('the snake\'s body hurts and grows with bytes', snake.n === 5 && snake.longer === 2 && snake.hurt && snake.off, JSON.stringify(snake));
+  check('the lemur\'s tail hurts and grows with bytes', lemur.n === 5 && lemur.longer === 2 && lemur.hurt && lemur.off, JSON.stringify(lemur));
 
   const duck = await more(() => {
     const p = stage('duck');
@@ -599,9 +599,9 @@ try {
   check('the lion pins them down and bites harder', lion.held && lion.bitten, JSON.stringify(lion));
 
   // Both survive the whole range of waves without touching what is not theirs.
-  const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'snail', 'hamster', 'sloth', 'rooster', 'chameleon'].map((h) => [1, 9].map((w) => {
+  const grow = await run(() => ['croc', 'fox', 'kangaroo', 'penguin', 'bat', 'flamingo', 'armadillo', 'hamster', 'sloth', 'rooster', 'chameleon'].map((h) => [1, 9].map((w) => {
     const p = stage(h, w);
-    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'snail' ? 20 : h === 'hamster' ? 60 : h === 'bat' || h === 'rooster' || h === 'sloth' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
+    const f = Object.assign(t.addFoe('cookie', p.x + (h === 'croc' ? 45 : h === 'armadillo' ? 20 : h === 'hamster' ? 60 : h === 'bat' || h === 'rooster' || h === 'sloth' ? 120 : 150), p.y), { hp: 1e6, maxHp: 1e6 });
     step(1.7);
     return 1e6 - f.hp;
   })));

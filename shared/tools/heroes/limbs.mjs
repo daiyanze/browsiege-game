@@ -1,5 +1,6 @@
-// Five animals on four legs, in the places of the five bugs that were here before: squirrel for the bee, otter for the
-// spider, dragon for the butterfly, red panda for the mantis and skunk for the scorpion. See shapes.mjs for the rules.
+// Seven animals on four legs, in the places of the five bugs, the snail and the snake that were here before: squirrel for the
+// bee, otter for the spider, dragon for the butterfly, red panda for the mantis, skunk for the scorpion, armadillo for the
+// snail and lemur for the snake. See shapes.mjs for the rules.
 import { E, G, K, MIR, P, PINK, R, RED, S, W, bob, eye, eyes, feet, fuzz, size, sway, teeth } from './lib.mjs';
 import { hand, mouth, smouth, steps } from './fourth.mjs';
 
@@ -111,4 +112,38 @@ const skunk = (() => {
   };
 })();
 
-export const LIMBS = { squirrel, otter, dragon, egg, hatchling, redpanda, skunk };
+// ---- armadillo: an @ for armour, and a bottle of glue that drips --------------------------------------------------------------
+/** What it leaves behind, seen from the side. */
+const glue = (x0, x1) => P(`M${x0},562 Q${(x0 + x1) / 2},520 ${x1},562Z`, '#c8f56a');
+/** The armour with the @ on it, around 0,0. */
+export const shell = (k = 1) => G(`scale(${k})`, E(0, 0, 186, 180, '#2340ad') + E(-6, -8, 168, 160, '#3358dd') + `<ellipse cx="-8" cy="4" rx="54" ry="56" fill="none" stroke="${W}" stroke-width="30"/>` + S('M48,-54 V32 Q52,66 86,60 Q118,44 114,-14 Q104,-122 -4,-124 Q-124,-118 -130,4 Q-122,120 -4,126 Q46,126 80,106', W, 30));
+export const bottle = (x, y, r, k = 1) => G(`translate(${x},${y}) rotate(${r}) scale(${k})`, P('M-16,-58 L0,-112 L16,-58Z', '#ff8a2f') + R(-24, -66, 48, 24, 6, '#ff8a2f') + R(-42, -46, 84, 112, 16, W) + R(-42, -16, 84, 52, 2, '#7fc62a') + E(0, 10, 15, 15, '#e6ffb0'));
+const armadillo = (() => {
+  const c = '#efb98c', d = '#a8653f', l = '#ffe6cb', s = '#3358dd', s2 = '#2340ad', s3 = '#7f9cff';
+  const top = { skin: c, iris: '#ffa51f', lid: 0.24 };
+  const ear = P('M150,190 Q84,150 88,40 Q100,10 128,24 Q190,70 204,150Z', d) + P('M152,160 Q112,120 114,56 Q156,92 176,138Z', PINK);
+  const cap = P('M112,246 Q108,118 250,112 Q392,118 388,246 Q320,196 250,214 Q180,196 112,246Z', s2) + P('M128,216 Q140,132 250,126 Q360,132 372,216 Q310,178 250,196 Q190,178 128,216Z', s) + S('M178,142 Q186,164 180,182 M250,130 V190 M322,142 Q314,164 320,182', s3, 11);
+  const bands = S('M92,280 Q60,370 104,450 M408,280 Q440,370 396,450', s3, 15);
+  return {
+    front: (p) => size(0.86, glue(50, 450) + bob(p, E(250, 356, 206, 186, s2) + E(250, 348, 186, 166, s) + bands) + feet(d, p) + bob(p, E(250, 470, 88, 76, c) + S('M196,452 H304 M190,484 H310 M204,514 H296', l, 15) + MIR(ear) + P('M112,240 Q112,130 250,126 Q388,130 388,240 Q384,310 322,344 Q310,400 250,402 Q190,400 178,344 Q116,310 112,240Z', c) + cap + P('M196,300 Q250,272 304,300 Q322,398 250,400 Q178,398 196,300Z', l) + eyes(172, 328, 266, 45, { ...top, slant: 0.42 }) + P('M214,326 Q250,306 286,326 Q282,352 250,354 Q218,352 214,326Z', PINK) + (p.act ? E(250, 384, 38, 30, RED) : S('M220,376 Q250,390 280,376', K, 11))) + hand(150, 470, d) + bottle(p.act ? 384 : 366, p.act ? 420 : 462, p.act ? 130 : 12, 0.9) + hand(p.act ? 360 : 346, p.act ? 440 : 486, d)),
+    side: (p) => size(0.86, glue(-10, 460) + part(P(`M120,470 Q40,480 ${-20 + sway(p, 10)},540 Q60,560 150,530Z`, d) + S('M84,486 L96,540 M44,504 L52,548', c, 12)) + steps(d, p) + bob(p, part(E(232, 450, 96, 92, c) + P('M262,400 Q338,420 326,500 Q306,540 250,540 Q296,470 262,400Z', l)) + part(G('translate(176,350) rotate(-10)', shell(0.92))) + part(P('M190,170 Q140,90 176,10 Q206,0 226,24 Q262,90 256,160Z', d), P('M206,140 Q176,86 194,44 Q224,90 234,136Z', PINK), P('M196,250 Q190,128 310,126 Q408,128 420,232 Q500,262 512,308 Q510,350 440,352 Q370,372 300,360 Q200,350 196,250Z', c), P('M190,262 Q176,116 306,112 Q390,112 414,206 Q340,170 290,196 Q230,210 190,262Z', s2), P('M206,216 Q212,128 306,126 Q370,126 392,180 Q330,154 282,178 Q236,190 206,216Z', s), S('M248,140 Q262,160 256,182 M312,128 Q324,146 320,162', s3, 11), P('M330,318 Q420,290 508,300 Q512,346 440,350 Q370,366 330,318Z', l), eye(352, 246, 45, 1, { ...top, ...side }), E(494, 284, 24, 20, PINK), (p.act ? P('M400,334 L500,322 Q490,386 440,388 Q404,384 400,334Z', RED) : S('M404,338 Q446,348 486,330', K, 11)))) + bottle(p.act ? 400 : 356, p.act ? 440 : 466, p.act ? 110 : 20, 0.86) + hand(p.act ? 360 : 330, p.act ? 452 : 490, d)),
+    back: (p) => size(0.86, glue(50, 450) + feet(d, p, null) + bob(p, MIR(P('M150,190 Q84,150 88,40 Q100,10 128,24 Q190,70 204,150Z', d)) + P('M112,256 Q112,120 250,116 Q388,120 388,256Z', s2) + P('M128,236 Q140,134 250,130 Q360,134 372,236Z', s) + S('M178,146 V200 M250,134 V190 M322,146 V200', s3, 11) + MIR(hand(70, 440, d)) + G('translate(250,358)', shell(1.02))) + P(`M222,520 Q${236 + sway(p, 16)},560 ${250 + sway(p, 24)},590 Q${270 + sway(p, 16)},560 280,520Z`, d)),
+  };
+})();
+
+// ---- lemur: its tail is built of squares and grows, as in the game on the old phones ----------------------------------------------
+/** One square of the tail. */
+export const block = (x, y, i, k = 84, r = 0) => G(`translate(${x},${y}) rotate(${r})`, R(-k / 2 - 7, -k / 2 - 7, k + 14, k + 14, 12, '#a8500c') + R(-k / 2, -k / 2, k, k, 6, i % 2 ? '#f08a1f' : '#ffcf2f'));
+const lemur = (() => {
+  const c = '#ffcf2f', b = '#f08a1f', d = '#a8500c', l = '#fff6e0', g = '#5cbf3a';
+  const look = { skin: b, iris: g, lid: 0.18, slant: 0.44 };
+  const tail = (p, x = 0) => [[330, 516], [412, 500], [452, 424], [446, 338], [462, 254], [448, 172], [380, 126]].map(([u, v], i) => block(u + x + sway(p, 2 + i * 2), v - (p.step && i % 3 === p.step ? 8 : 0), i, 74 - i * 2)).join('');
+  const ear = P('M140,196 Q70,160 84,82 Q96,90 104,80 Q112,90 128,78 Q190,110 206,160Z', b) + P('M146,168 Q108,142 112,108 Q152,126 174,152Z', l);
+  return {
+    front: (p) => size(0.86, tail(p) + feet(d, p) + bob(p, fuzz(240, 462, 84, 82, 16, 12, c) + E(240, 490, 52, 54, l) + G('translate(-10,0)', MIR(ear) + fuzz(250, 266, 140, 114, 24, 11, c) + P('M250,210 Q190,150 138,222 Q104,300 160,346 Q200,384 250,384 Q300,384 340,346 Q396,300 362,222 Q310,150 250,210Z', l) + MIR(E(184, 262, 60, 58, d)) + eyes(186, 314, 262, 46, { ...look, skin: d }) + P('M206,330 Q250,290 294,330 Q288,380 250,382 Q212,380 206,330Z', d) + E(250, 326, 26, 18, K) + (p.act ? E(250, 362, 44, 30, RED) + teeth(212, 288, 342, 24, 3) : P('M222,356 h20 l-10,24Z M258,356 h20 l-10,24Z', W)))) + hand(p.act ? 90 : 150, p.act ? 380 : 470, d) + hand(p.act ? 390 : 322, p.act ? 380 : 476, d)),
+    side: (p) => size(0.86, part(G('translate(500,0) scale(-1,1)', tail(p, 20))) + steps(d, p) + bob(p, part(fuzz(244, 462, 82, 82, 16, 12, c), E(290, 488, 36, 52, l)) + part(P('M150,196 Q92,140 124,62 Q136,74 146,64 Q156,76 172,66 Q226,110 236,166Z', b), P('M166,160 Q136,124 148,94 Q186,120 202,152Z', l), fuzz(252, 266, 134, 112, 24, 11, c), P('M300,202 Q380,160 398,240 Q470,290 462,330 Q440,372 350,372 Q262,360 250,290 Q258,220 300,202Z', l), E(326, 258, 60, 58, d), P('M370,300 Q420,280 464,312 Q470,350 420,364 Q360,366 346,336Z', d), eye(332, 256, 46, 1, { ...look, skin: d, ...side }), E(454, 308, 20, 18, K), (p.act ? P('M352,340 L456,334 Q450,400 400,402 Q356,394 352,340Z', RED) + teeth(360, 452, 336, 26, 3) : P('M388,348 h20 l-10,24Z M424,344 h20 l-10,24Z', W)))) + hand(p.act ? 400 : 306, p.act ? 410 : 480, d)),
+    back: (p) => size(0.86, feet(d, p, null) + bob(p, fuzz(250, 462, 84, 82, 16, 12, c) + MIR(P('M140,196 Q70,160 84,82 Q96,90 104,80 Q112,90 128,78 Q190,110 206,160Z', b)) + fuzz(250, 266, 140, 114, 24, 11, c) + S('M250,190 V300', b, 24)) + MIR(hand(150, 470, d)) + G('translate(500,0) scale(-1,1)', tail(p, -50))),
+  };
+})();
+
+export const LIMBS = { squirrel, otter, dragon, egg, hatchling, redpanda, skunk, armadillo, lemur };

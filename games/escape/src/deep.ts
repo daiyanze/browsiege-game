@@ -647,7 +647,7 @@ export class Deep {
     const between = !mine && ((!this.eyes && this.back >= 60) || p.human || !!p.down) && this.between(x, y);
     this.shade(x, y, sim.over(x, y) ? TALL_UP : sim.level(x, y), 17);
     if (!close) this.card(sick, row, a, step, x, y, up, k, hidden ? (mine ? 0.5 : 0.35) : between ? 0.28 : 1, lie);
-    if (p.human && p.hero === 'snake') p.trail.slice(1).forEach(([u, v], n) => { const r = 24 - n; this.cube(n % 2 ? '#e88a1c' : '#ffb52e', u, v, sim.level(u, v) + r / 2, r); });
+    if (p.human && p.hero === 'lemur') p.trail.slice(1).forEach(([u, v], n) => { const r = 24 - n; this.cube(n % 2 ? '#e88a1c' : '#ffb52e', u, v, sim.level(u, v) + r / 2, r); });
     if (p.human && !lie && !close && !posing && !between) {
       const swing = art.swings.get(p.id);
       const q = swing ? a + (swing / 0.22) * TAU : a;

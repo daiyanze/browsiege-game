@@ -23,7 +23,7 @@ export interface Ghost { kind?: Kind; block?: { kind: BlockKind; w: number; h: n
 const TINT: Partial<Record<Kind, string>> = {
   croc: '#3fae49', raccoon: '#8a90a8', goat: '#c9a27a', penguin: '#e8263d', octopus: '#c05cff', bat: '#8b5cf6', opossum: '#ff5fa2', hamster: '#c98a4b', sloth: '#2f9bd8',
   rooster: '#ff7a1a', elephant: '#7fa8d9', chameleon: '#ff5fa2', crab: '#ff5a3c', shark: '#2f9bd8', squirrel: '#c9733a', gorilla: '#5b6cc9', panda: '#27336b', frog: '#4fbf3a', owl: '#35d0e8',
-  peacock: '#12a89a', snake: '#3fae49', duck: '#ffc400', llama: '#c98a4b', pig: '#ffd43b', lion: '#e08a1e',
+  peacock: '#12a89a', lemur: '#3fae49', duck: '#ffc400', llama: '#c98a4b', pig: '#ffd43b', lion: '#e08a1e',
 };
 const TURN = [1, 0, 3, 2];
 const swap = <T extends { x: number; y: number }>(o: T): T => ({ ...o, x: o.y, y: o.x });
@@ -122,7 +122,7 @@ export class Board {
   /** An animal on its feet at (x, y) in pixels, `w` pixels wide. */
   pet(g: CanvasRenderingContext2D, kind: Kind, x: number, y: number, w: number, dir = 0, act = false, step = 0): void {
     // Its hammer has letters on it and so must not be mirrored; the round ones look the same from all sides.
-    if (kind === 'badger' || kind === 'snail' || kind === 'puffer') dir = 0;
+    if (kind === 'badger' || kind === 'armadillo' || kind === 'puffer') dir = 0;
     // These hold up a sign to read: rather than mirrored they are seen from the front.
     if (dir === 2 && (kind === 'llama' || kind === 'opossum' || kind === 'duck' || kind === 'gorilla')) dir = 0;
     const col = dir === 0 ? (act ? 2 : step) : dir === 3 ? (act ? 6 : 5) : act ? 4 : 3;
@@ -229,7 +229,7 @@ export class Board {
   private shot(e: Extract<Ev, { t: 'shot' }>, where: (id: number) => Bug | undefined): void {
     const color = TINT[e.kind] ?? '#ff3d7f';
     const tongue = e.kind === 'chameleon' || e.kind === 'octopus' || e.kind === 'otter';
-    const bite = e.kind === 'croc' || e.kind === 'snake' || e.kind === 'lion' || e.kind === 'panda';
+    const bite = e.kind === 'croc' || e.kind === 'lemur' || e.kind === 'lion' || e.kind === 'panda';
     let end = { x: e.bx, y: e.by };
     this.fx.act(bite || tongue ? 0.2 : 0.15, (g, k) => {
       const { c } = this;
@@ -462,9 +462,9 @@ export class Board {
       g.fillStyle = INK; g.beginPath(); g.roundRect((x + 0.08) * c, (y + 0.13) * c, c * 0.84, c * 0.81, c * 0.16); g.fill();
       g.fillStyle = '#ffd43b'; g.font = `900 ${c * 0.34}px ${FONT}`; g.fillText('404', (x + 0.5) * c, (y + 0.66) * c);
     }
-    for (const p of pets) if (p.kind === 'snail' || p.kind === 'turtle') {
+    for (const p of pets) if (p.kind === 'armadillo' || p.kind === 'turtle') {
       const r = ANIMALS[p.kind].range[p.lv] + 0.25;
-      g.fillStyle = p.kind === 'snail' ? '#a6e22e66' : '#ff8a3c55';
+      g.fillStyle = p.kind === 'armadillo' ? '#a6e22e66' : '#ff8a3c55';
       for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if ((flip ? sim.dist[x * map.cols + y] : sim.dist[y * map.cols + x]) >= 0 && Math.hypot(x - p.x, y - p.y) <= r) { g.beginPath(); g.ellipse((x + 0.5) * c, (y + 0.55) * c, c * 0.42, c * 0.34, (x * 3 + y) % 3, 0, 7); g.fill(); }
     }
     for (const d of sim.s.dams) this.dam(flip ? swap(d) : d);

@@ -13,9 +13,9 @@ import { T } from './words';
 type G = CanvasRenderingContext2D;
 const INK = '#14122b';
 export const HUE: Record<HeroId, string> = { badger: '#ffd43b', kangaroo: '#ff7a45', gorilla: '#a98bff', fox: '#ff9d3d', rabbit: '#ff8ec7', penguin: '#4fd8ff',
-  croc: '#7ddc5a', raccoon: '#b9c4e8', goat: '#ffd9a0', puffer: '#ffe08a', octopus: '#b98bff', bat: '#22e0d0', flamingo: '#ff8ac6', snail: '#a5dc3c', beaver: '#e8a25c', opossum: '#ff6b78',
+  croc: '#7ddc5a', raccoon: '#b9c4e8', goat: '#ffd9a0', puffer: '#ffe08a', octopus: '#b98bff', bat: '#22e0d0', flamingo: '#ff8ac6', armadillo: '#a5dc3c', beaver: '#e8a25c', opossum: '#ff6b78',
   capybara: '#ffb060', hamster: '#ffc078', sloth: '#ffe14d', rooster: '#ff5a4d', elephant: '#8fc3ff', chameleon: '#7cf0a0', crab: '#ff6a4a', shark: '#6fd3ff', squirrel: '#ffab5e', panda: '#dfe6ff',
-  turtle: '#ff8a3d', frog: '#8be04a', owl: '#ffd27a', peacock: '#28c3e2', otter: '#8ff0ff', snake: '#5ee08a', duck: '#ffe14d', llama: '#8fe3ff', pig: '#ff9db4', lion: '#ffb52e' };
+  turtle: '#ff8a3d', frog: '#8be04a', owl: '#ffd27a', peacock: '#28c3e2', otter: '#8ff0ff', lemur: '#5ee08a', duck: '#ffe14d', llama: '#8fe3ff', pig: '#ff9db4', lion: '#ffb52e' };
 export const SIDE = ['#3f9bff', '#ff8a3d'];
 /** The pictures of those who are needed now. Each hero is a file of its own, asked for when somebody picks it. */
 const sheets = new Map<HeroId, Figures<HeroId>>();

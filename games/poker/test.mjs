@@ -150,7 +150,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/poker/index.html').href;
   const FOES = [['octopus', 'reader'], ['pig', 'caller'], ['fox', 'liar'], ['turtle', 'rock'], ['shark', 'hunter']];
-  const LONG = [['chameleon', 'reader'], ['capybara', 'caller'], ['kangaroo', 'liar'], ['snail', 'rock'], ['elephant', 'hunter']];
+  const LONG = [['chameleon', 'reader'], ['capybara', 'caller'], ['kangaroo', 'liar'], ['armadillo', 'rock'], ['elephant', 'hunter']];
   /** Sets the table, plays `acts`, and shows it. Only what the page does itself moves on from there. */
   const stage = (page, stacks, acts, foes = FOES, still = false, hand = 30) => page.evaluate(([stacks, acts, deal, foes, still, hand]) => {
     const g = poker.Game.start(1);

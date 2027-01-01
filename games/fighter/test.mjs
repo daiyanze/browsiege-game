@@ -265,7 +265,7 @@ async function padPart() {
   await pad.press('up'); check('the page names the buttons of this gamepad', /□/.test(await page.textContent('#keys')) && !/\bJ\b/.test(await page.textContent('#keys')), await page.textContent('#keys'));
   await page.evaluate(() => document.querySelector('#heroes button').focus()); await pad.press('right'); await pad.press('south'); check('the cross moves and the lower button picks', (await page.getAttribute(tile('croc'), 'aria-pressed')) === 'true');
   { const seen = new Set(), at = () => page.evaluate(() => document.activeElement.ariaLabel); await page.locator(tile('badger')).focus(); for (let row = 0; row < 3; row++) { for (let i = 0; i < 12; i++) { seen.add(await at()); if (i < 11) await pad.press(row % 2 ? 'left' : 'right'); } await pad.press('down'); } check('the cross reaches all 36', seen.size === 36, seen.size); }
-  await pad.press('east'); check('the right button takes the last one back', !(await page.isEnabled('#start'))); await page.locator(tile('snake')).focus(); await pad.press('south');
+  await pad.press('east'); check('the right button takes the last one back', !(await page.isEnabled('#start'))); await page.locator(tile('lemur')).focus(); await pad.press('south');
   await pad.press('menu'); await fights(page); check('the menu button starts', (await state(page)).mode === 'play'); await ready(page);
   const a = await state(page); await pad.stick(1, 0); await page.waitForTimeout(200); await pad.stick(0, 0); const b = await state(page); check('the stick walks', b.a.x > a.a.x + 15);
   await pad.press('south'); await page.waitForTimeout(80); check('the lower button jumps', (await state(page)).a.y > 20 || (await did(page)).includes('jump')); await page.waitForTimeout(900);

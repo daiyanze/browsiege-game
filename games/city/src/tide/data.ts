@@ -522,9 +522,9 @@ export const rerollPrice = (wave: number): number => 3 + wave;
 
 export const PLAYER = { hp: 100, speed: 190, magnet: 90, graceSecs: 0.35 };
 
-export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'snail'
+export type HeroId = 'badger' | 'croc' | 'fox' | 'kangaroo' | 'raccoon' | 'goat' | 'puffer' | 'penguin' | 'octopus' | 'bat' | 'flamingo' | 'armadillo'
   | 'beaver' | 'opossum' | 'capybara' | 'hamster' | 'sloth' | 'rooster' | 'elephant' | 'chameleon' | 'crab' | 'shark' | 'squirrel' | 'gorilla'
-  | 'panda' | 'rabbit' | 'turtle' | 'frog' | 'owl' | 'peacock' | 'otter' | 'snake' | 'duck' | 'llama' | 'pig' | 'lion'
+  | 'panda' | 'rabbit' | 'turtle' | 'frog' | 'owl' | 'peacock' | 'otter' | 'lemur' | 'duck' | 'llama' | 'pig' | 'lion'
   | 'cat' | 'dog' | 'sheep' | 'cow' | 'horse' | 'wolf' | 'tiger' | 'monkey' | 'mouse' | 'rhino' | 'giraffe' | 'zebra'
   | 'hippo' | 'camel' | 'polar' | 'koala' | 'pangolin' | 'mole' | 'anteater' | 'platypus' | 'moose' | 'walrus' | 'unicorn' | 'dragon'
   | 'pelican' | 'parrot' | 'woodpecker' | 'ostrich' | 'pigeon' | 'seal' | 'jellyfish' | 'whale' | 'angler' | 'skunk' | 'redpanda' | 'axolotl';
@@ -547,7 +547,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   octopus: { hp: 0.95, speed: 0.95, damage: -0.15, apart: 14, slots: 2 },
   bat: { hp: 0.65, speed: 1.05, damage: -0.25, apart: 14, flies: true },
   flamingo: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 8 },
-  snail: { hp: 1.15, speed: 0.8, damage: -0.2, apart: 10 },
+  armadillo: { hp: 1.15, speed: 0.8, damage: -0.2, apart: 10 },
   beaver: { hp: 1.05, speed: 0.95, damage: -0.1, apart: 12 },
   opossum: { hp: 0.85, speed: 1.05, damage: -0.1, apart: 14 },
   capybara: { hp: 1.2, speed: 0.82, damage: -0.2, apart: 10 },
@@ -567,7 +567,7 @@ export const HEROES: Record<HeroId, { hp: number; speed: number; damage: number;
   owl: { hp: 0.9, speed: 1, damage: -0.15, apart: 14 },
   peacock: { hp: 0.9, speed: 1, damage: -0.15, apart: 18 },
   otter: { hp: 0.95, speed: 1, damage: -0.15, apart: 18 },
-  snake: { hp: 1, speed: 1.05, damage: -0.2, apart: 14 },
+  lemur: { hp: 1, speed: 1.05, damage: -0.2, apart: 14 },
   duck: { hp: 0.95, speed: 0.95, damage: -0.1, apart: 14 },
   llama: { hp: 1, speed: 1, damage: -0.1, apart: 12 },
   pig: { hp: 1.15, speed: 0.9, damage: -0.2, apart: 14 },
@@ -628,7 +628,7 @@ export const BOUNCE = { cd: 2.4, dmg: 19, hits: 5, range: 300, hop: 190, speed: 
 export const CRY = { cd: 2.8, dmg: 14, range: 150, half: 0.75, heal: 1, most: 2, push: 130 };
 /** The flamingo's hearts: seconds between two while walking, and after standing still for `full` seconds. */
 export const LIKES = { slow: 0.9, fast: 0.24, full: 2, dmg: 9, range: 340, speed: 560 };
-/** The snail's trail: a patch every `step` px, how long it lasts, and what it does to whoever stands in it. */
+/** The armadillo's trail: a patch every `step` px, how long it lasts, and what it does to whoever stands in it. */
 export const SLIME = { step: 16, secs: 4.5, r: 24, dmg: 7, again: 0.5, lag: 0.35 };
 /** The beaver's dams: how far ahead they go up, half their width and depth, and what whoever runs into the saw gets. */
 export const DAM = { every: 6, secs: 5, max: 2, ahead: 64, w: 46, d: 11, dmg: 12, again: 0.6 };
@@ -668,7 +668,7 @@ export const SEARCH = { every: 4, secs: 3.2, range: 330, dmg: 22, more: 0.55 };
 export const FEATHERS = { cd: 2.6, n: 7, width: 1.5, dmg: 11, range: 250, speed: 520 };
 /** The otter's webs: where one goes, how wide it is, and what it does to whoever is stuck in it. */
 export const WEB = { every: 4.2, secs: 5, max: 2, range: 250, r: 66, lag: 0.3, dmg: 5, again: 0.5, line: 190 };
-/** The snake's body: squares at first, one more for every `bytes`, and at most. */
+/** The lemur's tail: squares at first, one more for every `bytes`, and at most. */
 export const TAIL = { first: 5, waves: 4, bytes: 5, max: 16, step: 19, r: 17, dmg: 9, again: 0.6, push: 110 };
 /** The duck it leaves behind. Everyone goes for it until it blows up. */
 export const DECOY = { every: 7.5, secs: 2.2, dmg: 34, r: 96, push: 260 };

@@ -44,7 +44,7 @@ export class HeroAct {
   /** Goat: how long it has walked, where it was, and whom it hit when. */
   private run = 0;
   private from = { x: 0, y: 0 };
-  /** Goat and snail: when each foe may be hit again. */
+  /** Goat and armadillo: when each foe may be hit again. */
   private spared = new Map<number, number>();
   /** Penguin: the button on its way. Without a foe it comes back. */
   private button: { x: number; y: number; foe: Foe | null; left: number; seen: Set<number>; turn: number } | null = null;
@@ -52,7 +52,7 @@ export class HeroAct {
   private cries: { a: number; t: number; r: number }[] = [];
   /** Flamingo: how long it has stood still. */
   private still = 0;
-  /** Snail. */
+  /** Armadillo. */
   private trail: { x: number; y: number; t: number }[] = [];
   /** Kangaroo. */
   clones: Clone[] = [];
@@ -131,7 +131,7 @@ export class HeroAct {
         return this.cry(dt);
       case 'flamingo':
         return this.like(dt);
-      case 'snail':
+      case 'armadillo':
         return this.smear(dt);
       default:
         this.more.step(dt);
@@ -480,7 +480,7 @@ export class HeroAct {
     m.g.audio.play('shot');
   }
 
-  // ---- snail -----------------------------------------------------------------------------------
+  // ---- armadillo -----------------------------------------------------------------------------------
 
   private smear(dt: number): void {
     const m = this.m;

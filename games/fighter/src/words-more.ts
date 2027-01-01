@@ -58,12 +58,12 @@ const ROWS: Record<Late, Record<Lang, Row>> = {
     de: ['Lange Beine, langer Hals. Pickt von fern, hält wenig aus.', 'Gefällt mir', 'Beinrad', 'Tiefe Picker', 'Herzenregen'],
     pt: ['Pernas e pescoço longos. Bica de longe, mas tem pouca vida.', 'Curtida', 'Roda de pernas', 'Bicadas baixas', 'Chuva de curtidas'],
   },
-  snail: {
-    zh: ['自己走得慢，缩进壳里滚得飞快，黏液拖慢别人。', '缩壳滚', '弹壳', '黏液', '停不下来的壳'],
-    en: ['Slow on foot, fast as a rolling shell. Its slime slows others.', 'Shell Roll', 'Shell Hop', 'Slime', 'Shell Won’t Stop'],
-    fr: ['Lent à pied, rapide en coquille. Sa bave ralentit.', 'Coquille roulante', 'Coquille bond', 'Bave', 'Coquille folle'],
-    de: ['Zu Fuß langsam, als Haus schnell. Ihr Schleim bremst.', 'Hausrolle', 'Haushüpfer', 'Schleimspur', 'Haus außer Kontrolle'],
-    pt: ['Lento a pé, veloz na concha. A gosma deixa os outros lentos.', 'Concha rolante', 'Salto de concha', 'Gosma', 'Concha sem freio'],
+  armadillo: {
+    zh: ['自己走得慢，缩成球滚得飞快，胶水拖慢别人。', '缩球滚', '弹球', '胶水', '停不下来的球'],
+    en: ['Slow on foot, fast as a rolling ball. Its glue slows others.', 'Ball Roll', 'Ball Hop', 'Glue', 'Ball Won’t Stop'],
+    fr: ['Lent à pied, rapide en boule. Sa colle ralentit.', 'Boule roulante', 'Boule bond', 'Colle', 'Boule folle'],
+    de: ['Zu Fuß langsam, als Kugel schnell. Sein Kleber bremst.', 'Kugelrolle', 'Kugelhüpfer', 'Kleberspur', 'Kugel außer Kontrolle'],
+    pt: ['Lento a pé, veloz como bola. A cola deixa os outros lentos.', 'Bola rolante', 'Salto de bola', 'Cola', 'Bola sem freio'],
   },
   beaver: {
     zh: ['电锯够得远，滚过来的木头要蹲着防。', '电锯', '尾巴拍起', '滚木头', '伐木'],
@@ -184,12 +184,12 @@ const ROWS: Record<Late, Record<Lang, Row>> = {
     de: ['Holt dich mit dem Netz heran. Wer ins Netz am Boden tritt, hängt fest.', 'Netzzug', 'Kescherhieb', 'Netz legen', 'Voller Fang'],
     pt: ['Puxa você com a rede. Pisou na do chão, ficou preso.', 'Rede puxada', 'Puçá para cima', 'Rede no chão', 'Pesca cheia'],
   },
-  snake: {
-    zh: ['身子长，低着头也能打到很远。', '贴地猛冲', '弹簧', '甩尾', '越吃越长'],
-    en: ['A long body that strikes from far away, even down low.', 'Ground Rush', 'Spring', 'Tail Whip', 'Longer and Longer'],
-    fr: ['Un long corps qui frappe de loin, même au ras du sol.', 'Ruée rampante', 'Ressort', 'Coup de queue', 'Toujours plus long'],
-    de: ['Ein langer Körper, der von weitem trifft, auch ganz tief.', 'Bodensturm', 'Sprungfeder', 'Schwanzpeitsche', 'Immer länger'],
-    pt: ['Um corpo longo que acerta de longe, até rente ao chão.', 'Bote rasteiro', 'Mola', 'Rabada', 'Cada vez maior'],
+  lemur: {
+    zh: ['尾巴长，蹲着也能打到很远。', '贴地猛冲', '弹簧尾巴', '甩尾', '越吃越长'],
+    en: ['A long tail that strikes from far away, even down low.', 'Ground Rush', 'Spring Tail', 'Tail Whip', 'Longer and Longer'],
+    fr: ['Une longue queue qui frappe de loin, même au ras du sol.', 'Ruée au sol', 'Queue ressort', 'Coup de queue', 'Toujours plus long'],
+    de: ['Ein langer Schwanz, der von weitem trifft, auch ganz tief.', 'Bodensturm', 'Sprungfeder', 'Schwanzpeitsche', 'Immer länger'],
+    pt: ['Uma cauda longa que acerta de longe, até rente ao chão.', 'Bote rasteiro', 'Cauda de mola', 'Rabada', 'Cada vez maior'],
   },
   duck: {
     zh: ['扔代码、潜到水下，再从人脚边冒出来。', '代码气泡', '喷泉', '潜水', '小鸭雨'],
