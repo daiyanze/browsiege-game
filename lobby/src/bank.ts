@@ -50,7 +50,7 @@ export class Bank {
   show(): void {
     const t = WORDS[prefs.lang], w = COIN_WORDS[prefs.lang];
     this.n = this.within(this.n);
-    $('desk').textContent = w.desk; $('rate').textContent = w.rate;
+    $('desk').textContent = t.trade; $('rate').textContent = w.rate;
     for (const [id, coin] of [['give', !this.home], ['get', this.home]] as const) {
       const e = $(id);
       e.querySelector('i')!.innerHTML = coin ? COIN_SVG : COOKIE_SVG;
