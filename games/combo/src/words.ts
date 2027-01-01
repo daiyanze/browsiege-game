@@ -18,7 +18,7 @@ const zh = {
   keysHelp: '[W][A][S][D] 走路，[1] 到 [4] 放技能，[Q] 丢掉手里的键帽，[Esc] 暂停。普通攻击自动打。',
   padHelp: '{lstick} 走路，{south} {east} {west} {north} 放技能，{l1} 丢掉手里的键帽，{menu} 开始和暂停，{view} 静音。普通攻击自动打。',
   touchHelp: '按住画面任意处拖动来走路，点下面的按钮放技能。普通攻击自动打。',
-  resume: '继续', restart: '重新开始', again: '再来一局', change: '换角色', paused: '暂停', soundOff: '关声音', soundOn: '开声音', recipes: '合成表',
+  resume: '继续', restart: '重新开始', again: '再来一局', change: '换角色', paused: '暂停', recipes: '合成表',
   levelN: (n: number) => `第 ${n} 关`,
   runs: (n: number) => `${n} 关`, about: (min: number) => `约 ${min} 分钟`,
   runHelp: '每 5 关打一个首领，技能一路带着走。倒下了可以从这一关重来，中途离开也能接着玩。',
@@ -137,8 +137,8 @@ const en: Words = {
   again: 'Play again',
   change: 'Change hero',
   paused: 'Paused',
-  soundOff: 'Sound off',
-  soundOn: 'Sound on',
+ 
+ 
   recipes: 'All skills',
   levelN: (n) => `Level ${n}`,
   runs: (n) => `${n} levels`,
@@ -279,8 +279,8 @@ const fr: Words = {
   again: 'Rejouer',
   change: 'Changer de héros',
   paused: 'Pause',
-  soundOff: 'Couper le son',
-  soundOn: 'Activer le son',
+ 
+ 
   recipes: 'Compétences',
   levelN: (n) => `Niveau ${n}`,
   runs: (n) => `${n} niveaux`,
@@ -421,8 +421,8 @@ const de: Words = {
   again: 'Noch einmal',
   change: 'Anderer Held',
   paused: 'Pause',
-  soundOff: 'Ton aus',
-  soundOn: 'Ton an',
+ 
+ 
   recipes: 'Alle Fähigkeiten',
   levelN: (n) => `Level ${n}`,
   runs: (n) => `${n} Level`,
@@ -563,8 +563,8 @@ const pt: Words = {
   again: 'Jogar de novo',
   change: 'Trocar de herói',
   paused: 'Pausa',
-  soundOff: 'Desligar som',
-  soundOn: 'Ligar som',
+ 
+ 
   recipes: 'Habilidades',
   levelN: (n) => `Fase ${n}`,
   runs: (n) => `${n} fases`,

@@ -213,7 +213,7 @@ if (part('mouse')) {
   await run(page, 60);
   check('the wave is held and paid', await page.state((s) => s.phase === 'build' && s.lives > 12 && s.stats.killed > 0 && s.money > 120), JSON.stringify(await page.state((s) => [s.lives, s.money])));
   await page.keyboard.press('KeyP');
-  check('P pauses', await page.state((s, g) => g.mode) === 'pause');
+  check('P pauses', await page.state((s, g) => g.mode) === 'paused');
   await page.click('#resume');
   // A late wave with a full board.
   await page.evaluate(() => {

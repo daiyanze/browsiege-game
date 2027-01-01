@@ -14,6 +14,8 @@ export const TEAMS = ['#1f7bff', '#ff2d3f'];
 export type Look = 'front' | 'side';
 const INK = '#17151f';
 const TAU = Math.PI * 2;
+/** How many seconds the mark takes to settle over somebody who has just got the ball. */
+const POP = 0.3;
 
 let heads: Map<HeroId, Head>;
 const solid = new Solid();
@@ -42,7 +44,7 @@ export function portrait(g: CanvasRenderingContext2D, sim: Sim, turn: number, t:
 }
 
 type P3 = [number, number, number];
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string; /** Whom the word goes along with. */ who?: number }
 interface Was { x: number; y: number; z: number }
 /** What is remembered of a player from one picture to the next. */
 interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number; /** How it looked a moment ago, for a move past somebody, and the way of the ball. */ past: Ghost[]; ball: [number, number] | null; trail: { x: number; y: number; t: number }[] }
@@ -125,15 +127,22 @@ export class Stage {
   steer(i: Input): Input { return this.look === 'side' ? { ...i, x: -i.y, y: i.x } : i; }
   /** How far the picture is moved to the side at most. */
   private get reach(): number { return this.full ? (this.tall ? 9.4 : 6.6) : this.tall ? 3.1 : this.look === 'side' ? 0.4 : 0.5; }
-  reset(): void { this.bits = []; this.hits = []; this.path = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
+  /** Who has the ball, and how long they have had it. */
+  private got = { id: -1, t: 9 };
+  reset(): void { this.got.id = -1; this.bits = []; this.hits = []; this.path = []; this.was = []; this.banner.t = 0; this.shake = this.net = this.close = 0; this.land = null; this.figures = []; this.cx = 0; }
   /** A short jolt of the picture, for one's own great moments. */
   jolt(): void { if (!this.still) this.shake = Math.max(this.shake, 0.45); }
   say(word: string, secs = 1.1, color = '#ffffff'): void { this.banner = { word, t: secs, color }; }
   /** Call before every step, so that what is drawn can lie between two of them. */
   remember(sim: Sim): void { this.was = sim.s.players.map((p) => ({ x: p.x, y: p.y, z: p.z })); this.ballWas = { x: sim.s.ball.x, y: sim.s.ball.y, z: sim.s.ball.z }; }
-  word(p: Player, word: string, color = '#ffffff'): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word }); }
+  word(p: Player, word: string, color = '#ffffff', along = false): void { this.write({ x: p.x, y: p.y, z: p.z + 2.75, vx: 0, vy: 0, vz: 0.7, t: 0, of: 1.2, size: 0.34, color, word, who: along ? p.id : undefined }); }
+  /** A word over somebody; above those that are still there, so that both can be read. */
+  private write(bit: Bit): void {
+    for (let again = 0; again < 3; again++) for (const q of this.bits) if (q.word && q.t < 0.9 && hyp(q.x - bit.x, q.y - bit.y) < 1.3 && Math.abs(q.z - bit.z) < 0.6) { bit.z = q.z + 0.62; bit.vz = q.vz; }
+    this.bits.push(bit);
+  }
   /** The name of a skill, longer to be seen than other words and higher up. */
-  skill(p: Player, word: string): void { this.bits.push({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
+  skill(p: Player, word: string): void { this.write({ x: p.x, y: p.y, z: p.z + 3.6, vx: 0, vy: 0, vz: 0.35, t: 0, of: 1.5, size: 0.3, color: '#ffd23f', word }); }
   dust(x: number, y: number, z: number, n: number, color: string, speed = 2, big = 1): void {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.bits.push({ x, y, z, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, vz: speed * big * (0.5 + (i % 3) * 0.5), t: 0, of: 0.5 + (i % 4) * 0.1, size: (0.1 + (i % 3) * 0.04) * big, color }); }
   }
@@ -150,6 +159,16 @@ export class Stage {
     this.rimAt = rim.y > 12 ? 1 : 0;
     this.shake = dunk && !this.still ? 1 : 0;
     this.dust(rim.x, rim.y, 2.7, dunk ? 22 : 14, TEAMS[team], dunk ? 3.4 : 2.4);
+  }
+
+  /** A small ball over the head of whoever has the ball, in front of everybody, beside the arrow of the player. */
+  private mark(p: Player, at: Was, me: boolean, dt: number): void {
+    if (this.got.id !== p.id) { this.got.id = p.id; this.got.t = 0; } else this.got.t += dt;
+    const g = this.g, s = this.at(at.x, at.y, at.z), px = this.c.width / innerWidth, high = p.act.do === 'shot' || p.act.do === 'rush' ? 20 : 0;
+    const r = Math.max(6.5 * px, s.k * 0.16) * (1 + 0.7 * Math.max(0, 1 - this.got.t / POP)), x = s.x + (me ? Math.max(7 * px, s.k * 0.18) * 2.3 : 0), y = s.y - (tall(p.hero) + 4 + high) * s.k * PX - r;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = r * 0.3; g.strokeStyle = TEAMS[p.team]; g.stroke();
+    g.beginPath(); g.arc(x, y, r * 0.62, 0, TAU); g.fillStyle = '#f08a2c'; g.fill();
+    g.beginPath(); g.moveTo(x - r * 0.62, y); g.lineTo(x + r * 0.62, y); g.moveTo(x, y - r * 0.62); g.lineTo(x, y + r * 0.62); g.lineWidth = r * 0.14; g.strokeStyle = INK; g.stroke();
   }
 
   // ---- lines and shapes on the court ------------------------------------------------------------------
@@ -436,6 +455,7 @@ export class Stage {
       list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155)); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
     }
     list.sort(GroundView.order).forEach((q) => q.draw());
+    if (h) this.mark(h, spots[h.id], h.id === me, dt); else this.got.id = -1;
 
     for (let n = 1; n < this.path.length; n++) { const [q, r] = [this.path[n - 1], this.path[n]], u = 1 - q.t / 0.3, a = this.at(q.x, q.y, q.z), c = this.at(r.x, r.y, r.z); g.globalAlpha = u * 0.7; this.draws([a, c], null, TEAMS[s.players[s.fly.by]?.team ?? 0], a.k * 0.26 * u); }
     g.globalAlpha = 1;
@@ -455,6 +475,7 @@ export class Stage {
     this.bits = this.bits.filter((q) => (q.t += dt) < q.of);
     for (const q of this.bits) {
       q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+      if (q.who !== undefined) { q.x = spots[q.who].x; q.y = spots[q.who].y; }
       if (!q.word) { q.vz -= 9 * dt; if (q.z < 0) q.z = 0; }
       const at = this.at(q.x, q.y, q.z);
       g.globalAlpha = Math.min(1, (1 - q.t / q.of) * 2.2);

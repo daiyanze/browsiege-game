@@ -16,10 +16,14 @@ const LOOK = `[data-unfold],[data-fold-close]{min-height:44px;padding:4px 14px;b
 [data-unfolded]:before{display:block;width:100%;margin-bottom:4px;font-size:20px;text-align:center}
 @media(pointer:coarse){#title[data-fit] .plain{min-width:44px}#title[data-fit] #heroes[data-fold]{grid-template-columns:repeat(auto-fill,minmax(43px,1fr))}#title[data-fit] #heroes[data-fold] button{min-height:44px;align-items:center}}`;
 
+/** Closes the part of a title that lies open, if there is one. */
+export const unfolded = (): boolean => fits.some((f) => f.open && f.close());
+const fits: Fit[] = [];
+
 /**
  * Makes a title fit into every window, with the engine's `Fit`: first the page's own `[data-tight]` styles, then
  * these parts become buttons, the last one of the page first. `parts` says by id what each of them is.
- * The names follow the language of the page, and Escape closes an open part; for the gamepad call `close` where it goes back.
+ * The names follow the language of the page, and Escape closes an open part. `hands` with `around` does the same for a gamepad; elsewhere call `close` where it goes back.
  */
 export function fitted(id: string, parts: Record<string, Part> = {}): Fit {
   const html = document.documentElement, panel = document.getElementById(id)!;
@@ -40,6 +44,7 @@ export function fitted(id: string, parts: Record<string, Part> = {}): Fit {
   // Some draw their title anew.
   again.observe(panel, { childList: true });
   const fit = new Fit(panel);
+  fits.push(fit);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && fit.open && fit.close()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   return fit;
 }

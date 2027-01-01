@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 [data-guide]{--guide-back:var(--ink);--guide-on:var(--y)}
-:root{--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
+:root{--set-back:#0b1034;--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#1c5a9c;-webkit-user-select:none;user-select:none}
 body{color:#fff;font:15px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC","WenQuanYi Zen Hei",system-ui,sans-serif}
@@ -186,6 +186,7 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 #title[data-tight]{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] #kinds span,#title[data-tight] #about{display:none}#title[data-tight] #kinds b{text-align:center}#title[data-tight] h1{font-size:30px}
 #title[data-open]{align-content:safe center;background:#0b1034e6}[data-fold-close]{min-width:120px}
 </style>
+<style data-from="shared/content/settings.css"></style>
 </head>
 <body>
 <canvas id="stage" tabindex="0"></canvas>
@@ -231,8 +232,8 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
   </div>
 </div>
 <div id="paused" class="panel" hidden>
-  <h2 id="p-title"></h2>
-  <div class="line"><button class="go" id="on"></button><button class="plain" id="voice"></button><button class="plain" id="quit" data-t="quit"></button></div>
+  <h2 id="p-title" data-t="paused"></h2>
+  <div class="line"><button class="go" id="on" data-first data-t="resume"></button><button class="plain" id="quit" data-t="quit"></button></div>
   <div class="set"><div class="eyes"><span data-t="eyes"></span><button data-eyes="high" data-t="high"></button><button data-eyes="behind" data-t="behind"></button></div></div>
   <div id="keys" class="keys"></div>
   <p data-t="marks"></p>

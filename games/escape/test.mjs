@@ -606,7 +606,7 @@ try {
     a = await me();
     await sleep(250);
     b = await me();
-    check('escape pauses', b.mode === 'pause' && b.tick === a.tick);
+    check('escape pauses', b.mode === 'paused' && b.tick === a.tick);
     await game.click('#resume');
     await sleep(150);
     check('and the button goes on', (await me()).tick > b.tick);

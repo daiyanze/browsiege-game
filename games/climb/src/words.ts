@@ -29,7 +29,7 @@ const zh: Words = {
   title: '回到顶部', intro: '从网页最底下跳上去、爬上去，看谁最先到顶。', swap: '换角色', hero: '角色', hall: '返回列表',
   many: '参赛人数', less: '少一人', more: '多一人', height: '最高层', level: '电脑难度', easy: '轻松', normal: '普通', hard: '困难', mixed: '混合', time: '时间限制', on: '开', off: '关', start: '开始比赛',
   walk: '走', space: '空格', twice: '跳，能跳两次', climb: '按住往上爬', climbStick: '走，推上去爬', drop: '往下', mute: '静音', pause: '暂停', thumbs: '左手管左右，右手管跳和爬。竖着、横着都能玩。', thumbsMore: '碰到滚动条、链接串或网线，点“爬”就自己往上爬，按“跳”松手',
-  resume: '继续', anew: '重新开始', settings: '改设置', again: '再来一局', same: '同一座塔', skip: '看结果', up: '爬', jump: '跳',
+  resume: '继续', anew: '重新开始', settings: '换一场', again: '再来一局', same: '同一座塔', skip: '看结果', up: '爬', jump: '跳',
   names: NAMES,
   go: '往上爬！', rank: (n, of) => `第 ${n} 名 / ${of}`, hurry: (name, n) => `${name}到顶了！还剩 ${n} 秒`, hurryShort: (n) => `还剩 ${n} 秒`, mine: (n) => `你到顶了！其他人还剩 ${n} 秒`, made: (n) => `你到顶了，第 ${n} 名`,
   floor: (n) => `${n} 层`, bottom: '起点', top: '顶部', you: '你', yours: (name) => `${name}（你）`,
@@ -45,7 +45,7 @@ const en: Words = {
   title: NAME, intro: 'Jump and climb from the bottom of a web page. First one to the top wins.', swap: 'Change', hero: 'Character', hall: 'All games',
   many: 'Racers', less: 'One fewer', more: 'One more', height: 'Floors', level: 'Computer level', easy: 'Easy', normal: 'Normal', hard: 'Hard', mixed: 'Mixed', time: 'Time limit', on: 'On', off: 'Off', start: 'Start race',
   walk: 'move', space: 'Space', twice: 'jump, twice in the air', climb: 'hold to climb', climbStick: 'move, push up to climb', drop: 'drop down', mute: 'mute', pause: 'Pause', thumbs: 'Left thumb to move, right thumb to jump and climb. Works upright and sideways.', thumbsMore: 'At a scroll bar, a chain or a cable, tap “Climb” to go up by yourself. “Jump” lets go.',
-  resume: 'Resume', anew: 'Restart', settings: 'Settings', again: 'Race again', same: 'Same tower', skip: 'See results', up: 'Climb', jump: 'Jump',
+  resume: 'Resume', anew: 'Restart', settings: 'Other race', again: 'Race again', same: 'Same tower', skip: 'See results', up: 'Climb', jump: 'Jump',
   names: {
     badger: 'Honey badger', croc: 'Crocodile', fox: 'Fox', kangaroo: 'Kangaroo', raccoon: 'Raccoon', goat: 'Goat', puffer: 'Puffer fish', penguin: 'Penguin', octopus: 'Octopus', bat: 'Bat', flamingo: 'Flamingo', armadillo: 'Armadillo',
     beaver: 'Beaver', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Sloth', rooster: 'Rooster', elephant: 'Elephant', chameleon: 'Chameleon', crab: 'Crab', shark: 'Shark', squirrel: 'Squirrel', gorilla: 'Gorilla',
@@ -65,7 +65,7 @@ const fr: Words = {
   title: NAME, intro: 'Sautez et grimpez depuis le bas d’une page web. Le premier en haut gagne.', swap: 'Changer', hero: 'Personnage', hall: 'Tous les jeux',
   many: 'Participants', less: 'Un de moins', more: 'Un de plus', height: 'Étages', level: 'Adversaires', easy: 'Facile', normal: 'Normal', hard: 'Difficile', mixed: 'Mixte', time: 'Temps limité', on: 'Oui', off: 'Non', start: 'Lancer la course',
   walk: 'bouger', space: 'Espace', twice: 'sauter, deux fois en l’air', climb: 'maintenir pour grimper', climbStick: 'bouger, vers le haut pour grimper', drop: 'descendre', mute: 'couper le son', pause: 'Pause', thumbs: 'Pouce gauche pour bouger, pouce droit pour sauter et grimper. En portrait ou en paysage.', thumbsMore: 'Près d’une barre de défilement, d’une chaîne ou d’un câble, touchez « Grimpe » pour monter tout seul. « Saut » lâche prise.',
-  resume: 'Reprendre', anew: 'Recommencer', settings: 'Réglages', again: 'Rejouer', same: 'Même tour', skip: 'Voir le résultat', up: 'Grimpe', jump: 'Saut',
+  resume: 'Reprendre', anew: 'Recommencer', settings: 'Autre course', again: 'Rejouer', same: 'Même tour', skip: 'Voir le résultat', up: 'Grimpe', jump: 'Saut',
   names: {
     badger: 'Ratel', croc: 'Crocodile', fox: 'Renard', kangaroo: 'Kangourou', raccoon: 'Raton laveur', goat: 'Bouc', puffer: 'Poisson-globe', penguin: 'Manchot', octopus: 'Pieuvre', bat: 'Chauve-souris', flamingo: 'Flamant', armadillo: 'Tatou',
     beaver: 'Castor', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Paresseux', rooster: 'Coq', elephant: 'Éléphant', chameleon: 'Caméléon', crab: 'Crabe', shark: 'Requin', squirrel: 'Écureuil', gorilla: 'Gorille',
@@ -85,7 +85,7 @@ const de: Words = {
   title: NAME, intro: 'Spring und kletter vom Ende einer Webseite nach oben. Wer zuerst oben ist, gewinnt.', swap: 'Wechseln', hero: 'Figur', hall: 'Alle Spiele',
   many: 'Teilnehmer', less: 'Einer weniger', more: 'Einer mehr', height: 'Etagen', level: 'Computerstärke', easy: 'Leicht', normal: 'Normal', hard: 'Schwer', mixed: 'Mix', time: 'Zeitlimit', on: 'An', off: 'Aus', start: 'Rennen starten',
   walk: 'laufen', space: 'Leertaste', twice: 'springen, in der Luft noch einmal', climb: 'halten zum Klettern', climbStick: 'laufen, nach oben klettern', drop: 'nach unten', mute: 'Ton aus', pause: 'Pause', thumbs: 'Linker Daumen läuft, rechter springt und klettert. Geht hochkant und quer.', thumbsMore: 'An Scrollbalken, Kette oder Kabel auf „Hoch“ tippen, dann kletterst du von selbst. „Sprung“ lässt los.',
-  resume: 'Weiter', anew: 'Neustart', settings: 'Optionen', again: 'Noch einmal', same: 'Gleicher Turm', skip: 'Zum Ergebnis', up: 'Hoch', jump: 'Sprung',
+  resume: 'Weiter', anew: 'Neustart', settings: 'Neues Rennen', again: 'Noch einmal', same: 'Gleicher Turm', skip: 'Zum Ergebnis', up: 'Hoch', jump: 'Sprung',
   names: {
     badger: 'Honigdachs', croc: 'Krokodil', fox: 'Fuchs', kangaroo: 'Känguru', raccoon: 'Waschbär', goat: 'Ziegenbock', puffer: 'Kugelfisch', penguin: 'Pinguin', octopus: 'Krake', bat: 'Fledermaus', flamingo: 'Flamingo', armadillo: 'Gürteltier',
     beaver: 'Biber', opossum: 'Opossum', capybara: 'Capybara', hamster: 'Hamster', sloth: 'Faultier', rooster: 'Hahn', elephant: 'Elefant', chameleon: 'Chamäleon', crab: 'Krabbe', shark: 'Hai', squirrel: 'Eichhörnchen', gorilla: 'Gorilla',
@@ -105,7 +105,7 @@ const pt: Words = {
   title: NAME, intro: 'Pule e escale desde o fim de uma página da web. Quem chegar primeiro ao topo vence.', swap: 'Trocar', hero: 'Personagem', hall: 'Todos os jogos',
   many: 'Participantes', less: 'Um a menos', more: 'Um a mais', height: 'Andares', level: 'Nível do computador', easy: 'Fácil', normal: 'Normal', hard: 'Difícil', mixed: 'Misto', time: 'Limite de tempo', on: 'Sim', off: 'Não', start: 'Começar corrida',
   walk: 'andar', space: 'Espaço', twice: 'pular, duas vezes no ar', climb: 'segure para escalar', climbStick: 'andar, para cima escala', drop: 'descer', mute: 'sem som', pause: 'Pausa', thumbs: 'Polegar esquerdo anda, o direito pula e escala. Funciona em pé e deitado.', thumbsMore: 'Perto de uma barra de rolagem, corrente ou cabo, toque em “Subir” para escalar sozinho. “Pular” solta.',
-  resume: 'Continuar', anew: 'Recomeçar', settings: 'Ajustes', again: 'Jogar de novo', same: 'Mesma torre', skip: 'Ver resultado', up: 'Subir', jump: 'Pular',
+  resume: 'Continuar', anew: 'Recomeçar', settings: 'Outra corrida', again: 'Jogar de novo', same: 'Mesma torre', skip: 'Ver resultado', up: 'Subir', jump: 'Pular',
   names: {
     badger: 'Ratel', croc: 'Crocodilo', fox: 'Raposa', kangaroo: 'Canguru', raccoon: 'Guaxinim', goat: 'Bode', puffer: 'Baiacu', penguin: 'Pinguim', octopus: 'Polvo', bat: 'Morcego', flamingo: 'Flamingo', armadillo: 'Tatu',
     beaver: 'Castor', opossum: 'Gambá', capybara: 'Capivara', hamster: 'Hamster', sloth: 'Preguiça', rooster: 'Galo', elephant: 'Elefante', chameleon: 'Camaleão', crab: 'Caranguejo', shark: 'Tubarão', squirrel: 'Esquilo', gorilla: 'Gorila',
