@@ -33,9 +33,9 @@ export const tidyName = (s: unknown): string => Array.from(String(s ?? '').repla
 const was = kept('lobby');
 const level = (v: unknown, or: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10 ? (v as number) : or);
 const one = <T>(all: readonly T[], v: unknown, or: T): T => (all.includes(v as T) ? (v as T) : or);
-/** A phone or a tablet, which mostly runs on its battery: there saving power is on until somebody turns it off. */
+/** A phone or a tablet, which mostly runs on its battery: there the two ways to save power that leave the picture as sharp as it is are on until somebody turns them off. */
 const carried = matchMedia('(hover: none) and (pointer: coarse)').matches;
-const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, chat: true, voice: true, friends: 5, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: carried ? 60 as const : 0 as const, fine: carried ? 1.5 as const : 2 as const, doze: carried });
+const usual = () => ({ music: 5, sound: 7, games: 10, buzz: true, chat: true, voice: true, friends: 5, keys: { ...KEYS }, pads: { ...PADS } as Prefs['pads'], look: 'auto' as const, shadows: true, zoom: 'mid' as const, tags: true, map: true, fps: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, most: carried ? 60 as const : 0 as const, fine: 2 as const, doze: carried });
 const lang = known(was.lang) ?? navigator.languages.map(known).find((l) => l) ?? 'en', base = usual();
 
 export const prefs: Prefs = {
