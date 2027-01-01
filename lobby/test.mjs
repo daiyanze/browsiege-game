@@ -669,6 +669,15 @@ if (part('talk') && +from === 0) {
   check('phone: it is read in the game', await soon(b, () => { const f = document.getElementById('feed'); return f.textContent.includes('go') && getComputedStyle(f).visibility === 'visible'; }));
   await a.keyboard.press('Escape'); check('keys: and the game has the keys again', await shows(a, '#talk', 'hidden') && await a.evaluate(() => document.activeElement.tagName === 'IFRAME' && !document.getElementById('stage').hidden));
   await b.tap('#aside'); check('phone: the button at the edge opens it', await shows(b, '#talk')); await b.tap('[data-q=ready]'); await b.tap('#talkShut'); check('phone: and one is back in the game', await b.locator('#stage iframe').isVisible() && await b.locator('#aside').isVisible());
+  {
+    // Teams in a game: only the own one hears who talks. The tags over the heads say who is heard.
+    const hush = (p, team) => p.evaluate((t) => window.lobbyTable.hush(t), team), talks = (p, on) => soon(p, (on) => !!document.querySelector('#heads .talks') === on, on);
+    const before = await talks(b, true) && await talks(c, true);
+    await hush(a, '1:0'); await hush(b, '1:1'); await hush(c, '1:0');
+    check('in teams only the own one hears who talks', before && await talks(b, false) && await talks(c, true) && /Only your team/.test(await text(a, '#toast')), `${before} ${await text(a, '#toast')}`);
+    for (const p of [a, b, c]) await hush(p, '');
+    check('and afterwards everybody does', await talks(b, true) && await talks(c, true));
+  }
   { const from = await b.locator('#aside').boundingBox(), w = b.viewportSize().width; await b.mouse.move(from.x + 20, from.y + 20); await b.mouse.down(); await b.mouse.move(w - 5, 500, { steps: 4 }); await b.mouse.up(); const to = await b.locator('#aside').boundingBox(); check('phone: and can be pushed out of the way', to.x > w / 2 && to.y > from.y + 50 && await b.locator('#talk').isHidden(), JSON.stringify(to)); }
   await c.bringToFront();
   await c.evaluate(() => { document.querySelector('#stage iframe').contentWindow.navigator.getGamepads = () => [window.gamepad]; for (const i of [10, 11]) window.gamepad.buttons[i] = { pressed: true, value: 1 }; });

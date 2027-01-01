@@ -21,6 +21,8 @@ export interface Line {
   /** To everybody at the table, or to one. `fast` may get lost and never waits. At most 60 KB. */
   say(data: unknown, to?: number, fast?: boolean): void;
   listen(ear: Ear | null): void;
+  /** Who hears each other's voices from now on: those who say the same here, or with '' everybody in the room. */
+  hush?(team: string): void;
 }
 declare global { interface Window { lobbyTable?: Line | null } }
 
@@ -34,7 +36,7 @@ export function lineHere(): Line | null {
 }
 
 /** What is said at a table goes to one of its parts: getting ready, keeping in step, or taking turns. */
-export type Part = 'party' | 'live' | 'turns' | 'moves' | 'race' | 'aim' | /** Which mod, and what the games with it say. */ 'mods' | 'modded';
+export type Part = 'party' | 'live' | 'turns' | 'moves' | 'race' | 'aim' | 'teams' | /** Which mod, and what the games with it say. */ 'mods' | 'modded';
 type Heard = (from: number, data: any) => void;
 
 export class Table {
@@ -70,6 +72,8 @@ export class Table {
   plays(id: number): boolean { return this.has(id) && !this.out.has(id); }
 
   say(part: Part, d: unknown, to?: number, fast = false): void { if (!this.over) this.line.say({ p: part, d }, to, fast); }
+  /** Voices only within this team, or with '' in the whole room again. */
+  hush(team: string): void { this.line.hush?.(team); }
   /** Only one listens to each part. Null stops it. */
   hear(part: Part, fn: Heard | null): void {
     if (!fn) { this.parts.delete(part); return; }

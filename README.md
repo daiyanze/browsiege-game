@@ -344,6 +344,8 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
 
+分两队对打的游戏，`Party.here` 写 `sides: true` 时按进来的顺序轮流分。写成 `sides: (选项, 人数) => 每队几人`，每个人就能在面板上自己选队（没有队伍的玩法返回 0），满了可以排队，对面有人也想换就两人对换；最先到的人还能移人、让两个人对换、随机、平均，对打时语音只给队友听；`start` 的第四个参数是每个人选的队，交给 `seats.ts` 的 `sit()`。名单由引擎的 `Teams` 管（`shared/online/sides.ts`）。九款分两队的游戏都接了。面板的测试是 `bun test/teams.mjs`；规则那边在 `online.test.mjs` 写 `sides`，双人测试会自己换一次队。
+
 其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打

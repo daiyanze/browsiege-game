@@ -34,7 +34,7 @@ let endIn = 0;
 let tip = 0;
 let tipIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: true, begin: together, back: () => show('title') });
+const party = Party.here<HeroId, Opts>({ game: online, sides: () => 6, begin: together, back: () => show('title') });
 let live: Live<Sim, Input> | null = null;
 const last = kept('brawl');
 if (HEROES.includes(last.hero as HeroId)) hero = last.hero as HeroId;

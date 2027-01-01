@@ -5,3 +5,5 @@ export const opts = { versus: true };
 export const steps = 1500;
 export const same = () => { const { s } = football.sim; return [s.score, s.players.map((p) => [Math.round(p.x), Math.round(p.y)]), Math.round(s.t / 20)]; };
 export const near = (a, b) => a[1].every((p, i) => Math.hypot(p[0] - b[1][i][0], p[1] - b[1][i][1]) < 5) && Math.abs(a[2] - b[2]) < 4;
+/** Which team each of the seats is in. */
+export const sides = (seats, sim) => seats.map((s) => sim.s.people[s].team);

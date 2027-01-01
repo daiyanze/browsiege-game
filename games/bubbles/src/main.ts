@@ -34,7 +34,7 @@ let tip = 0;
 let tipIn = 0;
 let bigIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, sides: true, begin: together, back: () => shell.show('title') });
+const party = Party.here<Pick, Opts>({ game: online, sides: (o, n) => (o.sides === 'solo' && o.mode === 'clear' ? 0 : o.sides === 'two' && n < 5 ? 2 : 4), begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
 let names = new Map<number, string>();
 
