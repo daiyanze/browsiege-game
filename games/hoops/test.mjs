@@ -341,6 +341,22 @@ async function rules() {
     const way = [0.6, 0, -0.8], t = spun(LEVEL, backspin(way), 0.5), up = [t[3], t[4], t[5]];
     check('a ball that is thrown turns against the way it flies', up[0] * way[0] + up[2] * way[2] < -0.4 && Math.abs(Math.hypot(...up) - 1) < 1e-9, up.map((v) => v.toFixed(2)).join());
   }
+  // A centre or a power forward with a rebound hands it to somebody behind the arc and seldom walks it out.
+  {
+    let self = 0, pass = 0, lost = 0;
+    for (let g = 0; g < 16; g++) {
+      const sim = new Sim(g * 977 + 5, lineup('badger', new Rng(g + 1)), [], [0.6, 0.6], { ground: 'half', minutes: 4 }), s = sim.s;
+      for (let who = null; s.phase !== 'over' && s.tick < 60000;) {
+        sim.step({});
+        const h = sim.holder;
+        for (const e of sim.events) if (who && e.e === 'cleared' && s.players[e.id].team === who.team) { if (e.id === who.id) self++; else pass++; who = null; }
+        if (who && (s.phase !== 'live' || (s.side >= 0 && s.side !== who.team))) { lost++; who = null; }
+        if (!who && h && !s.clear && (h.role === 'C' || h.role === 'PF') && sim.events.some((e) => e.e === 'rebound' && e.id === h.id)) who = h;
+      }
+    }
+    const n = self + pass + lost;
+    check('the big ones hand a rebound out and seldom walk it behind the arc', n > 100 && self / n < 0.08 && pass / n > 0.78, `${n}: ${self} walked, ${pass} passed, ${lost} lost`);
+  }
   // The last attack: the bots keep the ball until the end and throw from far out, but not when one basket is not enough.
   {
     const end = (score, left) => { const all = []; for (let i = 0; i < 24; i++) { const sim = new Sim(i * 31 + 3, lineup('badger', new Rng(i + 1)), [], [0.6, 0.6], { ground: 'half' }), s = sim.s; sim.setUp(0); Object.assign(s, { phase: 'live', wait: 0, clear: true, left, score: [...score] }); let shot = null; for (let t = 0; t < left + 100 && !shot && s.side === 0; t++) { const now = s.left; sim.step({}); const e = sim.events.find((q) => q.e === 'shot'); if (e) shot = { left: now / HZ, three: e.pts === 3 }; } if (shot) all.push(shot); } const part = (f) => all.filter(f).length / all.length; return { n: all.length, late: part((q) => q.left < 2), threes: part((q) => q.three), soon: part((q) => q.left > 5.5) }; };
@@ -619,6 +635,27 @@ const keeps = (p) => p.evaluate(async () => {
 const told = (r, def, off) => r.every((v, n) => v.who && v.team && v.says.includes(n < 2 ? def : off)) && r[0].top !== r[1].top && r[1].top === r[2].top;
 const mine = (p) => p.evaluate(() => { const q = hoops.sim.s.players[hoops.me]; return { x: q.x, y: q.y, tried: q.tried, act: q.act.do, held: hoops.sim.s.ball.held === hoops.me }; });
 
+/** Has the ball not yet out behind the arc, in the player's own paws and then in a teammate's, and then a basket: what the page says. */
+async function outs(p) {
+  const put = (mine) => p.evaluate((mine) => {
+    const g = hoops.sim, s = g.s, me = s.players[hoops.me], v = hoops.stage;
+    Object.assign(s, { phase: 'live', wait: 0, clock: 900, side: me.team }); s.still = 9999;
+    s.players.forEach((q, i) => Object.assign(q, { x: -4 + i * 1.6, y: 6, z: 0, vx: 0, vy: 0, act: { ...q.act, do: 'free' } })); Object.assign(me, { x: 1.2, y: 3.2 });
+    g.give(mine ? me : s.players.find((q) => q !== me && q.team === me.team), false); s.clear = false;
+    globalThis.glows = 0; v.way0 ??= v.way; v.way = function (...a) { globalThis.glows++; return v.way0.apply(v, a); };
+  }, mine);
+  const r = {};
+  await put(true); await p.waitForFunction(() => globalThis.glows > 1); r.own = await p.textContent('#tip');
+  await put(false); await p.waitForFunction(() => globalThis.glows > 0); r.mate = await p.textContent('#tip');
+  await p.evaluate(() => { hoops.sim.s.clear = true; }); await p.waitForTimeout(80); await p.evaluate(() => { globalThis.glows = 0; hoops.sim.s.clear = true; }); await p.waitForTimeout(80); r.after = await p.evaluate(() => globalThis.glows);
+  await p.evaluate(() => { const g = hoops.sim, s = g.s, me = s.players[hoops.me], q = s.players.find((o) => o !== me && o.team === me.team), was = g.step; Object.assign(me, { pts: 6, made: 2, tried: 5 }); g.step = function (...a) { was.apply(g, a); g.step = was; s.ball.held = -1; Object.assign(s.fly, { kind: 'shot', by: me.id, pts: 2, good: true, how: 'layup', helper: q.id }); g.score(); }; });
+  await p.waitForSelector('#who', { state: 'visible', timeout: 3000 }); await p.waitForTimeout(60);
+  Object.assign(r, await p.evaluate(() => { const b = document.querySelector('#who').getBoundingClientRect(); return { who: document.querySelector('#who').textContent, high: b.height, in: b.left >= 0 && b.right <= innerWidth && b.top >= document.querySelector('#top').getBoundingClientRect().bottom - 1, team: document.querySelector('#who').dataset.team, mine: hoops.sim.s.players[hoops.me].team ? 'red' : 'blue' }; }));
+  await p.waitForSelector('#who', { state: 'hidden', timeout: 6000 });
+  return r;
+}
+const outOk = (r) => r.own === '先把球带出三分线' && r.mate.startsWith('到三分线外接球') && r.after === 0, whoOk = (r) => r.who.includes('（你） +2') && r.who.includes('得分 8 · 命中 3/5 · 助攻 ') && r.in && r.high < 50 && r.team === r.mine;
+
 async function keys() {
   await page({ viewport: { width: 1000, height: 640 } }, async (p) => {
     check('40 animals to pick from', await p.locator('#heroes button').count() === 40);
@@ -646,6 +683,9 @@ async function keys() {
     { const a = await p.evaluate(() => hoops.sim.s.players[hoops.me].y); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.up('ArrowRight'); check('from the side, right is right on the screen', await p.evaluate(() => hoops.sim.s.players[hoops.me].y) > a + 0.4); }
     { const r = await keeps(p); check('a caught block says so, with the skill', r.held && r.says.includes('抓帽！') && r.says.includes('沙盒') && !r.says.includes('抢到球'), JSON.stringify(r)); }
     { const r = await gets(p); check('a small ball marks who has the rebound, and the scoreboard whose ball it is', told(r, '防守篮板', '进攻篮板'), JSON.stringify(r)); }
+    await p.keyboard.press('Escape'); await p.click('#leave');
+    await p.click('[data-tab=match]'); await p.click('#grounds button:nth-child(1)'); await p.click('#sizes button:nth-child(2)'); await p.click('#start'); await ready(p);
+    { const r = await outs(p); check('the arc glows until the ball is out, and a line says what to do', outOk(r), JSON.stringify(r)); check('a basket says who scored and how their game goes, for a moment', whoOk(r), JSON.stringify(r)); }
     await p.keyboard.press('Escape'); await p.click('#leave');
     // A cup: win a game, the next one comes, and it is still there after a reload.
     await p.click('[data-tab=cup]'); await p.click('#cups button:nth-child(1)'); await p.click('#start');
@@ -787,6 +827,7 @@ async function touch() {
     check('the buttons say what they do now', (await p.textContent('#b-pass')) !== '传' || (await mine(p)).held, await p.textContent('#b-pass'));
     { const r = await keeps(p); check('on a phone too: a caught block says so', r.held && r.says.includes('抓帽！') && r.says.includes('沙盒') && !r.says.includes('抢到球'), JSON.stringify(r)); }
     { const r = await gets(p); check('on a phone too: who has the rebound, and whose ball it is', told(r, '防守篮板', '进攻篮板'), JSON.stringify(r)); }
+    { const r = await outs(p); check('on a phone too: the arc glows until the ball is out', outOk(r), JSON.stringify(r)); check('on a phone too: who scored', whoOk(r), JSON.stringify(r)); }
     await p.tap('#hold'); await p.tap('#leave');
     await p.tap('[data-tab=drill]'); await p.tap('#drills button:nth-child(1)'); await p.tap('#start');
     await p.waitForTimeout(900); await send('touchStart', { ...shoot, id: 4 }); await p.waitForTimeout(900); await send('touchEnd');

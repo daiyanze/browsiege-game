@@ -47,11 +47,11 @@ const room = (sim: Sim, p: Player): number => {
   }));
 };
 /** Whether a foe stands in the way of a pass. */
-const cut = (sim: Sim, p: Player, q: Player): boolean => sim.foes(p).some((f) => {
+const cut = (sim: Sim, p: Player, q: Player, wide = 0.75): boolean => sim.foes(p).some((f) => {
   const d = apart(p, q) || 1;
   const along = ((f.x - p.x) * (q.x - p.x) + (f.y - p.y) * (q.y - p.y)) / d;
-  if (along < 0.7 || along > d - 0.3) return false;
-  return Math.abs((f.x - p.x) * (q.y - p.y) - (f.y - p.y) * (q.x - p.x)) / d < 0.75;
+  if (along < (wide > 0.75 ? 0.1 : 0.7) || along > d - 0.3) return false;
+  return Math.abs((f.x - p.x) * (q.y - p.y) - (f.y - p.y) * (q.x - p.x)) / d < wide;
 });
 /** Above 0 for somebody who has thrown more than their share: a team that shares the ball is harder to guard. */
 const greed = (sim: Sim, p: Player): number => { const all = [p, ...sim.mates(p)], sum = all.reduce((n, q) => n + q.tried, 0); return Math.max(-0.1, Math.min(0.16, (p.tried - (sum + 2) / all.length) * 0.02)); };
@@ -158,6 +158,16 @@ function withBall(sim: Sim, p: Player): Input {
   // In practice the ball belongs to the player.
   if (s.drill) { const q = sim.mates(p).find((o) => s.humans.includes(o.id)); if (q) return m.think > 0 ? idle() : passTo(p, q); }
   if (!s.clear) {
+    // The big ones do not carry it out themselves: they hold it up high and look for a small one who runs out. Only when nobody gets free for long they go.
+    if (CAN[p.role].box && sim.mates(p).some((q) => !CAN[q.role].box)) {
+      if (m.think <= 0) {
+        m.think = 5;
+        const waits = p.has > 40, free = (q: Player) => toRim(sim.local(q.team, q)) + Math.min(3, room(sim, q)) * 1.5 + (q.call > 0 ? 2 : 0);
+        const list = sim.mates(p).filter((q) => !CAN[q.role].box && p.has > 4 && toRim(sim.local(q.team, q)) > (waits ? 4.2 : 4.6) && room(sim, q) > (waits ? 1 : 1.3) && !cut(sim, p, q, waits ? 0.9 : 1.1));
+        if (list.length) return passTo(p, list.reduce((a, b) => (free(a) > free(b) ? a : b)));
+      }
+      if (p.has < 80 && ending(sim) > 7 * HZ) return idle();
+    }
     // Out behind the arc, or to somebody who is there already.
     if (m.think <= 0) {
       m.think = 14;
@@ -279,7 +289,9 @@ function attack(sim: Sim, p: Player, h: Player | null): Input {
   const s = sim.s, m = p.mind, at = sim.local(p.team, p);
   if (!s.clear && h) {
     // One runs out to be found, the others make room.
-    const a = Math.atan2(6, p.id % s.size === 0 ? 0.5 : at.x < 0 ? -5 : 5);
+    let a = Math.atan2(6, p.id % s.size === 0 ? 0.5 : at.x < 0 ? -5 : 5);
+    // Along the arc, out of the shadow of whoever stands in between.
+    if (!CAN[p.role].box && CAN[h.role].box && cut(sim, h, p)) a += Math.sin(s.tick / 30 + p.id * 2) * 0.6;
     if (!CAN[p.role].box) return out(sim, p.team, p, Math.cos(a) * (ARC.r + 0.9), RIM.y + Math.sin(a) * (ARC.r + 0.9), 0.4);
   }
   // The big ones come and stand in the way of whoever guards the ball.

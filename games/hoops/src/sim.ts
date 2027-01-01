@@ -447,7 +447,8 @@ export class Sim {
     const f = flight('pass', p.id), lob = s.clear && this.flies(q) && apart(p, q) > 1.5, quick = (has(p, 'link') ? 1.35 : 1) * (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 1.5 : 1);
     f.to = q.id;
     f.of = Math.round((0.12 + apart(p, q) / ((11.5 + st.pass * 0.45) * quick)) * BEAT);
-    f.safe = (has(p, 'link') ? 0.2 : 0) + (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 9 : 0);
+    // The first pass after a rebound goes out over everybody's head.
+    f.safe = (has(p, 'link') ? 0.2 : 0) + (p.fresh > 0 && !s.clear ? 0.15 : 0) + (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 9 : 0);
     Object.assign(f, from);
     if (lob) {
       // The one who catches it takes off so that both meet at the rim.
@@ -836,6 +837,8 @@ export class Sim {
     let k = 0.16 + (statsOf(p).steal - statsOf(h).dribble) * 0.022;
     if (h.act.do === 'drive') k += h.act.how === 'behind' || h.act.how === 'under' || h.act.how === 'spin' || isTrick(h.act.how) ? -0.06 : 0.12;
     if (h.pose === 'post' || h.dribble === 2) k -= 0.08;
+    // Just down with a rebound and still holding it high.
+    if (h.fresh > 0 && h.dribble === 0) k -= 0.1;
     if (h.run) k += 0.05;
     if (h.has > 240) k += 0.08;
     if (this.rng.next() > clamp(k, 0.04, 0.5)) return;

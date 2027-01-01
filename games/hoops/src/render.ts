@@ -161,6 +161,26 @@ export class Stage {
     this.dust(rim.x, rim.y, 2.7, dunk ? 22 : 14, TEAMS[team], dunk ? 3.4 : 2.4);
   }
 
+  /** The ball has to go out behind the arc before this team may throw: the arc glows, and marks on the floor lead there from the feet of the player who has it. */
+  private way(p: Player, at: Was, holds: boolean): void {
+    const g = this.g, t = Math.acos(ARC.side / ARC.r), m = this.at(0, 5).k, beat = this.still ? 0.5 : 0.5 + Math.sin(this.glow * 5) * 0.5;
+    this.arc ??= [[ARC.side, 0, 0], ...Array.from({ length: 41 }, (_, i): P3 => { const a = t + ((Math.PI - t * 2) * i) / 40; return [RIM.x + Math.cos(a) * ARC.r, RIM.y + Math.sin(a) * ARC.r, 0]; }), [-ARC.side, 0, 0]];
+    g.globalAlpha = 0.55 + beat * 0.4;
+    this.line(this.arc, null, '#ffb31f', m * 0.13);
+    if (holds) {
+      const a = Math.atan2(Math.max(at.y - RIM.y, 0.8), at.x - RIM.x), c = Math.cos(a), s = Math.sin(a), left = ARC.r - hyp(at.x - RIM.x, at.y - RIM.y);
+      for (let n = 0; n < 3; n++) {
+        const d = 0.95 + n * 0.5 + (this.still ? 0 : (this.glow * 0.9) % 0.5);
+        if (d > left + 0.3) break;
+        g.globalAlpha = 0.9 - n * 0.22;
+        const x = at.x + c * d, y = at.y + s * d;
+        this.line([[x - c * 0.2 - s * 0.24, y - s * 0.2 + c * 0.24, 0], [x, y, 0], [x - c * 0.2 + s * 0.24, y - s * 0.2 - c * 0.24, 0]], null, '#ffb31f', m * 0.1);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  private arc?: P3[];
+  private glow = 0;
   /** A small ball over the head of whoever has the ball, in front of everybody, beside the arrow of the player. */
   private mark(p: Player, at: Was, me: boolean, dt: number): void {
     if (this.got.id !== p.id) { this.got.id = p.id; this.got.t = 0; } else this.got.t += dt;
@@ -446,6 +466,8 @@ export class Stage {
       if (this.land) { this.disc(this.land.x, this.land.y, 0.55, 'rgba(240,138,44,.28)', '#f08a2c', true); }
     } else this.land = null;
 
+    this.glow += dt;
+    if (!this.full && s.phase === 'live' && !s.clear && s.players[me] && s.side === s.players[me].team) this.way(s.players[me], spots[me], s.ball.held === me);
     const list: { y: number; draw: () => void }[] = s.players.map((p, n) => ({ y: this.spot(spots[n].x, spots[n].y)[1], draw: () => this.player(sim, p, spots[n], n === me, n === target, dt) }));
     for (const end of this.full ? [0, 1] : [0]) list.push({ y: this.look === 'side' ? 7.5 : BOARD.y, draw: () => this.hoop(end) });
     if (!h) {

@@ -12,7 +12,7 @@ import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
 import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TALL, easeOf, type Ground, type HeroId, type Size } from './data';
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
-import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill } from './sim';
+import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill, type Player } from './sim';
 import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
 import { music } from './music';
 import { sound } from './sound';
@@ -209,6 +209,7 @@ function fresh(): void {
   stage.set(sim.s.ground === 'full', look);
   stage.reset();
   had = -1;
+  basketAt = -1; document.body.classList.remove('scored');
   $('top').dataset.ball = '';
   loop.reset();
   endIn = 0;
@@ -358,6 +359,15 @@ function turnOf(): void {
   $('top').dataset.ball = had < 0 ? '' : had ? 'red' : 'blue';
   if (had >= 0 && !first && !s.drill && s.phase !== 'over') sound.play(had === own() ? 'ours' : 'theirs');
 }
+/** Who has just scored, and how their game goes, in one line under the score until the ball is back. */
+let basketAt = -1;
+function basket(p: Player, pts: number, helper: number): void {
+  const called = (q: Player) => stage.names.get(q.id) ?? nameOf(q.hero), who = $('who'), s = sim.s;
+  who.dataset.team = p.team ? 'red' : 'blue';
+  who.replaceChildren(el('b', `${p.id === me ? T.you(called(p)) : called(p)} +${pts}`), el('span', `${T.table[1]} ${p.pts} · ${T.table[6]} ${p.made}/${p.tried}${helper >= 0 ? ` · ${T.assist} ${called(s.players[helper])}` : ''}`));
+  basketAt = s.tick;
+  document.body.classList.add('scored');
+}
 function tell(): void {
   const s = sim.s;
   for (const e of sim.events) {
@@ -381,6 +391,7 @@ function tell(): void {
         stage.scored(sim, p!.team, isDunk(e.kind));
         stage.say(e.kind === 'alley' || e.kind === 'putback' ? `${T.kinds[e.kind]}!` : isDunk(e.kind) ? T.dunk : e.pts === 3 ? T.three : e.bank ? `${T.feats.bank} +${e.pts}` : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
         if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
+        if (!s.drill) basket(p!, e.pts, e.helper);
         break;
       }
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
@@ -451,6 +462,7 @@ function around(): void {
   const s = sim.s;
   if (s.drill) { const p = s.players[me]; if (p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') done(p.pose); if (p.run) done('run'); }
   const left = Math.ceil(s.left / HZ);
+  if (basketAt >= 0 && (s.tick > basketAt + 2.4 * HZ || s.tick < basketAt)) { basketAt = -1; document.body.classList.remove('scored'); }
   turnOf();
   put('n-blue', `${s.score[0]}`);
   put('n-red', `${s.score[1]}`);
@@ -472,7 +484,7 @@ function around(): void {
   });
   const p = s.players[me];
   const t = T.tips;
-  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(sim.local(p.team, p)) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
+  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(sim.local(p.team, p)) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? (s.clear ? t.mate : t.outside) : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
 }
 
 /** Set while the game is filmed: then the computer plays for the player too. */
