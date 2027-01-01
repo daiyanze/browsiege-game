@@ -39,7 +39,7 @@ export const HERO_OF = {
   dog: g('PG', of(10, 7, 2, 6, 6, 5, 8, 8, 8, 2, 1)),
   raccoon: g('PG', of(7, 5, 4, 6, 5, 5, 7, 7, 10, 2, 3)),
   duck: g('PG', of(7, 4, 4, 7, 7, 4, 9, 7, 5, 2, 3)),
-  snake: g('PG', of(8, 3, 3, 6, 7, 6, 7, 10, 6, 2, 2)),
+  wolf: g('PG', of(8, 3, 3, 6, 7, 6, 7, 10, 6, 2, 2)),
   monkey: g('PG', of(7, 6, 4, 5, 6, 5, 10, 7, 8, 3, 2)),
   frog: g('SG', of(7, 8, 3, 9, 7, 4, 6, 6, 7, 3, 3)),
   penguin: g('SG', of(5, 4, 4, 10, 6, 3, 5, 5, 4, 2, 3)),
@@ -63,7 +63,7 @@ export const HERO_OF = {
   crab: g('PF', of(6, 5, 7, 4, 7, 7, 5, 5, 8, 6, 7)),
   beaver: g('PF', of(5, 5, 8, 4, 7, 7, 6, 4, 4, 7, 8)),
   sloth: g('PF', of(3, 6, 7, 6, 8, 8, 6, 4, 4, 7, 7)),
-  snail: g('PF', of(4, 5, 9, 6, 8, 9, 6, 5, 4, 7, 9)),
+  hippo: g('PF', of(4, 5, 9, 6, 8, 9, 6, 5, 4, 7, 9)),
   rhino: g('PF', of(5, 5, 10, 2, 5, 8, 4, 4, 4, 8, 7)),
   elephant: g('C', of(4, 5, 10, 1, 4, 9, 5, 3, 3, 8, 10)),
   gorilla: g('C', of(5, 7, 9, 1, 3, 9, 3, 3, 4, 10, 8)),
@@ -77,10 +77,10 @@ export const HERO_OF = {
 export type HeroId = keyof typeof HERO_OF;
 /** How tall each of them stands, in centimetres. */
 export const TALL: Record<HeroId, number> = {
-  rabbit: 168, fox: 178, hamster: 160, dog: 180, raccoon: 172, duck: 166, snake: 184, monkey: 175,
+  rabbit: 168, fox: 178, hamster: 160, dog: 180, raccoon: 172, duck: 166, wolf: 184, monkey: 175,
   frog: 176, penguin: 180, owl: 182, peacock: 190, chameleon: 179, llama: 198, flamingo: 196, cat: 184,
   badger: 188, kangaroo: 203, lion: 201, bat: 190, rooster: 186, shark: 202, opossum: 187, tiger: 200,
-  croc: 206, pig: 198, goat: 203, crab: 194, beaver: 195, sloth: 204, snail: 196, rhino: 210,
+  croc: 206, pig: 198, goat: 203, crab: 194, beaver: 195, sloth: 204, hippo: 196, rhino: 210,
   elephant: 216, gorilla: 212, panda: 208, capybara: 204, turtle: 202, octopus: 209, puffer: 205, giraffe: 224,
 };
 /** Those with the ball in their hands first, those under the hoop last. */
