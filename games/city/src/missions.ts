@@ -164,7 +164,7 @@ export class Missions {
         const va = () => blockLabel(v) || T.field;
         made.push(mk('heist', 'heist', 240 + rng.int(120), [
           { t: 'goto', text: () => say(T.objSneak, { name: va() }), at: center(v), speed: 0 },
-          { t: 'hold', text: () => T.objCrack, at: center(v), secs: 5, prog: 0, heat: 3 },
+          { t: 'hold', text: () => say(T.objCrack), at: center(v), secs: 5, prog: 0, heat: 3 },
           { t: 'goto', text: () => T.objEscape, at: { x: safe.x, y: safe.y, r: 40 }, speed: 0 },
         ], () => ({ a: va() })));
       }
@@ -358,7 +358,7 @@ export class Missions {
       this.delay -= dt;
       if (this.delay <= 0) {
         m.state = 'offered';
-        this.host.toast(pad ? say(T.pad.newMission) : T.newMission, 'info');
+        this.host.toast(say(T.newMission), 'info');
       }
       return;
     }

@@ -4,9 +4,9 @@
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
+import { ARC, BALL_R, HZ, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
-import { FOOT, H, MID, Solid, W } from './solid';
+import { backspin, FOOT, H, LEVEL, MID, Solid, W, spun, type Turn, type V3 } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
 import { hyp } from '../../../shared/content/hyp';
 
@@ -18,17 +18,15 @@ const TAU = Math.PI * 2;
 let heads: Map<HeroId, Head>;
 const solid = new Solid();
 const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
-const balls: HTMLCanvasElement[] = [];
+/** The ball on its own, drawn anew as it turns. */
+let loose: [HTMLCanvasElement, CanvasRenderingContext2D];
+/** How fast a ball turns on its way, in radians a second. */
+const SPIN = { shot: 15, soft: 10, pass: 12, held: 7 } as const;
 export async function load(): Promise<void> {
   const i = await image(SHEET), [c, g] = sheet(i.width, i.height);
   g.drawImage(i, 0, 0);
   heads = cut(g.getImageData(0, 0, c.width, c.height));
-  for (let n = 0; n < 8; n++) {
-    solid.begin(0); solid.globe([0, 20, 0], BALL_PX, (n * Math.PI) / 16); solid.end(null);
-    const [b, q] = sheet(18, 18);
-    q.putImageData(new ImageData(solid.px, W, H), 9 - MID, 9 - FOOT + 20);
-    balls.push(b);
-  }
+  loose = sheet(18, 18);
 }
 /** The head alone, for the list. */
 export function picture(h: HeroId): HTMLCanvasElement {
@@ -39,7 +37,7 @@ export function picture(h: HeroId): HTMLCanvasElement {
 /** The whole animal with a ball, turned by `turn`, for the title. `t` are ticks. */
 export function portrait(g: CanvasRenderingContext2D, sim: Sim, turn: number, t: number): void {
   const p = sim.s.players[0], o = aim(p, sim.s, t, 0);
-  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, t * 0.08);
+  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, spun(LEVEL, [1, 0, 0.5], t * 0.08));
   g.putImageData(new ImageData(solid.px, W, H), -8, -30);
 }
 
@@ -59,6 +57,10 @@ export class Stage {
   private slow = false;
   private was: Was[] = [];
   private ballWas: Was = { x: 0, y: 0, z: 0 };
+  /** How the ball lies, what it turned around last, and when. */
+  lies: Turn = spun(LEVEL, [0.3, 1, 0.5], 0.6);
+  private axis: V3 = [1, 0, 0];
+  private rolled = 0;
   private net = 0;
   private shake = 0;
   /** Paws that have hit a shot, the way such a ball flies, and where a ball has hit a board and how long ago. */
@@ -273,9 +275,23 @@ export class Stage {
     if (fill) { g.fillStyle = fill; g.fill(); }
     if (edge) { g.strokeStyle = edge; g.lineWidth = Math.max(1.5, s.k * 0.07); if (dash) g.setLineDash([s.k * 0.22, s.k * 0.16]); g.stroke(); g.setLineDash([]); }
   }
+  /** Turns the ball on. A shot and a pass turn backwards, against the way they fly, as they roll off the fingers; on the ground it rolls. */
+  private roll(sim: Sim, now: number): void {
+    const s = sim.s, f = s.fly, b = s.ball, secs = Math.max(0, Math.min(6, now - this.rolled)) / HZ, h = sim.holder;
+    this.rolled = now;
+    if (h) { if (h.act.do === 'free' || h.act.do === 'drive') this.lies = spun(this.lies, [1, 0, 0.5], SPIN.held * secs); return; }
+    const [x0, y0] = this.spot(b.x, b.y), [x1, y1] = this.spot(b.x + b.vx, b.y + b.vy), way: V3 = [x1 - x0, 0, y1 - y0], far = hyp(way[0], way[2]);
+    const back: V3 = far > 0.05 ? backspin(way) : this.axis;
+    if (f.kind !== 'loose' && !f.touched && !f.swat) { this.axis = back; this.lies = spun(this.lies, back, (f.kind === 'pass' ? SPIN.pass : f.how === 'jump' || f.how === 'side' || f.how === 'fade' || f.how === 'step' ? SPIN.shot : SPIN.soft) * secs); }
+    else if (b.z < BALL_R * 2) { this.axis = back; this.lies = spun(this.lies, back, -(far / BALL_R) * secs); }
+    // Off the rim or a paw it goes on as it did, a little slower.
+    else this.lies = spun(this.lies, this.axis, SPIN.soft * (f.swat ? -1.6 : 0.7) * secs);
+  }
   /** The ball on its own, of the same pixels as the players. */
-  private round(x: number, y: number, k: number, turn: number): void {
-    const u = k * PX, b = balls[Math.floor(turn) & 7];
+  private round(x: number, y: number, k: number): void {
+    const u = k * PX, [b, q] = loose;
+    solid.begin(0); solid.globe([0, 20, 0], BALL_PX, this.lies); solid.end(null);
+    q.clearRect(0, 0, 18, 18); q.putImageData(new ImageData(solid.px, W, H), 9 - MID, 9 - FOOT + 20);
     this.g.imageSmoothingEnabled = u < 1;
     this.g.drawImage(b, Math.round(x - 9 * u), Math.round(y - 9 * u), 18 * u, 18 * u);
   }
@@ -291,7 +307,7 @@ export class Stage {
     if (each === 1 || this.n - f.drawn === 2 || !f.m || (this.n + p.id) % 2 === 0) {
       const { m, o } = animate(f.m, p, sim.s, sim.s.tick, Math.min(0.1, f.t)), face = this.look === 'side' ? p.face - Math.PI / 2 : p.face;
       f.m = m;
-      f.ball = paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
+      f.ball = paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? this.lies : null);
       f.g.putImageData(new ImageData(solid.px, W, H), 0, 0);
       f.drawn = this.n;
       f.t = 0;
@@ -380,6 +396,7 @@ export class Stage {
     const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return hyp(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
     const o = this.ballWas;
     const b = { x: mix(o.x, s.ball.x), y: mix(o.y, s.ball.y), z: mix(o.z, s.ball.z) };
+    this.roll(sim, s.tick + between);
     // The picture leans a little towards the ball, and closer when somebody goes up to the rim.
     const h = sim.holder;
     const rush = !this.still && ((h && h.act.do === 'rush' && isDunk(h.act.kind)) || (s.phase === 'dead' && s.fly.good && s.wait > 45)) ? 1 : 0;
@@ -416,7 +433,7 @@ export class Stage {
       const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = hyp(b.x - rim[0], b.y - rim[1]);
       g.beginPath(); g.ellipse(sh.x, sh.y, sh.k * (0.17 + b.z * 0.02), sh.k * (0.17 + b.z * 0.02) * this.view.flat(sh), 0, 0, TAU); g.fillStyle = `rgba(20,15,30,${dark})`; g.fill();
       const deep = this.spot(b.x, b.y)[1], y = this.look === 'side' ? (near < 1.2 && b.z > 2.2 ? Math.max(deep, 7.52) : deep) : b.z > 2.2 && b.y > BOARD.y ? Math.max(b.y, BOARD.y + 0.1) : b.y;
-      list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155), s.tick * 0.3); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
+      list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155)); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
     }
     list.sort(GroundView.order).forEach((q) => q.draw());
 

@@ -258,7 +258,9 @@ try {
   if (phone.wipe) {
     // The gift shop: a wipe slides its pages to the side, and nothing in it goes up or down.
     const TOPS = "[...document.querySelectorAll('#shopList > *')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().top))", AT = "[...document.querySelectorAll('#shop .dots i')].findIndex((e) => e.className === 'at')";
-    await ev("__hall.stand('gifts')"); await until("__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden"); await ev("document.getElementById('play').click()");
+    // The card at the bottom follows with the next picture, which takes a while here; until then it still says, and opens, the game from before.
+    const card = "document.querySelector('#sign b').textContent", before = await ev(`return ${card}`);
+    await ev("__hall.stand('gifts')"); await until(`__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden && ${card} !== ${JSON.stringify(before)}`); await ev("document.getElementById('play').click()");
     await until("!document.getElementById('shop').hidden"); await ev("document.querySelector('#aisles > :nth-child(2)').click()"); await sleep(1500);
     await ev(`const was = new Set(${TOPS}), odd = window.odd = []; window.spy = setInterval(() => { for (const y of ${TOPS}) if (!was.has(y)) odd.push(y); }, 10)`);
     phone.wipe(0.8, 0.2, 0.45);

@@ -70,7 +70,7 @@ try {
     r.back = t.phase === 'pick' && t.ui.hot.length;
     return r;
   });
-  check('seventy-two heroes to choose from, half of them at a time, and a way back from the weapons', pick.cards === 36 && pick.round === 'badger' && pick.down === 'beaver' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 39, JSON.stringify(pick));
+  check('seventy-two heroes to choose from, half of them at a time, and a way back from the weapons', pick.cards === 36 && pick.round === 'badger' && pick.down === 'beaver' && pick.click === 'bat' && pick.step === 'Digit1,Digit2,Digit3,Escape' && pick.back === 40, JSON.stringify(pick));
   check('everyone has a look of their own, and the badger wears the player\'s', pick.own && pick.different === 72 && pick.sizes.every(Boolean));
   check('health differs', pick.hp[0] === 100 && pick.hp[1] > 100 && pick.hp[2] < 100 && pick.hp[3] < 100, pick.hp.join());
 

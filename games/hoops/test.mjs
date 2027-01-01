@@ -19,8 +19,8 @@ const flier = (p) => p.evaluate(() => { const g = hoops.sim, s = g.s, m = s.play
 const turned = (p) => p.waitForFunction(() => globalThis.turned === ' dunk switch', null, { timeout: 2500 }).then(() => true, () => false);
 
 async function rules() {
-  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate, tall, armsOf } from './games/hoops/src/body';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, BONUS, FINISH, HANDLE, MOVE, SLAMS, TIMING, raised, statsOf, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, BANK, BOARD, SWAT, TALL, reachOf, tall, armsOf, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate, tall, armsOf } from './games/hoops/src/body'; export { LEVEL, spun, backspin } from './games/hoops/src/solid';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, BONUS, FINISH, HANDLE, MOVE, SLAMS, TIMING, raised, statsOf, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, BANK, BOARD, SWAT, TALL, reachOf, tall, armsOf, LEVEL, spun, backspin, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
   const still = () => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, idle()]));
   /** Blue has the ball behind the arc, the others stand far away and do nothing. */
   const alone = (hero, seed = 7) => {
@@ -337,11 +337,17 @@ async function rules() {
     p.skills = ['drag', 'whirl', 'float']; p.on = []; Object.assign(p, { x: 0, y: 2.4 });
     check('and so does how surely it goes in', sim.odds(p, 'layup') <= FINISH.PG.layup + 1e-9);
   }
+  {
+    const way = [0.6, 0, -0.8], t = spun(LEVEL, backspin(way), 0.5), up = [t[3], t[4], t[5]];
+    check('a ball that is thrown turns against the way it flies', up[0] * way[0] + up[2] * way[2] < -0.4 && Math.abs(Math.hypot(...up) - 1) < 1e-9, up.map((v) => v.toFixed(2)).join());
+  }
   // The last attack: the bots keep the ball until the end and throw from far out, but not when one basket is not enough.
   {
-    const end = (score, left) => { const all = []; for (let i = 0; i < 24; i++) { const sim = new Sim(i * 31 + 3, lineup('badger', new Rng(i + 1)), [], [0.6, 0.6], { ground: 'half' }), s = sim.s; sim.setUp(0); Object.assign(s, { phase: 'live', wait: 0, clear: true, left, score: [...score] }); let shot = null; for (let t = 0; t < left + 100 && !shot && s.side === 0; t++) { const now = s.left; sim.step({}); const e = sim.events.find((q) => q.e === 'shot'); if (e) shot = { left: now / HZ, three: e.pts === 3 }; } if (shot) all.push(shot); } const part = (f) => all.filter(f).length / all.length; return { n: all.length, late: part((q) => q.left < 2), threes: part((q) => q.three), soon: part((q) => q.left > 5) }; };
-    const level = end([20, 20], 16 * HZ), behind = end([18, 20], 16 * HZ), far = end([14, 20], 16 * HZ), early = end([20, 20], 90 * HZ), say = (q) => `${q.n}: ${q.late.toFixed(2)} late, ${q.threes.toFixed(2)} threes`;
-    check('the bots throw the last ball just before the end, and from far out', [level, behind].every((q) => q.n > 14 && q.late > 0.75 && q.threes > 0.8), [level, behind].map(say).join(' | '));
+    const end = (score, left) => { const all = []; for (let i = 0; i < 24; i++) { const sim = new Sim(i * 31 + 3, lineup('badger', new Rng(i + 1)), [], [0.6, 0.6], { ground: 'half' }), s = sim.s; sim.setUp(0); Object.assign(s, { phase: 'live', wait: 0, clear: true, left, score: [...score] }); let shot = null; for (let t = 0; t < left + 100 && !shot && s.side === 0; t++) { const now = s.left; sim.step({}); const e = sim.events.find((q) => q.e === 'shot'); if (e) shot = { left: now / HZ, three: e.pts === 3 }; } if (shot) all.push(shot); } const part = (f) => all.filter(f).length / all.length; return { n: all.length, late: part((q) => q.left < 2), threes: part((q) => q.three), soon: part((q) => q.left > 5.5) }; };
+    const level = end([20, 20], 16 * HZ), three = end([17, 20], 16 * HZ), far = end([14, 20], 16 * HZ), early = end([20, 20], 90 * HZ), short = end([20, 20], 3 * HZ), say = (q) => `${q.n}: ${q.late.toFixed(2)} in the last 2 s, ${q.soon.toFixed(2)} with more than 5.5 s left, ${q.threes.toFixed(2)} threes`;
+    check('the bots keep the last ball and then look for somebody who is free, near or far', level.n > 14 && level.soon < 0.15 && level.threes < 0.6, say(level));
+    check('only when they need a three it has to be one, at the very end', three.n > 14 && three.late > 0.75 && three.threes > 0.8, say(three));
+    check('with three seconds left they still get a shot off', short.n >= 20, say(short));
     check('far behind they do not wait for it', far.soon > 0.6 && far.threes > early.threes, `${far.soon.toFixed(2)} soon, ${far.threes.toFixed(2)} threes, otherwise ${early.threes.toFixed(2)}`);
   }
   // Flat out: faster, for three seconds, and then the breath has to come back.

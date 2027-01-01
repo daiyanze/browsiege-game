@@ -17,6 +17,7 @@ import { copy, last as end, rank, suit, tidy, up, type Card, type Kind, type Mov
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { count, far, good, online, sure, type Opts } from './online';
 import { Search } from './solve';
+import { music } from './music';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -830,6 +831,8 @@ show('list');
 let shown = 0;
 const loop = new Loop((dt) => {
   command(dt);
+  // The rules are read beside the round, not instead of it.
+  music.scene(page === 'game' || page === 'paused' ? (ending > 0 ? null : 'slow') : null, page === 'paused');
   // In a race nobody's clock stands still.
   if (race && !over) { time = race.time; if (page === 'paused' && Math.floor(time) !== shown) { shown = Math.floor(time); $('time').textContent = clock(); } }
   if (page !== 'game' && !(race && over && ending > 0)) return;
@@ -845,5 +848,5 @@ mods({ id: 'patience', samples, mod, party, loop, sound, keys: ['patience', 'pat
 guideButtons(io, '#m-back', '#list');
 loop.start();
 // For the tests.
-Object.assign(window, { patience: { begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
+Object.assign(window, { patience: { music, begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
 fitted('list');

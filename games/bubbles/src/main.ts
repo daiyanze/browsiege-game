@@ -13,6 +13,7 @@ import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { CAST, COOL, FIRST, HAUL, HZ, LEVELS, PLANS, ROUND, SIDES, SKILLS, WINS, isTool, mayTake, type HeroId, type Item, type Mode, type Sides, type Skill, type Trick } from './data';
 import { C, Stage, TEAMS, icon } from './render';
 import { Sim, idle, type Input } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -320,6 +321,7 @@ function hud(dt: number): void {
 
 function frame(dt: number): void {
   shell.read(dt);
+  music.scene(shell.now === 'title' || shell.now === 'done' || sim.s.phase === 'over' ? null : sim.s.phase === 'play' && sim.s.shut ? 'hurry' : 'hop', shell.now === 'paused' && !shell.going);
   if (shell.device === 'pad' && controls.pad.pressed(controls.pad.yes)) skip();
   if (shell.now === 'title' || shell.now === 'done') return;
   const on = shell.going;
@@ -391,7 +393,7 @@ void image(TEAM).then((img) => {
   device();
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole match, and for the film.
-  Object.assign(globalThis, { bubbles: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
+  Object.assign(globalThis, { bubbles: { music, guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'bubbles', samples, mod, party, loop, sound, keys: ['bubbles', 'bubbles-keys'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
