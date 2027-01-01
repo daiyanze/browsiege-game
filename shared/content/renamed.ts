@@ -23,5 +23,5 @@ export function rename(kept: Storage): void {
     if (now !== was) kept.setItem(key, now);
   }
 }
-// The tests of the rules have no page, and some pages may keep nothing.
-if (typeof localStorage !== 'undefined') try { rename(localStorage); } catch { /* As it comes. */ }
+// The tests of the rules have no page, and a page in a closed frame may not even ask.
+try { if (typeof localStorage !== 'undefined') rename(localStorage); } catch { /* As it comes. */ }
