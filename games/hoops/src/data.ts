@@ -137,6 +137,8 @@ export const STEAL = { hit: 6, end: 20, miss: 34, reach: 1.2 } as const;
 export const DIVE = { t: 44, go: 12, speed: 6.2, reach: 0.75 } as const;
 /** From where near the rim somebody on the run lays the ball up or dunks it. */
 export let LAYUP = 3;
+/** How often each position dunks where it could lay the ball up as well: with nobody in the way, and over somebody. */
+export const SLAMS: Record<Role, [free: number, over: number]> = { PG: [0.35, 0.1], SG: [0.35, 0.1], SF: [0.42, 0.1], PF: [0.5, 0.2], C: [0.72, 0.38] };
 export const dunkFrom = (s: Stats): number => 0.8 + s.jump * 0.11 + s.close * 0.06;
 
 /** For a mod, before anything has begun. */

@@ -113,7 +113,7 @@ function withBall(sim: Sim, p: Player): Input {
     return p.dribble === 2 ? idle() : out(sim, p.team, p, p.id % 2 ? 1.6 : -1.6, 8.6, 0.5);
   }
   // Somebody on the way to the rim finishes there.
-  if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.9, CAN[p.role].dunk ? sim.dunks(p) : 0, (CAN[p.role].float || owns(p, 'float')) && m.drive < 60 ? 4.2 : 0)) {
+  if (m.drive > 0 && p.dribble !== 2 && s.clock > 0 && d < Math.max(2.7, CAN[p.role].dunk && sim.slams(p) ? sim.dunks(p) : 0, (CAN[p.role].float || owns(p, 'float')) && m.drive < 50 && room(sim, p) < 1.3 ? 4.1 : 0)) {
     m.drive = 0;
     if (worth(sim, p, inward) > 0.72 - skill * 0.05) { m.hold = 12; return { ...inward, shoot: true }; }
   }

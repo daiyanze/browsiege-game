@@ -3,7 +3,7 @@
 // the same way. What belongs to a basket is worked out as if it stood at y = 0 (`local`), for on a whole court each team has its own.
 import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } from '../../../shared/engine';
 import { bot, freshMind, type Mind } from './bots';
-import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FIXED, GATHER, GRAVITY, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, MATCH, MOVE, OVERTIME, REACH, RIM, SHOT, STEAL, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
+import { ARC, BALL_R, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FIXED, GATHER, GRAVITY, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, MATCH, MOVE, OVERTIME, REACH, RIM, SHOT, SLAMS, STEAL, dunkFrom, leapOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, usual, type SkillId } from './skills';
 
 /** x to the right and y towards the camera of the first view, each from -1 to 1; the four buttons are held or not. */
@@ -264,7 +264,7 @@ export class Sim {
     let k: number;
     if (isDunk(kind)) k = (kind === 'dunk' ? 0.87 : 0.8) + (st.close - 5) * 0.015;
     else if (kind === 'tip') k = 0.5 + (st.close - 5) * 0.025 + (has(p, 'patch') ? 0.12 : 0) - Math.max(0, d - 1) * 0.15;
-    else if (kind === 'layup' || kind === 'switch') k = 0.7 + (st.close - 5) * 0.022 - (kind === 'switch' && !has(p, 'drag') ? 0.08 : 0);
+    else if (kind === 'layup' || kind === 'switch') k = 0.74 + (st.close - 5) * 0.022 - (kind === 'switch' && !has(p, 'drag') ? 0.08 : 0);
     else if (kind === 'hook') k = 0.5 + (st.close - 5) * 0.024 + (has(p, 'hook') ? 0.07 : 0) - Math.max(0, d - 3) * 0.05;
     else if (kind === 'float') k = 0.47 + (st.close + st.middle - 10) * 0.013 + (has(p, 'float') ? 0.05 : 0) - Math.max(0, d - 4) * 0.03;
     else if (three) k = 0.35 + (st.three - 5) * 0.022 - Math.max(0, d - (has(p, 'remote') ? 9.6 : 7.4)) * 0.09;
@@ -294,15 +294,26 @@ export class Sim {
   }
   /** From where somebody can take off for a dunk. */
   dunks(p: Player): number { return dunkFrom(statsOf(p)) + 0.9 + (has(p, 'full') ? 1.1 : 0); }
+  /**
+   * Whether it will be a dunk, near enough for one, and not a layup. That depends on who it is and on who is in the way, and
+   * is decided anew for each attack, not for each look at it: the button has to mean the same from one tick to the next.
+   */
+  slams(p: Player): boolean {
+    const rim = this.rim(p.team), d = this.far(p, p.team) || 1;
+    const over = this.foes(p).some((q) => { const a = apart(p, q); return a < 1.5 && q.act.do !== 'fall' && q.act.do !== 'dive' && ((q.x - p.x) * (rim.x - p.x) + (q.y - p.y) * (rim.y - p.y)) / (a * d || 1) > -0.2; });
+    let n = (this.s.seed ^ Math.imul(this.s.gave.at + 1000, 2654435761) ^ Math.imul(p.tried * 11 + p.id + 1, 1597334677)) >>> 0;
+    n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = (n ^ (n >>> 13)) >>> 0;
+    return n / 4294967296 < SLAMS[p.role][over ? 1 : 0] + (p.act.do === 'drive' && p.act.how === 'dash' ? 0.15 : 0) + (owns(p, 'brute') || owns(p, 'full') ? 0.15 : 0);
+  }
   /** What the shoot button would do for somebody with the ball. */
   shotFor(p: Player, i: Input): ShotKind {
     const rim = this.rim(p.team), d = this.far(p, p.team), can = CAN[p.role], push = Math.hypot(i.x, i.y);
     const inward = push > 0.3 ? (i.x * (rim.x - p.x) + i.y * (rim.y - p.y)) / (push * (d || 1)) : 0;
     // The big ones right under the rim put it down, unless they lean away from it for a hook.
-    if (can.dunk && d < (p.pose === 'post' ? 2 : 1.5) && inward > -0.35) return 'dunk';
+    if (can.dunk && d < (p.pose === 'post' ? 2 : 1.5) && inward > -0.35) return this.slams(p) ? 'dunk' : 'layup';
     const going = inward > 0.35 || (p.act.do === 'drive' && p.act.how !== 'back' && p.act.how !== 'hesi');
     if (going && p.dribble !== 2 && d > 0.2) {
-      if (can.dunk && d < this.dunks(p)) return 'dunk';
+      if (can.dunk && d < this.dunks(p) && this.slams(p)) return 'dunk';
       if (d < LAYUP) return 'layup';
       if ((can.float || owns(p, 'float')) && d < (owns(p, 'float') ? 5.6 : 4.3)) return 'float';
     }
@@ -582,7 +593,7 @@ export class Sim {
     const s = this.s, d = this.far(p, p.team), bot2 = !s.humans.includes(p.id);
     if (s.phase !== 'live' || p.act.x2) return;
     p.act.x2 = 1;
-    if (s.side === p.team && s.clear && (i.shoot || (bot2 && d < 1.5)) && p.fresh > 100) {
+    if (s.side === p.team && s.clear && (i.shoot || (bot2 && d < (has(p, 'patch') ? 2.3 : 1.5))) && p.fresh > 100) {
       if (has(p, 'refresh') && d < 2.4 && CAN[p.role].dunk) { p.act = { ...free(), do: 'rush', kind: 'putback', x: p.x, y: p.y, ...this.spotAt(p, 0.42), t: 9, go: 25, long: 49, style: 1 }; return; }
       if (d < (has(p, 'patch') ? 2.6 : 1.9)) { this.letGo(p, 'tip'); return; }
     }

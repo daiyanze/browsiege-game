@@ -117,12 +117,23 @@ async function rules() {
     const ev = go(sim, me, 60, (i) => ({ shoot: i < 20 }));
     check('from behind the arc it is worth three', ev.some((e) => e.e === 'shot' && e.pts === 3));
   }
-  for (const [hero, want] of [['rabbit', 'layup'], ['gorilla', 'dunk'], ['badger', 'dunk']]) {
-    const { sim, me } = alone(hero);
-    sim.s.players[me].y = 5;
-    const ev = go(sim, me, 120, (i) => ({ y: -1, shoot: sim.s.players[me].y < RIM.y + 1.3 && i < 100 }));
-    const shot = ev.find((e) => e.e === 'shot');
-    check(`${hero} on the run: ${want}`, shot?.kind === want, shot?.kind);
+  // On the run with nobody in the way: guards lay it up, the others do one or the other, and the bigger they are the more often they dunk.
+  const share = (hero, foe) => {
+    const seen = { layup: 0, dunk: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const { sim, me } = alone(hero, seed);
+      sim.s.players[me].y = 5;
+      const q = sim.s.players.find((o) => o.team === 1);
+      const ev = [];
+      for (let i = 0; i < 120 && !ev.length; i++) { const m = sim.s.players[me]; if (foe && m.act.do === 'free') Object.assign(q, { x: m.x + 0.5, y: m.y - 0.7, vx: 0, vy: 0 }); sim.step({ ...still(), [me]: { ...idle(), y: -1, shoot: m.y < RIM.y + 1.9 && i < 100 } }); ev.push(...sim.events.filter((e) => e.e === 'shot')); }
+      if (ev[0]?.kind in seen) seen[ev[0].kind]++;
+    }
+    return seen.dunk / (seen.dunk + seen.layup);
+  };
+  {
+    const [pg, sf, pf, c] = ['rabbit', 'badger', 'rhino', 'gorilla'].map((h) => share(h)), over = share('badger', true);
+    check('on the run guards lay it up, and the bigger somebody is, the more they dunk', pg === 0 && sf > 0.2 && sf < 0.65 && pf > 0.3 && pf < 0.8 && c > pf - 0.05 && c > 0.5 && c < 0.95, [pg, sf, pf, c].map((v) => v.toFixed(2)).join());
+    check('with somebody in the way there are fewer dunks', over < sf - 0.1, `${over.toFixed(2)} ${sf.toFixed(2)}`);
   }
   {
     const { sim, me, p } = alone('badger');
