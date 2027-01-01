@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
 import '../../../shared/content/saving';
-import { Loop, Notice, Thumbs, clamp, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Notice, Thumbs, clamp, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -28,12 +28,9 @@ const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const LEVELS = [[0.6, 0.35], [0.55, 0.7], [0.5, 1]] as const;
 const HALVES = [2, 3, 5];
 const stage = new Stage($<HTMLCanvasElement>('stage'));
-let formation = '4-3-3';
-let level = 1;
 const pay = new Pay();
 /** Whether anybody has touched the ball by hand: blue plays on without that. */
 let acted = false;
-let half = 3;
 /** Friends at this table, when a lobby is around the page, and the match with them. */
 const party = Party.here<string, Opts>({ game: online, sides: () => 4, begin: together, back: title });
 let live: Live<Sim, Input> | null = null;
@@ -45,9 +42,14 @@ let names = new Map<number, string>();
 const mates = (): { id: number; name: string }[] => sim.s.people.flatMap((h) => (h.seat !== mine && names.has(h.seat) ? [{ id: h.me, name: names.get(h.seat)! }] : []));
 const hand = () => sim.s.people.find((h) => h.seat === mine);
 const last = kept('football');
-if (FORMATIONS[last.formation as string]) formation = last.formation as string;
-if (LEVELS[last.level as number]) level = last.level as number;
-if (HALVES.includes(last.half as number)) half = last.half as number;
+const picked = { press() { sound.wake(); sound.play('pick'); }, change: () => save() };
+const formation = new Choice($('forms'), { of: Object.keys(FORMATIONS), usual: '4-3-3', was: last.formation, ...picked });
+const level = new Choice($('levels'), { of: LEVELS.map((_, n) => n), usual: 1, was: last.level, draw: (n) => T.levels[n], ...picked });
+const half = new Choice($('halves'), { of: HALVES, usual: 3, was: last.half, draw: (n) => T.minutes(n), ...picked });
+/** How blue plays. A new match begins as usual again. */
+const mind = new Choice($('minds'), { of: T.mind.map((_, n) => n), usual: 1, draw: (n) => T.mind[n], press(n) { sound.wake(); setMind(n); } });
+const chosen = () => ({ formation: formation.value, level: level.value, half: half.value });
+const save = () => keep('football', chosen());
 
 // ---- keys and thumbs -------------------------------------------------------------------------------
 type Button = 'shoot' | 'pass' | 'through' | 'lob' | 'sprint';
@@ -155,8 +157,8 @@ let cards: [number, number][] = [[0, 0], [0, 0]];
 
 function begin(human: boolean): void {
   away();
-  sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, formation, half: half * 60, level: human ? [LEVELS[level][0], LEVELS[level][1]] : [0.7, 0.7], human });
-  pay.begin(human ? EFFORTS[level] : 'practice');
+  sim = new Sim({ seed: (Math.random() * 2 ** 31) | 0, formation: formation.value, half: half.value * 60, level: human ? [LEVELS[level.value][0], LEVELS[level.value][1]] : [0.7, 0.7], human });
+  pay.begin(human ? EFFORTS[level.value] : 'practice');
   fresh();
 }
 function fresh(): void {
@@ -169,7 +171,7 @@ function fresh(): void {
   goals = [];
   cards = [[0, 0], [0, 0]];
   tactic = -1;
-  mark('minds', 1);
+  mind.value = 1;
   stage.cut();
   loop.reset();
 }
@@ -341,8 +343,8 @@ function title(): void { if (shell.now === 'title') greet(); else shell.show('ti
 function greet(): void { begin(false); notice.clear(); $('replay').hidden = true; document.body.classList.remove('again'); }
 function start(): void {
   wake();
-  keep('football', { formation, level, half });
-  if (party) return party.ready(formation, { level, half, versus: false });
+  save();
+  if (party) return party.ready(formation.value, { level: level.value, half: half.value, versus: false });
   begin(true);
   kickoff();
 }
@@ -353,12 +355,7 @@ function kickoff(): void {
   // The kick-off was set up before anybody listened.
   say(T.set.kickoff, 2, us ? `${T.team[1]} · ${T.left}` : T.right, us ? 'red' : '');
 }
-function setMind(n: number): void { if (live) tactic = n; else sim.s.mind[0] = n; sound.play('pick'); mark('minds', n); }
-function mark(id: string, n: number): void { [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); }
-function choice(id: string, names: readonly string[], picked: number, pick: (n: number) => void): void {
-  $(id).replaceChildren(...names.map((w, i) => { const b = document.createElement('button'); b.textContent = w; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); mark(id, i); pick(i); }); return b; }));
-  mark(id, picked);
-}
+function setMind(n: number): void { if (live) tactic = n; else sim.s.mind[0] = n; sound.play('pick'); mind.value = n; }
 function finish(): void {
   guide.close();
   const { score, tally } = sim.s;
@@ -407,11 +404,6 @@ function write(): void {
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
 }
 write();
-const forms = Object.keys(FORMATIONS);
-choice('forms', forms, forms.indexOf(formation), (n) => { formation = forms[n]; });
-choice('levels', T.levels, level, (n) => { level = n; });
-choice('halves', HALVES.map((h) => T.minutes(h)), HALVES.indexOf(half), (n) => { half = HALVES[n]; });
-choice('minds', T.mind, 1, (n) => setMind(n));
 $('start').addEventListener('click', start);
 $('again').addEventListener('click', start);
 $('on').addEventListener('click', () => shell.resume());
@@ -426,7 +418,7 @@ void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
   title();
   $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
-  mods({ id: 'football', samples, mod, party, loop, sound: io.settings, keys: ['football', 'football-keys', 'football-settings'], set: () => ({ football: { formation, level, half } }), put: beside('#start', 'max-width:420px') });
+  mods({ id: 'football', samples, mod, party, loop, sound: io.settings, keys: ['football', 'football-keys', 'football-settings'], set: () => ({ football: chosen() }), put: beside('#start', 'max-width:420px') });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();

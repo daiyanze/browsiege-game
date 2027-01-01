@@ -142,7 +142,7 @@ const P = (page) => page.evaluate(() => { const p = run.sim.s.p; return { x: p.x
 if (part('keys')) {
   const browser = await chromium.launch();
   const { page, errors } = await open(browser, { viewport: { width: 1280, height: 720 } });
-  await page.click('#heroes button[data-hero=fox]');
+  await page.click('#heroes button[data-value=fox]');
   await page.click('#start');
   await page.waitForTimeout(500);
   const a = await P(page);

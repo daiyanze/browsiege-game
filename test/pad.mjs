@@ -200,7 +200,7 @@ await game('brawl', 'xbox', async (page, pad, { check, hidden, shot }) => {
   check('the first press shows its own hints', (await hidden('#title .pc')) && !(await hidden('#title .gp')));
   await pad.press('up', 'up', 'right');
   await pad.press('south');
-  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.hero);
+  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.value);
   await shot('title');
   await pad.press('down', 'down', 'down');
   await pad.press('menu');
@@ -418,7 +418,7 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   const small = () => page.setViewportSize({ width: 480, height: 300 }), shot = async (n) => { await page.setViewportSize({ width: 1280, height: 760 }); await pad.frames(3); await at(n); await small(); await pad.frames(3); };
   const now = () => page.evaluate(() => { const b = busyline, p = b.sim.s.people[0], c = b.sim.s.cars[p.car]; return { t: performance.now(), state: b.state, look: b.look, yaw: b.yaw, pitch: b.pitch, x: p.x, z: p.z, hand: p.hand, main: p.kit.main, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, run: p.run, hp: p.hp, ground: p.ground, seat: p.seat, car: c && { kind: c.kind, x: c.x, y: c.y, z: c.z, yaw: c.yaw, hp: c.hp } }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
-  await page.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); });
+  await page.evaluate(() => { document.querySelector('#set-size [data-value="8"]').click(); });
   await pad.press('up');
   check('the button for the controls names its own', await page.textContent('#start [data-guide-open]') === '操作 (Y)', await page.textContent('#start [data-guide-open]'));
   await pad.press('north'); const guide = () => page.evaluate(() => { const g = busyline.guide.front; return g && { text: g.textContent, reload: g.querySelector('[data-ask=reload]').textContent, focus: document.activeElement.textContent }; });
@@ -501,7 +501,7 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('and starts at the deal', (await pad.focus()) === 'start', await pad.focus());
   await shot('title');
   for (let n = 0; n < 6 && (await page.evaluate(() => !document.activeElement.closest('#ruleset'))); n++) await pad.press('up');
-  const rule = () => page.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.v), had = await rule(), on = await page.evaluate(() => document.activeElement.dataset.v);
+  const rule = () => page.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.value), had = await rule(), on = await page.evaluate(() => document.activeElement.dataset.value);
   if (on === had) await pad.press(on === 'even' ? 'left' : 'right');
   await pad.press('east');
   check('the rules are chosen with it', (await rule()) !== had && (await page.evaluate(() => !!document.activeElement.closest('#ruleset'))), `${had} ${on} ${await rule()}`);

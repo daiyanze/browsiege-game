@@ -125,7 +125,7 @@ if (only !== 'rules') {
     const [c, page] = await open({ viewport: { width: 1280, height: 800 } });
     await page.addInitScript(() => { globalThis.heard = []; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { heard.push(this.buffer.duration); return s.apply(this, a); }; });
     await page.goto(url); await start(page);
-    await page.click('[data-kind=eight]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
+    await page.click('#kinds [data-value=eight]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
     await page.waitForFunction(() => pool.step === 'aim'); await page.waitForTimeout(300);
     let s = await get(page);
     await page.mouse.move(...s.white); await page.mouse.down(); await page.mouse.move(s.white[0] - 60, s.white[1] + 50, { steps: 4 }); await page.mouse.up();

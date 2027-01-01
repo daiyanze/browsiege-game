@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Loop, Notice, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Choice, Loop, Notice, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -904,34 +904,40 @@ function wear(): void {
 function choices(): void { for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) press(b, b.dataset.eyes === set.eyes); }
 function settings(): void {
   choices();
-  [...$('kinds').children].forEach((b, i) => press(b as HTMLElement, KINDS[i] === set.kind));
-  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) press(b, b.dataset.mode === set.mode);
   const duel = set.mode === 'duel';
-  $('sizes').replaceChildren(...(duel ? DUELS.map((n) => [n, T.versus(n, n)] as const) : FEWS.map((f, i) => [i, T.versus(f.us, f.them.flat().length)] as const)).map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; press(b, v === (duel ? set.duel : set.few)); b.onclick = () => { if (duel) set.duel = v; else set.few = v; sound.wake(); sound.play('pick'); settings(); }; return b; }));
-  [...$('charts').querySelectorAll('button')].forEach((b, i) => press(b, CHARTS[i] === set.chart));
-  [...$('levels').querySelectorAll('button')].forEach((b, i) => press(b, i === set.level));
+  // How many there are is kept for each way to play by itself.
+  sizes.show();
+  sizes.value = duel ? set.duel : set.few;
   const stars = best[`${set.few}-${set.level}`] ?? 0;
   $('pick').textContent = T.about[set.kind];
   $('about').textContent = duel ? T.aboutDuel : `${T.aboutFew}${stars ? ` ${T.bestFew(score(stars))}` : ''}`;
 }
 for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) { const [k, i] = e.dataset.t!.split('.'), v = (T as unknown as Record<string, string | string[]>)[k]; e.textContent = i ? v[+i] : (v as string); }
-$('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar(T.stats[0], h.hp / 62000)}${bar(T.stats[1], h.knots / 38)}${bar(T.stats[2], k === 'cv' ? 1 : h.guns.range / (19 * KM))}${bar(T.stats[3], 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
-[...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); wear(); }));
-for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); wear(); }; $('charts').append(b); }
-[...$('levels').querySelectorAll('button')].forEach((b, i) => { b.onclick = () => { set.level = i; sound.wake(); sound.play('pick'); settings(); }; });
-for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick = () => { set.mode = b.dataset.mode as Mode; sound.wake(); sound.play('pick'); settings(); };
+const click = (): void => { sound.wake(); sound.play('pick'); };
+new Choice<Kind>($('kinds'), {
+  of: KINDS, was: set.kind, press: click, change(k) { set.kind = k; settings(); wear(); save(); },
+  draw(k) {
+    const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`, t = document.createElement('template');
+    t.innerHTML = `<b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar(T.stats[0], h.hp / 62000)}${bar(T.stats[1], h.knots / 38)}${bar(T.stats[2], k === 'cv' ? 1 : h.guns.range / (19 * KM))}${bar(T.stats[3], 1.12 - h.seen / (17 * KM))}</div>`;
+    return [...t.content.childNodes];
+  },
+});
+new Choice<Mode>($('modes'), { of: ['duel', 'few'], was: set.mode, press: click, change(m) { set.mode = m; settings(); save(); } });
+const sizes = new Choice<number>($('sizes'), {
+  of: () => (set.mode === 'duel' ? DUELS : FEWS.map((_, i) => i)), was: set.mode === 'duel' ? set.duel : set.few, press: click,
+  draw: (n) => (set.mode === 'duel' ? T.versus(n, n) : T.versus(FEWS[n].us, FEWS[n].them.flat().length)),
+  change(n, hand) { if (!hand) return; if (set.mode === 'duel') set.duel = n; else set.few = n; settings(); save(); },
+});
+new Choice<ChartId>($('charts'), { of: CHARTS, was: set.chart, draw: (c) => T.charts[c], press: click, change(c) { set.chart = c; settings(); demo(); wear(); save(); } });
+new Choice<number>($('levels'), { of: [0, 1, 2], was: set.level, press: click, change(n) { set.level = n; settings(); save(); } });
 {
   // Each flag and coat is a button, so a mouse, a finger and the keyboard can all pick.
-  const pick = <V extends string>(box: string, all: readonly V[], name: (v: V) => string, art: (v: V) => HTMLElement, now: () => V, take: (v: V) => void): (() => void) => {
-    const mark = (): void => [...$(box).children].forEach((b, i) => press(b as HTMLElement, all[i] === now()));
-    $(box).replaceChildren(...all.map((v) => { const b = document.createElement('button'), t = document.createElement('span'); t.textContent = name(v); b.append(art(v), t); b.onclick = () => { take(v); sound.wake(); sound.play('pick'); mark(); wear(); save(); }; return b; }));
-    return mark;
-  };
-  const marks = [
-    pick<HeroId>('flags', CAST, (h) => heroName(h), (h) => { const i = new Image(); i.src = portrait(h); i.alt = ''; return i; }, () => set.flag, (h) => { set.flag = h; }),
-    pick<Paint>('paints', PAINTS, (p) => (p === 'plain' ? T.plain : heroName(p)), (p) => { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return c; }, () => set.paint, (p) => { set.paint = p; }),
-  ];
-  for (const m of marks) m();
+  const worn = (art: HTMLElement, name: string): HTMLElement[] => { const t = document.createElement('span'); t.textContent = name; return [art, t]; };
+  new Choice<HeroId>($('flags'), { of: CAST, was: set.flag, press: click, draw(h) { const i = new Image(); i.src = portrait(h); i.alt = ''; return worn(i, heroName(h)); }, change(h) { set.flag = h; wear(); save(); } });
+  new Choice<Paint>($('paints'), {
+    of: PAINTS, was: set.paint, press: click, change(p) { set.paint = p; wear(); save(); },
+    draw(p) { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return worn(c, p === 'plain' ? T.plain : heroName(p)); },
+  });
   $('dress').onclick = () => { wear(); shell.show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
   $('dressed').onclick = () => { shell.show('title'); wear(); settings(); $('dress').focus(); };
 }

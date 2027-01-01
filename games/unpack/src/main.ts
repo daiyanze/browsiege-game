@@ -5,7 +5,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
+import { Choice, Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -897,8 +897,8 @@ function switches(): void {
 /** Puts the words of this language into the page. */
 function speak(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = S[el.dataset.t as 'title'];
-  for (const b of $('set-size').querySelectorAll('button')) b.textContent = S.versus(Number(b.dataset.v));
-  for (const b of $('set-length').querySelectorAll('button')) b.textContent = S.rounds(LENGTHS[b.dataset.v as Length].win);
+  for (const b of $('set-size').querySelectorAll('button')) b.textContent = S.versus(Number(b.dataset.value));
+  for (const b of $('set-length').querySelectorAll('button')) b.textContent = S.rounds(LENGTHS[b.dataset.value as Length].win);
   stage.setAttribute('aria-label', S.stage);
   hints();
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
@@ -908,19 +908,19 @@ function speak(): void {
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
-  for (const key of ['level', 'side', 'length', 'size'] as const) {
-    const all = [...$(`set-${key}`).querySelectorAll('button')];
-    const show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(chosen[key]))));
-    for (const b of all) b.addEventListener('click', () => { (chosen as Record<string, unknown>)[key] = key === 'size' ? Number(b.dataset.v) : b.dataset.v; save(); show(); });
-    show();
-  }
+  const pick = <K extends 'level' | 'side' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); } }); };
+  pick('level', ['easy', 'normal', 'hard']);
+  pick('side', ['raid', 'guard']);
+  pick('length', ['short', 'long']);
+  pick('size', SIZES);
   const maps = $('maps');
-  const showMap = (): void => { [...maps.children].forEach((b, i) => b.setAttribute('aria-pressed', String(Object.keys(MAPS)[i] === chosen.map))); maps.dataset.now = S.maps[chosen.map][0]; };
-  for (const id of Object.keys(MAPS) as MapId[]) {
+  const showMap = (): void => { maps.dataset.now = S.maps[chosen.map][0]; };
+  const plan = (id: MapId): HTMLElement[] => {
     loadMap(id);
-    const b = document.createElement('button'), name = document.createElement('b'), about = document.createElement('small'), { theme } = MAPS[id];
+    const name = document.createElement('b'), about = document.createElement('small'), { theme } = MAPS[id];
+    [name.textContent, about.textContent] = S.maps[id];
     // Its plan in its own colours, with the starts of both sides.
-    b.append(canvas(232, 176, (g, w, h) => {
+    return [canvas(232, 176, (g, w, h) => {
       const k = Math.min(w / W, h / H);
       g.fillStyle = theme.top;
       g.fillRect(0, 0, w, h);
@@ -936,23 +936,16 @@ function choices(): void {
       g.font = 'bold 15px system-ui';
       g.fillText(S.raidShort, (HOME.raid.x + HOME.raid.w / 2) * k, (HOME.raid.z + HOME.raid.d / 2) * k + 5);
       g.fillText(S.guardShort, (HOME.guard.x + HOME.guard.w / 2) * k, (HOME.guard.z + HOME.guard.d / 2) * k + 5);
-    }), name, about);
-    [name.textContent, about.textContent] = S.maps[id];
-    b.addEventListener('click', () => { chosen.map = id; save(); showMap(); });
-    b.dataset.map = id;
-    maps.append(b);
-  }
+    }), name, about];
+  };
+  new Choice<MapId>(maps, { of: Object.keys(MAPS) as MapId[], was: chosen.map, draw: plan, change(id) { chosen.map = id; save(); showMap(); } });
   showMap();
-  const box = $('cast');
-  const show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); $('who').textContent = S.hero(heroName(CAST[chosen.hero])); };
-  CAST.forEach((id, i) => {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', heroName(id));
-    b.append(canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)));
-    b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
-    box.append(b);
+  const who = (): void => { $('who').textContent = S.hero(heroName(CAST[chosen.hero])); };
+  new Choice<number>($('cast'), {
+    of: [...CAST.keys()], was: chosen.hero, name: (i) => heroName(CAST[i]), change(i) { chosen.hero = i; save(); who(); },
+    draw: (i) => canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)),
   });
-  show();
+  who();
   for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
   $('resume').addEventListener('click', () => shell.resume());
   $('flip').addEventListener('click', () => { setLook(view.look === 'eyes' ? 'above' : 'eyes'); shell.resume(); });

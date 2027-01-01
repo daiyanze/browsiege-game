@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:bubbles';
 import '../../../shared/content/saving';
-import { Loop, Notice, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Notice, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { keyNames } from '../../../shared/content/guide';
 import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
@@ -43,18 +43,21 @@ let names = new Map<number, string>();
 // ---- what is kept: the settings --------------------------------------------------------------------
 const last = kept('bubbles');
 const whole = (v: unknown, least: number, most: number, or: number) => (Number.isInteger(v) && (v as number) >= least && (v as number) <= most ? (v as number) : or);
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
-let game: Mode = last.game === 'haul' ? 'haul' : 'clear';
-let sides: Sides = SIDES.includes(last.sides as Sides) ? (last.sides as Sides) : 'four';
-let map = whole(last.map, -1, PLANS.length - 1, -1);
-let level = whole(last.level, 0, LEVELS.length - 1, 0);
-let skill: Skill = SKILLS.includes(last.skill as Skill) ? (last.skill as Skill) : '';
+const picked = { press() { sound.wake(); sound.play('pick'); }, change() { settings(); save(); } };
+/** Who the player is and what it can do. Their buttons are made when the pictures are there. */
+let hero: Choice<HeroId>, skill: Choice<Skill>;
+const game = new Choice<Mode>($('modes'), { of: ['clear', 'haul'], was: last.game, draw: (m) => T[m], ...picked });
+/** Nobody can carry goods home alone. */
+const sides = new Choice<Sides>($('sides'), { of: SIDES, usual: 'four', was: last.sides, may: (v) => v !== 'solo' || game.value !== 'haul', draw: (v) => T[v], ...picked });
+const map = new Choice<number>($('maps'), { of: [-1, ...PLANS.keys()], was: last.map, draw: (n) => (n < 0 ? T.any : T.maps[PLANS[n].id][0]), ...picked });
+const level = new Choice<number>($('levels'), { of: [...LEVELS.keys()], was: last.level, draw: (n) => T[LEVELS[n]], ...picked });
 /** Tips are for the first few games. */
 let played = whole(last.played, 0, 1e6, 0);
 const pay = new Pay(), drops = new Drops($('stage'), () => { const p = sim.s.people[mine_]; return p.out ? null : place(p.x, p.y - 0.6); });
 /** A place in fields. */
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x * C, y * C);
-const save = () => keep('bubbles', { hero, game, sides, map, level, skill, played });
+const save = () => keep('bubbles', chosen());
+const chosen = () => ({ hero: hero.value, game: game.value, sides: sides.value, map: map.value, level: level.value, skill: skill.value, played });
 
 const tuned = gameSettings('bubbles', [sound], () => { sound.wake(); sound.play('pick'); });
 
@@ -117,9 +120,9 @@ function read(): Input {
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
-  if (party) return party.ready({ hero, skill }, { mode: game, sides, map, level, versus: false });
-  sim = new Sim({ seed, mode: game, sides: game === 'haul' && sides === 'solo' ? 'four' : sides, map, level, hero, skill });
-  pay.begin(EFFORTS[level]);
+  if (party) return party.ready({ hero: hero.value, skill: skill.value }, { mode: game.value, sides: sides.value, map: map.value, level: level.value, versus: false });
+  sim = new Sim({ seed, mode: game.value, sides: sides.value, map: map.value, level: level.value, hero: hero.value, skill: skill.value });
+  pay.begin(EFFORTS[level.value]);
   fresh();
 }
 /** A round with friends begins on every device at once. */
@@ -166,28 +169,20 @@ function sign(kind: Item | Exclude<Skill, ''>, px: number): HTMLCanvasElement {
   icon(c.getContext('2d')!, kind, px, px, px * 1.9);
   return c;
 }
-const press = (id: string, n: number) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 function settings(): void {
-  press('heroes', CAST.indexOf(hero));
-  for (const el of [$('who'), $('chosen')]) { el.querySelector('img')!.src = portrait(hero).src; el.querySelector('b')!.textContent = T.names[hero]; }
-  press('modes', game === 'haul' ? 1 : 0);
-  $('n-mode').textContent = game === 'haul' ? T.haulIs : T.clearIs;
-  if (game === 'haul' && sides === 'solo') sides = 'four';
-  ($('sides').children[2] as HTMLButtonElement).disabled = game === 'haul';
-  press('sides', SIDES.indexOf(sides));
-  const solo = sides === 'solo';
-  if (!mayTake(skill, solo)) skill = '';
-  SKILLS.forEach((k, i) => { ($('skills').children[i] as HTMLButtonElement).disabled = !mayTake(k, solo); });
-  press('skills', SKILLS.indexOf(skill));
+  for (const el of [$('who'), $('chosen')]) { el.querySelector('img')!.src = portrait(hero.value).src; el.querySelector('b')!.textContent = T.names[hero.value]; }
+  $('n-mode').textContent = game.value === 'haul' ? T.haulIs : T.clearIs;
+  // What may be had depends on the ones above.
+  sides.show();
+  skill.show();
+  const own = skill.value;
   const b = document.createElement('b');
-  b.textContent = nameOf(skill);
-  $('n-skill').replaceChildren(b, ` ${about(skill)}`);
-  $('kit').firstElementChild!.replaceWith(skill ? sign(skill, 34) : document.createElement('i'));
-  $('kit').querySelector('b')!.textContent = nameOf(skill);
-  $('kit').querySelector('small')!.textContent = about(skill);
-  press('maps', map + 1);
-  $('n-map').textContent = map < 0 ? T.anyIs : T.maps[PLANS[map].id][1];
-  press('levels', level);
+  b.textContent = nameOf(own);
+  $('n-skill').replaceChildren(b, ` ${about(own)}`);
+  $('kit').firstElementChild!.replaceWith(own ? sign(own, 34) : document.createElement('i'));
+  $('kit').querySelector('b')!.textContent = nameOf(own);
+  $('kit').querySelector('small')!.textContent = about(own);
+  $('n-map').textContent = map.value < 0 ? T.anyIs : T.maps[PLANS[map.value].id][1];
 }
 /** Everybody in the strip at the top, one's own side on the left. */
 function faces(): void {
@@ -209,7 +204,7 @@ function finish(): void {
   live = null;
   party?.done();
   const { mode: game } = sim.set;
-  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[mine_].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: ours(game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero });
+  scored({ g: 'bubbles', r: sim.s.won < 0 ? 'draw' : sim.s.won === sim.s.people[mine_].team ? 'won' : 'lost', ...(sim.teams > 2 ? {} : { u: 'score' as const, n: ours(game === 'haul' ? sim.s.goods : sim.s.wins).slice(0, 2) }), s: sim.s.tick / HZ, h: hero.value });
   const { won, people } = sim.s, wins = ours(sim.s.wins), goods = ours(sim.s.goods);
   const mine = won === people[mine_].team;
   const winner = people.find((p) => p.team === won);
@@ -363,31 +358,20 @@ void image(TEAM).then((img) => {
   sheet = img;
   stage = new Stage($<HTMLCanvasElement>('stage'), img);
   const click = (el: Element, fn: () => void) => el.addEventListener('click', () => { sound.wake(); sound.play('pick'); fn(); });
-  const button = (text: string, fn: () => void) => { const b = document.createElement('button'); b.textContent = text; click(b, fn); return b; };
-  $('heroes').replaceChildren(...CAST.map((h) => {
-    const b = button('', () => { hero = h; document.body.classList.remove('choosing'); settings(); });
-    b.append(portrait(h));
-    b.title = T.names[h];
-    b.setAttribute('aria-label', T.names[h]);
-    return b;
-  }));
-  $('modes').replaceChildren(button(T.clear, () => { game = 'clear'; settings(); }), button(T.haul, () => { game = 'haul'; settings(); }));
-  $('sides').replaceChildren(...SIDES.map((v) => button(T[v], () => { sides = v; settings(); })));
-  $('skills').replaceChildren(...SKILLS.map((k) => {
-    const b = button('', () => { skill = k; document.body.classList.remove('arming'); settings(); }), name = nameOf(k);
-    const [n, what] = [document.createElement('b'), document.createElement('small')];
-    n.textContent = name; what.textContent = about(k);
-    b.append(k ? sign(k, 30) : document.createElement('i'), n, what);
-    b.title = name;
-    b.setAttribute('aria-label', name);
-    return b;
-  }));
-  $('maps').replaceChildren(...[-1, ...PLANS.keys()].map((n) => button(n < 0 ? T.any : T.maps[PLANS[n].id][0], () => { map = n; settings(); })));
-  $('levels').replaceChildren(...LEVELS.map((v, n) => button(T[v], () => { level = n; settings(); })));
+  hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => portrait(h), name: (h) => T.names[h], ...picked, press() { picked.press(); document.body.classList.remove('choosing'); } });
+  skill = new Choice<Skill>($('skills'), {
+    of: SKILLS, usual: '', was: last.skill, may: (k) => mayTake(k, sides.value === 'solo'), name: nameOf,
+    draw(k) {
+      const [n, what] = [document.createElement('b'), document.createElement('small')];
+      n.textContent = nameOf(k); what.textContent = about(k);
+      return [k ? sign(k, 30) : document.createElement('i'), n, what];
+    },
+    ...picked, press() { picked.press(); document.body.classList.remove('arming'); },
+  });
   $('items').replaceChildren(...(Object.keys(T.items) as Item[]).map((k) => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = T.items[k][0]; s.textContent = T.items[k][1]; li.className = isTool(k) ? 'tool' : ''; li.append(sign(k, 30), b, s); return li; }));
   for (const k of ['more', 'far', 'fast', 'push', 'redo'] as const) $(`i-${k}`).replaceWith(sign(k, 28));
   click($('who'), () => document.body.classList.toggle('choosing'));
-  click($('kit'), () => { document.body.classList.add('arming'); ($('skills').children[SKILLS.indexOf(skill)] as HTMLElement).focus({ preventScroll: true }); });
+  click($('kit'), () => { document.body.classList.add('arming'); ($('skills').children[SKILLS.indexOf(skill.value)] as HTMLElement).focus({ preventScroll: true }); });
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
   $('on').addEventListener('click', () => shell.resume());
   $('pause').addEventListener('click', () => shell.pause());
@@ -399,7 +383,7 @@ void image(TEAM).then((img) => {
   Object.assign(globalThis, { bubbles: { music, guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, hud, end: finish, film() { loop.stop(); }, play(seed: number) { start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'bubbles', samples, mod, party, loop, sound: tuned, keys: ['bubbles', 'bubbles-keys', 'bubbles-settings'], set: () => ({ bubbles: { hero, game, sides, map, level, skill, played } }), put: beside('#start') });
+  mods({ id: 'bubbles', samples, mod, party, loop, sound: tuned, keys: ['bubbles', 'bubbles-keys', 'bubbles-settings'], set: () => ({ bubbles: chosen() }), put: beside('#start') });
   tuned.page(controls, {});
   guideButtons({ ...help, settings: tuned }, '#on');
   loop.start();

@@ -34,7 +34,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
       // The same luck in every language.
       let seed = 11;
       Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      document.querySelector(`#heroes [data-hero=${hero}]`).click();
+      document.querySelector(`#heroes [data-value=${hero}]`).click();
       document.querySelector('#levels button').click();
       const player = new window.Bots.Bot(window.Bots.GOOD, 3);
       run.byHand((sim) => player.think(sim));

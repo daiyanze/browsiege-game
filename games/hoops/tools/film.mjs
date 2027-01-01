@@ -25,7 +25,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
   for (const [hero, what, lead] of SHOTS) {
     const at = await page.evaluate(([hero, what, lead]) => {
       hoops.film();
-      const begin = (seed) => { Math.random = () => seed / 2 ** 31; document.querySelector(`[data-hero=${hero}]`).click(); document.querySelector('#start').click(); };
+      const begin = (seed) => { Math.random = () => seed / 2 ** 31; document.querySelector(`#heroes [data-value=${hero}]`).click(); document.querySelector('#start').click(); };
       const random = Math.random;
       for (let seed = 1; seed < 60; seed++) {
         begin(seed);

@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:fighter';
 import '../../../shared/content/saving';
-import { FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
+import { Choice, FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -41,21 +41,24 @@ const thumbs = new Thumbs<Button>($('pad'), $('stick'), () => sound.wake(), 46, 
 type Kind = 0 | 1 | 2;
 const [SOLO, TWO, PRACTICE] = [0, 1, 2] as const;
 let kind: Kind = SOLO;
-let level = 1;
 const pay = new Pay(), drops = new Drops($('stage'), () => { const b = sim.s.bodies[earner()]; return place(b.x, b.y + 200); });
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, -y);
 /** Two people share one purse: the round pays for whoever is ahead. */
 const earner = () => (live ? me : kind === TWO && value.made(sim.s, 1) > value.made(sim.s, 0) ? 1 : 0);
 let picks: HeroId[] = [];
 let sim: Sim;
-let dummy: Dummy = 'stand';
 /** Somebody else at this table, when a lobby is around the page, and the bout with them. Then I may be the one on the right. */
 const party = Party.here<HeroId[], Opts>({ game: online, begin: together, back: () => { leave(); } });
 let live: Live<Sim, Input> | null = null;
 let me = 0;
 let names = new Map<number, string>();
 const old = kept('fighter');
-level = [0, 1, 2].find((n) => n === old.level) ?? level;
+const click = () => { sound.wake(); sound.play('pick'); };
+const kinds = new Choice<Kind>($('kinds'), { of: [SOLO, TWO, PRACTICE], draw: (k) => T.kinds[k], press: click, change: setKind });
+const level = new Choice($('levels'), { of: [0, 1, 2], usual: 1, was: old.level, draw: (n) => T.levels[n], press: click, change: (n) => keep('fighter', { ...kept('fighter'), level: n }) });
+/** What the other one does in practice. Pressed once more, it begins again. */
+const DUMMIES: Dummy[] = ['stand', 'block', 'fight'];
+const dummy = new Choice<Dummy>($('dummies'), { of: DUMMIES, draw: (d) => T.dummies[DUMMIES.indexOf(d)], press(d) { click(); if (d === dummy.value) sim.again(d); }, change: (d) => sim.again(d) });
 const isHero = (h: unknown): h is HeroId => HEROES.includes(h as HeroId);
 /** Kept for each way to play. Two players always choose anew. */
 const saved: Record<number, HeroId[]> = { [SOLO]: ['kangaroo', 'badger', 'penguin'], [TWO]: [], [PRACTICE]: ['kangaroo', 'gorilla'] };
@@ -97,7 +100,7 @@ function setTouch(on: boolean): void {
   touch = on;
   stage.phone = on;
   document.body.classList.toggle('touch', on);
-  if (on && kind === TWO && shell.now !== 'play') setKind(SOLO);
+  if (on && kind === TWO && shell.now !== 'play') kinds.value = SOLO;
   write();
   stage.fit();
 }
@@ -144,17 +147,17 @@ async function begin(seed = (Math.random() * 2 ** 31) | 0): Promise<void> {
   me = 0;
   saved[kind] = [...picks];
   if (kind === TWO) saved[TWO] = [];
-  if (kind === SOLO) keep('fighter', { team: picks, level });
-  if (party && kind === SOLO) return party.ready([...picks], { level });
+  if (kind === SOLO) keep('fighter', { team: picks, level: level.value });
+  if (party && kind === SOLO) return party.ready([...picks], { level: level.value });
   const rest = HEROES.filter((h) => !picks.includes(h));
   // Three of all the others, and nobody knows before who.
   if (kind === SOLO) for (let i = rest.length - 1, n = seed >>> 0; i > 0; i--) { n = (Math.imul(n, 1103515245) + 12345) >>> 0; const j = (n >>> 16) % (i + 1); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   const teams: [HeroId[], HeroId[]] = kind === SOLO ? [[...picks], rest.slice(0, TEAM)] : kind === TWO ? [picks.filter((_, i) => i % 2 === 0), picks.filter((_, i) => i % 2 === 1)] : [[picks[0]], [picks[1]]];
   const all = teams.flat();
   if (!here(all) && !(await fetched(all))) return;
-  sim = Sim.start(seed, teams, level, [true, kind === TWO], kind === PRACTICE ? 'practice' : 'team');
-  pay.begin(kind === PRACTICE ? 'practice' : kind === TWO ? 'easy' : EFFORTS[level]);
-  sim.s.dummy = dummy;
+  sim = Sim.start(seed, teams, level.value, [true, kind === TWO], kind === PRACTICE ? 'practice' : 'team');
+  pay.begin(kind === PRACTICE ? 'practice' : kind === TWO ? 'easy' : EFFORTS[level.value]);
+  sim.s.dummy = dummy.value;
   fresh();
 }
 /** Whether all of them have come, and somebody still waits for them. */
@@ -355,8 +358,6 @@ function places(): void {
 }
 function shown(): void {
   HEROES.forEach((h, i) => { const el = $('heroes').children[i] as HTMLElement, at = picks.indexOf(h); el.setAttribute('aria-pressed', `${at >= 0}`); el.style.setProperty('--side', SIDE[whose(at)]); (el.lastElementChild as HTMLElement).textContent = at < 0 ? '' : kind === SOLO ? `${at + 1}` : kind === TWO ? `${whose(at) + 1}P·${Math.floor(at / 2) + 1}` : at ? T.dummy : '1P'; });
-  [...$('kinds').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === kind}`));
-  [...$('levels').children].forEach((b, i) => b.setAttribute('aria-pressed', `${i === level}`));
   $('levels').hidden = kind === TWO;
   $('title').classList.toggle('two', kind === TWO);
   $('heroes').dataset.now = picks.map((h) => T.heroes[h].name).join(' · ');
@@ -386,7 +387,6 @@ function hints(): void {
 }
 function write(): void { if (!ready) return; for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title']; shown(); }
 let ready = false;
-function buttons(id: string, names: string[], press: (i: number) => void): void { $(id).replaceChildren(...names.map((n, i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { sound.wake(); sound.play('pick'); press(i); }; return b; })); }
 
 void load().then(() => {
   document.documentElement.style.setProperty('--font', FONT);
@@ -405,11 +405,6 @@ void load().then(() => {
     b.onpointerenter = b.onfocus = () => { if (looked !== h) { looked = h; shown(); } };
     return b;
   }));
-  buttons('kinds', T.kinds, (i) => setKind(i as Kind));
-  buttons('levels', T.levels, (i) => { level = i; shown(); });
-  buttons('dummies', T.dummies, (i) => { dummy = (['stand', 'block', 'fight'] as const)[i]; sim.again(dummy); wooden(); });
-  const wooden = () => [...$('dummies').children].forEach((b, i) => b.setAttribute('aria-pressed', `${['stand', 'block', 'fight'][i] === dummy}`));
-  wooden();
   picks = [...saved[SOLO]];
   looked = picks[0];
   fetchPicks();
@@ -424,7 +419,7 @@ void load().then(() => {
   setTouch(touch);
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'fighter', samples, mod, party, loop, sound: io.settings, keys: ['fighter', 'fighter-keys', 'fighter-settings'], set: () => ({ fighter: { team: saved[SOLO], level } }), need: picturesOf });
+  mods({ id: 'fighter', samples, mod, party, loop, sound: io.settings, keys: ['fighter', 'fighter-keys', 'fighter-settings'], set: () => ({ fighter: { team: saved[SOLO], level: level.value } }), need: picturesOf });
   guideButtons(io, '#resume');
   folds = fitted('title', { heroes: 'hero' });
   loop.start();

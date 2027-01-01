@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pinball';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Shell, keep, kept } from '../../../shared/engine';
 import { guideButtons, shellGuide } from '../../../shared/content/inputs';
 import { lines } from './guide';
 import { Party, type Deal, type Race } from '../../../shared/online';
@@ -24,13 +24,15 @@ import { PAINT, View } from './view';
 import { T, count, lang, name, short } from './words';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-let id: TableId = 'home', level: Level = 'normal', sim: Sim, view: View, endIn = 0, helpIn = 0;
+let sim: Sim, view: View, endIn = 0, helpIn = 0;
 const pay = new Pay(), last = kept('pinball');
 /** The most points on each table, for each difficulty. */
 const best: Record<string, number> = last.best && typeof last.best === 'object' ? { ...(last.best as Record<string, number>) } : {};
-if (TABLES.includes(last.table as TableId)) id = last.table as TableId;
-if (LEVELS.includes(last.level as Level)) level = last.level as Level;
-const save = (): void => keep('pinball', { table: id, level, best, whole: view.whole });
+const picked = { press() { sound.wake(); sound.play('pick'); }, change() { paint(where.value); about(); save(); } };
+/** The table, which is drawn on its button by `cards`. */
+const where = new Choice<TableId>($('tables'), { of: TABLES, usual: 'home', was: last.table, draw(t) { const n = document.createElement('b'); n.textContent = T.tables[t][0]; return [document.createElement('canvas'), n]; }, ...picked, twice: () => start() });
+const level = new Choice<Level>($('levels'), { of: LEVELS, usual: 'normal', was: last.level, draw: (l) => T.levels[l], ...picked });
+const save = (): void => keep('pinball', { table: where.value, level: level.value, best, whole: view.whole });
 
 // ---- both hands ----------------------------------------------------------------------
 /** Which fingers are down, and on which half. */
@@ -56,7 +58,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
     fingers.clear(); taps = { left: false, right: false }; shove = null;
-    if (now === 'title' && view) { paint(id); chosen(); }
+    if (now === 'title' && view) { paint(where.value); about(); }
   },
   hints: device,
 });
@@ -99,7 +101,7 @@ function whole(): void { if (!sim || shell.now === 'title') return; view.whole =
 
 // ---- a game ------------------------------------------------------------------------------
 let race: Race | null = null, told = 0, tellIn = 0;
-function together({ seed, opts }: Deal<number, Opts>): void { race = party!.playRace(rivals); told = 0; id = opts.table; level = opts.level; begin(seed); rivals(); }
+function together({ seed, opts }: Deal<number, Opts>): void { race = party!.playRace(rivals); told = 0; where.value = opts.table; level.value = opts.level; begin(seed); rivals(); }
 function away(): void { if (!race) return; race = null; party!.done(); rivals(); }
 /** What the others have, beside the table while one plays and in full at the end. */
 function rivals(): void {
@@ -111,15 +113,15 @@ function rivals(): void {
 }
 function start(): void {
   sound.wake(); save();
-  if (party) { away(); party.ready(0, { table: id, level }); return; }
+  if (party) { away(); party.ready(0, { table: where.value, level: level.value }); return; }
   begin((Math.random() * 2 ** 31) | 0);
 }
 function begin(seed: number): void {
-  sim = new Sim(seed, id, level);
-  pay.begin(level); view.reset(); loop.reset();
+  sim = new Sim(seed, where.value, level.value);
+  pay.begin(level.value); view.reset(); loop.reset();
   endIn = 0; helpIn = 0;
   for (const k of Object.keys(shown)) delete shown[k];
-  paint(id);
+  paint(where.value);
   $('aims').replaceChildren(...sim.t.tasks.map(() => { const d = document.createElement('div'); d.className = 'aim'; d.append(document.createElement('span'), document.createElement('b')); return d; }));
   shell.show('play');
   hud(); room();
@@ -138,7 +140,7 @@ function room(): void {
   $('help').style.setProperty('--mid', `${view.spot(46.5, 0)[0]}px`);
 }
 function finish(): void {
-  const { s } = sim, secs = Math.round(s.tick / HZ), key = `${id} ${level}`, top = s.score > (best[key] ?? 0);
+  const { s } = sim, secs = Math.round(s.tick / HZ), key = `${where.value} ${level.value}`, top = s.score > (best[key] ?? 0);
   if (top) best[key] = s.score;
   save();
   scored({ g: 'pinball', r: s.clears ? 'won' : 'lost', u: 'points', n: [s.score], m: key, s: secs });
@@ -184,14 +186,13 @@ function hud(): void {
 }
 /** The page takes the colours of the table. */
 function paint(t: TableId): void { const p = PAINT[t], { style } = document.documentElement; for (const k of ['floor', 'side', 'top', 'glow', 'pop'] as const) style.setProperty(`--${k}`, p[k]); style.setProperty('--on', ['firewall', 'servers', 'loading', 'feed', 'router', 'scroll'].includes(t) ? '#0b0f1a' : '#fff'); }
-function chosen(): void {
-  for (const b of Array.from($('tables').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.table === id));
-  for (const b of Array.from($('levels').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.level === level));
-  const top = best[`${id} ${level}`];
+/** Writes what the table that was chosen is like. */
+function about(): void {
+  const id = where.value, top = best[`${id} ${level.value}`];
   $('about').textContent = T.tables[id][1];
   $('goals').replaceChildren(...[...table(id).tasks.map((k) => T.tasks[k.tag]!(k.n)), ...(top ? [`${T.best} ${count(top)}`] : [])].map((t) => { const i = document.createElement('i'); i.textContent = t; return i; }));
 }
-function cards(): void { for (const b of Array.from($('tables').children) as HTMLElement[]) { const c = b.querySelector('canvas')!, w = c.clientWidth; if (w) view.card(b.dataset.table as TableId, c, w, w * 1.8); } }
+function cards(): void { for (const b of Array.from($('tables').children) as HTMLElement[]) { const c = b.querySelector('canvas')!, w = c.clientWidth; if (w) view.card(b.dataset.value as TableId, c, w, w * 1.8); } }
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
   hints();
@@ -240,15 +241,6 @@ void image(team).then((sheet) => {
   view = new View($<HTMLCanvasElement>('stage'), sheet);
   view.whole = last.whole === true;
   say();
-  $('tables').replaceChildren(...TABLES.map((t) => {
-    const b = document.createElement('button'), n = document.createElement('b');
-    b.dataset.table = t; n.textContent = T.tables[t][0];
-    b.append(document.createElement('canvas'), n);
-    b.addEventListener('click', () => { sound.wake(); sound.play('pick'); id = t; paint(t); chosen(); });
-    b.addEventListener('dblclick', start);
-    return b;
-  }));
-  $('levels').replaceChildren(...LEVELS.map((l) => { const b = document.createElement('button'); b.textContent = T.levels[l]; b.dataset.level = l; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); level = l; chosen(); }); return b; }));
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
@@ -265,7 +257,7 @@ void image(team).then((sheet) => {
   shell.show('title');
   cards();
   ruled(mod, Sim, RULES);
-  mods({ id: 'pinball', samples, mod, party, loop, sound, keys: ['pinball', 'pinball-keys'], set: () => ({ pinball: { table: id, level } }) });
+  mods({ id: 'pinball', samples, mod, party, loop, sound, keys: ['pinball', 'pinball-keys'], set: () => ({ pinball: { table: where.value, level: level.value } }) });
   guideButtons(help, '#on');
   loop.start();
 });

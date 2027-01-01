@@ -236,8 +236,8 @@ for (const look of ['eyes', 'above']) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + resolve('dist/unpack/index.html'));
   const get = (f) => page.evaluate(f);
-  await page.click('[data-map=shop]');
-  await page.click(`#set-size [data-v="${look === 'eyes' ? 5 : 16}"]`);
+  await page.click('#maps [data-value=shop]');
+  await page.click(`#set-size [data-value="${look === 'eyes' ? 5 : 16}"]`);
   await page.click(`[data-look=${look}]`);
   await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
   check(`${look}: the button starts that view`, (await get(() => unpack.look)) === look);
@@ -319,11 +319,11 @@ if (!only || only === 'touch') {
   check('touch: the start and all of its parts fit, however the phone is held', !cut.length, cut.join(' | '));
   // Upright the maps are behind a button; on its side they are not.
   await phone.setViewportSize({ width: 375, height: 547 }); await rest(120);
-  await phone.tap('[data-unfold=maps]'); await phone.tap('[data-map=bistro]'); await rest(80);
-  check('touch: choosing a map leads back, and its button has the name', await ask(() => !document.querySelector('#start').hasAttribute('data-open') && document.querySelector('[data-unfold=maps] b').textContent === document.querySelector('[data-map=bistro] b').textContent));
+  await phone.tap('[data-unfold=maps]'); await phone.tap('#maps [data-value=bistro]'); await rest(80);
+  check('touch: choosing a map leads back, and its button has the name', await ask(() => !document.querySelector('#start').hasAttribute('data-open') && document.querySelector('[data-unfold=maps] b').textContent === document.querySelector('#maps [data-value=bistro] b').textContent));
   await phone.setViewportSize(was); await rest(120);
   if (await phone.isVisible('[data-unfold=maps]')) await phone.tap('[data-unfold=maps]');
-  await phone.tap('[data-map=shop]'); await phone.tap('[data-look=eyes]');
+  await phone.tap('#maps [data-value=shop]'); await phone.tap('[data-look=eyes]');
   await wait(() => unpack.state === 'play' && unpack.sim.tick > 5);
   await ask(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
   check('touch: a tap starts, and the shop is open', await phone.isVisible('#goods') && !await phone.isVisible('#stick'));

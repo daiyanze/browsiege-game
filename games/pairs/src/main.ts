@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pairs';
 import '../../../shared/content/saving';
-import { Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
@@ -207,20 +207,12 @@ function rule(): void {
   $('rule').title = $('rule').querySelector('span')!.textContent = turns ? T.turns : T.moves[now];
 }
 function levels(): void {
-  const most = party ? LEVELS.length : open();
-  for (const b of Array.from($('levels').children) as HTMLButtonElement[]) {
-    const n = +b.dataset.level!, i = b.querySelector('i')!, got = document.createElement('b');
-    b.disabled = n > most;
-    b.hidden = Math.floor((n - 1) / PAGE) !== page;
-    b.setAttribute('aria-pressed', String(n === level));
-    b.setAttribute('aria-label', `${T.level(n)}, ${b.disabled ? T.locked : T.stars(stars[n])}`);
-    got.textContent = '★'.repeat(stars[n]);
-    i.replaceChildren(...(b.disabled ? [] : [got, '☆'.repeat(3 - stars[n])]));
-  }
+  map.show();
+  map.value = level;
+  hards.value = hard;
   const from = page * PAGE + 1, to = Math.min(LEVELS.length, from + PAGE - 1);
   $('part').textContent = `${from}–${to}  ★ ${stars.slice(from, to + 1).reduce((a, b) => a + b, 0)}/${(to - from + 1) * 3}`;
   ($('before') as HTMLButtonElement).disabled = !page; ($('after') as HTMLButtonElement).disabled = to === LEVELS.length;
-  for (const b of Array.from($('hards').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hard === hard));
 }
 /** Turns to the page with the level that is chosen. */
 function turnTo(n = Math.floor((level - 1) / PAGE)): void { page = Math.max(0, Math.min(Math.ceil(LEVELS.length / PAGE) - 1, n)); levels(); }
@@ -304,14 +296,21 @@ function next(): void { level = Math.min(LEVELS.length, level + 1); start(); }
 words();
 dress();
 for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) b.addEventListener('click', () => { sound.wake(); sound.play('pick'); look = LOOKS[(LOOKS.indexOf(look) + 1) % 3]; save(); dress(); });
-$('levels').append(...LEVELS.map((_, i) => {
-  const b = document.createElement('button'), n = document.createElement('span'), s = document.createElement('i');
-  b.dataset.level = String(i + 1); n.textContent = String(i + 1); b.append(n, s);
-  b.addEventListener('click', () => { sound.wake(); sound.play('pick'); level = i + 1; levels(); });
-  b.addEventListener('dblclick', start);
-  return b;
-}));
-$('hards').append(...HARDS.map((h) => { const b = document.createElement('button'); b.textContent = T.hards[h]; b.dataset.hard = h; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); hard = h; levels(); }); return b; }));
+const picked = () => { sound.wake(); sound.play('pick'); };
+/** The levels, a page at a time. With friends all of them are open. */
+const map = new Choice<number>($('levels'), {
+  of: LEVELS.map((_, i) => i + 1), was: level, may: (n) => n <= (party ? LEVELS.length : open()), press: picked, twice: start, change(n) { level = n; save(); },
+  draw(n, b) {
+    const s = document.createElement('span'), i = document.createElement('i'), got = document.createElement('b');
+    b.hidden = Math.floor((n - 1) / PAGE) !== page;
+    b.setAttribute('aria-label', `${T.level(n)}, ${b.disabled ? T.locked : T.stars(stars[n])}`);
+    s.textContent = String(n);
+    got.textContent = '★'.repeat(stars[n]);
+    if (!b.disabled) i.append(got, '☆'.repeat(3 - stars[n]));
+    return [s, i];
+  },
+});
+const hards = new Choice<Hard>($('hards'), { of: HARDS, was: hard, draw: (h) => T.hards[h], press: picked, change(h) { hard = h; save(); } });
 turnTo();
 for (const [id, by] of [['before', -1], ['after', 1]] as const) { $(id).setAttribute('aria-label', T[id]); $(id).addEventListener('click', () => { sound.wake(); sound.play('pick'); turnTo(page + by); }); }
 $('start').addEventListener('click', start);

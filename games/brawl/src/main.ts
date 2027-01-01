@@ -7,7 +7,7 @@ import '../../../shared/content/saving';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
-import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
 import { FLOOR, HEROES, HZ, STATS, type HeroId } from './data';
 import { Stage, figures } from './render';
@@ -28,8 +28,6 @@ let me = 0;
 const stage = new Stage($<HTMLCanvasElement>('stage'));
 const pay = new Pay(), drops = new Drops($('stage'), () => { const f = sim.s.fighters[me]; return f.out ? null : place(f.x, f.y - 70); });
 const place = (x: number, y: number) => onScreen($<HTMLCanvasElement>('stage'), stage.eye, x, y);
-let hero: HeroId = 'badger';
-let level = 1;
 let sim: Sim;
 let endIn = 0;
 let tip = 0;
@@ -38,8 +36,11 @@ let tipIn = 0;
 const party = Party.here<HeroId, Opts>({ game: online, sides: () => 6, begin: together, back: () => shell.show('title') });
 let live: Live<Sim, Input> | null = null;
 const last = kept('brawl');
-if (HEROES.includes(last.hero as HeroId)) hero = last.hero as HeroId;
-if (LEVELS[last.level as number]) level = last.level as number;
+/** Who the player is, whose buttons are made when their pictures are there, and how hard it is. */
+let hero: Choice<HeroId>;
+const click = () => { sound.wake(); sound.play('pick'); };
+const level = new Choice($('levels'), { of: LEVELS.map((_, i) => i), usual: 1, was: last.level, press: click, change: () => save() });
+const save = () => keep('brawl', { hero: hero.value, level: level.value });
 
 // ---- keys ----------------------------------------------------------------------------------------
 type Way = 'left' | 'right' | 'up' | 'down';
@@ -146,10 +147,10 @@ const ruler = document.createElement('canvas').getContext('2d')!;
 // ---- screens -------------------------------------------------------------------------------------
 function start(): void {
   sound.wake();
-  keep('brawl', { hero, level });
-  if (party) return party.ready(hero, { level, versus: false });
-  sim = new Sim((Math.random() * 2 ** 31) | 0, [me], { [me]: hero }, LEVELS[level][0], LEVELS[level][1]);
-  pay.begin(EFFORTS[level]);
+  save();
+  if (party) return party.ready(hero.value, { level: level.value, versus: false });
+  sim = new Sim((Math.random() * 2 ** 31) | 0, [me], { [me]: hero.value }, LEVELS[level.value][0], LEVELS[level.value][1]);
+  pay.begin(EFFORTS[level.value]);
   fresh();
 }
 /** A round with friends begins on every device at once. */
@@ -169,15 +170,15 @@ function fresh(): void {
   tipIn = 9;
   $('tip').textContent = touch ? T.firstTouch : io.named(pad.active ? T.firstPad : T.first);
   // Four Chinese characters go on two lines.
-  const trick = T.heroes[hero][1];
+  const trick = T.heroes[hero.value][1];
   $('b-trick').textContent = trick;
   $('b-trick').classList.toggle('long', LANG === 'zh' && trick.length > 2);
   shell.show('play');
   if (LANG !== 'zh') { fit($('b-trick'), 19); fit($('b-hit'), 27); fit($('b-guard'), 19); }
 }
-function choose(h: HeroId): void {
-  hero = h;
-  for (const b of $('heroes').children) (b as HTMLElement).setAttribute('aria-pressed', String((b as HTMLElement).dataset.hero === h));
+/** Writes what the hero that was chosen is like. */
+function about(): void {
+  const h = hero.value;
   const st = STATS[h];
   [$('name').textContent, $('trick').textContent, $('about').textContent] = T.heroes[h];
   $('more').textContent = T.more(st.size, st.rescue, st.cd);
@@ -187,7 +188,7 @@ function finish(): void {
   live = null;
   party?.done();
   const { team } = sim.s.fighters[me], won = sim.s.winner === team;
-  scored({ g: 'brawl', r: won ? 'won' : sim.s.winner < 0 ? 'draw' : 'lost', u: 'score', n: [sim.s.lives[team], sim.s.lives[1 - team]], s: sim.s.tick / HZ, h: hero });
+  scored({ g: 'brawl', r: won ? 'won' : sim.s.winner < 0 ? 'draw' : 'lost', u: 'score', n: [sim.s.lives[team], sim.s.lives[1 - team]], s: sim.s.tick / HZ, h: hero.value });
   const w = sim.s.winner;
   $('done').dataset.end = won ? 'won' : w < 0 ? 'draw' : 'lost';
   $('result').textContent = w === 0 ? T.won : w === 1 ? T.lost : T.draw;
@@ -273,24 +274,16 @@ const loop = new Loop(frame, HZ);
 
 // ---- the start ------------------------------------------------------------------------------------------
 void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
-  $('heroes').replaceChildren(...HEROES.map((h) => {
-    const b = document.createElement('button');
-    b.dataset.hero = h;
-    const i = figures.picture(h).cloneNode() as HTMLImageElement;
-    i.alt = '';
-    const n = document.createElement('b');
-    n.textContent = T.heroes[h][0];
-    b.setAttribute('aria-label', T.heroes[h][0]);
-    b.append(i, n);
-    b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); });
-    b.addEventListener('dblclick', start);
-    return b;
-  }));
-  choose(hero);
-  const levels = [...$('levels').children] as HTMLElement[];
-  const pickLevel = (n: number) => { level = n; levels.forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
-  levels.forEach((b, i) => b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pickLevel(i); }));
-  pickLevel(level);
+  hero = new Choice<HeroId>($('heroes'), {
+    of: HEROES, usual: 'badger', was: last.hero, name: (h) => T.heroes[h][0], press: click, twice: start, change() { about(); save(); },
+    draw(h) {
+      const i = figures.picture(h).cloneNode() as HTMLImageElement, n = document.createElement('b');
+      i.alt = '';
+      n.textContent = T.heroes[h][0];
+      return [i, n];
+    },
+  });
+  about();
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
@@ -308,7 +301,7 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   Object.assign(globalThis, { brawl: { stage, frame, guide, party, get me() { return me; }, get live() { return live; }, byHand: () => loop.stop(), get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'brawl', samples, mod, party, loop, sound: io.settings, keys: ['brawl', 'brawl-keys', 'brawl-settings'], set: () => ({ brawl: { hero, level } }), put: beside('#start') });
+  mods({ id: 'brawl', samples, mod, party, loop, sound: io.settings, keys: ['brawl', 'brawl-keys', 'brawl-settings'], set: () => ({ brawl: { hero: hero.value, level: level.value } }), put: beside('#start') });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();
