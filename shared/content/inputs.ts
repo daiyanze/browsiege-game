@@ -230,6 +230,13 @@ function plain<K extends string, B extends string>(o: {
   return { shell, look: see, settings, get front() { return front(); }, close, controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
 }
 
+/** Names every button of the page with `data-settings-open`, in the language of the page, and lets it open the settings. */
+export function settingButtons(settings: GameSettings): void {
+  const all = document.querySelectorAll<HTMLElement>('[data-settings-open]'), say = (): void => all.forEach((e) => { e.textContent = SETTING_WORDS[lang()].title; });
+  say(); new MutationObserver(say).observe(document.documentElement, { attributeFilter: ['lang'] });
+  for (const e of all) e.addEventListener('click', () => settings.open());
+}
+
 /**
  * Puts the buttons for the page where they are in every game: in the upper right corner of the title, where they take nothing from what has to fit, and on the pause page at
  * the end of the row in which `resume` is. Where its name would lie on something, such as a long
@@ -262,9 +269,7 @@ export function guideButtons({ guide, caps, settings }: Pick<Hands<any, any>, 'g
   // The settings are opened there too, and wherever the page of the game has a button for them.
   if (settings) {
     const b = make(); delete b.dataset.guideOpen; b.dataset.settingsOpen = ''; row.append(b);
-    const all = document.querySelectorAll<HTMLElement>('[data-settings-open]'), say = (): void => all.forEach((e) => { e.textContent = SETTING_WORDS[lang()].title; });
-    say(); new MutationObserver(say).observe(document.documentElement, { attributeFilter: ['lang'] });
-    for (const e of all) e.addEventListener('click', () => settings.open());
+    settingButtons(settings);
   }
   row.append(second);
   const shorten = (): void => { if (!second.offsetParent) return; second.removeAttribute('data-short'); if (pause.scrollHeight > pause.clientHeight + 1 || [...second.parentElement!.children].some((e) => e.scrollWidth > e.clientWidth + 1)) second.dataset.short = ''; };

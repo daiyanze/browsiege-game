@@ -47,7 +47,7 @@ async function game(id) {
       await page.evaluate((ways) => {
         if (document.body.dataset.screen === 'play') { const stop = matchMedia('(pointer: coarse)').matches && [...document.querySelectorAll('button#pause,button#hold')].find((e) => e.checkVisibility()); if (stop) return stop.click(); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; }
         for (const way of ways) { const b = [...document.querySelectorAll(way)].find((e) => e.checkVisibility() && !e.disabled); if (b) return b.click(); }
-      }, ['#start', '#cast #leave', '[data-first]']);
+      }, ['button#start', '#cast #leave', '[data-first]']);
       await page.waitForTimeout(150);
     }
     return await mode(page) === 'paused';
