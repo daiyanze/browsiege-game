@@ -17,7 +17,7 @@ import { Match, replay, type Act, type BoardGame, type MatchState, type Position
 import { boardRules } from './mods';
 import type { BoardOnline, Opts } from './online';
 import { Thinker } from './thinker';
-import { BoardView, type Look } from './view';
+import { BoardView, type Hand, type Look } from './view';
 import { LANGS, TONGUES, WORDS, type BoardWords, type Lang } from './words';
 
 export interface BoardPage<P extends Position> {
@@ -33,6 +33,10 @@ export interface BoardPage<P extends Position> {
   front: number[];
   /** More than one set of pieces: their names, which one is usual, and what to do when one is chosen. Everything is drawn anew after that. */
   skins?: { label: Record<Lang, string>; names: Record<Lang, string[]>; usual: Record<Lang, number>; pick(i: number): void };
+  /** The board fills the whole window and everything else lies on it. `look.board` then gets a `Field`. */
+  full?: boolean;
+  /** The hand of an animal: with it pieces are carried by whoever moves them. */
+  hand?: (h: HeroId) => Hand;
   /** Other sounds than the usual ones, by their name. */
   sounds?: Partial<Record<Heard, Note | Hiss | (Note | Hiss)[]>>;
 }
@@ -114,6 +118,8 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     hints: device,
   });
   const { controls } = shell, view = new BoardView($<HTMLCanvasElement>('board'), game, o.look);
+  if (o.full) { document.body.classList.add('full'); const s = el('div'); s.id = 'space'; $('board').after(s); view.space = s; }
+  if (o.hand) view.hand = (s) => o.hand!(who[s]);
   function device(): void {
     document.body.classList.toggle('touch', shell.device === 'touch');
     document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -192,16 +198,18 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   /** Something was done, by whom ever. */
   function done(a: Act | null, still = false): void {
     const m = match!, { s } = m, lastly = s.log[s.log.length - 1];
+    let ring: (() => void) | null = null;
     drop(); thinker.stop(); plan = null; rest = TIME.think; helped = -1;
     if (a?.do === 'move') {
       const full = $('board').dataset.full !== String(count());
-      sound.play(m.p.checked && m.p.checked() >= 0 ? 'check' : full ? 'take' : 'lay');
-      if (full) controls.rumble(0.3, 0.05);
+      const heard = m.p.checked && m.p.checked() >= 0 ? 'check' : full ? 'take' : 'lay';
+      ring = () => { sound.play(heard); if (full) controls.rumble(0.3, 0.05); };
       word = '';
     }
     $('board').dataset.full = String(count() + (puts ? 1 : 0));
     view.flip = !two() && me === 1;
     view.show(m.p, still || a === null, lastly >= 0 && a?.do === 'move' ? [game.from(lastly), game.to(lastly)] : [-1, -1]);
+    if (ring) view.after(ring);
     if (a?.do === 'no') tell(T.refused);
     if (a?.do === 'yes' && !m.end) tell(T.took);
     if (s.asked && s.asked.by !== me && !two() && (!moves || moves.there(me))) question();
@@ -356,6 +364,14 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
 
   // ---- from page to page ----
   let from: 'title' | 'paused' = 'title';
+  /** Tells the pictures who plays, when those of the animals are there. */
+  let met: [HeroId, HeroId] | null = null;
+  function meet(now: [HeroId, HeroId]): void {
+    if (!o.look.sides) return;
+    met = now;
+    const faces = now.map((h) => FACES[h].map((src) => { const i = new Image(); i.src = src; return i; })) as [HTMLImageElement[], HTMLImageElement[]];
+    void Promise.all(faces.flat().map((i) => i.decode())).then(() => { if (met !== now) return; o.look.sides!(now, faces); view.fit(); front(); if (match) draw(); }, () => {});
+  }
   function sit(): void {
     sound.wake();
     drop(); choose('', []); thinker.stop(); plan = null; cursor = -1; keyed = shell.device === 'pad'; word = ''; wordFor = endIn = 0; rest = TIME.think; way = '';
@@ -364,6 +380,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     view.flip = !two() && me === 1;
     view.fit(); view.show(match!.p, true);
     draw();
+    meet(who);
     if (match!.end) endIn = TIME.end;
   }
   function start(): void {
@@ -431,9 +448,11 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   choice('firsts', T.first, T.firsts, first, (i) => { first = i; });
   $('firsts').hidden = !!party;
   if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'), i = new Image(), n = HERO_WORDS[lang][h][0]; i.src = FACES[h][0]; i.alt = ''; i.draggable = false; b.append(i); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'), i = new Image(), n = HERO_WORDS[lang][h][0]; i.src = FACES[h][0]; i.alt = ''; i.draggable = false; b.append(i); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); meet(pair()); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  /** For the title: nobody knows yet who the other one will be. */
+  const pair = (): [HeroId, HeroId] => [hero, hero === 'fox' ? 'badger' : 'fox'];
   const front = () => $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
-  front();
+  front(); meet(pair());
   if (o.skins) { const { label, names, pick } = o.skins; $('skins').hidden = false; choice('skins', label[lang], names[lang], skin, (i) => { skin = i; pick(i); view.fit(); front(); }); }
   $('list').replaceChildren(...W.rules.map((r) => { const a = el('article'); a.append(el('h3', '', r.head), el('p', '', r.text)); return a; }));
   const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
