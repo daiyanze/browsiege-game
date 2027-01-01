@@ -356,7 +356,10 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
 
   // ---- from page to page ----
   let from: 'title' | 'paused' = 'title';
+  const pics = (h: HeroId) => FACES[h].map((src: string) => { const i = new Image(); i.src = src; return i; });
+  function dress(w: [HeroId, HeroId]): void { if (!o.look.sides) return; const f = [pics(w[0]), pics(w[1])] as [HTMLImageElement[], HTMLImageElement[]]; void Promise.all(f.flat().map((i) => i.decode())).then(() => { o.look.sides!(w, f); view.fit(); front(); }); }
   function sit(): void {
+    dress(who);
     sound.wake();
     drop(); choose('', []); thinker.stop(); plan = null; cursor = -1; keyed = shell.device === 'pad'; word = ''; wordFor = endIn = 0; rest = TIME.think; way = '';
     $('board').dataset.full = String(count() + (puts ? 1 : 0));
@@ -433,7 +436,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'), i = new Image(), n = HERO_WORDS[lang][h][0]; i.src = FACES[h][0]; i.alt = ''; i.draggable = false; b.append(i); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
   const front = () => $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
-  front();
+  front(); dress([hero, hero === 'rabbit' ? 'fox' : 'rabbit']);
   if (o.skins) { const { label, names, pick } = o.skins; $('skins').hidden = false; choice('skins', label[lang], names[lang], skin, (i) => { skin = i; pick(i); view.fit(); front(); }); }
   $('list').replaceChildren(...W.rules.map((r) => { const a = el('article'); a.append(el('h3', '', r.head), el('p', '', r.text)); return a; }));
   const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];

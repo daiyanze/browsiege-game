@@ -1,6 +1,7 @@
 // Draws the board: the game gives the pictures of the board and of a piece, and everything that is the same in every game is here,
 // such as where one can go, what was moved last, and how a piece gets from one cell to another.
 import { picture } from '../engine';
+import type { HeroId } from '../content/cast';
 import type { BoardGame, Position } from './game';
 
 export interface Look {
@@ -11,7 +12,9 @@ export interface Look {
   /** One piece with its middle at 0, 0. Not higher or wider than 1.3 cells. */
   piece(g: CanvasRenderingContext2D, code: number, u: number): void;
   /** Shows what won, such as a line through five in a row: the middles of `Position.row()`, and `t` goes from 0 to 1. Without it each gets a ring. */
-  row?(g: CanvasRenderingContext2D, spots: [number, number][], u: number, t: number): void;
+  row?(g: CanvasRenderingContext2D, spots: [number, number][], u: number, t: number, code: number): void;
+  sides?(who: [HeroId, HeroId], faces: [HTMLImageElement[], HTMLImageElement[]]): void;
+  under?(g: CanvasRenderingContext2D, at: (cell: number) => number, spot: (cell: number) => [number, number], u: number): void;
   /** Colours of the marks. */
   last: string; may: string; pick: string; cursor: string; danger: string;
   /** How much of a cell a piece covers, 0.9 unless said. */
@@ -135,6 +138,7 @@ export class BoardView {
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x + sx * r, y + sy * (r - l)); g.lineTo(x + sx * r, y + sy * r); g.lineTo(x + sx * (r - l), y + sy * r); }
       g.stroke();
     };
+    look.under?.(g, (c) => (this.t < 1 && this.slides.some((s) => s.to === c) ? 0 : this.now[c]), (c) => this.spot(c), u);
     for (const c of marks.last) corners(c, u * 0.46, look.last, Math.max(2, u * 0.055));
     if (marks.danger >= 0) { const [x, y] = this.spot(marks.danger), f = g.createRadialGradient(x, y, u * 0.3, x, y, u * 0.72); f.addColorStop(0, look.danger); f.addColorStop(1, `${look.danger}00`); g.fillStyle = f; g.fillRect(x - u, y - u, u * 2, u * 2); }
     const e = 1 - (1 - this.t) ** 3, moving = this.t < 1, to = moving ? new Set(this.slides.map((s) => s.to)) : null;
@@ -146,7 +150,7 @@ export class BoardView {
       put(code, x, y - (marks.pick === c ? u * 0.07 : 0), marks.pick === c ? 1.08 : 1);
     }
     for (const c of marks.barred) { const [x, y] = this.spot(c), r = u * 0.17; g.strokeStyle = look.danger; g.lineWidth = Math.max(2, u * 0.07); g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
-    if (!moving && marks.row.length && look.row) { g.save(); look.row(g, marks.row.map((c) => this.spot(c)), u, this.won); g.restore(); }
+    if (!moving && marks.row.length && look.row) { g.save(); look.row(g, marks.row.map((c) => this.spot(c)), u, this.won, this.now[marks.row[0]]); g.restore(); }
     else if (!moving) for (const c of marks.row) { const [x, y] = this.spot(c); g.strokeStyle = look.pick; g.lineWidth = Math.max(3, u * 0.1); g.beginPath(); g.arc(x, y, u * size * 0.54, 0, 7); g.stroke(); }
     if (marks.pick >= 0) { const [x, y] = this.spot(marks.pick); g.strokeStyle = look.pick; g.lineWidth = Math.max(2.5, u * 0.07); g.beginPath(); g.arc(x, y - u * 0.07, u * size * 0.55, 0, 7); g.stroke(); }
     if (marks.ghost) { const [x, y] = this.spot(marks.ghost.cell); put(marks.ghost.code, x, y, 1, 0.55); }
