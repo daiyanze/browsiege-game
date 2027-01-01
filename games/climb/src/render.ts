@@ -1,4 +1,5 @@
 // Draws the climb on one canvas: the endless page, whoever is on it, and how far everybody is.
+import { around } from '../../../shared/content/paint';
 import { Bits, Camera, Figures, FONT, fillWindow, words } from '../../../shared/engine';
 import type { HeroId } from '../../../shared/content/cast';
 import { BODY, CRUMBLE, DROP, HZ, MOVE, W } from './data';
@@ -86,9 +87,9 @@ export class Stage {
     const tick = s.tick - 1 + between;
 
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#dde3ee';
-    g.fillRect(0, 0, this.c.width, this.c.height);
     g.setTransform(cam.scale, 0, 0, cam.scale, cam.ox + jx, cam.oy + jy);
+    g.fillStyle = '#dde3ee';
+    around(g, 0, y0, W, y1 - y0);
     g.fillStyle = SKY;
     g.fillRect(0, y0, W, y1 - y0);
     g.fillStyle = '#c6cedd';

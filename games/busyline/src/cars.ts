@@ -23,10 +23,10 @@ export interface Car {
   ground: boolean;
 }
 
-/** Where cars wait at home: first for those with wheels, then the helicopters, then the planes on their runway. */
+/** Where cars wait at home: first for those with wheels, of which a mod may have 16 and the last six stand in the second row, then the helicopters, then the planes on their runway. */
 function placeOf(team: Team, kind: CarKind, n: number): { x: number; z: number; yaw: number } {
   let p: Point, yaw: number;
-  if (kind === 'heli') { p = [12, 33 - n * 6]; yaw = Math.PI / 2; } else if (kind === 'plane') { p = [RUNWAY[0][0][0] + n * 5.5, RUNWAY[0][0][1] - 2 - n * 5]; yaw = 0; } else if (kind === 'base' || kind === 'truck') { p = kind === 'base' ? [16.5, 63.5] : [10.5, 61.5 + n * 4]; yaw = Math.PI / 2; } else { p = [16.5, [41, 86, 45.5, 81.5, 50, 77, 54.5, 72.5, 58, 69][n]]; yaw = Math.PI / 2; }
+  if (kind === 'heli') { p = [12, 33 - n * 6]; yaw = Math.PI / 2; } else if (kind === 'plane') { p = [RUNWAY[0][0][0] + n * 5.5, RUNWAY[0][0][1] - 2 - n * 5]; yaw = 0; } else if (kind === 'base' || kind === 'truck') { p = kind === 'base' ? [16.5, 63.5] : [10.5, 61.5 + n * 4]; yaw = Math.PI / 2; } else { p = n < 10 ? [16.5, [41, 86, 45.5, 81.5, 50, 77, 54.5, 72.5, 58, 69][n]] : [10.5, [41, 86, 45.5, 81.5, 50, 77][n - 10]]; yaw = Math.PI / 2; }
   return team ? { x: W - p[0], z: H - p[1], yaw: yaw + Math.PI } : { x: p[0], z: p[1], yaw };
 }
 const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), within = (v: number, most: number): number => Math.max(-most, Math.min(most, v));

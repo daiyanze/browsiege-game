@@ -1,6 +1,7 @@
 // Draws the ground of one team, whoever fights there, and the small map of all lanes.
 // Everything is in cells of the rules. The rules run
 // their lanes to the right; here they come down the screen, side by side, with the host at the lower end.
+import { but } from '../../../shared/content/paint';
 import { Bits, Camera, FONT, picture } from '../../../shared/engine';
 import { armPic } from '../../../shared/content/arms';
 import { foePic, windowPic } from '../../../shared/content/popups';
@@ -311,7 +312,8 @@ export class View {
     for (let i = 0; i < f.n; i++) {
       const p = team * f.n + i, y = f.top(p), mine = p === l.me;
       fill('#0b0f1a55', -9, y + LANE_H, LANE_L + 9, 0.35);
-      fill('#f8faff', -9, y, LANE_L + 9.05, LANE_H);
+      // The yard covers its part.
+      g.fillStyle = '#f8faff'; but(g, ...this.box(g, -9, y, LANE_L + 9.05, LANE_H), ...this.box(g, YARD.x, y, YARD.w, YARD.h));
       const [a, b, w, h] = this.box(g, -9, y, 11.2, LANE_H);
       g.save(); g.beginPath(); g.rect(a, b, w, h); g.clip(); g.strokeStyle = '#ffdbe4'; g.lineWidth = c * 0.42;
       g.beginPath(); for (let k = -h; k < w; k += c * 1.2) { g.moveTo(a + k, b + h); g.lineTo(a + k + h, b); } g.stroke(); g.restore();
