@@ -42,8 +42,13 @@ MORE = {
     'cat': ((14, 20, 45, 49), (15, 20, 46, 49), (14, 20, 45, 49)), 'tiger': ((12, 23, 47, 49), (14, 22, 48, 50), (12, 23, 47, 49)),
     'rhino': ((12, 15, 46, 50), (20, 17, 53, 50), (12, 13, 46, 44)), 'giraffe': ((10, 3, 48, 34), (17, 3, 50, 34), (10, 3, 48, 32)),
     'dog': ((9, 26, 49, 49), (15, 26, 49, 49), (9, 26, 49, 49)), 'monkey': ((10, 21, 49, 49), (15, 21, 41, 49), (10, 21, 48, 49)),
+    'wolf': ((11, 16, 46, 49), (12, 16, 52, 49), (11, 16, 46, 47)), 'hippo': ((10, 16, 46, 46), (12, 15, 51, 46), (10, 16, 46, 46)),
 }
 AWAY[41] = (None, (41, 0, 58, 68), None)
+AWAY[42] = (None, (36, 0, 58, 29), None)
+
+# Where the most common colour is not the one for the arms: the wolf is grey, with a white front.
+FUR = {42: (118, 130, 156)}
 
 
 def biggest(mask):
@@ -76,7 +81,7 @@ def rim(img, ink=INK):
 
 
 # Where a half is hidden by what they hold up: the middle, and the half that is seen (-1 is the left one).
-TWIN = {(1, 0): (29, -1), (4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1), (41, 0): (29, -1), (41, 2): (29, 1)}
+TWIN = {(1, 0): (29, -1), (4, 0): (27, -1), (23, 0): (28.5, -1), (23, 2): (25, 1), (18, 0): (28.5, -1), (16, 0): (30.5, -1), (16, 2): (31, -1), (13, 0): (29.5, 1), (41, 0): (29, -1), (41, 2): (29, 1), (42, 0): (29, -1), (42, 2): (29, 1)}
 
 
 def empty(f, view):
@@ -104,6 +109,17 @@ def head(sheet, k, view, like):
             if (x - mid) * half < 0 and 0 <= round(2 * mid - x) < SW:
                 f[:, x] = f[:, int(round(2 * mid - x))]
         x0, x1 = (x0, int(2 * mid - x0) + 1) if half < 0 else (int(2 * mid - x1) + 1, x1)
+    if k == 42:
+        # A wolf has shorter ears than a cat.
+        f[20:23] = f[17:20]
+        f[:20] = 0
+    if k == 43 and view == 0:
+        # The eyes reach to the edge, and would be drawn out when the head turns.
+        white = (f[..., :3].min(2) > 200) & (np.arange(SH)[:, None] < 36)
+        for y in range(20, 36):
+            xs = np.where(f[y, :, 3] > 0)[0]
+            white[y, xs[:3]] = white[y, xs[-3:]] = True
+        f[white] = (155, 134, 201, 255)
     f = f[y0:y1, x0:x1]
     f[~biggest(f[..., 3] > 128)] = 0
     xs = np.where((f[..., 3] > 0).any(0))[0]
@@ -174,7 +190,7 @@ def views(sheet, k):
     """The five pictures of one head, each in a cell of its own."""
     front = head(sheet, k, 0, None)
     side, back = head(sheet, k, 1, front), head(sheet, k, 2, front)
-    for v, h in enumerate((front, turned(front, 3.8), side, turned(back, -3.8), back)):
+    for v, h in enumerate((front, turned(front, 5.2 if k == 42 else 3.8), side, turned(back, -3.8), back)):
         h, cell = round_off(h), np.zeros((TOP, CELL, 4), np.uint8)
         w = h.shape[1]
         # A snout or a beak sticks out ahead; what counts is the middle of the head.
@@ -195,5 +211,5 @@ if __name__ == '__main__':
     for k in range(n):
         for v, cell in enumerate(views(sheet, k)):
             out[k * TOP:(k + 1) * TOP, v * CELL:(v + 1) * CELL] = cell
-        out[-1, k] = (*fur(sheet, k), 255)
+        out[-1, k] = (*(FUR.get(k) or fur(sheet, k)), 255)
     Image.fromarray(out).save('shared/assets/heads.png', optimize=True)

@@ -106,15 +106,6 @@ export const LEGS: Record<HeroId, Draw> = {
     s.ball(c, 2.7, [214, 62, 122]);
     claw(s, l, l.c, [214, 62, 122], { web: [255, 150, 192], long: 7, wide: 4.6 });
   },
-  snail(s, l) {
-    // One foot for both: it glides, and draws itself together with every step.
-    if (l.side < 0) return;
-    const skin: Rgb = [255, 211, 107], a: V3 = [0, l.a[1] - 1, l.a[2]], c: V3 = [l.c[0] - 6, l.c[1] + 5, l.c[2] * 0.4 + l.a[2] * 0.6];
-    s.rod(a, off(c, 0, 4, -1), 8.6, skin, 9);
-    for (let i = 0; i < 3; i++) { const m = at(a, c, 0.25 + i * 0.25); s.rod(off(m, -6, 0, 5.4), off(m, 6, 0, 5.4), 1.9, shade(skin, 0.86)); }
-    s.rod(off(c, 0, 0, -9), off(c, 0, -l.tip * 0.5, 9), 5, skin, 6);
-    for (let i = 0; i < 7; i++) s.ball(off(c, -9 + i * 3, -2.6 - l.tip * 0.5, 11 - Math.abs(i - 3) * 1.6), 2.4, [255, 236, 178]);
-  },
   beaver(s, l) { line(s, [l.a, l.b, off(l.c, 0, 5, 0)], [6.8, 5.8, 3.4], [[154, 90, 51], [132, 74, 42]]); claw(s, l, l.c, [66, 50, 46], { web: [98, 74, 64], long: 9, r: 1.9, back: false, wide: 4.6 }); },
   opossum: plain([150, 148, 166], [112, 108, 128], [255, 176, 188], [5.2, 4, 3], { n: 4, long: 5 }),
   capybara: plain([201, 133, 73], [168, 106, 58], [92, 66, 56], [6.8, 5.6, 4.4], { long: 5, toes: [126, 92, 74] }),
@@ -189,19 +180,6 @@ export const LEGS: Record<HeroId, Draw> = {
     claw(s, l, l.c, [240, 186, 66], { long: 6, r: 2, wide: 4.4, nail: DARK });
   },
   peacock: bird([36, 150, 150], [156, 146, 132], { thin: 1.8, low: 0.66, long: 8, nail: DARK }),
-  snake(s, l) {
-    // No legs at all: the body goes down and lies in a coil, and stretches when it jumps.
-    if (l.side < 0) return;
-    const skin: Rgb = [255, 207, 47], mark: Rgb = [232, 142, 40], turn = l.c[2] * 0.1, low = l.c[1], top = l.a[1], z = l.a[2] * 0.6 + l.c[2] * 0.2, mid = low + (top - low) * 0.42;
-    let last: V3 | null = null;
-    for (let i = 0; i < 65; i += 2) {
-      const t = i / 64, u = t < 0.34 ? t / 0.34 : (t - 0.34) / 0.66, w = u * 11.4 + turn;
-      const now: V3 = t < 0.34 ? [Math.sin(u * 3 + turn) * 2.6, top - u * (top - mid), z + Math.cos(u * 3) * 1.4] : [Math.sin(w) * (4 + u * 4.4), mid - u * (mid - low - 3), z + 1 + Math.cos(w) * (4 + u * 5)];
-      const r = t < 0.34 ? 6.4 - u * 0.8 : 5.4 - u * 2.6;
-      if (last) s.rod(last, now, r, (i >> 2) % 2 ? mark : skin, undefined, i % 8 === 2);
-      last = now;
-    }
-  },
   duck: bird([255, 210, 31], [255, 138, 40], { web: [255, 164, 70], thin: 2.6, fluff: 7, low: 0.7, long: 10, back: false, wide: 5.6 }),
   llama(s, l) {
     const wool: Rgb = [255, 246, 234], skin: Rgb = [196, 158, 122], c = heel(l, 3);
@@ -218,6 +196,14 @@ export const LEGS: Record<HeroId, Draw> = {
   },
   dog: tiptoe([200, 138, 74], [200, 138, 74], [138, 86, 40], [5.6, 4.2, 2.9, 3], 5, { r: 3.6, toes: [255, 243, 224] }),
   monkey: plain([154, 90, 50], [132, 74, 38], [255, 214, 168], [5, 3.9, 3.2], { n: 4, long: 6, r: 3.8 }),
+  wolf: tiptoe([118, 130, 156], [92, 102, 130], [238, 240, 246], [5.8, 4.3, 2.9, 3.1], 5, { r: 3.8, toes: [255, 255, 255], claws: HORN }),
+  hippo(s, l) {
+    const hide: Rgb = [155, 133, 206], c = off(l.c, 0, 5, 0);
+    line(s, [l.a, l.b, c], [7.6, 6.6, 5.8], [hide, hide]);
+    s.rod(off(c, -3, 3.4, 3), off(c, 3, 3.4, 3), 3.4, shade(hide, 0.84));
+    s.rod(off(c, 0, -0.6, 0), off(c, 0, -0.8 - l.tip * 0.3, 1.5), 6, shade(hide, 0.92));
+    for (let i = 0; i < 4; i++) { const dx = -4.2 + i * 2.8; s.ball(off(c, dx, -3 - l.tip * 0.3, 6.8 - Math.abs(dx) * 0.4), 1.8, [244, 238, 250]); }
+  },
   cat: tiptoe([250, 158, 66], [250, 158, 66], [255, 240, 220], [5.4, 4, 2.7, 2.8], 5, { r: 3.4, toes: [255, 250, 240] }),
   tiger(s, l) {
     const fur: Rgb = [255, 150, 40], dark: Rgb = [52, 40, 48], c = heel(l, 4);
