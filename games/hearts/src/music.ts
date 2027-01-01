@@ -1,9 +1,18 @@
-// Nobody wants the queen. It is our own.
-import { ballad, gameMusic } from '../../../shared/content/music';
+// A musical box and a harp, like a lullaby. It is our own.
+import { band, gameMusic } from '../../../shared/content/music';
 import { sound } from './sound';
 
 export const music = gameMusic({
-  game: ballad(72,
-    'Amaj7 C#5:3 E5 G#5:4 | F#m7 .:2 A4:2 C#5:2 E5:2 | Bm7 D5:3 C#5 B4:4 | E9 G#4:4 B4:4 | C#m7 E5:3 B4 G#4:4 | F#m7 A4:2 C#5:2 F#5:4 | Bm7 D5:2 F#5:2 A5:4 | Esus E5:4 B4:4',
-    'Dmaj7 F#5:4 A5:4 | C#m7 G#5:3 E5 C#5:4 | Bm7 D5:2 F#5:2 B4:4 | Amaj7 E5:8 | Dmaj7 A4:2 C#5:2 F#5:4 | C#m7 E5:2 C#5:2 G#4:4 | Bm7 B4:2 D5:2 A5:4 | E9 G#5:4 F#5:4'),
+  game: band({
+    loud: 0.77, bpm: 96, beats: 3, form: 'aABA', verses: {
+      A: 'GM D5:3 B4:3 | Em G5:3 E5:3 | CM E5:2 D5 C5:3 | DM A4:6 | GM B4:2 D5 G5:3 | Em B5:3 G5:3 | Am C5:2 E5 A5:3 | DM F#5:3 D5:3',
+      B: 'CM E5:3 G5:3 | GM D5:6 | Am C5:2 B4 A4:3 | Em B4:6 | CM G5:2 E5 C5:3 | GM B4:2 D5 G5:3 | Am A5:3 E5:3 | DM D5:6',
+    },
+    lead: { voice: 'box', loud: 0.15, echo: 0.3, oct: 1 },
+    band: [
+      { voice: 'guitar', loud: 0.11, play: '1 2 3 2 3 2' },
+      { voice: 'guitar', loud: 0.15, play: 'R:6' },
+      { voice: 'bows', loud: 0.022, play: 'K:6' },
+    ],
+  }),
 }, sound, 0.4);

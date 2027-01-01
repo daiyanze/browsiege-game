@@ -54,14 +54,15 @@ function rush(c: BaseAudioContext, to: AudioNode, kind: BiquadFilterType, hz: nu
   g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0005, at + secs);
   s.connect(f).connect(g).connect(to); s.start(at, Math.random() * 0.2); s.stop(at + secs + 0.01);
 }
-/** A note of something that is plucked or struck, made once for each height and then only played again. */
+/** A note of something that is plucked or struck, made once for each height and then only played again. Half as fine as the sound card is enough for these, and takes half as long. */
+const HALF = 24000;
 const struck = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>();
 function strike(c: BaseAudioContext, to: AudioNode, name: string, hz: number, at: number, secs: number, loud: number, ring: number, make: (d: Float32Array, rate: number) => void): void {
   let all = struck.get(c);
   if (!all) struck.set(c, (all = new Map()));
   const key = `${name} ${hz.toFixed(1)}`;
   let b = all.get(key);
-  if (!b) { b = c.createBuffer(1, Math.ceil(c.sampleRate * ring), c.sampleRate); make(b.getChannelData(0), c.sampleRate); all.set(key, b); }
+  if (!b) { b = c.createBuffer(1, Math.ceil(HALF * ring), HALF); make(b.getChannelData(0), HALF); all.set(key, b); }
   const s = c.createBufferSource(), g = shut(c), end = at + Math.min(ring, secs + 0.35);
   s.buffer = b; g.gain.setValueAtTime(loud, at); g.gain.setValueAtTime(loud, Math.max(at, end - 0.3)); g.gain.linearRampToValueAtTime(0, end);
   s.connect(g).connect(to); s.start(at); s.stop(end + 0.01);
@@ -79,7 +80,13 @@ const string = (hz: number, bright: number, keep: number) => (d: Float32Array, r
 };
 /** Something that rings: how high each part of it is, how loud, and after how many seconds little of it is left. */
 const ringing = (hz: number, parts: readonly (readonly [times: number, loud: number, secs: number])[]) => (d: Float32Array, rate: number): void => {
-  for (const [times, loud, secs] of parts) { const w = (2 * Math.PI * hz * times) / rate; if (w < 2.4) for (let i = 0; i < d.length; i++) d[i] += Math.sin(w * i) * loud * Math.exp((-3 * i) / rate / secs) * Math.min(1, i / (rate * 0.004)); }
+  for (const [times, loud, secs] of parts) {
+    const w = (2 * Math.PI * hz * times) / rate, less = Math.exp(-3 / rate / secs), turn = 2 * Math.cos(w) * less, back = less * less;
+    if (w > 2.4) continue;
+    // Each value from the two before it: a sine for each would hold up the picture.
+    for (let i = 0, a = 0, b = -Math.sin(w) / less * loud; i < d.length; i++) { const now = a; d[i] += now; a = turn * a - back * b; b = now; }
+  }
+  for (let i = 0, n = rate * 0.004; i < n; i++) d[i] *= i / n;
 };
 const waves = new WeakMap<BaseAudioContext, Map<readonly number[], PeriodicWave>>();
 /** Something that is blown or drawn: what it is made of, how soon it is there, and how much it trembles. */
@@ -94,7 +101,7 @@ function blow(c: BaseAudioContext, to: AudioNode, parts: readonly number[], hz: 
   if (tremble && secs > 0.3) { const v = c.createOscillator(), how = c.createGain(); v.frequency.value = 5; how.gain.setValueAtTime(0, at + 0.2); how.gain.linearRampToValueAtTime(hz * tremble, at + 0.5); v.connect(how).connect(o.frequency); v.start(at); v.stop(end + 0.07); }
   o.connect(g).connect(to); o.start(at); o.stop(end + 0.07);
 }
-const FLUTE = [1, 0.22, 0.07, 0.02], REED = [1, 0.06, 0.42, 0.05, 0.16, 0.02, 0.06], ORGAN = [0.8, 0.7, 0.35, 0.3, 0, 0.12], BOW = [1, 0.5, 0.28, 0.16, 0.08, 0.04];
+const FLUTE = [1, 0.22, 0.07, 0.02], REED = [1, 0.06, 0.42, 0.05, 0.16, 0.02, 0.06], ORGAN = [0.8, 0.7, 0.35, 0.3, 0, 0.12], BOW = [1, 0.5, 0.28, 0.16, 0.08, 0.04], BRASS = [0.6, 0.75, 0.55, 0.4, 0.22, 0.12, 0.06], BELLOWS = [0.8, 0.5, 0.5, 0.22, 0.25, 0.1, 0.08], HUM = [1, 0.34, 0.06, 0.05];
 const VOICES = {
   /** A round bass that is plucked. */
   bass: (c, to, at, hz, secs, loud) => { tone(c, to, 'triangle', hz, at, secs * 1.05, loud, 0.008, 0.5); tone(c, to, 'sine', hz * 2, at, secs * 0.5, loud * 0.25); },
@@ -116,7 +123,22 @@ const VOICES = {
   organ: (c, to, at, hz, secs, loud) => blow(c, to, ORGAN, hz, at, secs * 0.85, loud, 0.02),
   /** Many bows, far away. */
   bows: (c, to, at, hz, secs, loud) => { blow(c, to, BOW, hz * 0.998, at, secs, loud * 0.5, Math.min(0.5, secs * 0.4)); blow(c, to, BOW, hz * 1.003, at, secs, loud * 0.5, Math.min(0.5, secs * 0.4)); },
+  /** One bow near by: a violin, or low a cello. */
+  fiddle: (c, to, at, hz, secs, loud) => blow(c, to, BOW, hz, at, secs, loud, 0.07, 0.009),
+  /** Strings that are plucked with a finger, short and dull. */
+  pizz: (c, to, at, hz, secs, loud) => strike(c, to, 'pizz', hz, at, secs, loud, 0.5, string(hz, 0.18, 0.965)),
+  /** Short and bright. */
+  banjo: (c, to, at, hz, secs, loud) => strike(c, to, 'banjo', hz, at, secs, loud, 0.7, string(hz, 0.8, 0.98)),
+  whistle: (c, to, at, hz, secs, loud) => blow(c, to, [1, 0.03], hz, at, secs * 0.95, loud, 0.04, 0.011),
+  /** A trumpet with something in front of it. */
+  horn: (c, to, at, hz, secs, loud) => blow(c, to, BRASS, hz, at, secs * 0.88, loud, 0.03, 0.006),
+  accordion: (c, to, at, hz, secs, loud) => { blow(c, to, BELLOWS, hz * 0.9975, at, secs * 0.92, loud * 0.5, 0.03); blow(c, to, BELLOWS, hz * 1.0035, at, secs * 0.92, loud * 0.5, 0.03); },
+  /** People who hum. */
+  hum: (c, to, at, hz, secs, loud) => { blow(c, to, HUM, hz * 0.997, at, secs, loud * 0.5, 0.12, 0.006); blow(c, to, HUM, hz * 1.003, at, secs, loud * 0.5, 0.15, 0.004); },
   /** Drums. */
+  tom: (c, to, at, _, _secs, loud) => strike(c, to, 'tom', 105, at, 0.4, loud, 0.5, ringing(105, [[1, 0.8, 0.4], [1.59, 0.35, 0.16], [2.3, 0.15, 0.07]])),
+  hand: (c, to, at, _, _secs, loud) => strike(c, to, 'hand', 290, at, 0.2, loud, 0.3, ringing(290, [[1, 0.7, 0.14], [1.7, 0.4, 0.06], [4.1, 0.15, 0.02]])),
+  shaker: (c, to, at, _, _secs, loud) => rush(c, to, 'bandpass', 6200, at, 0.07, loud),
   rim: (c, to, at, _, _secs, loud) => { tone(c, to, 'triangle', 820, at, 0.05, loud, 0.002); rush(c, to, 'bandpass', 2400, at, 0.035, loud * 0.6); },
   snare: (c, to, at, _, _secs, loud) => { tone(c, to, 'sine', 185, at, 0.1, loud * 0.7, 0.003); rush(c, to, 'bandpass', 2600, at, 0.14, loud); },
   kick: (c, to, at, _, _secs, loud) => { const o = c.createOscillator(), g = shut(c); o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.11); g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.24); o.connect(g).connect(to); o.start(at); o.stop(at + 0.25); },
@@ -156,9 +178,8 @@ export function song({ bpm, beats = 4, parts, swing = 0, up = 0 }: Song): Tune &
 /** A chord is a bar: two notes of the bass, and what the keys play. */
 export type Chord = readonly [low: string, other: string, keys: string];
 /**
- * The way all games sound: something slow with soft keys, a bell now and then and a brush (Grant 2027-01-01: of four ways to sound the one to
- * keep). `verse` and `bridge` are eight chords each, by name, with the tune of the bell above them. First the verse comes without the bell,
- * then with it, then the bridge and the verse again. `steady` is for when more goes on: the drums keep the beat, nothing gets harsh.
+ * Something slow with soft keys, a bell now and then and a brush. `verse` and `bridge` are eight chords each, by name, with the tune of the
+ * bell above them. First the verse comes without the bell, then with it, then the bridge and the verse again. `steady` is for when more goes on.
  */
 export function slow<C extends string>({ bpm, chords, verse, bridge, steady = false, up }: { bpm: number; chords: Record<C, Chord>; verse: [chords: NoInfer<C>[], tune: string]; bridge: [chords: NoInfer<C>[], tune: string]; steady?: boolean; up?: number }): Song {
   const all = [...verse[0], ...verse[0], ...bridge[0], ...verse[0]].map((c) => chords[c]), rest = '.:8 | '.repeat(verse[0].length);
@@ -175,13 +196,13 @@ export interface Band {
   bpm: number; beats?: number; swing?: number; up?: number; /** How loud all of it is, 1 by itself. */ loud?: number;
   /** In which order the verses come, `aABA`: a small letter is the same verse without its tune. */
   form: string;
-  /** Eight bars or so each, as in `ballad`. */
+  /** Eight bars or so each, `Dm7 E5:3 C5 A4:4 | G9 …`: a chord, and the tune above it. */
   verses: Record<string, string>;
   /** Who plays the tune, for all verses or for each. */
   lead: Lead | Record<string, Lead>;
   /**
-   * What the others do in a bar, or in several that take turns. `R` is the lowest note of the chord, `V` its fifth, `T` its third and `r` the
-   * eighth, all in the bass, `L` leads to the chord that comes next; `K` is the chord, `1` to `4` are its notes alone; `x` and `.` as ever.
+   * What the others do in a bar, or in several that take turns. `R` is the lowest note of the chord, `V` its fifth, `T` its third, `S` its sixth and
+   * `r` the eighth, all in the bass, `L` leads to the chord that comes next; `K` is the chord, `1` to `4` are its notes alone, and `R+V` are two at once; `x` and `.` as ever.
    */
   band: readonly (Omit<Part, 'notes'> & { play: string | readonly string[]; /** Eighths up or down. */ oct?: number; /** In which verses alone. */ only?: string })[];
 }
@@ -195,15 +216,15 @@ export function band({ bpm, beats, swing, up, loud = 1, form, verses, lead, band
     ...others.map(({ play, oct, only, ...how }) => ({ ...how, notes: bars.map((b, i) => {
       if (only && !only.includes(b.v)) return `.:${(beats ?? 4) * 4 / (how.by ?? 2)}`;
       const [, , keys] = chord(b.name), low = bass(b.name), next = bass(bars[(i + 1) % bars.length].name), each = keys.split('+'), now = typeof play === 'string' ? play : play[i % play.length];
-      const of: Record<string, string> = { R: note(low.root), V: note(low.root + low.fifth), T: note(low.root + low.third), r: note(low.root + low.eighth), L: note(next.root > low.root ? next.root - 1 : next.root + 1), K: keys };
-      return moved(now.split(/\s+/).map((w) => { const [what, n] = w.split(':'), is = of[what] ?? (/^[1-4]$/.test(what) ? each[(+what - 1) % each.length] : what); return n ? `${is}:${n}` : is; }).join(' '), oct);
+      const of: Record<string, string> = { R: note(low.root), V: note(low.root + low.fifth), T: note(low.root + low.third), r: note(low.root + low.eighth), S: note(low.root + (low.eighth < 0 ? -3 : 9)), L: note(next.root > low.root ? next.root - 1 : next.root + 1), K: keys };
+      return moved(now.split(/\s+/).map((w) => { const [what, n] = w.split(':'), is = what.split('+').map((x) => of[x] ?? (/^[1-4]$/.test(x) ? each[(+x - 1) % each.length] : x)).join('+'); return n ? `${is}:${n}` : is; }).join(' '), oct);
     }).join(' | ') })),
   ];
   return { bpm, beats, swing, up, parts: parts.map((p) => ({ ...p, loud: p.loud * loud })) };
 }
 
 /** What is heard of a chord above its bass, in half tones. */
-const KINDS: Record<string, readonly number[]> = { maj7: [4, 7, 11], maj9: [4, 7, 11, 14], 6: [4, 7, 9, 14], m7: [0, 3, 7, 10], m6: [0, 3, 7, 9], 9: [4, 7, 10, 14], '7b9': [4, 7, 10, 13], sus: [0, 5, 7, 10], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], M: [0, 4, 7], m: [0, 3, 7], 5: [0, 7, 14], m9: [3, 7, 10, 14] };
+const KINDS: Record<string, readonly number[]> = { maj7: [4, 7, 11], maj9: [4, 7, 11, 14], 6: [4, 7, 9, 14], m7: [0, 3, 7, 10], m6: [0, 3, 7, 9], 9: [4, 7, 10, 14], '7b9': [4, 7, 10, 13], sus: [0, 5, 7, 10], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], M: [0, 4, 7], m: [0, 3, 7], 5: [0, 7, 14], 7: [4, 7, 10], m9: [3, 7, 10, 14] };
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], note = (n: number): string => `${NAMES[n % 12]}${Math.floor(n / 12) - 1}`;
 /** `Dm7`, `G9`, `Bbmaj7`: the keys stay between F3 and E4, so that one chord goes smoothly into the next. */
 function parted(name: string): { root: number; kind: readonly number[] } {
@@ -217,17 +238,6 @@ export function chord(name: string): Chord {
   const { root, kind } = parted(name), low = 38 + ((root + 10) % 12), fifth = kind.includes(6) ? 6 : 7;
   return [note(low), note(low + fifth - 12 >= 38 ? low + fifth - 12 : low + fifth), [...new Set(kind.map((k) => 53 + ((root + k + 7) % 12)))].sort((a, b) => a - b).map(note).join('+')];
 }
-/** The same as `slow`, written in one line for eight bars: `Dm7 E5:3 C5 A4:4 | G9 …`, each bar with its chord and what the bell plays above it. */
-export function ballad(bpm: number, verse: string, bridge: string, more: { steady?: boolean; up?: number } = {}): Song {
-  const chords: Record<string, Chord> = {};
-  const half = (text: string): [string[], string] => {
-    const bars = text.split('|').map((b) => b.trim().split(/\s+/));
-    for (const [c] of bars) chords[c] ??= chord(c);
-    return [bars.map(([c]) => c), bars.map(([, ...tune]) => tune.join(' ')).join(' | ')];
-  };
-  return slow({ bpm, chords, verse: half(verse), bridge: half(bridge), ...more });
-}
-
 /** How long a bit of music is heard after somebody set how loud it is, in milliseconds. */
 const TASTE = 2500;
 export class GameMusic<N extends string = string> extends Music<N> {

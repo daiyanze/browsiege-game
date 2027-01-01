@@ -1,9 +1,19 @@
-// All the way down. It is our own.
-import { ballad, gameMusic } from '../../../shared/content/music';
+// A light bossa: a guitar and a flute. It is our own.
+import { band, gameMusic } from '../../../shared/content/music';
 import { sound } from './sound';
 
 export const music = gameMusic({
-  game: ballad(92,
-    'Ebm7 Bb4:3 Db5 Eb5:4 | Ab9 C5:3 Eb5 Gb5:4 | Dbmaj7 F5:3 C5 Ab4:4 | Gbmaj7 Bb4:2 Db5:2 F5:4 | Ebm7 Gb5:3 Eb5 Bb4:4 | Ab9 Bb4:2 C5:2 Gb5:4 | Dbmaj7 Ab5:3 F5 C5:4 | Bb7b9 D5:4 F5:4',
-    'Gbmaj7 F5:3 Db5 Bb4:4 | Fm7 Ab4:2 C5:2 Eb5:4 | Ebm7 Gb5:2 Db5:2 Bb4:4 | Dbmaj7 F5:8 | Gbmaj7 Db5:2 F5:2 Bb4:4 | Fm7 Eb5:3 C5 Ab5:4 | Cm7b5 Gb5:2 Eb5:2 Bb4:4 | Bb7b9 F5:4 D5:4', { steady: true }),
+  game: band({
+    loud: 0.86, bpm: 138, form: 'aABA', verses: {
+      A: 'Dmaj9 F#5:3 E5 D5:2 A4:2 | Dmaj9 .:2 B4 C#5 E5:4 | Em7 G5:3 F#5 E5:2 B4:2 | A9 .:2 C#5 E5 B4:4 | F#m7 A5:3 F#5 E5:2 C#5:2 | B7b9 D#5:4 F#5:4 | Em7 G5 F#5 E5 D5 B4:4 | A9 C#5:6 E5:2',
+      B: 'Gmaj7 B5:3 A5 F#5:4 | Gm6 Bb5:3 G5 E5:4 | F#m7 A5:2 E5:2 C#5:4 | B7b9 .:2 F#5 A5 D#5:4 | Em7 G5:3 B5 D5:4 | A9 E5:2 G5:2 B5:4 | Dmaj9 A5:3 F#5 E5:4 | A9 G5:2 E5:2 C#5:4',
+    },
+    lead: { voice: 'flute', loud: 0.09, echo: 0.15 },
+    band: [
+      { voice: 'guitar', loud: 0.085, play: ['K:1 . K:2 . K . K', '. K . K:2 . K:2'] },
+      { voice: 'bass', loud: 0.2, play: 'R:3 V V:3 V' },
+      { voice: 'hat', loud: 0.016, play: 'x x x x x x x x' },
+      { voice: 'rim', loud: 0.035, play: ['x . . x . . x .', '. . x . . x . .'] },
+    ],
+  }),
 }, sound, 0.4);

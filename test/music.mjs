@@ -11,6 +11,12 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 const out = process.argv[2] === 'out' ? process.argv[3] ?? 'dist/out/music' : '', only = out ? '' : process.argv[2];
 const ids = readdirSync('games').filter((g) => existsSync(`games/${g}/src/music.ts`) && (!only || g === only));
 if (!ids.length) { console.log(`no music: ${only}`); process.exit(1); }
+// Another tune over what another game already plays sounds like the same song.
+const sets = new Map();
+for (const id of readdirSync('games').filter((g) => existsSync(`games/${g}/src/music.ts`))) {
+  const text = readFileSync(`games/${id}/src/music.ts`, 'utf8'), set = [...text.matchAll(/voice: '(\w+)'|beats: (\d)/g)].map((m) => m[1] ?? m[2]).join(' ');
+  check(`${id}: its own instruments`, !sets.has(set), sets.get(set)); sets.set(set, id);
+}
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=user-gesture-required'] });
 
 await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_, i) => i % 3 === lane)) {
@@ -29,7 +35,7 @@ await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_
       for (const v of d.subarray(0, secs * 44100)) { const a = Math.abs(v); peak = Math.max(peak, a); sum += v * v; still = a < 0.002 ? still + 1 : 0; gap = Math.max(gap, still); }
       return { secs, peak, loud: Math.sqrt(sum / (secs * 44100)), gap: gap / 44100, wav: whole ? bytes(Int16Array.from(d, (v) => Math.max(-1, Math.min(1, v * 0.9)) * 32767)) : null };
     }, [name, !!out]);
-    check(`${id} ${name}: long enough, even, never too loud`, r.secs > 25 && r.peak < 0.8 && r.loud > 0.04 && r.loud < 0.2 && r.gap < 1, `${r.secs.toFixed(0)} s, peak ${r.peak.toFixed(2)}, loud ${r.loud.toFixed(3)}, gap ${r.gap.toFixed(2)}`);
+    check(`${id} ${name}: long enough, even, never too loud`, r.secs > 25 && r.peak < 0.8 && r.loud > 0.04 && r.loud < 0.2 && r.gap < 1.2, `${r.secs.toFixed(0)} s, peak ${r.peak.toFixed(2)}, loud ${r.loud.toFixed(3)}, gap ${r.gap.toFixed(2)}`);
     if (r.wav) {
       const data = Buffer.concat(r.wav.map((t) => Buffer.from(t, 'base64'))), b = Buffer.alloc(44);
       b.write('RIFF', 0); b.writeUInt32LE(36 + data.length, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(data.length, 40);

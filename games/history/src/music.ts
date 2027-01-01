@@ -1,9 +1,19 @@
-// Old things in the grass. It is our own.
-import { ballad, gameMusic } from '../../../shared/content/music';
+// Wooden drums on an island, and a low flute. It is our own.
+import { band, gameMusic } from '../../../shared/content/music';
 import { sound } from './sound';
 
 export const music = gameMusic({
-  game: ballad(74,
-    'Em7 E5:3 G5 B5:4 | A6 .:2 E5:2 C#5:2 F#5:2 | Em7 D5:3 B4 G4:4 | A6 B4:4 C#5:4 | Gmaj7 D5:3 F#5 B5:4 | D6 A5:3 F#5 D5:4 | Cmaj7 E5:2 G5:2 B4:4 | Bsus F#5:4 E5:4',
-    'Cmaj7 B4:2 E5:2 G5:4 | G6 D5:3 B4 A4:4 | Cmaj7 G5:2 E5:2 B4:4 | G6 D5:8 | Am7 C5:3 E5 G5:4 | Em7 B4:3 D5 G5:4 | F#m7b5 A4:2 C5:2 E5:4 | B7b9 D#5:4 F#5:4'),
+  game: band({
+    loud: 1.03, bpm: 96, form: 'aABA', verses: {
+      A: 'Am A4:3 C5 D5:4 | Am E5:3 D5 C5 A4:3 | G5 D5:2 E5 G5:5 | Am E5:8 | Am A5:3 G5 E5:4 | D5 D5:2 E5 G5 A5:4 | G5 G5 E5 D5:2 C5 D5:3 | Am A4:8',
+      B: 'F5 C5:4 A5:4 | G5 G5:3 E5 D5:4 | Am E5:4 C5:4 | Am A4:8 | F5 A5:3 G5 F5 C5:3 | G5 D5:3 E5 G5:4 | E5 B4:4 E5:4 | E5 E5:8',
+    },
+    lead: { voice: 'flute', loud: 0.1, echo: 0.4, oct: -1 },
+    band: [
+      { voice: 'tom', loud: 0.36, by: 1, play: ['x:3 x:3 x:2 x:4 x:2 x x', 'x:3 x:3 x:4 x:2 x:2 x:2'] },
+      { voice: 'hand', loud: 0.1, by: 1, play: '.:2 x:2 .:2 x x .:2 x:2 x:2 .:2' },
+      { voice: 'pizz', loud: 0.2, oct: -1, play: '1 . 2 1 . 2 3 .' },
+      { voice: 'shaker', loud: 0.03, play: 'x . x x x . x x' },
+    ],
+  }),
 }, sound, 0.4);

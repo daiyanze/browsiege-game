@@ -1,9 +1,18 @@
-// The ball goes its own way. It is our own.
-import { ballad, gameMusic } from '../../../shared/content/music';
+// Ragtime, as in old films. It is our own.
+import { band, gameMusic } from '../../../shared/content/music';
 import { sound } from './sound';
 
 export const music = gameMusic({
-  game: ballad(90,
-    'Fmaj9 A4 C5 E5 G5 E5:4 | D7b9 F#5:3 Eb5 C5:4 | Gm7 Bb4 D5 F5 D5 Bb4:4 | C9 .:2 D5:2 G5:2 E5:2 | Am7 E5 G5 E5 C5 A4:4 | Dm7 F5:3 C5 A4:4 | Gm7 D5 F5 D5 Bb4 G4:4 | Csus F4:4 C5:4',
-    'Bbmaj7 D5:3 A5 F5:4 | Bbm6 Db5:3 G5 F5:4 | Am7 E5:3 G5 C5:4 | D9 F#5:3 E5 C5:4 | Gm7 Bb4:2 D5:2 F5:4 | C9 E5:2 G5:2 D5:4 | Fmaj9 C5:3 A4 E5:4 | C9 G4:4 Bb4:4'),
+  game: band({
+    loud: 0.57, bpm: 168, form: 'AABA', verses: {
+      A: 'CM E5 G5:2 C6 B5 G5:2 E5 | CM G5:2 E5 C5:5 | FM A5 C6:2 A5 F5 A5:2 C5 | CM G5:4 E5:4 | G7 D5 F5:2 B5 A5 F5:2 D5 | G7 B4:2 D5 G5:5 | CM E5 D5 C5 E5:2 G5:3 | G7 F5:4 D5:4',
+      B: 'Am C6:2 A5 E5:5 | E7 B5:2 G#5 E5:5 | Am A5 B5 C6:2 A5 E5:3 | A7 C#5:2 E5:2 G5:4 | Dm A5:2 F5 D5:5 | A7 G5:2 E5 C#5:5 | D7 F#5 A5:2 C6:2 A5 F#5:2 | G7 B5:4 G5:4',
+    },
+    lead: { voice: 'piano', loud: 0.144, echo: 0.08 },
+    band: [
+      { voice: 'piano', loud: 0.085, play: '.:2 K:1 . .:2 K:1 .' },
+      { voice: 'piano', loud: 0.24, play: 'R:2 .:2 V:2 .:2' },
+      { voice: 'brush', loud: 0.03, play: '.:2 x:2 .:2 x:2' },
+    ],
+  }),
 }, sound, 0.4);
