@@ -902,7 +902,7 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('bar')); await page.keyboard.press('m');
     check('map: M opens it where one is', await shows(page, '#plan') && await name() === 'Bar', await name());
     await page.keyboard.press('ArrowLeft'); const left = await name(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
-    check('map: the arrows choose', left === 'Scroll to End' && await name() === 'Gifts & Clothes', `${left}, ${await name()}`);
+    check('map: the arrows choose', left === 'Clear History' && await name() === 'Gifts & Clothes', `${left}, ${await name()}`);
     await page.keyboard.press('m'); check('map: M closes it', await shows(page, '#plan', 'hidden'));
     await page.click('#mini');
     const b = await page.locator('#chart').boundingBox(), [x, z] = await page.evaluate(() => window.__hall.where('poker'));
@@ -1362,7 +1362,7 @@ if (part('games')) {
   const { page } = await open(PHONE, 'zh-CN'), upright = devices[PHONE].viewport, wide = devices[WIDE].viewport;
   // Everybody is somewhere, and a game that did not know its hero would write down another one when it starts.
   await press(page, '#shelf .back', '#settings', '#tabs > :nth-child(1)', '#beast', '[data-hero=kangaroo]', '#shut', '#done', '#all');
-  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '', slide: 'croc', pinball: '' };
+  const HERO = { plug: '', unpack: '3', busyline: '3', history: '', tide: '', siege: '', legion: '', football: '', patience: '', combo: '', slide: 'croc', pinball: '', pairs: '' };
   for (const { id, way } of GAMES.slice(+from, +to)) {
     const $ = (fn, arg) => page.evaluate(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`), until = (fn, arg) => page.waitForFunction(`(${fn})(document.querySelector('iframe').contentDocument, ${JSON.stringify(arg)})`);
     await leaf(page, id);
@@ -1384,7 +1384,7 @@ if (part('games')) {
     } else {
       if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = ['slide', 'pinball'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
+      const start = ['slide', 'pinball', 'pairs'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
@@ -1392,13 +1392,13 @@ if (part('games')) {
       await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id] ?? '');
       await page.waitForTimeout(800);
       const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
-      check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
+      check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize', 'mahjong'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
       // The styles that card games share are only put into the page when it is built.
       check(`${id}: its page has all of its styles`, !(await $((d) => d.querySelector('style[data-from]') !== null)));
       const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero', patch: 'patchday' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.flag ?? o.team[0]); } catch { return v ?? ''; } }, id);
       if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
-      // These two keep every card that is played, so there is nothing to stop.
-      const keeps = ['hearts', 'maximize'].includes(id);
+      // These keep every card that is played, so there is nothing to stop.
+      const keeps = ['hearts', 'maximize', 'mahjong'].includes(id);
       if (!keeps) await page.evaluate(() => history.back());
       await page.waitForTimeout(400);
       if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
