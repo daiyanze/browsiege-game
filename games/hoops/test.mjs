@@ -333,7 +333,7 @@ async function rules() {
     const much = (hero) => { let n = 0; for (let i = 0; i < 300; i++) { const { sim, p } = alone(hero, i + 1); p.skills = p.on = ['full', 'brute', 'shock']; p.run = true; Object.assign(p, { x: 0, y: 3.4 }); n += sim.slams(p); } return n / 300; };
     const [low, mid, high] = [much('fox'), much('badger'), much('gorilla')];
     check('how often somebody dunks ends where their position does', low <= SLAMS.PG[2] + 0.05 && mid <= SLAMS.SF[2] + 0.06 && high <= SLAMS.C[2] + 0.05 && low < mid && mid < high, [low, mid, high].map((v) => v.toFixed(2)).join());
-    const { sim, p } = alone('snake');
+    const { sim, p } = alone('wolf');
     p.skills = ['drag', 'whirl', 'float']; p.on = []; Object.assign(p, { x: 0, y: 2.4 });
     check('and so does how surely it goes in', sim.odds(p, 'layup') <= FINISH.PG.layup + 1e-9);
   }

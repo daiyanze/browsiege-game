@@ -245,6 +245,8 @@ const MORE = {
   giraffe: { zh: '长颈鹿', en: 'Giraffe', fr: 'Girafe', de: 'Giraffe', pt: 'Girafa' },
   dog: { zh: '小狗', en: 'Dog', fr: 'Chien', de: 'Hund', pt: 'Cachorro' },
   monkey: { zh: '猴子', en: 'Monkey', fr: 'Singe', de: 'Affe', pt: 'Macaco' },
+  wolf: { zh: '狼', en: 'Wolf', fr: 'Loup', de: 'Wolf', pt: 'Lobo' },
+  hippo: { zh: '河马', en: 'Hippo', fr: 'Hippopotame', de: 'Nilpferd', pt: 'Hipopótamo' },
 };
 export const nameOf = (h: HeroId): string => (h in MORE ? MORE[h as keyof typeof MORE][lang] : HERO_WORDS[lang][h as Exclude<HeroId, keyof typeof MORE>][0]);
 export const SKILL = SKILL_WORDS[lang];

@@ -38,7 +38,7 @@ export const armsOf = (h: HeroId): number => { const [leg, back] = build(h); ret
 export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
 /** Who carries the head higher than the others, by how much. */
 const NECK: Partial<Record<HeroId, number>> = { giraffe: 10 };
-const NO_LEGS: Partial<Record<HeroId, true>> = { snake: true, snail: true, octopus: true, crab: true };
+const NO_LEGS: Partial<Record<HeroId, true>> = { octopus: true, crab: true };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixed = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
@@ -385,7 +385,7 @@ function joint(a: V3, c: V3, l1: number, l2: number, pole: V3): V3 {
 
 export interface Head { views: Card[]; fur: Rgb }
 /** Those on the sheet who are not in every game, in the order of MORE in shared/tools/heads.py. */
-const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey'] as const;
+const MORE = ['cat', 'tiger', 'rhino', 'giraffe', 'dog', 'monkey', 'wolf', 'hippo'] as const;
 /** Cuts the heads out of their sheet: five views for each animal, trimmed. */
 export function cut(sheet: ImageData): Map<HeroId, Head> {
   const [cw, ch] = [64, 48], out = new Map<HeroId, Head>(), last = (sheet.height - 1) * sheet.width * 4;
