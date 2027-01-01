@@ -7,7 +7,7 @@ import type { Drill, ShotKind } from './sim';
 /** What the four buttons do in every situation: shoot, pass, move, guard. Empty when they do nothing. */
 export type Now = 'ball' | 'out' | 'mate' | 'foe' | 'air';
 type Four = [string, string, string, string];
-export const STATS: (keyof Stats)[] = ['run', 'jump', 'power', 'three', 'middle', 'close', 'pass', 'dribble', 'steal', 'block', 'board'];
+export const STATS: (keyof Stats)[] = ['run', 'jump', 'power', 'three', 'middle', 'close', 'pass', 'dribble', 'steal', 'block', 'board', 'dunk'];
 
 export interface Words {
   title: string; intro: string;
@@ -66,7 +66,7 @@ const zh: Words = {
     PG: ['控卫', '组织进攻。传出的球，队友跑着就能接。'], SG: ['分卫', '外线得分。背对篮筐方向投篮是后仰。'], SF: ['小前锋', '中距离得分。会后仰，也会扣篮。'],
     PF: ['大前锋', '篮下得分。会勾手、扣篮和卡位。'], C: ['中锋', '守篮下，抢篮板，替队友挡人。'],
   },
-  stats: { run: '速度', three: '三分', middle: '中投', close: '近投', pass: '传球', steal: '抢断', board: '篮板', block: '盖帽', jump: '弹跳', power: '力量', dribble: '运球' },
+  stats: { run: '速度', three: '三分', middle: '中投', close: '近投', pass: '传球', steal: '抢断', board: '篮板', block: '盖帽', jump: '弹跳', power: '力量', dribble: '运球', dunk: '扣篮' },
   groups: ['控球', '投篮', '冲框', '内线', '护框'], timing: { early: '早了', exact: '正好', late: '晚了' },
   kinds: { jump: '跳投', side: '侧跳投', fade: '后仰', step: '后撤步', hook: '勾手', float: '抛投', layup: '上篮', switch: '换手', dunk: '扣篮', tip: '补篮', putback: '补扣', alley: '空接' },
   moves: { dash: '突破', cross: '变向', behind: '背后', under: '胯下', spin: '转身', back: '后撤', hesi: '停顿' },
@@ -101,7 +101,7 @@ const en: Words = {
     PG: ['Point guard', 'Runs the attack. Teammates catch these passes at full speed.'], SG: ['Shooting guard', 'Scores from outside. Steer away from the hoop for a fadeaway.'], SF: ['Small forward', 'Scores from mid-range, with fadeaways and dunks.'],
     PF: ['Power forward', 'Scores inside with hooks and dunks, and boxes out.'], C: ['Center', 'Guards the hoop, rebounds and sets screens.'],
   },
-  stats: { run: 'Speed', three: 'Threes', middle: 'Mid', close: 'Inside', pass: 'Pass', steal: 'Steal', board: 'Rebound', block: 'Block', jump: 'Jump', power: 'Power', dribble: 'Handle' },
+  stats: { run: 'Speed', three: 'Threes', middle: 'Mid', close: 'Inside', pass: 'Pass', steal: 'Steal', board: 'Rebound', block: 'Block', jump: 'Jump', power: 'Power', dribble: 'Handle', dunk: 'Dunk' },
   groups: ['Handling', 'Shooting', 'Drives', 'Inside', 'Defence'], timing: { early: 'early', exact: 'perfect', late: 'late' },
   kinds: { jump: 'Jumper', side: 'Side jumper', fade: 'Fadeaway', step: 'Step back', hook: 'Hook', float: 'Floater', layup: 'Layup', switch: 'Switch', dunk: 'Dunk', tip: 'Tip-in', putback: 'Putback', alley: 'Alley-oop' },
   moves: { dash: 'Drive', cross: 'Crossover', behind: 'Behind the back', under: 'Between the legs', spin: 'Spin', back: 'Step back', hesi: 'Hesitation' },
@@ -136,7 +136,7 @@ const fr: Words = {
     PG: ['Meneur', 'Dirige l’attaque. Ses passes s’attrapent en pleine course.'], SG: ['Arrière', 'Marque de loin. Tirez en vous éloignant du panier pour un tir en recul.'], SF: ['Ailier', 'Marque à mi-distance, avec tirs en recul et dunks.'],
     PF: ['Ailier fort', 'Marque à l’intérieur, bras roulé ou dunk, et fait barrage au rebond.'], C: ['Pivot', 'Garde le panier, prend les rebonds et pose des écrans.'],
   },
-  stats: { run: 'Vitesse', three: '3 points', middle: 'Mi-dist.', close: 'Près', pass: 'Passe', steal: 'Intercep.', board: 'Rebond', block: 'Contre', jump: 'Détente', power: 'Force', dribble: 'Dribble' },
+  stats: { run: 'Vitesse', three: '3 points', middle: 'Mi-dist.', close: 'Près', pass: 'Passe', steal: 'Intercep.', board: 'Rebond', block: 'Contre', jump: 'Détente', power: 'Force', dribble: 'Dribble', dunk: 'Dunk' },
   groups: ['Ballon', 'Tir', 'Percée', 'Intérieur', 'Défense'], timing: { early: 'trop tôt', exact: 'parfait', late: 'trop tard' },
   kinds: { jump: 'Tir', side: 'Tir de côté', fade: 'Tir en recul', step: 'Pas arrière', hook: 'Bras roulé', float: 'Tir lobé', layup: 'Double-pas', switch: 'Changement', dunk: 'Dunk', tip: 'Claquette', putback: 'Claquette-dunk', alley: 'Alley-oop' },
   moves: { dash: 'Percée', cross: 'Croisé', behind: 'Dans le dos', under: 'Entre les jambes', spin: 'Pivot', back: 'Pas arrière', hesi: 'Hésitation' },
@@ -171,7 +171,7 @@ const de: Words = {
     PG: ['Aufbau', 'Lenkt den Angriff. Diese Pässe fängt man im vollen Lauf.'], SG: ['Werfer', 'Punktet von außen. Lenk vom Korb weg für einen Wurf im Rückfallen.'], SF: ['Flügel', 'Punktet aus der Halbdistanz, im Rückfallen und mit Dunks.'],
     PF: ['Großer Flügel', 'Punktet innen mit Hakenwurf und Dunk und boxt aus.'], C: ['Center', 'Bewacht den Korb, holt Rebounds und stellt Blöcke.'],
   },
-  stats: { run: 'Tempo', three: 'Dreier', middle: 'Mitte', close: 'Nah', pass: 'Pass', steal: 'Klauen', board: 'Rebound', block: 'Block', jump: 'Sprung', power: 'Kraft', dribble: 'Dribbling' },
+  stats: { run: 'Tempo', three: 'Dreier', middle: 'Mitte', close: 'Nah', pass: 'Pass', steal: 'Klauen', board: 'Rebound', block: 'Block', jump: 'Sprung', power: 'Kraft', dribble: 'Dribbling', dunk: 'Dunk' },
   groups: ['Ball', 'Wurf', 'Zug', 'Innen', 'Abwehr'], timing: { early: 'zu früh', exact: 'perfekt', late: 'zu spät' },
   kinds: { jump: 'Wurf', side: 'Seitwurf', fade: 'Rückfaller', step: 'Schritt zurück', hook: 'Hakenwurf', float: 'Heber', layup: 'Korbleger', switch: 'Handwechsel', dunk: 'Dunk', tip: 'Tip-in', putback: 'Putback', alley: 'Alley-oop' },
   moves: { dash: 'Antritt', cross: 'Crossover', behind: 'Hinterm Rücken', under: 'Durch die Beine', spin: 'Drehung', back: 'Schritt zurück', hesi: 'Zögern' },
@@ -206,7 +206,7 @@ const pt: Words = {
     PG: ['Armador', 'Comanda o ataque. Os colegas recebem seus passes em plena corrida.'], SG: ['Ala-armador', 'Pontua de fora. Arremesse se afastando da cesta para cair para trás.'], SF: ['Ala', 'Pontua da média distância, caindo para trás ou enterrando.'],
     PF: ['Ala-pivô', 'Pontua por dentro com gancho e enterrada, e protege o rebote.'], C: ['Pivô', 'Protege a cesta, pega rebotes e faz corta-luz.'],
   },
-  stats: { run: 'Rapidez', three: 'De três', middle: 'Média', close: 'Perto', pass: 'Passe', steal: 'Roubo', board: 'Rebote', block: 'Toco', jump: 'Salto', power: 'Força', dribble: 'Drible' },
+  stats: { run: 'Rapidez', three: 'De três', middle: 'Média', close: 'Perto', pass: 'Passe', steal: 'Roubo', board: 'Rebote', block: 'Toco', jump: 'Salto', power: 'Força', dribble: 'Drible', dunk: 'Enterr.' },
   groups: ['Bola', 'Tiro', 'Ataque', 'Garrafão', 'Defesa'], timing: { early: 'cedo', exact: 'perfeito', late: 'tarde' },
   kinds: { jump: 'Arremesso', side: 'Chute lateral', fade: 'Para trás', step: 'Passo atrás', hook: 'Gancho', float: 'Bandeja alta', layup: 'Bandeja', switch: 'Troca de mão', dunk: 'Enterrada', tip: 'Tapinha', putback: 'Rebote e cravada', alley: 'Ponte aérea' },
   moves: { dash: 'Arrancada', cross: 'Corte', behind: 'Pelas costas', under: 'Entre as pernas', spin: 'Giro', back: 'Passo atrás', hesi: 'Hesitação' },

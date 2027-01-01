@@ -1,11 +1,11 @@
 // Every number of the basketball game: the courts, the five positions, the 40 animals and the moves.
 // Lengths are metres. x goes to the right, y towards the camera from the end line, z up.
 /** Steps in a real second. */
-export const HZ = 50;
+export const HZ = 45;
 /** Steps in a second of the court: bodies and the ball live a little slower than the clock, so that there is time to see and to answer. */
 export const BEAT = 60;
 /** One basket and half a court, or two baskets at the ends of a whole one. */
-export const COURTS = { half: { half: 7.5, deep: 11 }, full: { half: 7.5, deep: 24 } } as const;
+export const COURTS = { half: { half: 8.4, deep: 12.4 }, full: { half: 8.4, deep: 26.8 } } as const;
 export type Ground = keyof typeof COURTS;
 export const GROUNDS: Ground[] = ['half', 'full'];
 export const SIZES = [2, 3, 4] as const;
@@ -17,7 +17,9 @@ export const RIM = { x: 0, y: 1.6, z: 3.05, r: 0.3, tube: 0.03 } as const;
 export const BOARD = { y: 1.2, half: 0.98, low: 2.85, high: 4.0 } as const;
 export const BALL_R = 0.155;
 /** The three-point line: an arc round the rim and two straight ends. */
-export const ARC = { r: 6.75, side: 6.6 } as const;
+export const ARC = { r: 7.5, side: 7.35 } as const;
+/** The painted place under the rim: half as wide, as deep, and the circle at its end. */
+export const PAINT = { half: 2.75, deep: 6.4, r: 2 } as const;
 export let MATCH = 4 * 60 * HZ;
 /** Set when a mod has set the length of a game: then nobody else does. */
 export let FIXED = false;
@@ -28,51 +30,51 @@ export const CLOCK: Record<Ground, number> = { half: 20 * HZ, full: 24 * HZ };
 export const ROLES = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 export type Role = (typeof ROLES)[number];
 /** From 0 to 10, shown times ten; skills can lift it above that. 5 is somebody who neither shines nor fails at it. */
-export interface Stats { run: number; jump: number; power: number; three: number; middle: number; close: number; pass: number; dribble: number; steal: number; block: number; board: number }
-const of = (run: number, jump: number, power: number, three: number, middle: number, close: number, pass: number, dribble: number, steal: number, block: number, board: number): Stats => ({ run, jump, power, three, middle, close, pass, dribble, steal, block, board });
+export interface Stats { run: number; jump: number; power: number; three: number; middle: number; close: number; pass: number; dribble: number; steal: number; block: number; board: number; dunk: number }
+const of = (run: number, jump: number, power: number, three: number, middle: number, close: number, pass: number, dribble: number, steal: number, block: number, board: number, dunk: number): Stats => ({ run, jump, power, three, middle, close, pass, dribble, steal, block, board, dunk });
 const g = (role: Role, stats: Stats): { role: Role; stats: Stats } => ({ role, stats });
-//                 run jump pow  3  mid near pass drib stl blk reb
+//                 run jump pow  3  mid near pass drib stl blk reb dnk
 export const HERO_OF = {
-  rabbit: g('PG', of(9, 6, 2, 7, 6, 4, 7, 9, 6, 2, 3)),
-  fox: g('PG', of(8, 4, 3, 7, 6, 4, 9, 8, 9, 2, 2)),
-  hamster: g('PG', of(9, 5, 2, 7, 6, 4, 7, 8, 7, 1, 3)),
-  dog: g('PG', of(10, 7, 2, 6, 6, 5, 8, 8, 8, 2, 1)),
-  raccoon: g('PG', of(7, 5, 4, 6, 5, 5, 7, 7, 10, 2, 3)),
-  duck: g('PG', of(7, 4, 4, 7, 7, 4, 9, 7, 5, 2, 3)),
-  wolf: g('PG', of(8, 3, 3, 6, 7, 6, 7, 10, 6, 2, 2)),
-  monkey: g('PG', of(7, 6, 4, 5, 6, 5, 10, 7, 8, 3, 2)),
-  frog: g('SG', of(7, 8, 3, 9, 7, 4, 6, 6, 7, 3, 3)),
-  penguin: g('SG', of(5, 4, 4, 10, 6, 3, 5, 5, 4, 2, 3)),
-  owl: g('SG', of(7, 6, 4, 9, 9, 3, 7, 6, 7, 4, 3)),
-  peacock: g('SG', of(6, 6, 4, 8, 9, 4, 6, 7, 5, 2, 2)),
-  chameleon: g('SG', of(7, 5, 3, 8, 7, 4, 5, 6, 9, 3, 2)),
-  llama: g('SG', of(6, 5, 6, 9, 7, 5, 6, 6, 5, 3, 3)),
-  flamingo: g('SG', of(6, 7, 2, 9, 6, 4, 5, 6, 5, 3, 2)),
-  cat: g('SG', of(8, 8, 3, 9, 6, 5, 6, 7, 8, 3, 2)),
-  badger: g('SF', of(6, 6, 6, 6, 8, 6, 5, 6, 6, 5, 5)),
-  kangaroo: g('SF', of(7, 9, 4, 4, 7, 7, 5, 6, 5, 5, 5)),
-  lion: g('SF', of(6, 7, 7, 5, 7, 8, 5, 6, 4, 5, 5)),
-  bat: g('SF', of(8, 8, 2, 5, 7, 6, 5, 7, 7, 5, 4)),
-  rooster: g('SF', of(8, 7, 4, 6, 8, 6, 6, 6, 7, 5, 4)),
-  shark: g('SF', of(7, 6, 6, 5, 6, 8, 4, 6, 7, 6, 4)),
-  opossum: g('SF', of(6, 6, 4, 7, 8, 5, 7, 6, 6, 4, 5)),
-  tiger: g('SF', of(7, 8, 7, 4, 6, 8, 4, 6, 5, 5, 5)),
-  croc: g('PF', of(5, 7, 8, 2, 6, 9, 4, 4, 4, 7, 7)),
-  pig: g('PF', of(6, 6, 7, 3, 7, 8, 5, 5, 4, 7, 7)),
-  goat: g('PF', of(6, 8, 7, 2, 5, 7, 4, 5, 4, 6, 7)),
-  crab: g('PF', of(6, 5, 7, 4, 7, 7, 5, 5, 8, 6, 7)),
-  beaver: g('PF', of(5, 5, 8, 4, 7, 7, 6, 4, 4, 7, 8)),
-  sloth: g('PF', of(3, 6, 7, 6, 8, 8, 6, 4, 4, 7, 7)),
-  hippo: g('PF', of(4, 5, 9, 6, 8, 9, 6, 5, 4, 7, 9)),
-  rhino: g('PF', of(5, 5, 10, 2, 5, 8, 4, 4, 4, 8, 7)),
-  elephant: g('C', of(4, 5, 10, 1, 4, 9, 5, 3, 3, 8, 10)),
-  gorilla: g('C', of(5, 7, 9, 1, 3, 9, 3, 3, 4, 10, 8)),
-  panda: g('C', of(4, 6, 9, 2, 6, 9, 5, 4, 3, 8, 8)),
-  capybara: g('C', of(5, 6, 9, 4, 6, 8, 8, 4, 4, 8, 9)),
-  turtle: g('C', of(4, 5, 10, 3, 6, 9, 6, 4, 4, 9, 9)),
-  octopus: g('C', of(4, 5, 7, 2, 5, 8, 7, 4, 8, 9, 9)),
-  puffer: g('C', of(5, 6, 8, 3, 6, 8, 5, 4, 4, 9, 8)),
-  giraffe: g('C', of(4, 4, 7, 4, 6, 8, 7, 3, 4, 9, 10)),
+  rabbit: g('PG', of(9, 6, 2, 7, 6, 4, 7, 9, 6, 2, 3, 3)),
+  fox: g('PG', of(8, 4, 3, 7, 6, 4, 9, 8, 9, 2, 2, 1)),
+  hamster: g('PG', of(9, 5, 2, 7, 6, 4, 7, 8, 7, 1, 3, 2)),
+  dog: g('PG', of(10, 7, 2, 6, 6, 5, 8, 8, 8, 2, 1, 3)),
+  raccoon: g('PG', of(7, 5, 4, 6, 5, 5, 7, 7, 10, 2, 3, 2)),
+  duck: g('PG', of(7, 4, 4, 7, 7, 4, 9, 7, 5, 2, 3, 1)),
+  wolf: g('PG', of(8, 3, 3, 6, 7, 6, 7, 10, 6, 2, 2, 2)),
+  monkey: g('PG', of(7, 6, 4, 5, 6, 5, 10, 7, 8, 3, 2, 3)),
+  frog: g('SG', of(7, 8, 3, 9, 7, 4, 6, 6, 7, 3, 3, 4)),
+  penguin: g('SG', of(5, 4, 4, 10, 6, 3, 5, 5, 4, 2, 3, 1)),
+  owl: g('SG', of(7, 6, 4, 9, 9, 3, 7, 6, 7, 4, 3, 2)),
+  peacock: g('SG', of(6, 6, 4, 8, 9, 4, 6, 7, 5, 2, 2, 3)),
+  chameleon: g('SG', of(7, 5, 3, 8, 7, 4, 5, 6, 9, 3, 2, 2)),
+  llama: g('SG', of(6, 5, 6, 9, 7, 5, 6, 6, 5, 3, 3, 4)),
+  flamingo: g('SG', of(6, 7, 2, 9, 6, 4, 5, 6, 5, 3, 2, 3)),
+  cat: g('SG', of(8, 8, 3, 9, 6, 5, 6, 7, 8, 3, 2, 4)),
+  badger: g('SF', of(6, 6, 6, 6, 8, 6, 5, 6, 6, 5, 5, 6)),
+  kangaroo: g('SF', of(7, 9, 4, 4, 7, 7, 5, 6, 5, 5, 5, 7)),
+  lion: g('SF', of(6, 7, 7, 5, 7, 8, 5, 6, 4, 5, 5, 7)),
+  bat: g('SF', of(8, 8, 2, 5, 7, 6, 5, 7, 7, 5, 4, 5)),
+  rooster: g('SF', of(8, 7, 4, 6, 8, 6, 6, 6, 7, 5, 4, 5)),
+  shark: g('SF', of(7, 6, 6, 5, 6, 8, 4, 6, 7, 6, 4, 6)),
+  opossum: g('SF', of(6, 6, 4, 7, 8, 5, 7, 6, 6, 4, 5, 4)),
+  tiger: g('SF', of(7, 8, 7, 4, 6, 8, 4, 6, 5, 5, 5, 7)),
+  croc: g('PF', of(5, 9, 8, 2, 6, 9, 4, 4, 4, 7, 7, 10)),
+  pig: g('PF', of(6, 8, 7, 3, 7, 8, 5, 5, 4, 7, 7, 8)),
+  goat: g('PF', of(6, 10, 7, 2, 5, 7, 4, 5, 4, 6, 7, 9)),
+  crab: g('PF', of(6, 8, 7, 4, 7, 7, 5, 5, 8, 6, 7, 8)),
+  beaver: g('PF', of(5, 7, 8, 4, 7, 7, 6, 4, 4, 7, 8, 8)),
+  sloth: g('PF', of(3, 8, 7, 6, 8, 8, 6, 4, 4, 7, 7, 8)),
+  hippo: g('PF', of(4, 7, 9, 6, 8, 9, 6, 5, 4, 7, 9, 9)),
+  rhino: g('PF', of(5, 8, 10, 2, 5, 8, 4, 4, 4, 8, 7, 10)),
+  elephant: g('C', of(4, 5, 10, 1, 4, 9, 5, 3, 3, 8, 10, 8)),
+  gorilla: g('C', of(5, 7, 9, 1, 3, 9, 3, 3, 4, 10, 8, 9)),
+  panda: g('C', of(4, 6, 9, 2, 6, 9, 5, 4, 3, 8, 8, 7)),
+  capybara: g('C', of(5, 6, 9, 4, 6, 8, 8, 4, 4, 8, 9, 7)),
+  turtle: g('C', of(4, 5, 10, 3, 6, 9, 6, 4, 4, 9, 9, 7)),
+  octopus: g('C', of(4, 5, 7, 2, 5, 8, 7, 4, 8, 9, 9, 6)),
+  puffer: g('C', of(5, 6, 8, 3, 6, 8, 5, 4, 4, 9, 8, 7)),
+  giraffe: g('C', of(4, 4, 7, 4, 6, 8, 7, 3, 4, 9, 10, 8)),
 };
 export type HeroId = keyof typeof HERO_OF;
 /** How tall each of them stands, in centimetres. */
@@ -95,17 +97,17 @@ export const CAN: Record<Role, { through: boolean; fade: boolean; hook: boolean;
   C: { through: false, fade: false, hook: true, float: false, box: true, dunk: true },
 };
 
-export let RUN = 3.75;
+export let RUN = 3.6;
 export const runOf = (s: Stats): number => RUN + s.run * 0.15;
 /** Running flat out: how much faster that is, without and with the ball, for how many ticks somebody has the breath for it, how fast it comes back, and how much it takes to begin again after it was all gone. */
-export const SPRINT = { free: 1.3, ball: 1.24, most: 150, back: 0.5, again: 50 } as const;
+export const SPRINT = { free: 1.27, ball: 1.21, most: 150, back: 0.5, again: 50 } as const;
 /** Upward speed of a jump, m/s. */
 export const leapOf = (s: Stats): number => 6 + s.jump * 0.14;
 export let GRAVITY = 9.8;
 /** What pulls the players down. More than the ball, so that they go up high and still come down in time. */
 export let FALL = 14;
 /** How many times quicker than that a jump for the ball and a jump shot are over, as high as ever. */
-export const QUICK = { leap: 1.35, shot: 1.13 } as const;
+export const QUICK = { leap: 1.5, shot: 1.13 } as const;
 /** Seconds to the top of a jump for the ball. */
 export const riseOf = (s: Stats): number => leapOf(s) / (FALL * QUICK.leap);
 /** How high the paws reach from the ground, standing with arms up. */
@@ -161,9 +163,13 @@ export const DIVE = { t: 44, go: 12, speed: 6.2, reach: 0.75 } as const;
 /** From where near the rim somebody on the run lays the ball up or dunks it. */
 export let LAYUP = 3;
 /** How often each position dunks where it could lay the ball up as well: with nobody in the way, and over somebody. */
-export const SLAMS: Record<Role, [free: number, over: number, most: number]> = { PG: [0.06, 0, 0.12], SG: [0.1, 0.02, 0.18], SF: [0.42, 0.1, 0.55], PF: [0.5, 0.2, 0.68], C: [0.72, 0.38, 0.88] };
+export const SLAMS: Record<Role, [free: number, over: number, most: number]> = { PG: [0.06, 0, 0.12], SG: [0.1, 0.02, 0.18], SF: [0.28, 0.07, 0.42], PF: [0.8, 0.5, 0.94], C: [0.72, 0.4, 0.86] };
+/** What somebody in each position is usually worth at the dunk: who is better than that dunks more often, who is worse less. */
+export const DUNKER: Record<Role, number> = { PG: 2, SG: 3, SF: 6, PF: 9, C: 7.5 };
+/** How often a skill that keeps the ball of a block really keeps it, by position. Else the ball is hit away as by anybody. */
+export const GRIP: Record<Role, number> = { PG: 0.03, SG: 0.05, SF: 0.14, PF: 0.36, C: 0.36 };
 /** How surely a layup and a dunk can go in at best for each position, whatever somebody is good at and takes along. */
-export const FINISH: Record<Role, { layup: number; dunk: number }> = { PG: { layup: 0.8, dunk: 0.8 }, SG: { layup: 0.8, dunk: 0.84 }, SF: { layup: 0.84, dunk: 0.9 }, PF: { layup: 0.87, dunk: 0.94 }, C: { layup: 0.88, dunk: 0.97 } };
+export const FINISH: Record<Role, { layup: number; dunk: number }> = { PG: { layup: 0.8, dunk: 0.8 }, SG: { layup: 0.8, dunk: 0.84 }, SF: { layup: 0.84, dunk: 0.9 }, PF: { layup: 0.87, dunk: 0.97 }, C: { layup: 0.88, dunk: 0.94 } };
 /** How quickly each position makes its moves and bursts out of them, and how many it can make in a row. */
 export const HANDLE: Record<Role, { rate: number; most: number }> = { PG: { rate: 1, most: 3 }, SG: { rate: 0.94, most: 2 }, SF: { rate: 0.88, most: 2 }, PF: { rate: 0.78, most: 1 }, C: { rate: 0.7, most: 1 } };
 /** Letting go of the button lets go of the ball: how many ticks around the best moment are as good, what the best moment is worth, what each tick besides costs, and how late it still goes. */
@@ -176,7 +182,7 @@ export const TIP = { go: 10, up: 3 } as const;
 export const FLICK = 24;
 /** For how many ticks a tap on the shoot button waits for the ball to come, and when such a shot lets go by itself, after the best moment. */
 export const READY = { wait: 75, go: 3 };
-export const dunkFrom = (s: Stats): number => 0.8 + s.jump * 0.11 + s.close * 0.06;
+export const dunkFrom = (s: Stats): number => 0.8 + s.jump * 0.09 + s.dunk * 0.09;
 
 /** For a mod, before anything has begun. */
 export function tune(t: { time?: number; extra?: number; clock?: number; pace?: number; gravity?: number; layup?: number }): void {
