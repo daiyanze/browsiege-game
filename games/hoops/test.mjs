@@ -8,8 +8,8 @@ let bad = 0;
 const check = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${more !== '' ? ` (${more})` : ''}`); };
 
 async function rules() {
-  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
+  const out = await build({ stdin: { contents: "export * from './games/hoops/src/sim'; export * from './games/hoops/src/data'; export * from './games/hoops/src/skills'; export * from './games/hoops/src/cups'; export { Rng } from './shared/engine'; export { PX, animate } from './games/hoops/src/body';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+  const { PX, animate, Sim, lineup, Rng, HEROES, HERO_OF, idle, CLOCK, DRILLS, GATHER, HZ, ODDS, TRICKS, ROLES, SIZES, SKILLS, MOST, COUNT, CUPS, OVERTIME, RIM, allowed, beyond, enter, foeOf, report, resumed, slotOf, squad, toGo } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64'));
   const still = () => Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [i, idle()]));
   /** Blue has the ball behind the arc, the others stand far away and do nothing. */
   const alone = (hero, seed = 7) => {
@@ -23,6 +23,22 @@ async function rules() {
   };
   const go = (sim, me, n, how) => { const seen = []; for (let i = 0; i < n; i++) { sim.step({ ...still(), [me]: { ...idle(), ...how(i) } }); seen.push(...sim.events); } return seen; };
 
+  // How they move: a foot that stands does not slide, a landing goes into the knees, and nothing jumps from one picture to the next.
+  {
+    const { sim, p } = alone('tiger');
+    const film = (n, at) => { let m; const seen = []; for (let t = 0; t < n; t++) { Object.assign(p, { z: 0, vx: 0, vy: 0, vz: 0 }, at(t)); ({ m } = animate(m, p, sim.s, t, 0.02)); seen.push(JSON.parse(JSON.stringify(m.pose))); } return seen; };
+    sim.s.ball.held = -1; p.face = 0;
+    for (const vx of [2, 4.6]) {
+      const seen = film(150, () => ({ vx })).slice(60), step = (vx * 50) / 60 * 0.02 / PX, slips = [];
+      for (let i = 1; i < seen.length; i++) for (const f of ['f0', 'f1']) if (seen[i][f][1] < 0.3 && seen[i - 1][f][1] < 0.3) slips.push(Math.abs(seen[i][f][2] - seen[i - 1][f][2] + step) / step);
+      slips.sort((a, b) => a - b);
+      check(`at ${vx} metres a second a foot on the ground stays there`, slips.length > 10 && slips[slips.length >> 1] < 0.15, `${slips.length}, ${slips[slips.length >> 1]?.toFixed(2)}`);
+    }
+    const land = film(80, (t) => ({ z: Math.max(0, 1 - ((t - 20) / 20) ** 2) * (t < 40 ? 1 : 0), vz: 20 - t })), low = Math.min(...land.slice(41, 55).map((o) => o.hip));
+    check('a landing goes into the knees, and up again', low < 0.86 && land.at(-1).hip > 0.95, `${low.toFixed(2)} ${land.at(-1).hip.toFixed(2)}`);
+    const start = film(40, (t) => ({ vx: t < 20 ? 0 : 4.6 })), jump = Math.max(...start.slice(1).map((o, i) => Math.abs(o.h1[2] - start[i].h1[2])));
+    check('a start does not tear the arms along', jump < 9, jump.toFixed(1));
+  }
   for (const h of HEROES) {
     const [a, b] = lineup(h, new Rng(3));
     if (!a.includes(h)) check(`line-up of ${h}`, false, `${a} ${b}`);

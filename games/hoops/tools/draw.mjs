@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/hoops.png', who = ''] = process.argv.slice(2);
 const code = await build({ stdin: { contents: `
-import { Solid, W, H } from './games/hoops/src/solid'; import { cut, paint, aim, follow } from './games/hoops/src/body'; import { HEROES, TRICKS } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+import { Solid, W, H } from './games/hoops/src/solid'; import { cut, paint, aim } from './games/hoops/src/body'; import { HEROES, TRICKS } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
 globalThis.sheet = async (src, who) => {
   const i = new Image(); i.src = src; await i.decode();
   const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);

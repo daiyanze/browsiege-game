@@ -5,7 +5,7 @@ import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
 import { ARC, BALL_R, BOARD, BEAT, COURTS, HEROES, RIM, type HeroId } from './data';
-import { BALL_PX, PX, aim, cut, follow, paint, tall, type Head, type Pose } from './body';
+import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { FOOT, H, MID, Solid, W } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
 
@@ -46,12 +46,15 @@ type P3 = [number, number, number];
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; of: number; size: number; color: string; word?: string }
 interface Was { x: number; y: number; z: number }
 /** What is remembered of a player from one picture to the next. */
-interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; pose?: Pose; gait: number; turn: number; t: number; drawn: number }
+interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number }
 
 export class Stage {
   readonly view = new GroundView();
   private g: CanvasRenderingContext2D;
   private bits: Bit[] = [];
+  /** Seconds from one picture to the next, of late, and whether they have been too many once. */
+  private pace = 1 / 60;
+  private slow = false;
   private was: Was[] = [];
   private ballWas: Was = { x: 0, y: 0, z: 0 };
   private net = 0;
@@ -233,16 +236,17 @@ export class Stage {
   }
 
   // ---- an animal -----------------------------------------------------------------------------------------
-  /** Puts together how a player looks now. Every other picture is enough, for the eye and for a phone. */
+  /** Puts together how a player looks now. */
   private figure(sim: Sim, p: Player, dt: number): Figure {
-    const f = (this.figures[p.id] ??= (() => { const [c, g] = sheet(W, H); return { c, g, gait: 0, turn: p.face, t: 0, drawn: -9 }; })());
-    f.gait += Math.min(7.5, Math.hypot(p.vx, p.vy)) * dt * 3.1;
+    const f = (this.figures[p.id] ??= (() => { const [c, g] = sheet(W, H); return { c, g, t: 0, drawn: -9 }; })());
     f.t += dt;
-    if (this.n - f.drawn < 2 && f.pose) return f;
-    if (this.n - f.drawn === 2 || !f.pose || (this.n + p.id) % 2 === 0) {
-      const o = aim(p, sim.s, sim.s.tick, f.gait), face = this.look === 'side' ? p.face - Math.PI / 2 : p.face;
-      f.pose = follow(f.pose, o, Math.min(0.1, f.t));
-      paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, f.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
+    // A fast screen and a slow phone get a new one in every other picture.
+    const each = this.slow || this.pace < 1 / 90 ? 2 : 1;
+    if (this.n - f.drawn < each && f.m) return f;
+    if (each === 1 || this.n - f.drawn === 2 || !f.m || (this.n + p.id) % 2 === 0) {
+      const { m, o } = animate(f.m, p, sim.s, sim.s.tick, Math.min(0.1, f.t)), face = this.look === 'side' ? p.face - Math.PI / 2 : p.face;
+      f.m = m;
+      paint(solid, p.hero, heads.get(p.hero)!, p.team, HEROES.indexOf(p.hero) + 1, m.pose, Math.PI / 2 - face + o.turn, o.has ? sim.s.tick * 0.14 : null);
       f.g.putImageData(new ImageData(solid.px, W, H), 0, 0);
       f.drawn = this.n;
       f.t = 0;
@@ -286,6 +290,8 @@ export class Stage {
     const g = this.g;
     const s = sim.s;
     this.n++;
+    this.pace += (Math.min(0.1, dt) - this.pace) * 0.02;
+    if (this.pace > 1 / 45) this.slow = true;
     const mix = (a: number, b: number) => (Math.abs(a - b) > 1.2 ? b : a + (b - a) * between);
     const spots = s.players.map((p, n): Was => { const o = this.was[n] ?? p; return Math.hypot(o.x - p.x, o.y - p.y) > 1 ? p : { x: mix(o.x, p.x), y: mix(o.y, p.y), z: mix(o.z, p.z) }; });
     const o = this.ballWas;
