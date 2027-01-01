@@ -63,20 +63,39 @@ export function fill(tpl: string, vars: Vars): string {
   });
 }
 
+const NAMES: Record<string, string> = { ShiftLeft: 'Shift', ShiftRight: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+const OWN: Record<Lang, Record<string, string>> = {
+  zh: { Space: '空格', Enter: '回车' },
+  en: {},
+  fr: { Space: 'Espace', Enter: 'Entrée', ShiftLeft: 'Maj', ShiftRight: 'Maj' },
+  de: { Space: 'Leertaste', Enter: 'Eingabe' },
+  pt: { Space: 'Espaço' },
+};
+/** What a French keyboard has in the places of these letters. */
+const FRENCH: Record<string, string> = { KeyW: 'Z', KeyA: 'Q', KeyZ: 'W', KeyQ: 'A', KeyM: ',', Semicolon: 'M' };
+
 /**
- * The walking keys as printed on this keyboard. The game reads key positions, so on a French
- * keyboard the same four keys are labelled Z Q S D.
+ * What to call a key. The game reads key positions, so it is what is printed on this keyboard: on a
+ * French one, W A S D are labelled Z Q S D.
  */
-export async function moveKeys(l: Lang): Promise<string[]> {
-  const codes = ['KeyW', 'KeyA', 'KeyS', 'KeyD'];
+export async function keyNames(l: Lang): Promise<(code: string) => string> {
+  let printed: Map<string, string> | undefined;
   try {
     const kb = (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
     const map = await kb?.getLayoutMap();
-    const caps = map ? codes.map((c) => (map.get(c) || '').toUpperCase()) : [];
-    if (caps.length && caps.every((c) => /^[A-Z]$/.test(c))) return caps;
+    // A keyboard with other letters than ours has ours on it as well.
+    if (map && /^[a-z]$/i.test(map.get('KeyW') || '')) printed = map;
   } catch {
     /* not allowed here */
   }
   // The browser only tells on https pages. Elsewhere, guess from the language.
-  return l === 'fr' ? ['Z', 'Q', 'S', 'D'] : ['W', 'A', 'S', 'D'];
+  return (code) => {
+    const cap = printed?.get(code) || (l === 'fr' && FRENCH[code]);
+    return OWN[l][code] ?? NAMES[code] ?? /^Digit(\d)$/.exec(code)?.[1] ?? (cap ? cap.toUpperCase() : code.replace(/^Key|^Numpad(?=\d)/, ''));
+  };
+}
+
+/** The keys one walks with, before anybody has changed them. */
+export async function moveKeys(l: Lang): Promise<string[]> {
+  return ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(await keyNames(l));
 }

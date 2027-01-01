@@ -158,6 +158,13 @@ if (!only || only === 'city') {
   await pad.press('north'); say('the upper button gets into a car', (await now()).car && /^[AY]$/.test(hint), hint);
   await pad.hold('r2', true, 15); a = await now(); await pad.hold('r2', false); say('the trigger is the gas', Math.abs(a.speed ?? 0) > 20, `${a.speed}`);
   await pad.press('north'); say('and out again', !(await now()).car);
+  // Other buttons: the left one swaps weapons.
+  await pad.press('view'); await pad.press('down'); await pad.press('south'); await pad.press('down'); await pad.press('right'); await pad.press('south'); await shot('keys');
+  const wait = await words('.dialog .wait kbd'); await pad.press('west'); const binds = await page.evaluate(() => __browsiege.binds.pad.swap);
+  say('another button for another weapon', wait === '…' && binds === 'west', `${wait} ${binds}`);
+  await pad.press('south'); await pad.press('menu'); say('the menu button keeps it', (await page.evaluate(() => __browsiege.binds.pad.swap)) === 'west' && !(await page.evaluate(() => !!__browsiege.grab)));
+  await pad.press('east'); say('the help names it', (await words('.dialog p')).includes('LB X'), await words('.dialog p')); await pad.press('east');
+  a = await now(); await pad.press('west'); b = await now(); await pad.press('r1'); say('it works, and the old one rests', b.weapon !== a.weapon && (await now()).weapon === b.weapon, `${a.weapon} ${b.weapon}`);
   await pad.press('menu'); await pad.press('down', 'down'); await shot('menu');
   say('the menu marks one line', /英雄|角色/.test(await words('.dialog .over')), await words('.dialog .over'));
   await pad.press('south'); const who = await page.evaluate(() => __browsiege.hero);
@@ -353,7 +360,7 @@ await game('football', 'xbox', async (page, pad, { check, hidden, shot }) => {
   check('and that button does', await page.waitForFunction(() => football.sim.s.phase === 'play', null, { timeout: 5000 }).then(() => true, () => false));
   const at = () => page.evaluate(() => { const s = football.sim.s; return s.players.slice(0, 11).map((p) => p.x); });
   await pad.stick(-1, 0, false, 40);
-  const [id, a] = [await page.evaluate(() => football.sim.s.me), await at()];
+  const [id, a] = [await page.evaluate(() => football.sim.s.people[0].me), await at()];
   await pad.frames(12); const b = await at(); await pad.stick(0, 0);
   check('the stick runs', b[id] < a[id] - 0.5, `${(b[id] - a[id]).toFixed(1)}`);
   await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
@@ -361,7 +368,7 @@ await game('football', 'xbox', async (page, pad, { check, hidden, shot }) => {
   await pad.unplug(); check('unplugging pauses', (await mode()) === 'paused');
 });
 await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) => {
-  const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase }; });
+  const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase, left: u.sim.s.t }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await pad.press('up');
   check('the list names the buttons', /Ⓛ.*Ⓡ.*R2.*L2.*□.*△.*L1 R1.*✕.*○/.test(await page.textContent('#keys')) && /→/.test(await page.textContent('[data-t=intro]')), await page.textContent('#keys'));
@@ -386,8 +393,10 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   const a = await now(); await pad.stick(0, -1, false, 14); const b = await now(); await pad.stick(0, 0);
   const along = (b.x - a.x) * Math.sin(a.yaw) - (b.z - a.z) * Math.cos(a.yaw);
   check('the left stick walks ahead', along > 0.2, along.toFixed(2));
-  await pad.stick(0.5, 0, true, 14); const c = await now(); await pad.stick(1, -0.4, true, 14); const d = await now(); await pad.stick(0, 0, true);
-  check('the right one turns, more when pushed further', c.yaw > b.yaw && d.yaw - c.yaw > (c.yaw - b.yaw) * 2 && d.pitch > c.pitch, `${(c.yaw - b.yaw).toFixed(2)} ${(d.yaw - c.yaw).toFixed(2)}`);
+  // By the clock of the round and not by pictures: those take longer the first time that a part of the map is seen.
+  const r = await now(); await pad.stick(0.5, 0, true, 14); const c = await now(); await pad.stick(1, -0.4, true, 14); const d = await now(); await pad.stick(0, 0, true);
+  const slow = (c.yaw - r.yaw) / (r.left - c.left), fast = (d.yaw - c.yaw) / (c.left - d.left);
+  check('the right one turns, more when pushed further', slow > 0 && fast > slow * 2 && d.pitch > c.pitch, `${slow.toFixed(2)} ${fast.toFixed(2)}`);
   await pad.frames(40); const e = await now(); await pad.hold('r2', true, 6); await pad.hold('r2', false); check('the trigger fires', (await now()).mag < e.mag, `${e.mag} ${(await now()).mag}`);
   await pad.press('r1'); await pad.frames(4); check('the shoulder takes the next gun', (await now()).hand !== e.hand, (await now()).hand);
   await pad.press('l1'); await pad.frames(4); check('and the other one the last', (await now()).hand === e.hand);

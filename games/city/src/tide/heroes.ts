@@ -10,6 +10,7 @@ import { LastActs } from './heroes-last';
 import { MoreActs } from './heroes-more';
 import { NewActs } from './heroes-new';
 import type { Foe, Shot, Tide } from './tide';
+import { hyp } from '../../../../shared/content/hyp';
 
 const INK = '#0b0f1a';
 
@@ -336,7 +337,7 @@ export class HeroAct {
     const p = m.g.player;
     const dx = p.x - this.from.x;
     const dy = p.y - this.from.y;
-    const way = Math.hypot(dx, dy);
+    const way = hyp(dx, dy);
     this.from = { x: p.x, y: p.y };
     // Running against a wall doesn't count.
     if (!p.moving || way < 40 * dt) {
