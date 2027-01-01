@@ -42,6 +42,8 @@ export interface Around<S extends string> {
   change?: (now: S | Screen, was: S | Screen) => void;
   /** Going back on the title or a screen of the game's own, when nothing lies in front. */
   back?: () => void;
+  /** What Escape does in the middle of a round instead of the pause, such as putting away what is in hand. False when there was nothing. */
+  escape?: () => boolean;
   /** The button for the menu where it does not pause, on a gamepad: it often begins as well. */
   begin?: () => void;
 }
@@ -169,6 +171,8 @@ function plain<K extends string, B extends string>(o: {
   const kept = { save: `${o.id}-keys`, names: keyNames() }, change = (lost: boolean): void => { if (!ready) return; refill(); caps(); o.change?.(lost); };
   if (around) {
     const { pause, ...rest } = acts;
+    // Before the `Shell` hears of it.
+    if (around.escape) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && shell!.playing && around.escape!()) e.stopImmediatePropagation(); }, true);
     shell = new Shell<string, any>(around.screens, { ...rest, pause: { keys: pause!.keys, pad: pause!.pad } }, {
       ...kept, during: around.during, alone: around.alone, front: () => (ready ? front() : null), change: around.change,
       back: () => { if (!close()) around.back?.(); }, hints: () => change(false),

@@ -230,7 +230,7 @@ await game('combo', 'playstation', async (page, pad, { check, shot }) => {
   await pad.press('east');
   check('the right button casts the second skill', await page.evaluate(() => __combo.sim.s.people[0].skills[1].cd > 0));
   await shot('play');
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused');
   await pad.press('south'); check('and the lower one goes on', (await mode()) === 'play');
   await page.keyboard.press('KeyW'); check('a key brings its own hints back', /WASD/.test(await page.textContent('#help')));
 });
@@ -356,9 +356,9 @@ await game('football', 'xbox', async (page, pad, { check, hidden, shot }) => {
   const [id, a] = [await page.evaluate(() => football.sim.s.me), await at()];
   await pad.frames(12); const b = await at(); await pad.stick(0, 0);
   check('the stick runs', b[id] < a[id] - 0.5, `${(b[id] - a[id]).toFixed(1)}`);
-  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'pause'); await shot('pause');
+  await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   await pad.press('east'); check('and the right one goes on', (await mode()) === 'play');
-  await pad.unplug(); check('unplugging pauses', (await mode()) === 'pause');
+  await pad.unplug(); check('unplugging pauses', (await mode()) === 'paused');
 });
 await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) => {
   const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase }; });

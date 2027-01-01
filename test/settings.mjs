@@ -35,11 +35,11 @@ async function game(id) {
     return { page, errors, context };
   };
   const ready = (page) => page.waitForFunction(() => window.tuned && [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent), null, { timeout: 40000 });
-  const mode = (page) => page.evaluate((id) => globalThis[id].mode, id);
+  const mode = (page) => page.evaluate(() => document.body.dataset.screen);
   /** From the title into a round, over whatever pages lie between, and to the pause page. */
   const pause = async (page) => {
     for (let i = 0; i < 40 && await mode(page) !== 'paused'; i++) {
-      await page.evaluate(([id, start]) => { const now = globalThis[id].mode; if (now === 'play') { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; } [...document.querySelectorAll(start)].find((b) => b.checkVisibility() && !b.disabled)?.click(); }, [id, '#start,#cast #leave,[data-first]']);
+      await page.evaluate((start) => { if (document.body.dataset.screen === 'play') { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; } [...document.querySelectorAll(start)].find((b) => b.checkVisibility() && !b.disabled)?.click(); }, '#start,#cast #leave,[data-first]');
       await page.waitForTimeout(150);
     }
     return await mode(page) === 'paused';
