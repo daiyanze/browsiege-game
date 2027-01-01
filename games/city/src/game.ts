@@ -25,6 +25,7 @@ import type { Dir, PlayerPose } from './sprites';
 import { T, ask, dec, keyName, lang, pad, say, setLang } from '../i18n/game';
 import { Choice, Hand, HandHost } from './hand';
 import { LANGS, LANG_NAMES, Lang, saveLang, watchLang } from '../i18n/lang';
+import { hyp } from '../../../shared/content/hyp';
 
 /** Hammer, pistol, rocket launcher. Their names are T.weapons. */
 const WEAPONS = [{ cd: 0.3 }, { cd: 0.19 }, { cd: 0.95 }];
@@ -1037,13 +1038,13 @@ export class Game implements Host, View, TideHost, HandHost {
     p.moving = push ? !!(push.x || push.y) : mx !== 0 || my !== 0;
     if (p.moving && push) {
       // All the way is running.
-      const far = Math.hypot(push.x, push.y);
+      const far = hyp(push.x, push.y);
       const sp = (far > 0.9 ? 240 : 155 * Math.min(1, far / 0.7)) / far;
       p.x += push.x * sp * dt;
       p.y += push.y * sp * dt;
       p.walk += dt;
     } else if (p.moving) {
-      const sp = (binds.down('run') ? 240 : 155) / Math.hypot(mx, my);
+      const sp = (binds.down('run') ? 240 : 155) / hyp(mx, my);
       p.x += mx * sp * dt;
       p.y += my * sp * dt;
       p.walk += dt;
@@ -1534,7 +1535,7 @@ export class Game implements Host, View, TideHost, HandHost {
     const w = this.world;
     const p = this.player;
     const a = rand() * 6.283;
-    const d = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 70;
+    const d = hyp(window.innerWidth, window.innerHeight) / 2 + 70;
     const s = w.findFree(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 10, 260);
     if (!s) return;
     const n = this.addNpc(level >= 5 || (level >= 4 && rand() < 0.5) ? 'admin' : 'mod', s.x, s.y);
@@ -1576,7 +1577,7 @@ export class Game implements Host, View, TideHost, HandHost {
     n.angle += angDiff(ang, n.angle) * Math.min(1, dt * 10);
     n.walk += dt * (speed / 90);
     n.moving = true;
-    return hit !== null && Math.hypot(n.x - ox, n.y - oy) < speed * dt * 0.55;
+    return hit !== null && hyp(n.x - ox, n.y - oy) < speed * dt * 0.55;
   }
 
   private hunt(n: Npc, dt: number, level: number, range: number, dmg: number, rate: number, shoots: boolean): void {
@@ -1821,7 +1822,7 @@ export class Game implements Host, View, TideHost, HandHost {
     }
     if (near < 3 && this.cars.length < 8) {
       const a = rand() * 6.283;
-      const d = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 80 + rand() * 300;
+      const d = hyp(window.innerWidth, window.innerHeight) / 2 + 80 + rand() * 300;
       const s = this.world.findFree(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 26, 300);
       if (s && rectDist(s.x, s.y, window.scrollX, window.scrollY, window.innerWidth, window.innerHeight) > 30) this.addCar(s.x, s.y);
     }
@@ -1867,7 +1868,7 @@ export class Game implements Host, View, TideHost, HandHost {
     const bs = this.bullets;
     for (let i = bs.length - 1; i >= 0; i--) {
       const b = bs[i];
-      const sp = Math.hypot(b.vx, b.vy);
+      const sp = hyp(b.vx, b.vy);
       const steps = Math.max(1, Math.ceil((sp * dt) / 9));
       const sx = (b.vx * dt) / steps;
       const sy = (b.vy * dt) / steps;

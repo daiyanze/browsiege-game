@@ -6,6 +6,7 @@ import { D, RUBBER, TABLES, BLACK, type Kind } from './data';
 import type { Ball } from './physics';
 import { YELLOW } from './rules';
 import { table, type Table } from './table';
+import { hyp } from '../../../shared/content/hyp';
 
 const U = 10;
 const INK = '#141b4d', PAPER = '#fffaf0', SUN = '#ffd43b', STEEL = '#9fb0d8';
@@ -183,7 +184,7 @@ export class View {
     for (const l of t.lines) {
       const p = l.map(([x, y]) => [x * U, y * U]), n = p.length, mx = (p[0][0] + p[n - 1][0]) / 2, mz = (p[0][1] + p[n - 1][1]) / 2;
       for (let i = 0; i + 1 < n; i++) {
-        const [a, b] = [p[i], p[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const [a, b] = [p[i], p[i + 1]], d = hyp(b[0] - a[0], b[1] - a[1]) || 1;
         let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d;
         if (nx * (mx - a[0]) + nz * (mz - a[1]) > 0) { nx = -nx; nz = -nz; }
         const parts = Math.max(1, Math.round(d / PIECE));
@@ -194,7 +195,7 @@ export class View {
         }
       }
       // What is left at both ends, around the jaws.
-      { const m = p.findIndex((_, i) => i + 1 < n && Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > 5), a = p[m], b = p[m + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; if (nx * (mx - a[0]) + nz * (mz - a[1]) < 0) { nx = -nx; nz = -nz; }
+      { const m = p.findIndex((_, i) => i + 1 < n && hyp(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) > 5), a = p[m], b = p[m + 1], d = hyp(b[0] - a[0], b[1] - a[1]); let nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; if (nx * (mx - a[0]) + nz * (mz - a[1]) < 0) { nx = -nx; nz = -nz; }
         for (const [end, from, to] of [[a, 0, m], [b, m + 1, n - 1]] as [number[], number, number][]) { const back = [end[0] + nx * out, end[1] + nz * out], fan = [back, ...p.slice(from, to + 1)]; for (let i = 1; i + 1 < fan.length; i++) s.slope([fan[0], fan[i], fan[i + 1]].map((q) => [q[0], NOSE, q[1]]), part(sk, 0.4, 0.4), [0, 1, 0]); } }
     }
     this.wood(s, t, W + out - 0.01, H + out - 0.01, X, Z);
@@ -247,7 +248,7 @@ export class View {
       const k = (i + 1) % n, [a, b, c, d] = [inner[i], inner[k], outer[k], outer[i]];
       s.slope([[a[0], WOOD, a[1]], [b[0], WOOD, b[1]], [c[0], WOOD, c[1]]], INK, [0, 1, 0]);
       s.slope([[a[0], WOOD, a[1]], [c[0], WOOD, c[1]], [d[0], WOOD, d[1]]], INK, [0, 1, 0]);
-      const wall = (p: number[], q: number[], low: number, sign: number, colour: string) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1e-6) return; const u = [(-(q[1] - p[1]) / l) * sign, 0, ((q[0] - p[0]) / l) * sign]; s.slope([[p[0], low, p[1]], [q[0], low, q[1]], [q[0], WOOD, q[1]], [p[0], WOOD, p[1]]], colour, u); };
+      const wall = (p: number[], q: number[], low: number, sign: number, colour: string) => { const l = hyp(q[0] - p[0], q[1] - p[1]); if (l < 1e-6) return; const u = [(-(q[1] - p[1]) / l) * sign, 0, ((q[0] - p[0]) / l) * sign]; s.slope([[p[0], low, p[1]], [q[0], low, q[1]], [q[0], WOOD, q[1]], [p[0], WOOD, p[1]]], colour, u); };
       wall(a, b, -0.4, 1, '#0b1034'); wall(d, c, -1, -1, INK);
     }
     // A steel rim around every pocket.
@@ -297,7 +298,7 @@ export class View {
     const { stage, balls, flat, lines, t } = this, r = p.radius * U, near = (a: number, k: number) => a * (1 - Math.exp(-dt * k));
     // The camera glides after the white one, and turns with the aim at once.
     const f = this.follow, turn = p.behind.angle + p.behind.turned - f.angle, short = turn - Math.round(turn / (Math.PI * 2)) * Math.PI * 2, all = this.fresh ? 1 : 0;
-    const moved = Math.hypot(p.behind.x - f.x, p.behind.y - f.y) > 0.002;
+    const moved = hyp(p.behind.x - f.x, p.behind.y - f.y) > 0.002;
     f.x += all ? p.behind.x - f.x : near(p.behind.x - f.x, 5); f.y += all ? p.behind.y - f.y : near(p.behind.y - f.y, 5);
     f.angle += all || (!moved && Math.abs(short) < 0.12) ? short : near(short, moved ? 5 : 12);
     f.back += all ? p.behind.back - f.back : near(p.behind.back - f.back, 12);
@@ -352,7 +353,7 @@ export class View {
 
     this.crowd.begin();
     if (k > 0.05) for (const o of this.people) {
-      const ex = o.x - this.eye.x, ez = o.z - this.eye.z, far = Math.hypot(ex, ez);
+      const ex = o.x - this.eye.x, ez = o.z - this.eye.z, far = hyp(ex, ez);
       if (far > 24) this.crowd.put({ x: o.x, y: FLOOR, z: o.z, w: (o.tall * 58) / 68, h: o.tall, spot: o.spot, turn: Math.atan2(-ex, -ez) });
     }
     this.crowd.end();

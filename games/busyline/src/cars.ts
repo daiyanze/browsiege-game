@@ -3,6 +3,7 @@
 import { Arm, BODY, BURSTS, CAR, CarKind, CarType, DRIVE, DT, GARAGE, GUNS, HAUL, Seat, TRUCKS, Team } from './data';
 import type { Input, Person, Sim } from './sim';
 import { H, HOME, Point, RUNWAY, W, WATER, inside } from './world';
+import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export interface Mount { yaw: number; pitch: number; guns: { mag: number; reload: number; cd: number }[] }
 export interface Car {
@@ -82,7 +83,7 @@ export class Cars {
   /** How far a place is from the side of a car. */
   gap(c: Car, x: number, z: number): number {
     const t = CAR[c.kind], dx = x - c.x, dz = z - c.z, fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    return Math.hypot(Math.max(0, Math.abs(dx * fx + dz * fz) - t.long / 2), Math.max(0, Math.abs(dz * fx - dx * fz) - t.wide / 2));
+    return hyp(Math.max(0, Math.abs(dx * fx + dz * fz) - t.long / 2), Math.max(0, Math.abs(dz * fx - dx * fz) - t.wide / 2));
   }
   /** The damaged car next to an engineer. */
   broken(p: Person, far: number): Car | null { return p.car >= 0 ? null : this.sim.s.cars.find((c) => c.hp > 0 && c.team === p.team && c.hp < CAR[c.kind].hp && Math.abs(c.y - p.y) < 1.6 && this.gap(c, p.x, p.z) < far) ?? null; }
@@ -131,14 +132,14 @@ export class Cars {
   /** The point of its own that a base stands at, or -1. */
   site(c: Car): number {
     const { ground: g, s } = this.sim;
-    return !c.ground || g.wet(c.x, c.z) ? -1 : g.flags.findIndex((f, n) => s.posts[n].team === c.team && Math.hypot(f.x - c.x, f.z - c.z) <= HAUL.reach);
+    return !c.ground || g.wet(c.x, c.z) ? -1 : g.flags.findIndex((f, n) => s.posts[n].team === c.team && hyp(f.x - c.x, f.z - c.z) <= HAUL.reach);
   }
   /** What somebody could do by holding a key, from a seat or from next to it. */
   chore(p: Person): { c: Car; what: 'deploy' | 'load' | 'unload' } | null {
     const { job } = p.kit;
     if (job !== 'engineer' && job !== 'support') return null;
     for (const c of p.car >= 0 ? [this.sim.s.cars[p.car]] : this.sim.s.cars) {
-      if (c.hp <= 0 || c.team !== p.team || c.kind !== (job === 'engineer' ? 'base' : 'truck') || Math.hypot(c.vx, c.vz) > 0.6 || (p.car < 0 && (Math.abs(c.y - p.y) > 1.6 || this.gap(c, p.x, p.z) > DRIVE.near))) continue;
+      if (c.hp <= 0 || c.team !== p.team || c.kind !== (job === 'engineer' ? 'base' : 'truck') || hyp(c.vx, c.vz) > 0.6 || (p.car < 0 && (Math.abs(c.y - p.y) > 1.6 || this.gap(c, p.x, p.z) > DRIVE.near))) continue;
       if (c.kind === 'base') { if (this.site(c) >= 0) return { c, what: 'deploy' }; continue; }
       if (c.load < HAUL.load && inside(HOME[c.team], c.x, c.z)) return { c, what: 'load' };
       const to = this.station(c.team);
@@ -183,7 +184,7 @@ export class Cars {
         if (!CAR[c.kind].back) continue;
         c.back -= DT;
         const at = placeOf(c.team, c.kind, c.place);
-        if (c.back <= 0 && !s.cars.some((o) => o !== c && o.hp > 0 && Math.hypot(o.x - at.x, o.z - at.z) < 3) && !s.people.some((p) => p.hp > 0 && p.car < 0 && Math.hypot(p.x - at.x, p.z - at.z) < 2)) this.fresh(c);
+        if (c.back <= 0 && !s.cars.some((o) => o !== c && o.hp > 0 && hyp(o.x - at.x, o.z - at.z) < 3) && !s.people.some((p) => p.hp > 0 && p.car < 0 && hyp(p.x - at.x, p.z - at.z) < 2)) this.fresh(c);
         continue;
       }
       if (c.kind === 'station') { c.calm += DT; this.bump(c, CAR.station); continue; }
@@ -231,7 +232,7 @@ export class Cars {
   private wish(c: Car, i: Input | undefined): { go: number; turn: number } {
     if (!i) return { go: 0, turn: 0 };
     if (i.drive) return i.drive;
-    const len = Math.min(1, Math.hypot(i.mx, i.mz));
+    const len = Math.min(1, hyp(i.mx, i.mz));
     if (len < 0.1) return { go: 0, turn: 0 };
     const off = turn(Math.atan2(i.mx, -i.mz) - c.yaw);
     // Behind it and slow: backwards is shorter.
@@ -297,7 +298,7 @@ export class Cars {
 
   /** A plane goes where its pilot looks, as fast as it can turn. On the ground it needs speed first. */
   private glide(c: Car, t: CarType, i?: Input): void {
-    const g = this.sim.ground, go = i ? i.drive?.go ?? (Math.hypot(i.mx, i.mz) > 0.3 ? 1 : 0) : -0.4;
+    const g = this.sim.ground, go = i ? i.drive?.go ?? (hyp(i.mx, i.mz) > 0.3 ? 1 : 0) : -0.4;
     let want = i?.yaw ?? c.yaw, tilt = i ? Math.max(-1, Math.min(0.8, i.pitch)) : -0.25;
     if (c.ground) {
       c.pace += ((go > 0 ? t.top * go : 0) - c.pace) * DT * (go > 0 ? t.gain : 1.1);
@@ -331,24 +332,27 @@ export class Cars {
       this.crash(c, t);
       return;
     }
-    const inMap = c.x > 0 && c.z > 0 && c.x < W && c.z < H, d = Math.hypot(c.vx, c.vy, c.vz) || 1, floor = g.ground(c.x, c.z);
+    const inMap = c.x > 0 && c.z > 0 && c.x < W && c.z < H, d = hyp3(c.vx, c.vy, c.vz) || 1, floor = g.ground(c.x, c.z);
     if (inMap && g.cast(ox, oy + 0.5, oz, c.vx / d, c.vy / d, c.vz / d, d * DT + 1.2) < d * DT + 1.1 && g.struck?.what !== 'ground') { this.hurt(c, 9999, c.by, 'fall'); return; }
     if (c.y > floor) return;
     // Coming down gently it lands, otherwise that was it.
     if (c.vy > -7.5 && Math.abs(c.roll) < 0.7 && inMap) { c.y = floor; c.ground = true; } else this.hurt(c, 9999, c.by, 'fall');
   }
 
+  private end = { x: 0, z: 0 };
   /** Runs into walls and what lies around. Heavy ones go through. */
   private crash(c: Car, t: CarType): void {
-    const g = this.sim.ground, fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw), r = t.wide / 2, far = Math.max(0, t.long / 2 - r), pace = Math.hypot(c.vx, c.vz);
+    const g = this.sim.ground, fx = Math.sin(c.yaw), fz = -Math.cos(c.yaw), r = t.wide / 2, far = Math.max(0, t.long / 2 - r), pace = hyp(c.vx, c.vz);
     let dx = 0, dz = 0;
-    for (const s of far > 0.2 ? [1, -1, 0] : [0]) {
-      const p = { x: c.x + fx * far * s, z: c.z + fz * far * s }, x = p.x, z = p.z;
-      if (!g.push(p, r, c.y, t.tall, (cx, cz) => { if (t.smash && pace > 1.2) g.ram(cx, cz, c.y, t.smash * Math.min(1, pace / 5) * (c.kind === 'tank' ? 1 : 0.6)); })) continue;
+    const p = this.end, ram = t.smash && pace > 1.2 ? (cx: number, cz: number): void => g.ram(cx, cz, c.y, t.smash * Math.min(1, pace / 5) * (c.kind === 'tank' ? 1 : 0.6)) : undefined;
+    // Its front, its rear and its middle, or only that if it is round.
+    for (let n = far > 0.2 ? 0 : 2; n < 3; n++) {
+      const s = n === 0 ? 1 : n === 1 ? -1 : 0, x = (p.x = c.x + fx * far * s), z = (p.z = c.z + fz * far * s);
+      if (!g.push(p, r, c.y, t.tall, ram)) continue;
       dx += p.x - x; dz += p.z - z;
     }
     if (!dx && !dz) return;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     c.x += dx; c.z += dz;
     const into = -(c.vx * dx + c.vz * dz) / d;
     if (into <= 0) return;
@@ -358,16 +362,16 @@ export class Cars {
   }
   /** Pushes other cars away and runs over people. */
   private bump(c: Car, t: CarType): void {
-    const { sim } = this, { s } = sim, pace = Math.hypot(c.vx, c.vz);
+    const { sim } = this, { s } = sim, pace = hyp(c.vx, c.vz);
     for (const o of s.cars) {
       if (o.id <= c.id || o.hp <= 0 || Math.abs(o.y - c.y) > 1.5) continue;
-      const u = CAR[o.kind], dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || 1, gap = (t.wide + t.long) * 0.25 + (u.wide + u.long) * 0.25;
+      const u = CAR[o.kind], dx = o.x - c.x, dz = o.z - c.z, d = hyp(dx, dz) || 1, gap = (t.wide + t.long) * 0.25 + (u.wide + u.long) * 0.25;
       if (d >= gap) continue;
       // The heavier one moves less, and a station not at all.
       const k = (gap - d) / d, w = !t.top ? 0 : !u.top ? 1 : u.hp / (t.hp + u.hp);
       c.x -= dx * k * w; c.z -= dz * k * w;
       o.x += dx * k * (1 - w); o.z += dz * k * (1 - w);
-      const hard = Math.hypot(c.vx - o.vx, c.vz - o.vz);
+      const hard = hyp(c.vx - o.vx, c.vz - o.vz);
       if (hard > 5 && c.team !== o.team && c.calm > 0.3) { this.hurt(o, hard * t.hp * 0.018, c.seats[0] ?? -1, 'ram'); this.hurt(c, hard * u.hp * 0.018, o.seats[0] ?? -1, 'ram'); }
     }
     for (const p of s.people) {
@@ -446,7 +450,7 @@ export class Cars {
       if (c.hp <= 0 || c.team === team) continue;
       const t = CAR[c.kind], full = b.car * (t.hard ?? 1);
       if (c === straight) { this.hurt(c, full, by, arm); continue; }
-      const d = Math.hypot(this.gap(c, x, z), Math.max(0, Math.abs(y - c.y - t.tall / 2) - t.tall / 2));
+      const d = hyp(this.gap(c, x, z), Math.max(0, Math.abs(y - c.y - t.tall / 2) - t.tall / 2));
       if (d < b.r) this.hurt(c, full * 0.7 * (1 - d / b.r), by, arm);
     }
   }

@@ -166,6 +166,7 @@ bun test/scores.mjs       # 记分牌的记录，不用先构建
 bun test/coins.mjs        # 字节币钱包，不用先构建
 bun test/goods.mjs        # 大厅的中奖转盘、装扮和道具：几率、奖券、买卖，不用先构建
 bun test/in-step.mjs      # 牌桌的声音不早于画面，只重画一部分和全部重画一样，要先构建七款牌
+bun test/music.mjs slide  # 局内背景音乐：曲子的长度和响度，什么时候响、停、静音，要先构建那款；不写代号跑全部，`out <文件夹>` 另存成 .wav
 bun test/engine.mjs       # 谁能引用谁，每款游戏的文件齐不齐。引擎自己的检查在它的仓库里
 bun games/city/test/ext.mjs         # 插件流程测试：点击启动、存档、跨页续玩、设置页
 bun games/city/tools/make-packs.mjs && bun games/city/test/packs.mjs   # 美术包：导入、切换、删除、拒绝坏文件。后面加网址可在真实网页上试
@@ -276,6 +277,15 @@ dist/           全部构建结果，一款一个文件夹
 - 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
 - 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
 - 底色会被不透明的大图盖住时，用 `shared/content/paint.ts` 的 `around` 只涂露出来的部分；大部分是空的图，用 `used` 量出有内容的那一块，只画那一块。
+
+### 局内背景音乐
+
+第一批是“滑动验证”“群发”“守住首页”“空标签页”。曲子用文字写在 `games/<代号>/src/music.ts`，由 `shared/content/music.ts` 现场合成，不用下载任何文件。**曲子必须自己写，不能照着别人的歌写。**
+
+- **所有游戏都用“空标签页”那种慢爵士**：软键盘、偶尔的钟声、刷子鼓（Grant 2027-01-01 听过四种后只留这一种，电子乐、木琴和进行曲都不要）。用 `slow({ 和弦, 主歌, 桥段 })` 写，每款自己的和弦和旋律；紧张的时候用 `steady`，稍快、鼓点更稳，不换成吵的乐器。
+- 接一款：在 `src/music.ts` 里 `export const music = gameMusic({ 曲名: slow({ … }) }, sound, 0.4)`，主循环每一帧调用一次 `music.scene(曲名, 是否暂停)`，没有对局时传 `null`，再把这款加进 `test/music.mjs` 的 `GAMES`。换曲名会淡入淡出，所以打首领、最后阶段可以另写一首。
+- 谱子里 `F#4` 是一个音，`C4+E4+G4` 是同时响，`x` 是鼓，`.` 是休止，`:3` 是三倍长。每一部分都要凑满整小节，短的自己重复。
+- 音量在设置页的“音乐”一行，`gameSettings` 自己会找到这一页的音乐，所以 `gameMusic` 要先建。没有设置页的游戏，音乐跟着 `sound.muted` 静音。
 
 ### 手机、手柄、键盘
 

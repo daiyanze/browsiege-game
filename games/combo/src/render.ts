@@ -8,6 +8,7 @@ import { MAX_LEVEL, BOSS, H, KEYS, NEAR, RAISE, SKILLS, UNLOCK, W, comboOf, main
 import { levelOf, trapAt, type Belt, type Rect } from './maps';
 import { type Boss, gapAt, pushedOut, type Foe, type GameEvent, type Person, type Sim } from './sim';
 import { T } from './words';
+import { hyp } from '../../../shared/content/hyp';
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -346,7 +347,7 @@ export class Renderer {
   private previews(sim: Sim, me: Person): void {
     if (me.keys.length !== 2 || me.down) return;
     const near = new Set<number>();
-    for (const key of KEYS) for (const c of sim.s.caps.filter((o) => o.key === key).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, 3)) near.add(c.id);
+    for (const key of KEYS) for (const c of sim.s.caps.filter((o) => o.key === key).sort((a, b) => hyp(a.x - me.x, a.y - me.y) - hyp(b.x - me.x, b.y - me.y)).slice(0, 3)) near.add(c.id);
     for (const c of sim.s.caps) {
       if (!near.has(c.id) || c.t < 0.5) continue;
       const id = comboOf([...me.keys, c.key]);
@@ -557,7 +558,7 @@ export class Renderer {
     b.path.forEach(([x, y], i) => {
       if (!i) { g.moveTo(x, y); return; }
       const [px, py] = b.path[i - 1];
-      const n = Math.max(2, Math.round(Math.hypot(x - px, y - py) / 34));
+      const n = Math.max(2, Math.round(hyp(x - px, y - py) / 34));
       for (let j = 1; j < n; j++) g.lineTo(px + ((x - px) * j) / n + (Math.random() - 0.5) * 24, py + ((y - py) * j) / n + (Math.random() - 0.5) * 24);
       g.lineTo(x, y);
     });

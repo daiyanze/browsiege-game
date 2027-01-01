@@ -4,6 +4,7 @@ import { Grid, Rng } from '../../../shared/engine';
 import { think } from './bots';
 import * as D from './data';
 import { HZ, type Change, type HeroId, type PluginId, type Point, type Skill, type Team } from './data';
+import { hyp } from '../../../shared/content/hyp';
 
 export type Kind = 'hero' | 'near' | 'far' | 'cookie' | 'captcha' | 'video' | 'boss' | 'tower' | 'core' | 'decoy';
 /** What lasts for a while: how strong and how long. */
@@ -59,7 +60,7 @@ export interface State {
 }
 export interface Settings { seed: number; hero: HeroId; level: number; /** Only for measuring: levels of both sides, and nobody human. */ bots?: [number, number]; picks?: HeroId[]; /** Which of the ten in `picks` are people. Else the first one is. */ people?: number[] }
 
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => hyp(a.x - b.x, a.y - b.y);
 export const isHero = (u: Unit): boolean => u.kind === 'hero';
 export const isMob = (u: Unit): boolean => u.kind === 'near' || u.kind === 'far';
 export const isStone = (u: Unit): boolean => u.kind === 'tower' || u.kind === 'core';
@@ -161,7 +162,7 @@ export class Sim {
   }
   can(p: Player, slot: number): boolean { return p.cds[slot] <= 0 && (slot < 2 || p.level >= D.ULT); }
   owed(p: Player): number { return p.perks.length < 3 && p.level >= D.PERKS_AT[p.perks.length] ? p.perks.length : -1; }
-  atHome(u: Unit): boolean { return u.team < 2 && Math.hypot(u.x - D.SPAWNS[u.team as Team][0], u.y - D.SPAWNS[u.team as Team][1]) < D.HOME; }
+  atHome(u: Unit): boolean { return u.team < 2 && hyp(u.x - D.SPAWNS[u.team as Team][0], u.y - D.SPAWNS[u.team as Team][1]) < D.HOME; }
   /** Puts together what the level and the plug-ins give. */
   private stats(u: Unit): void {
     const p = u.hero!, h = D.HEROES[p.who], b = D.BODIES[h.role], l = p.level - 1, was = u.max;
@@ -207,7 +208,7 @@ export class Sim {
   foe(a: { team: number }, b: Unit): boolean { return !b.dead && a.team !== b.team; }
   /** Those around a place whom this side can hurt. Skills leave buildings alone. */
   around(team: number, x: number, y: number, r: number, stones = false): Unit[] {
-    return this.s.units.filter((u) => u.team !== team && !u.dead && (stones || !isStone(u)) && Math.hypot(u.x - x, u.y - y) < r + u.r);
+    return this.s.units.filter((u) => u.team !== team && !u.dead && (stones || !isStone(u)) && hyp(u.x - x, u.y - y) < r + u.r);
   }
   hurt(by: Unit | null, u: Unit, n: number, skill = false, echo = false): number {
     if (u.dead || this.has(u, 'safe') || !this.bare(u)) return 0;
@@ -324,7 +325,7 @@ export class Sim {
   }
   /** Whom a basic attack goes for: whoever is most in the direction, or the nearest. */
   pick(u: Unit, ax: number, ay: number, range: number): Unit | null {
-    const way = Math.hypot(ax, ay) > 0.05 ? Math.atan2(ay, ax) : null;
+    const way = hyp(ax, ay) > 0.05 ? Math.atan2(ay, ax) : null;
     let best: Unit | null = null, least = Infinity;
     for (const o of this.s.units) {
       if (!this.foe(u, o) || !o.seen[u.team as Team] || !this.bare(o) || (this.has(o, 'safe'))) continue;
@@ -344,12 +345,12 @@ export class Sim {
       const m = this.heroes.filter((h) => h.team === u.team && h !== u && !h.dead && dist(h, u) < k.range).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
       return m ? [(m.x - u.x) / k.range, (m.y - u.y) / k.range] : [0, 0];
     }
-    if (k.use === 'go') { const d = Math.hypot(mx, my); return d > 0.1 ? [mx / d, my / d] : face; }
+    if (k.use === 'go') { const d = hyp(mx, my); return d > 0.1 ? [mx / d, my / d] : face; }
     if (k.use === 'heal') return [0, 0];
     const all = this.s.units.filter((o) => this.foe(u, o) && !isStone(o) && o.seen[u.team as Team] && dist(o, u) < reach + o.r);
     const o = all.sort((a, b) => dist(a, u) - (isHero(a) ? 900 : 0) - dist(b, u) + (isHero(b) ? 900 : 0))[0];
     if (!o) return k.aim === 'spot' ? [face[0] * 0.6, face[1] * 0.6] : face;
-    const late = k.range > 400 ? 0.3 : 0.1, x = o.x + (o.x - o.px) * HZ * late - u.x, y = o.y + (o.y - o.py) * HZ * late - u.y, d = Math.hypot(x, y) || 1;
+    const late = k.range > 400 ? 0.3 : 0.1, x = o.x + (o.x - o.px) * HZ * late - u.x, y = o.y + (o.y - o.py) * HZ * late - u.y, d = hyp(x, y) || 1;
     if (k.use === 'block') { const q = Math.min(1, (d + 90) / k.range); return [(x / d) * q, (y / d) * q]; }
     return k.aim === 'way' ? [x / d, y / d] : [(x / d) * Math.min(1, d / k.range), (y / d) * Math.min(1, d / k.range)];
   }
@@ -373,11 +374,11 @@ export class Sim {
     if (u.hero) { u.hero.dash = null; u.hero.recall = 0; }
   }
   private cast(u: Unit, slot: number, ax: number, ay: number): void {
-    const p = u.hero!, k = this.skill(p, slot), len = Math.hypot(ax, ay);
+    const p = u.hero!, k = this.skill(p, slot), len = hyp(ax, ay);
     const a = len > 0.02 ? Math.atan2(ay, ax) : u.look, far = Math.min(1, len) * k.range;
     const tx = u.x + Math.cos(a) * (k.aim === 'spot' ? far : k.range), ty = u.y + Math.sin(a) * (k.aim === 'spot' ? far : k.range);
     const key = `${p.who}${slot}`, boom = (x: number, y: number, r: number, name = key) => this.events.push({ e: 'boom', k: name, x, y, r, team: u.team });
-    const heroes = (x: number, y: number, r: number) => this.heroes.filter((h) => h.team === u.team && !h.dead && Math.hypot(h.x - x, h.y - y) < r);
+    const heroes = (x: number, y: number, r: number) => this.heroes.filter((h) => h.team === u.team && !h.dead && hyp(h.x - x, h.y - y) < r);
     p.cds[slot] = k.cd; p.recall = 0; p.pull = 0; u.shot = 0;
     delete u.marks.hide;
     if (len > 0.02 && k.aim !== 'self') u.look = a;
@@ -421,7 +422,7 @@ export class Sim {
       }
       case 'fox2': this.zone({ k: 'mails', x: tx, y: ty, r: k.r, wait: 0.3, t: k.secs, every: k.secs / k.count, n: k.v }, u); break;
       case 'bee0': case 'bee2': {
-        const m = heroes(u.x, u.y, k.range).filter((h) => h !== u).sort((q, w) => (len > 0.02 ? Math.hypot(q.x - u.x - ax * k.range, q.y - u.y - ay * k.range) - Math.hypot(w.x - u.x - ax * k.range, w.y - u.y - ay * k.range) : 0))[0] ?? u;
+        const m = heroes(u.x, u.y, k.range).filter((h) => h !== u).sort((q, w) => (len > 0.02 ? hyp(q.x - u.x - ax * k.range, q.y - u.y - ay * k.range) - hyp(w.x - u.x - ax * k.range, w.y - u.y - ay * k.range) : 0))[0] ?? u;
         if (slot === 2) { this.zone({ k: 'swarm', x: m.x, y: m.y, r: k.r, t: k.secs, every: 0.4, n: k.v * 0.55, on: m.id }, u); break; }
         if (m !== u) { const d = dist(m, u); this.dash(u, Math.atan2(m.y - u.y, m.x - u.x), Math.max(0, d - 50), Math.max(0.12, d / 1500), 'fly'); this.put(m, 'shield', k.v, k.secs); if (m.hero) p.healed += k.v * 0.5; }
         this.put(u, 'shield', k.v, k.secs); break;
@@ -486,7 +487,7 @@ export class Sim {
   }
   private pace(u: Unit): number { return u.speed * (1 - Math.min(0.75, this.mark(u, 'slow'))) * (1 + this.mark(u, 'haste')); }
   private move(u: Unit, x: number, y: number, dt: number, share = 1): void {
-    const d = Math.hypot(x, y);
+    const d = hyp(x, y);
     if (d < 0.05) { u.walk = 0; return; }
     const v = this.pace(u) * share * Math.min(1, d) * dt;
     u.x += (x / d) * v; u.y += (y / d) * v;
@@ -511,7 +512,7 @@ export class Sim {
     p.hold = Math.max(0, p.hold - dt);
     if (p.dash) this.dashing(u, p.dash, dt);
     else if (!stuck && p.hold <= 0) {
-      const going = Math.hypot(i.mx, i.my) > 0.05;
+      const going = hyp(i.mx, i.my) > 0.05;
       if (going) {
         if (p.recall) p.recall = 0;
         delete u.marks.stand;
@@ -529,7 +530,7 @@ export class Sim {
     if (p.recall > 0 && (p.recall -= dt) <= 0) { const [x, y] = D.SPAWNS[u.team as Team]; p.recall = 0; u.x = u.px = x; u.y = u.py = y; this.events.push({ e: 'home', id: u.id }); }
     if (p.busy && p.hold <= 0) this.keep(u, p.busy, i, dt);
     if (i.cast >= 0 && i.cast < 3 && this.can(p, i.cast) && !p.dash && p.hold <= 0 && !p.busy) {
-      const k = D.HEROES[p.who].skills[i.cast], none = Math.hypot(i.ax, i.ay) < 0.02, [ax, ay] = none || k.aim === 'self' ? this.aim(u, i.cast, i.mx, i.my) : [i.ax, i.ay];
+      const k = D.HEROES[p.who].skills[i.cast], none = hyp(i.ax, i.ay) < 0.02, [ax, ay] = none || k.aim === 'self' ? this.aim(u, i.cast, i.mx, i.my) : [i.ax, i.ay];
       this.cast(u, i.cast, ax, ay);
     }
     u.cd -= dt;
@@ -566,7 +567,7 @@ export class Sim {
     const p = u.hero!;
     if (b.k === 'smash') {
       const k = this.skill(p, 2); b.next += 0.32;
-      if (Math.hypot(i.ax, i.ay) > 0.05) u.look = Math.atan2(i.ay, i.ax);
+      if (hyp(i.ax, i.ay) > 0.05) u.look = Math.atan2(i.ay, i.ax);
       const x = u.x + Math.cos(u.look) * k.range * 0.75, y = u.y + Math.sin(u.look) * k.range * 0.75;
       for (const o of this.around(u.team, x, y, k.r)) { this.hurt(u, o, b.n, true); this.put(o, 'slow', 0.25, 0.4); }
       this.events.push({ e: 'boom', k: 'badger2', x, y, r: k.r, team: u.team });
@@ -582,7 +583,7 @@ export class Sim {
     u.x += d.vx * t; u.y += d.vy * t; d.t -= dt;
     const [bx, by] = [u.x, u.y];
     this.fit(u, d.k === 'dig' || d.k === 'fly');
-    if (Math.hypot(u.x - bx, u.y - by) > 12) d.t = 0;
+    if (hyp(u.x - bx, u.y - by) > 12) d.t = 0;
     if (d.k === 'slide' || d.k === 'bite') for (const o of this.around(u.team, u.x, u.y, 34)) {
       if (d.hits.includes(o.id)) continue;
       d.hits.push(o.id);
@@ -600,8 +601,8 @@ export class Sim {
   /** Standing still at a socket pulls the plug. Popups do not disturb, whoever plays does. */
   private pulling(u: Unit, dt: number): void {
     const { s } = this, p = u.hero!, t = (1 - u.team) as Team;
-    const lane = s.plugs[t].findIndex((there, l) => there && Math.hypot(u.x - D.PLUGS[t][l][0], u.y - D.PLUGS[t][l][1]) < D.PULL.near && !s.units.some((q) => q.kind === 'tower' && q.team === t && q.lane === l && !q.dead));
-    const main = s.open[t] && Math.hypot(u.x - D.CORES[t][0], u.y - D.CORES[t][1]) < D.PULL.core;
+    const lane = s.plugs[t].findIndex((there, l) => there && hyp(u.x - D.PLUGS[t][l][0], u.y - D.PLUGS[t][l][1]) < D.PULL.near && !s.units.some((q) => q.kind === 'tower' && q.team === t && q.lane === l && !q.dead));
+    const main = s.open[t] && hyp(u.x - D.CORES[t][0], u.y - D.CORES[t][1]) < D.PULL.core;
     if ((lane < 0 && !main) || p.still < 0.15 || u.shot < 0.3 || u.sore < 0.4) { p.pull = 0; return; }
     p.pull += dt;
     if (p.pull < D.PULL.secs) return;
@@ -640,8 +641,8 @@ export class Sim {
     } else {
       const lane = D.LANES[u.lane], step = u.team ? -1 : 1;
       let [x, y] = lane[u.at];
-      while (Math.hypot(x - u.x, y - u.y) < 60 && lane[u.at + step]) { u.at += step; [x, y] = lane[u.at]; }
-      if (!lane[u.at + step] && Math.hypot(x - u.x, y - u.y) < 70) [x, y] = D.CORES[1 - u.team];
+      while (hyp(x - u.x, y - u.y) < 60 && lane[u.at + step]) { u.at += step; [x, y] = lane[u.at]; }
+      if (!lane[u.at + step] && hyp(x - u.x, y - u.y) < 70) [x, y] = D.CORES[1 - u.team];
       this.walkTo(u, x, y, dt);
     }
   }
@@ -654,16 +655,16 @@ export class Sim {
     u.cd -= dt;
     const boss = u.kind === 'boss', [hx, hy] = boss ? D.BOSS.at[this.s.bossSide] : D.CAMPS[u.home].at;
     let o = this.unit(u.target);
-    if (o && (o.dead || o.team === 2 || Math.hypot(o.x - hx, o.y - hy) > D.CAMPING.leash + (boss ? 120 : 0))) { o = undefined; u.target = 0; }
+    if (o && (o.dead || o.team === 2 || hyp(o.x - hx, o.y - hy) > D.CAMPING.leash + (boss ? 120 : 0))) { o = undefined; u.target = 0; }
     if (o) {
       const range = u.range;
       if (dist(o, u) - o.r > range) { if (!boss) this.walkTo(u, o.x, o.y, dt); else if (dist(o, u) > range + 180) u.target = 0; }
       else if (u.cd <= 0) {
         if (!boss) this.bite(u, o);
-        else { u.cd = u.gap; u.shot = 0; const { x, y } = o; for (const q of this.heroes) if (!q.dead && Math.hypot(q.x - x, q.y - y) < 120) this.hurt(u, q, u.atk); this.events.push({ e: 'boom', k: 'boss', x, y, r: 120, team: 2 }); }
+        else { u.cd = u.gap; u.shot = 0; const { x, y } = o; for (const q of this.heroes) if (!q.dead && hyp(q.x - x, q.y - y) < 120) this.hurt(u, q, u.atk); this.events.push({ e: 'boom', k: 'boss', x, y, r: 120, team: 2 }); }
       }
     } else {
-      if (Math.hypot(u.x - hx, u.y - hy) > 12) this.walkTo(u, hx, hy, dt); else u.walk = 0;
+      if (hyp(u.x - hx, u.y - hy) > 12) this.walkTo(u, hx, hy, dt); else u.walk = 0;
       if (u.hit > 4) u.hp = Math.min(u.max, u.hp + u.max * 0.12 * dt);
     }
   }
@@ -705,7 +706,7 @@ export class Sim {
       if (b.to) {
         const o = this.unit(b.to);
         if (!o || o.dead) { b.left = 0; continue; }
-        const d = Math.hypot(o.x - b.x, o.y - 20 - b.y), v = b.speed * dt;
+        const d = hyp(o.x - b.x, o.y - 20 - b.y), v = b.speed * dt;
         if (d > v + 8) { b.x += ((o.x - b.x) / d) * v; b.y += ((o.y - 20 - b.y) / d) * v; continue; }
         b.x = o.x; b.y = o.y - 20;
         if (this.has(o, 'safe')) { b.left = 0; continue; }
@@ -732,7 +733,7 @@ export class Sim {
   private spawn(): void {
     const { s } = this, t = this.secs, m = t / 60, grow = 1 + m * D.MOB.grow + Math.max(0, t - D.LATE) / 60 * D.MOB.late;
     for (const team of [0, 1] as Team[]) for (let lane = 0; lane < 3; lane++) {
-      const strong = !s.plugs[1 - team][lane], l = D.LANES[lane], at = team ? l.length - 1 : 0, [bx, by] = l[team ? at - 1 : 1], d = Math.hypot(bx - l[at][0], by - l[at][1]), cx = (l[at][0] - bx) / d, cy = (l[at][1] - by) / d;
+      const strong = !s.plugs[1 - team][lane], l = D.LANES[lane], at = team ? l.length - 1 : 0, [bx, by] = l[team ? at - 1 : 1], d = hyp(bx - l[at][0], by - l[at][1]), cx = (l[at][0] - bx) / d, cy = (l[at][1] - by) / d;
       for (let i = 0; i < 4; i++) {
         const kind = i < 3 ? 'near' : 'far', b = D.MOB[kind], u = this.add(kind, team, l[at][0] + cx * i * 20 - cy * (i % 2 ? 20 : -20), l[at][1] + cy * i * 20 + cx * (i % 2 ? 20 : -20), b.r, null);
         const hp = b.hp * grow * (strong ? D.MOB.strong.hp : 1);
@@ -796,7 +797,7 @@ export class Sim {
     for (let i = 0; i < mobs.length; i++) for (let j = i + 1; j < mobs.length; j++) {
       const a = mobs[i], b = mobs[j], x = b.x - a.x, y = b.y - a.y;
       if (Math.abs(x) > 36 || Math.abs(y) > 30) continue;
-      const d = Math.hypot(x, y * 1.2) || 1;
+      const d = hyp(x, y * 1.2) || 1;
       if (d < 36) { const k = (36 - d) * 0.12; a.x -= (x / d || 0.7) * k; b.x += (x / d || 0.7) * k; a.y -= (y / d) * k; b.y += (y / d) * k; }
     }
     this.zones(dt);

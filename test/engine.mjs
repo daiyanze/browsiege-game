@@ -27,6 +27,10 @@ check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
   const own = all.filter((f) => /^(games|shared)\//.test(f) && text(f).split('\n').some((l) => /devicePixelRatio/.test(l) && !/picture\.scale\(/.test(l)));
   check('and every canvas is as sharp as it is allowed to be', !own.length, own.join(' '));
 }
+{ // It keeps every number in memory of its own, and cleaning that up is what makes a game stutter now and then.
+  const rough = all.filter((f) => /^(games|shared)\//.test(f) && text(f).split('\n').some((l) => /Math\.hypot\(/.test(l) && !/^\s*(\/\/|\/?\*)/.test(l)));
+  check('games measure with hyp() of shared/content/hyp.ts, not with Math.hypot', !rough.length, rough.join(' '));
+}
 check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from 'syndroo(\/solid|\/lan|\/mods)?';)/.test(l))));
 for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
 console.log(failures ? `${failures} failed` : 'all passed');

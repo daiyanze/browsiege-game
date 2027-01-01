@@ -23,6 +23,7 @@ import { online, type Input as Sent, type Opts, type Round } from './online';
 import { scored } from '../../../shared/content/scores';
 import * as value from './coins';
 import { ON } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string): E => document.getElementById(id) as E;
 const stage = $<HTMLCanvasElement>('stage'), body = document.body;
@@ -332,16 +333,16 @@ function target(): { yaw: number; off: number; far: number; x: number; z: number
     if (o.team === p.team || o.hp <= 0 || !view.visible(o.id)) continue;
     const to = Math.atan2(o.x - p.x, -(o.z - p.z)), off = Math.abs(Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)));
     if (off > 0.5 || (best && off > best.off) || !clear(p.x, y, p.z, o.x, o.y + 1, o.z) || sim.smoked(p.x, p.z, o.x, o.z)) continue;
-    best = { yaw: to, off, far: Math.hypot(o.x - p.x, o.z - p.z), x: o.x, z: o.z };
+    best = { yaw: to, off, far: hyp(o.x - p.x, o.z - p.z), x: o.x, z: o.z };
   }
   return best;
 }
 function turn(dt: number): void {
-  const { x, y } = pad.right, d = Math.hypot(x, y);
+  const { x, y } = pad.right, d = hyp(x, y);
   if (view.look === 'above') {
     if (d > 0.25) points = { x: x / d, z: y / d, far: 2 + d * 8 };
     // Whoever does not aim looks where they walk.
-    else { const w = Math.hypot(pad.left.x, pad.left.y); if (w > 0.25 && !pad.down('fire') && !pad.down('zoom')) points = { x: pad.left.x / w, z: pad.left.y / w, far: 6 }; }
+    else { const w = hyp(pad.left.x, pad.left.y); if (w > 0.25 && !pad.down('fire') && !pad.down('zoom')) points = { x: pad.left.x / w, z: pad.left.y / w, far: 6 }; }
     return;
   }
   if (!d || me().hp <= 0) return;
@@ -372,11 +373,11 @@ function press(): void {
 /** How far the left thumb is from the middle, 0 to 1 each way. */
 function pushed(): { x: number; y: number } {
   const s = thumbs.pulled, x = (s?.dx ?? 0) / REACH, y = (s?.dy ?? 0) / REACH;
-  return Math.hypot(x, y) > 0.18 ? { x, y } : { x: 0, y: 0 };
+  return hyp(x, y) > 0.18 ? { x, y } : { x: 0, y: 0 };
 }
 /** From above the right thumb points and shoots. What is thrown leaves when it lets go, as far as it was pulled. */
 function thumbed(): [number, number] {
-  const p = me(), toss = isToss(p.hand), r = thumbs.aimed, pull = r ? Math.min(1, Math.hypot(r.dx, r.dy) / REACH) : 0, walks = pushed();
+  const p = me(), toss = isToss(p.hand), r = thumbs.aimed, pull = r ? Math.min(1, hyp(r.dx, r.dy) / REACH) : 0, walks = pushed();
   let far = 6;
   shoots = false;
   if (r && pull > 0.25) {
@@ -396,7 +397,7 @@ function* inSight(): Generator<{ far: number; side: number; up: number; high: nu
   const p = me(), y = sim.eye(p);
   for (const o of sim.s.people) {
     if (o.team === p.team || o.hp <= 0) continue;
-    const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz) || 1e-3, turned = Math.atan2(dx, -dz) - yaw, side = Math.atan2(Math.sin(turned), Math.cos(turned));
+    const dx = o.x - p.x, dz = o.z - p.z, far = hyp(dx, dz) || 1e-3, turned = Math.atan2(dx, -dz) - yaw, side = Math.atan2(Math.sin(turned), Math.cos(turned));
     if (Math.abs(side) > 0.3 || sim.smoked(p.x, p.z, o.x, o.z)) continue;
     // Over a low cover only the head can be seen.
     const mid = o.y + (o.duck ? 0.45 : 0.65), low = clear(p.x, y, p.z, o.x, mid, o.z), at = low ? mid : o.y + (o.duck ? 0.75 : 1.05);
@@ -434,7 +435,7 @@ let padKey = '';
 /** Shows the buttons that can do something now. */
 function buttons(): void {
   const p = me(), g = GUNS[p.hand], { bomb: b, phase } = sim.s, up = p.hp > 0, toss = isToss(p.hand), drop = sim.dropNear(p), carries = b.state === 'held' && b.by === ME;
-  const uses = up && phase === 'live' && ((carries && !!siteAt(p.x, p.z)) || (b.state === 'set' && sim.side(p) === 'guard' && Math.hypot(b.x - p.x, b.z - p.z) < 1.3) || (!!drop && drop.gun !== p.main));
+  const uses = up && phase === 'live' && ((carries && !!siteAt(p.x, p.z)) || (b.state === 'set' && sim.side(p) === 'guard' && hyp(b.x - p.x, b.z - p.z) < 1.3) || (!!drop && drop.gun !== p.main));
   const has = TOSSES.filter((t) => p.bag[t]), next = toss ? p.hand : has[0], k = `${p.hand}${p.main}${p.pistol}${Object.values(p.bag)}${p.night}${night}${ducks}${zooms}${uses}${up}${sim.shop(p)}${view.look}`;
   if (k === padKey) return;
   padKey = k;
@@ -540,17 +541,17 @@ function input(): Input {
       yaw = Math.atan2(aim[0] - p.x, -(aim[1] - p.z));
       // The mouse gives a direction only. Up and down is found for the player: at the body of
       // whoever stands in that direction, otherwise level across the ground.
-      const y = sim.eye(p), d = Math.max(2.5, Math.hypot(aim[0] - p.x, aim[1] - p.z));
+      const y = sim.eye(p), d = Math.max(2.5, hyp(aim[0] - p.x, aim[1] - p.z));
       let best = 0.35, tilt = Math.atan2(0.75 - y, d);
       for (const o of sim.s.people) {
         if (o.team === p.team || o.hp <= 0 || !view.visible(o.id)) continue;
-        const dx = o.x - p.x, dz = o.z - p.z, far = Math.hypot(dx, dz), along = dx * Math.sin(yaw) - dz * Math.cos(yaw), off = Math.abs(dx * Math.cos(yaw) + dz * Math.sin(yaw));
+        const dx = o.x - p.x, dz = o.z - p.z, far = hyp(dx, dz), along = dx * Math.sin(yaw) - dz * Math.cos(yaw), off = Math.abs(dx * Math.cos(yaw) + dz * Math.sin(yaw));
         if (along < 0 || off / Math.max(1, far * 0.35) > best) continue;
         best = off / Math.max(1, far * 0.35);
         const low = clear(p.x, y, p.z, o.x, o.y + 0.6, o.z);
         tilt = Math.atan2(o.y + (o.duck ? 0.5 : low ? 0.7 : 1.05) - y, far);
       }
-      i.pitch = isToss(p.hand) ? throwAt(Math.hypot(aim[0] - p.x, aim[1] - p.z), !mouse.right && !pad.down('zoom'), y) : tilt - p.kick * 0.6;
+      i.pitch = isToss(p.hand) ? throwAt(hyp(aim[0] - p.x, aim[1] - p.z), !mouse.right && !pad.down('zoom'), y) : tilt - p.kick * 0.6;
     }
     i.yaw = yaw;
   }
@@ -560,7 +561,7 @@ function input(): Input {
   i.reload = keys.down('reload') || pad.down('reload');
   i.duck = keys.down('duck') || pad.down('duck');
   // Pushed lightly, the stick walks without a sound.
-  i.walk = keys.down('walk') || (walks && Math.hypot(ahead, right) < 0.6);
+  i.walk = keys.down('walk') || (walks && hyp(ahead, right) < 0.6);
   if (touch) {
     const g = GUNS[p.hand];
     i.use = now.has('use');
@@ -586,7 +587,7 @@ const icon = (gun: string): HTMLCanvasElement => { const p = picture(gun); retur
 function hear(e: Event): void {
   const ear = sim.s.people[watched];
   const at = (what: string, x: number, z: number, loud: number, far: number, tune = 1): void => {
-    const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz);
+    const dx = x - ear.x, dz = z - ear.z, d = hyp(dx, dz);
     if (d > far) return;
     // From above, left and right are those of the map.
     const turn = view.look === 'eyes' ? (watched === ME ? yaw : ear.yaw) : 0;
@@ -713,7 +714,7 @@ function hud(dt: number): void {
   view.night = night && watched === ME && own.hp > 0;
   $('night').hidden = !view.night;
   // In the middle of a cloud one sees little more than grey.
-  const mist = view.night || !eyes ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - Math.hypot(c.x - p.x, c.z - p.z)) * 1.6));
+  const mist = view.night || !eyes ? 0 : Math.max(0, ...s.clouds.map((c) => (sim.wide(c) - hyp(c.x - p.x, c.z - p.z)) * 1.6));
   $('mist').style.opacity = String(Math.min(0.93, mist));
   hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
   $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
@@ -732,7 +733,7 @@ function hud(dt: number): void {
   else if (s.phase === 'live' && own.work <= 0) {
     const drop = sim.dropNear(own);
     if (b.state === 'held' && b.by === ME && siteAt(own.x, own.z)) tip = S.plant;
-    else if (b.state === 'set' && sim.side(own) === 'guard' && Math.hypot(b.x - own.x, b.z - own.z) < 1) tip = S.unplug;
+    else if (b.state === 'set' && sim.side(own) === 'guard' && hyp(b.x - own.x, b.z - own.z) < 1) tip = S.unplug;
     else if (drop && drop.gun !== own.main) tip = S.swap(T[drop.gun][0]);
   }
   $('tip').hidden = !tip;
@@ -748,7 +749,7 @@ function hud(dt: number): void {
     if (k !== shopKey) { shopKey = k; stock(own); stand(); }
   }
   if ((radarT -= dt) <= 0) { radarT = 0.06; radar(p); }
-  if (set) { beepT -= dt; if (beepT <= 0) { beepT = b.t < 10 ? 0.35 : 1; const d = Math.hypot(b.x - p.x, b.z - p.z); sound.play('beep', Math.max(0, 1 - d / 26)); } }
+  if (set) { beepT -= dt; if (beepT <= 0) { beepT = b.t < 10 ? 0.35 : 1; const d = hyp(b.x - p.x, b.z - p.z); sound.play('beep', Math.max(0, 1 - d / 26)); } }
 }
 
 let stood: number | null = null;
