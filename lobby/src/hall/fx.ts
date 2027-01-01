@@ -11,7 +11,7 @@ interface Trace { x: number; z: number; way: number; hops: number; lag: number; 
 const GAY = ['#e8483f', '#ff9430', '#ffd23f', '#4cc46a', '#3f8ef0', '#8f63e0'];
 const FLIES = new Set(['plane', 'cloud', 'cursor']);
 /** One dot of an animal's picture, in the measure of the hall. */
-const DOT = (1.75 * 1.34) / 68;
+const DOT = (1.75 * 1.24) / 68;
 
 export class Fx {
   private all: Bit[] = [];

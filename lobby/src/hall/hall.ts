@@ -2,20 +2,21 @@
 // to go and what the words are; everything about where things stand is in plan.ts.
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
-import { Room, SUN, type Sign } from './build';
+import { Room, SUN, WHEEL, onFloor, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
-import { free, AISLE, ATRIUM, CHAIRS, D, DOOR, MID, PLACES, TERRACE, UP, W, chairAt, clear, ground, lift, near, placeOf, push, route, spun, survey, type Chair, type Place } from './plan';
+import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, MID, MIDZ, PLACES, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
 
-export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: { adventure: string; versus: string } }
-/** An animal is this high. The camera looks down by 45 degrees, so what stands is drawn that much taller. */
-const TALL = 1.75, LEAN = 1.34;
+export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign> }
+/** An animal is this high. The camera looks down, so what stands is drawn that much taller. */
+export const TALL = 1.75, LEAN = 1.24;
 const USUAL = 8.6;
-/** A jump takes one 2.3 high: over everything one can sit at or on, and over the rail of the terrace. */
+/** A jump takes one 2.3 high: over everything one can sit at or on, and over the rails of the galleries. */
 const LEAP = 10.4, FALL = 23.5;
-const TILT = 0.8;
-/** Where the light comes from. */
+/** How finely a slanting picture is read. One looks down steeply, so twice is as sharp as eight times, and half the work for a weak graphics card. */
+const SLANT = 2;
+export const TILT = 0.68;
 /** More of them than this no eye can tell apart here, but every graphics card has to paint them: about one and a half to a point of a laptop. */
 const PIXELS = 3.2e6;
 /** Which way one looks: to the camera, to the right, away, to the left. */
@@ -27,13 +28,17 @@ interface Friend extends Body { row: number; face: number; tint: number; y: numb
 export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#ff9a3c', '#ff8fc7', '#45d9d9'];
 /** So many can be here besides oneself. */
 const FRIENDS = 7;
-/** How high the things at the back of a place are that is no game, and the arrow over it. */
-const SIGNS: Record<string, [high: number, arrow: number]> = { slots: [4, 4.7], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [4.4, 3.9], mirror: [3.6, 4.2] };
+/** How high what stands at a place is, for whoever points at it, and how high the arrow over it is. */
+const HIGH: Record<string, [high: number, arrow: number]> = {
+  slots: [2.6, 3.4], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [10, 2.4], mirror: [3.6, 4.2],
+  climb: [5.6, 7.4], siege: [3, 3.8], escape: [2.5, 3.3], history: [2.7, 3.5], pairs: [2.4, 3.2], cache: [2.9, 3.7], busyline: [2.9, 3.7], hoops: [3, 3.8], admin: [2.2, 3],
+};
+const USUAL_HIGH: [number, number] = [1.6, 2.7];
 const sizeOf = (has: readonly Tool[]): number => (has.includes('big') ? 1.6 : has.includes('small') ? 0.55 : 1);
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
-/** The chandeliers along the promenade: how high, how wide. */
-const CRYSTAL = { y: 7.6, r: 3.1 };
+/** The chandeliers: one over the water and one over the tables on each side. Where, from the fountain, how high, how wide. */
+const CRYSTAL: [x: number, z: number, y: number, r: number][] = [[0, 0.5, 11, 4.6], [-26, 4, 9, 3], [26, 4, 9, 3]];
 /** Those who sit or play: where, how high, which way, and what they do. */
 const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: 'hop' | 'climb' | 'run'][] = [
   ['partners', 0, 0.45, -1.3, 0], ['partners', -1.55, 0.45, -0.1, 1], ['partners', 1.55, 0.45, -0.1, 3],
@@ -78,6 +83,7 @@ export class Hall {
   private glows: Cards;
   private things: Cards;
   private icons: Cards;
+  private names: Cards;
   private lights: Blocks;
   private bits: Blocks;
   private fx!: Fx;
@@ -111,7 +117,7 @@ export class Hall {
   private leaps = 0;
   private path: [number, number][] = [];
   private goal: string | null = null;
-  private cam = { x: MID, y: 0, z: 30, d: 20 };
+  private cam = { x: MID, y: 0, z: MIDZ, d: 20 };
   private far = 20;
   private fov = 30;
   private w = 1;
@@ -126,34 +132,39 @@ export class Hall {
   constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, private ids: string[], private words: Words, small: boolean, private how: Tune, loose = false) {
     const stage = (this.stage = new Stage(el, undefined, 0));
     stage.air('#1d0f22');
+    // Nothing is ever nearer than this. The closer the nearest may be, the worse a phone tells apart what lies on top of each other.
+    stage.reach(2, 400);
     stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
     clear();
     this.room = new Room(stage, words.signs, words.board, loose);
+    this.room.signs.map.anisotropy = SLANT;
     survey();
-    // Four thousand to a side is what every phone can take.
-    this.px = Math.min(small ? 32 : 46, 4070 / Math.max(W, D));
-    if (loose) this.px = Math.floor(this.px);
-    const n = loose ? 4 : 1, [tw, td] = loose ? [Math.ceil(W / n), Math.ceil(D / n)] : [W, D];
+    // Four thousand to a side is what every phone can take. A computer has the floor in four pieces, so that it is sharp there too.
+    const n = loose ? 4 : small ? 1 : 2, [tw, td] = n > 1 ? [Math.ceil(W / n), Math.ceil(D / n)] : [W, D];
+    this.px = Math.min(small ? 32 : 44, 4070 / Math.max(tw, td));
+    if (n > 1) this.px = Math.floor(this.px);
+    const flats = sheets();
     for (let i = 0; i < n * n; i++) {
       const X = (i % n) * tw, Z = Math.floor(i / n) * td, area: art.Area = [X, Z, Math.min(tw, W - X), Math.min(td, D - Z)];
       if (area[2] <= 0 || area[3] <= 0) continue;
       const atlas = new Atlas(area[2] * this.px + 16, area[3] * this.px + 24, false, 4), spot = atlas.add(this.paint(area)), lay = new Shapes(stage, atlas, false);
-      const { l, r, t, b } = spot, at = (x: number, z: number) => [l + ((r - l) * (x - X)) / area[2], t + ((b - t) * (z - Z)) / area[3]];
-      // The hall, and the terrace, which is higher.
-      for (const [z0, z1, y] of [[Math.max(TERRACE, Z), Z + area[3], 0], [Z, Math.min(TERRACE, Z + area[3]), UP]]) {
-        if (z1 <= z0) continue;
-        const x1 = X + area[2], [u0, v0] = at(X, z0), [u1, v1] = at(x1, z1);
-        lay.face([X, y, z1], [x1, y, z1], [x1, y, z0], [X, y, z0], [0, 1, 0], { l: u0, r: u1, t: v0, b: v1 });
+      atlas.map.anisotropy = SLANT;
+      const { l, r, t, b } = spot, [X1, Z1] = [X + area[2], Z + area[3]], u = (x: number) => l + ((r - l) * (x - X)) / area[2], v = (z: number) => t + ((b - t) * (z - Z)) / area[3];
+      for (const [a, c, e, f, k] of flats) {
+        // They overlap a little, so that nothing shows between them.
+        const [x0, x1, z0, z1] = [Math.max(a - 0.004, X), Math.min(c + 0.004, X1), Math.max(e - 0.004, Z), Math.min(f + 0.004, Z1)], y = LEVELS[k];
+        if (x1 - x0 > 1e-6 && z1 - z0 > 1e-6) lay.face([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], { l: u(x0), r: u(x1), t: v(z0), b: v(z1) });
       }
       lay.weld(); this.tiles.push({ atlas, at: spot, area });
     }
 
     this.sat();
-    const guests = 22, room = this.sitters.length + (loose ? 400 : 0), all = Math.round(cast.height / CELL.h);
+    const guests = 30, room = this.sitters.length + (loose ? 400 : 0), all = Math.round(cast.height / CELL.h);
     // Two columns, so that it stays far below what any phone can take.
     this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + FRIENDS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
-    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[i - 1] : row)));
+    // There are more of them than animals, so some come twice.
+    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
     const extra = this.folk.add(extras());
     this.people = new Cards(stage, this.folk, guests + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
@@ -163,11 +174,12 @@ export class Hall {
       this.guests.push(g);
     }
 
-    const a = (this.marks = new Atlas(1024, 1024, false, 8)), add = (n: string, c: HTMLCanvasElement) => { this.m[n] = a.add(c); };
+    const a = (this.marks = new Atlas(1024, 1536, false, 8)), add = (n: string, c: HTMLCanvasElement) => { this.m[n] = a.add(c); };
     for (let i = 0; i < 5; i++) add(`gem${i}`, art.gem(i));
-    add('wheel', art.wheel()); add('soap', art.soap());
+    add('wheel', art.wheel(512)); add('soap', art.soap());
     add('shade', art.glow('#1b0d22b0')); TINTS.forEach((c, i) => add(`ring${i}`, art.ring(c))); add('arrow', art.arrow()); add('bubble', art.bubble()); add('hoop', art.ball('hoop')); add('foot', art.ball('foot'));
     add('warm', art.glow('#ffd9a066')); add('letter', art.letter()); for (let i = 1; i <= 3; i++) add(`cup${i}`, art.cup(i)); for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
+    this.names = new Cards(stage, this.room.signs, PLACES.length + (loose ? 200 : 4), 'lie');
     this.glows = new Cards(stage, a, 80 + room, 'lie');
     this.flat = new Cards(stage, a, 80 + room, 'lie');
     this.things = new Cards(stage, a, 200 + room, 'stand');
@@ -195,12 +207,15 @@ export class Hall {
     // The middle one: a single hitch is no reason.
     const now = this.slow.sort((a, b) => a - b)[30];
     this.slow = [];
-    if (this.tried && now > this.tried * 0.96 && this.share < 0.8) { this.tried = -1; this.share = 1; this.size(this.w, this.h); return; }
+    if (this.tried && now > this.tried * 0.96 && this.share < 0.8) { this.tried = -1; this.share = 1; this.refit(); return; }
     if (now < 18.5) { this.tried = 0; return; }
     if (this.share <= 0.45) { this.tried = -1; return; }
     if (!this.tried) this.tried = now;
-    this.share *= 0.86; this.size(this.w, this.h);
+    this.share *= 0.86; this.refit();
   }
+
+  /** Another size empties the picture, so it is drawn again at once. Otherwise it would be black for a moment. */
+  private refit(): void { this.size(this.w, this.h); this.stage.render(); }
 
   /** Somebody else has come, or looks different now. */
   friend(id: number, row: number, tint: number, away = false, cup = 0, on: Outfit = {}, has: readonly Tool[] = []): void {
@@ -225,7 +240,7 @@ export class Hall {
     const f = this.friends.get(id);
     if (!f || ![x, z].every(Number.isFinite)) return;
     f.to = { x: Math.max(0, Math.min(W, x)), z: Math.max(0, Math.min(D, z)), y: 0 };
-    f.to.y = Number.isFinite(y) ? Math.max(0, Math.min(6, y)) : lift(f.to.x, f.to.z);
+    f.to.y = Number.isFinite(y) ? Math.max(0, Math.min(12, y)) : lift(f.to.x, f.to.z);
     if (!moves) f.way = ([0, 1, 2, 3].includes(way) ? way : 0) as Way;
     if (Math.hypot(f.to.x - f.x, f.to.z - f.z) > 5) Object.assign(f, f.to);
   }
@@ -236,7 +251,7 @@ export class Hall {
   }
   private lay(): void { for (const t of this.tiles) t.atlas.swap(t.at, this.paint(t.area)); this.stale.clear(); }
   private paint(area: art.Area): HTMLCanvasElement {
-    const c = art.floor(this.px, this.words.signs, this.words.zones, area);
+    const c = art.floor(this.px, this.words.signs, area);
     if (this.how.shadows) { const g = c.getContext('2d')!; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.imageSmoothingQuality = 'high'; g.drawImage(this.room.shadow(Math.min(20, this.px / 2), area), 0, 0, c.width, c.height); g.restore(); }
     return c;
   }
@@ -265,7 +280,7 @@ export class Hall {
     this.stage.resize(w, h);
     // At least so much to the sides, and so much from top to bottom.
     const k = 2 * Math.tan((this.fov * Math.PI) / 360);
-    this.far = Math.max(14.5 / k, 11.5 / ((k * w) / h)) * this.how.zoom;
+    this.far = Math.max(18 / k, 13 / ((k * w) / h)) * this.how.zoom;
     this.cam.d = this.far;
   }
   /** Everybody, for the map. */
@@ -305,24 +320,22 @@ export class Hall {
   drink(): void { this.sipped = this.cup; this.sip = 0.8; this.cup = 0; }
   halt(): void { this.path = []; this.goal = null; this.me.moves = false; }
 
-  /** What is under a finger: a place, by its sign or its rug, or a spot on the floor. */
+  /** What is under a finger: a place, by what stands there or its rug, or a spot on the floor. */
   under(px: number, py: number): { place: Place | null; at: [number, number]; bare?: boolean } | null {
-    for (const p of PLACES) {
-      if (p.turn) continue;
-      const y = lift(p.x, p.z), back = p.z - p.d / 2 + 0.4, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + (SIGNS[p.of]?.[0] ?? 4.4), back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + (p.of in SIGNS ? 0.2 : 0.9), back);
-      if (p.id !== 'exit' && a && b && px > a[0] && px < b[0] && py > a[1] && py < b[1]) return { place: p, at: p.at };
-    }
     const k = Math.tan((this.fov * Math.PI) / 360), u = ((px / this.w) * 2 - 1) * k * (this.w / this.h), v = (1 - (py / this.h) * 2) * k;
     const s = Math.sin(TILT), c = Math.cos(TILT), eye = this.eye(), dy = v * c - s, dz = -c - v * s;
-    if (dy > -0.02) return null;
-    for (const y of [UP, 0]) {
-      const t = (y - eye.y) / dy, x = eye.x + u * t, z = eye.z + dz * t;
-      if (Math.abs(lift(x, z) - y) > 0.7) continue;
-      if (x < -1 || z < -1 || x > W + 1 || z > D + 1) return null;
-      const p = PLACES.find((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2) ?? null;
-      return { place: p, at: [x, z], bare: free(x, z) };
+    // Along the line of sight down to the floor that it meets first: a gallery hides what is behind it.
+    let hit: [number, number] | null = null;
+    if (dy < -0.02) for (let y = LEVELS[2] + 0.1; y >= -0.001 && !hit; y -= 0.1) { const t = (y - eye.y) / dy, x = eye.x + u * t, z = eye.z + dz * t; if (lift(x, z) >= y - 0.05) hit = [x, z]; }
+    for (const p of PLACES) {
+      // What is nearer than it is in front of it.
+      if (p.turn || p.id === 'exit' || (hit && hit[1] > p.z + p.d / 2)) continue;
+      const y = lift(p.x, p.z), back = p.z - p.d / 2 + 1.2, a = this.stage.spot(p.x - Math.min(2.2, p.w / 2), y + (HIGH[p.of] ?? USUAL_HIGH)[0], back), b = this.stage.spot(p.x + Math.min(2.2, p.w / 2), y + 0.2, back);
+      if (a && b && px > a[0] && px < b[0] && py > a[1] && py < b[1]) return { place: p, at: p.at };
     }
-    return null;
+    if (!hit || hit[0] < -1 || hit[1] < -1 || hit[0] > W + 1 || hit[1] > D + 1) return null;
+    const [x, z] = hit;
+    return { place: PLACES.find((q) => Math.abs(x - q.x) < q.w / 2 && Math.abs(z - q.z) < q.d / 2) ?? null, at: hit, bare: free(x, z) };
   }
   /** The spot under a point of the window at this height. */
   floor(px: number, py: number, y: number): [number, number] {
@@ -442,26 +455,26 @@ export class Hall {
     this.sip = Math.max(0, this.sip - dt);
     this.bump = Math.max(0, this.bump - dt * 2.5);
 
-    // The camera goes along, further away on the promenade, a little towards the place one is at, and stays in the house.
+    // The camera goes along, a little towards the place one is at, and further away in the open. It stays in the house.
     const wide = (this.w / this.h) * Math.tan((this.fov * Math.PI) / 360) * cam.d, high = Math.tan((this.fov * Math.PI) / 360) * cam.d;
     const inside = (v: number, half: number, least: number, most: number) => (most - least < half * 2 ? (least + most) / 2 : Math.max(least + half, Math.min(most - half, v)));
-    const p = this.tour || this.free ? null : this.here, tx = inside(p ? me.x * 0.6 + p.x * 0.4 : me.x, wide * 0.92, -1.5, W + 1.5), tz = Math.max(high * 0.95 - 5.4, Math.min(D - high * 0.75, (p ? me.z * 0.7 + p.z * 0.3 - (lift(me.x, me.z) > 1 ? 2.7 : 0.7) : me.z) - 0.6 + (this.w < this.h ? 1.6 : 0.7)));
-    const part = (v: number) => Math.max(0, Math.min(1, v)), open = part((21 - Math.abs(me.x - MID)) / 5) * part((me.z - TERRACE) / 5);
+    const p = this.tour || this.free ? null : this.here, up = lift(me.x, me.z), great = p?.of === 'wheel', tx = inside(p ? me.x * 0.6 + p.x * 0.4 : me.x, wide * 0.92, -2, W + 2), tz = Math.max(3, Math.min(D - high * 0.8, (p ? me.z * 0.7 + p.z * 0.3 : me.z) - (this.w < this.h ? -0.6 : 0.6)));
+    const part = (v: number) => Math.max(0, Math.min(1, v)), open = part((36 - Math.hypot(me.x - MID, (me.z - MIDZ) * 0.8)) / 10);
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 5);
     if (this.free) Object.assign(cam, this.free, { y: 0 });
     else if (this.tour) { // Once around the fountain and back in about two minutes, over the heads of everybody.
       if (!this.calm) this.toured += dt;
       const a = this.toured * 0.055 + 0.9;
-      cam.x = MID + Math.sin(a) * 17; cam.z = 32 + Math.cos(a) * 12; cam.y = 0; cam.d = this.far * 1.15;
+      cam.x = MID + Math.sin(a) * 24; cam.z = MIDZ - 3 + Math.cos(a) * 11; cam.y = 1; cam.d = this.far * 1.35;
     } else {
-    cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (lift(me.x, me.z) - cam.y) * k;
-    cam.d += ((p ? 0.92 : 1) * (1 + 0.26 * open) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
+      cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (up + (great ? 3.4 : 0) - cam.y) * k;
+      cam.d += ((great ? 1.3 : p ? 0.94 : 1) * (1 + 0.28 * open) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
     }
     this.stage.look({ ...this.eye(), yaw: 0, pitch: -TILT, fov: this.fov });
 
-    const sets = [this.people, this.behind, this.glows, this.flat, this.things, this.icons, this.lights, this.bits];
+    const sets = [this.people, this.behind, this.names, this.glows, this.flat, this.things, this.icons, this.lights, this.bits];
     for (const s of sets) s.begin();
-    const seen = (x: number, z: number, r = 3) => Math.abs(x - cam.x) < wide * 1.35 + r && Math.abs(z - cam.z) < high * 1.9 + r;
+    const seen = (x: number, z: number, r = 3) => Math.abs(x - cam.x) < wide * 1.5 + r && z - cam.z > -high * 3.2 - r && z - cam.z < high * 2 + r;
     const dark = (x: number, y: number, z: number, r = 0.62) => this.glows.put({ x, y: y + 0.03, z, w: r * 2, h: r * 1.5, spot: this.m.shade });
 
     // The players, oneself also through whatever stands in front.
@@ -503,33 +516,39 @@ export class Hall {
     for (const q of PLACES) {
       if (!seen(q.x, q.z, 5)) continue;
       const [x, z] = [q.x, q.z], up = lift(x, z), on = q === p;
+      // Where one stands, the card says it, and one would stand on the letters.
+      if (onFloor(q.of) && !on) { const s = this.room.names[q.of], w = Math.min(q.w - 1.2, 6.2); if (s) this.names.put({ x, y: up + 0.045, z: z + q.d / 2 - 1.1, w, h: w * 0.2, spot: s }); }
       if (on && !this.seat) {
         const s = 1 + Math.sin(t * 5) * 0.06;
         this.flat.put({ x: q.at[0], y: lift(...q.at) + 0.05, z: q.at[1] - (q.turn ? 0 : 0.1), w: 2.5 * s, h: 1.7 * s, spot: this.m[`ring${this.tint}`], fade: 0.95 });
-        if (q.id !== 'exit') this.icons.put({ x: spun(q, 0, 0.6 - (q.turn & 1 ? q.w : q.d) / 2)[0], y: up + (SIGNS[q.of]?.[1] ?? 5.4) + Math.sin(t * 4) * 0.14, z: spun(q, 0, 0.6 - (q.turn & 1 ? q.w : q.d) / 2)[1], w: 0.85, h: 0.85, spot: this.m.arrow });
+        if (q.id !== 'exit') this.icons.put({ x: spun(q, 0, 0.6 - (q.turn & 1 ? q.w : q.d) / 2)[0], y: up + (HIGH[q.of] ?? USUAL_HIGH)[1] + Math.sin(t * 4) * 0.14, z: spun(q, 0, 0.6 - (q.turn & 1 ? q.w : q.d) / 2)[1], w: 0.85, h: 0.85, spot: this.m.arrow });
       }
       this.moving(q, x, up, z, t);
     }
     if (!this.free) this.chandeliers(t, seen);
     // Water.
     const f = ATRIUM;
-    if (seen(f.x, f.z)) for (let i = 0; i < 30; i++) { const a = i * 2.4, c = (t * 0.7 + i / 30 * 3) % 1; this.bits.put(f.x + Math.cos(a) * (0.7 + c * 1.1), 1.4 + Math.sin(c * Math.PI) * 0.75 - c * 0.85, f.z + Math.sin(a) * (0.7 + c * 1.1), 0.11, 0.13, 0.11, i % 3 ? '#9fe0f4' : '#ffffff', a); }
+    if (seen(f.x, f.z, 5)) for (let i = 0; i < 96; i++) {
+      // From the top into the middle bowl, and from that one into the basin.
+      const low = i % 2, a = i * 2.39996, c = (t * 0.55 + i / 96 * 7) % 1, far = low ? 1.9 + c * 1 : 0.3 + c * 1.35, y = low ? 1.5 + Math.sin(c * Math.PI) * 0.25 - c * 0.9 : 2.75 + Math.sin(c * Math.PI) * 1.15 - c * 1.2;
+      this.bits.put(f.x + Math.cos(a) * far, y, f.z + Math.sin(a) * far, 0.13, 0.2, 0.13, i % 3 ? '#a9e6f8' : '#ffffff', a);
+    }
     this.fx.draw(dt);
     for (const s of sets) s.end();
     this.stage.render();
   }
-  /** Rings of crystal over the promenade. The one that would be in front of the player goes out of the way. */
+  /** Rings of crystal. The one that would be in front of the player goes out of the way. */
   private chandeliers(t: number, seen: (x: number, z: number, r: number) => boolean): void {
-    for (const c of AISLE.map((z) => ({ ...CRYSTAL, z }))) {
-      if (!seen(MID, c.z, 8)) continue;
+    for (const [dx, dz, y, r] of CRYSTAL) {
+      const [x, z] = [MID + dx, MIDZ + dz]; if (!seen(x, z, 12)) continue;
       // What hangs is drawn as far up the screen as it hangs high.
-      const { me } = this, near = this.tour ? 9 : Math.hypot((me.x - MID) * 0.8, me.z - (c.z - c.y)), k = Math.max(0, Math.min(1, (near - 3.6) / 2.4));
+      const { me } = this, near = this.tour ? 9 : Math.hypot((me.x - x) * 0.8, me.z - lift(me.x, me.z) * 1.24 - (z - y * 1.24)), k = Math.max(0, Math.min(1, (near - r - 2.6) / 3));
       if (k <= 0) continue;
-      const put = (r: number, y: number, n: number, high: number, w: number, slow: number) => { for (let i = 0; i < n; i++) {
+      const put = (r: number, y: number, n: number, high: number, slow: number) => { for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, on = Math.sin(t * 1.7 + i * 2.4 + r * 3) > slow;
-        this.lights.put(MID + Math.cos(a) * r, y, c.z + Math.sin(a) * r, w * k, high * k, w * k, on ? '#fffdf0' : i % 2 ? '#ffdf9a' : '#f3c873', a);
+        this.lights.put(x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0.16 * k, high * k, 0.16 * k, on ? '#fffdf0' : i % 2 ? '#ffdf9a' : '#f3c873', a);
       } };
-      put(c.r, c.y, 40, 0.62, 0.15, 0.55); put(c.r * 0.66, c.y - 0.5, 26, 0.7, 0.15, 0.55); put(c.r * 0.32, c.y - 1.05, 13, 0.8, 0.15, 0.5);
+      const n = Math.round(r * 13); put(r, y, n, 0.66, 0.55); put(r * 0.66, y - 0.55, Math.round(n * 0.65), 0.74, 0.55); put(r * 0.32, y - 1.15, Math.round(n * 0.33), 0.84, 0.5);
     }
   }
   /** What moves at a place. */
@@ -543,9 +562,9 @@ export class Hall {
     }
     if (id === 'wheel') {
       if (q.turn) return; // It turns around its middle, but a card stands on its edge.
-      const r = 1.45, a = -this.spin, cy = y + 2.15;
-      things.put({ x: x + Math.sin(a) * r, y: cy - Math.cos(a) * r, z: z - 1.72, w: r * 2, h: r * 2, spot: m.wheel, tip: a });
-      bits.put(x, cy + r + 0.05, z - 1.65, 0.2, 0.42, 0.2, '#ffd447');
+      const { r } = WHEEL, a = -this.spin, cy = y + WHEEL.y, cz = z + WHEEL.z + 0.12;
+      things.put({ x: x + Math.sin(a) * r, y: cy - Math.cos(a) * r, z: cz, w: r * 2, h: r * 2, spot: m.wheel, tip: a });
+      bits.put(x, cy + r - 0.5, cz + 0.2, 0.6, 1.3, 0.3, '#ffd447');
     } else if (id === 'tide') for (let i = 0; i < 7; i++) {
       const a = t * 0.55 + i * 0.9, r = 1.6 + (i % 2) * 0.5;
       things.put({ x: x + Math.cos(a) * r, y: y + 0.5 + (i % 3) * 0.5 + Math.sin(t * 2.4 + i) * 0.14, z: z + Math.sin(a) * 0.9, w: 0.72, h: 0.56, spot: i % 3 ? m[`popup${i % 4}`] : m.letter, tip: Math.sin(t * 3 + i) * 0.1 });
