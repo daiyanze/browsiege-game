@@ -6,7 +6,7 @@ import type { HeroId } from './cast';
 import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
 /** What one seat shows: who it is, and how many cards it has. Never which. */
-export interface Seat { hero: HeroId; cards: number }
+export interface Seat { hero: HeroId; cards: number; /** What it holds does not look like cards and is shown by the page. */ bare?: boolean }
 /** Something done with one hand or both, in so many seconds: put forward to the middle, or knocked on the table. */
 export interface Motion { seconds: number; both?: boolean; knock?: boolean }
 /** Cards laid, cards that beat nearly everything laid with both hands, and a knock for a pass. */
@@ -196,7 +196,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     if (ring) { const flat = 0.94 - 0.36 * this.lean; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(right.x, right.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => { if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o); this.figures.arm(x, s.hero, h, u, h === pose[0], me, false); };
     if (f) arm(left);
-    if (!me && s.cards) this.fan(x, { x: home.x + f * 24 * o, y: home.y - (f ? 5 : 3) * o }, s.cards, o, f);
+    if (!me && s.cards && !s.bare) this.fan(x, { x: home.x + f * 24 * o, y: home.y - (f ? 5 : 3) * o }, s.cards, o, f);
     if (!f) arm(left);
     arm(right);
   }

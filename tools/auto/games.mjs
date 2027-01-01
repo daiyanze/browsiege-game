@@ -454,6 +454,21 @@ export const GAMES = [
     },
   },
   {
+    id: 'mahjong', name: '碎片整理', coins: 'gb',
+    jobs: (long) => ['gb', 'sc'].flatMap((rule) => [['', 1, 1, 1], ['Easy', 0, 1, 1], ['Hard', 2, 1, 2], ['Still', -1, 0, 1]].map(([key, me, them, more]) => ({ key: `${rule}${key}`, script: 'games/mahjong/tools/balance', n: (long ? 1600 : 160) / more, lot: 20, args: (n) => [rule, n, me, them] }))),
+    judge(r, c) {
+      for (const [rule, name] of [['gb', '国标'], ['sc', '四川']]) {
+        const e = r[rule], rate = (key) => [r[`${rule}${key}`].odd, r[`${rule}${key}`].games];
+        c.fact(`${name}一盘`, `平均打出 ${Math.round(e.drops / e.hands)} 张牌，胡牌平均 ${(e.worth / e.wins).toFixed(1)} ${rule === 'gb' ? '番' : '分'}，自摸占 ${PCT(e.self / e.wins)}`);
+        c.rate(`${name}：没有人胡的盘`, e.dry, e.hands, rule === 'gb' ? [0.02, 0.2] : [0, 0.05]);
+        c.bars(`${name}：每个座位赢的比例（平均 25%）`, [0, 1, 2, 3].map((p) => ({ name: ['下', '右', '上', '左'][p], won: e[`seat${p}`], n: e.games })), [0.19, 0.31]);
+        c.rate(`${name}：简单电脑坐进普通桌能赢`, ...rate('Easy'), [0.02, 0.2]);
+        c.rate(`${name}：困难电脑坐进普通桌能赢`, ...rate('Hard'), [0.24, 0.55]);
+        c.rate(`${name}：摸什么打什么，坐进简单桌能赢`, ...rate('Still'), [0, 0.12]);
+      }
+    },
+  },
+  {
     id: 'hearts', name: '取消点赞', coins: 'even',
     jobs: (long) => [
       { key: 'even', script: 'games/hearts/tools/balance', n: long ? 12000 : 3000, lot: 1000, args: (n) => [n, 1, 1] },
