@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Most pictures come from the heroes' folders, those of kicking and sliding from its own.
@@ -7,7 +8,7 @@ export default async function makeFootball() {
   const out = 'dist/football';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/football/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('football'));
   const { outputFiles } = await build({ entryPoints: ['games/football/src/data.ts'], bundle: true, format: 'esm', write: false });
   const { TEAMS, LOOKS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
   const file = (id, look) => { const own = `games/football/assets/${id}/${look}.png`; return existsSync(own) ? own : `shared/assets/heroes/${id}/${look}.png`; };

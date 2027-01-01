@@ -70,7 +70,7 @@ export const REACH = 430;
 /** Who can be played, and the key each is good with: skills with it do a fifth more. */
 export const HEROES: { id: HeroId; key: Key }[] = [
   { id: 'badger', key: 'H' }, { id: 'penguin', key: 'F' }, { id: 'capybara', key: 'R' },
-  { id: 'bee', key: 'E' }, { id: 'turtle', key: 'W' },
+  { id: 'squirrel', key: 'E' }, { id: 'turtle', key: 'W' },
   { id: 'fox', key: 'H' }, { id: 'owl', key: 'F' }, { id: 'panda', key: 'R' }, { id: 'rooster', key: 'E' }, { id: 'elephant', key: 'W' },
 ];
 export let FAVOUR = 1.2;

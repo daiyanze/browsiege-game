@@ -130,22 +130,7 @@ const flamingo = (() => {
   };
 })();
 
-// ---- snail: its shell is an @, and it leaves a trail ---------------------------------------------
-const snail = (() => {
-  const c = '#ffd36b', d = '#e09a2b', s = '#3358dd', s2 = '#2340ad', SL = '#c8f56a';
-  const slime = (x0, x1) => P(`M${x0},562 Q${(x0 + x1) / 2},520 ${x1},562Z`, SL);
-  const at = (x, y, k = 1) => G(`translate(${x},${y}) scale(${k})`, E(0, 0, 186, 180, s2) + E(-6, -8, 168, 160, s) + `<ellipse cx="-8" cy="4" rx="54" ry="56" fill="none" stroke="${W}" stroke-width="30"/>` + S('M48,-54 V32 Q52,66 86,60 Q118,44 114,-14 Q104,-122 -4,-124 Q-124,-118 -130,4 Q-122,120 -4,126 Q46,126 80,106', W, 30));
-  const squash = (p) => (p.step === 1 ? 'translate(0,10) scale(1,.98)' : p.step === 2 ? 'translate(0,-4)' : '');
-  const top = { skin: d, iris: '#ff5a4a' };
-  return {
-    front: (p) => size(0.84, slime(60, 440) + G(squash(p), at(250, 320, 0.98) + MIR(S(`M206,300 L${160 + sway(p, 8)},120`, d, 28)) + P('M130,556 Q110,470 150,420 Q150,280 250,280 Q350,280 350,420 Q390,470 370,556Z', c) + P('M150,556 Q250,500 350,556Z', '#fff0c4') + eyes(150 + sway(p, 8), 350 + sway(p, 8), 104, 52, top) + (p.act ? E(250, 392, 58, 56, RED) + teeth(200, 300, 346, 26, 3) : S('M196,384 Q250,430 304,384', RED, 16) + P('M206,390 h28 l-14,28Z M266,390 h28 l-14,28Z', W)) + MIR(E(170, 370, 22, 14, PINK)))),
-    side: (p) => size(0.84, slime(-40, 470) + G(squash(p), S(`M356,250 L${316 + sway(p, 8)},100`, d, 27) + S(`M424,250 L${446 + sway(p, 8)},110`, d, 27) + P(`M${p.step === 1 ? 26 : p.step === 2 ? -14 : 4},556 Q60,470 200,480 Q300,484 312,400 Q290,232 390,228 Q500,232 490,360 Q480,556 400,556Z`, c) + P('M60,556 Q180,520 330,536 Q420,520 460,480 Q440,556 400,556Z', '#fff0c4') + at(184, 330, 0.98) +
-      eye(312 + sway(p, 8), 84, 48, -1, { ...top, dx: 9 }) + eye(446 + sway(p, 8), 92, 48, 1, { ...top, dx: 9, slant: -0.4 }) + (p.act ? E(424, 344, 50, 52, RED) + teeth(384, 466, 302, 26, 2) : S('M376,344 Q430,370 470,336', RED, 16) + P('M396,346 h28 l-14,28Z', W)))),
-    back: (p) => size(0.84, slime(60, 440) + G(squash(p), MIR(S(`M206,260 L${160 + sway(p, 8)},100`, d, 28) + E(150 + sway(p, 8), 92, 48, 48, d)) + P('M120,556 Q110,440 250,430 Q390,440 380,556Z', c) + at(250, 330, 1.02))),
-  };
-})();
-
 /** See the kangaroo in shapes.mjs. */
 puffer.marks = (p, view) => (view === 'side' ? [] : [['99+', 250 + (384 - 250) * 0.8, 560 + (84 - 560) * 0.8 - (p.step ? 8 : 0)]]);
 
-export const MORE = { raccoon, goat, puffer, penguin, octopus, bat, flamingo, snail };
+export const MORE = { raccoon, goat, puffer, penguin, octopus, bat, flamingo };

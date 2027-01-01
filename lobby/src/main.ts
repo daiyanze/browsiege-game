@@ -22,6 +22,7 @@ import { collect, putOn, stuff, toolOf, useUp, wearOf, FIRST, type Tool } from '
 import { nameOf, say as words } from './goods-words';
 import { choose, gamesOf } from './heroes';
 import { Luck, called } from './luck';
+import { Pack, along, type Goes } from './pack';
 import { Shop } from './shop';
 import { dress as dressed, icon, type Outfit } from './wear/dress';
 import { randomName } from './names';
@@ -65,7 +66,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'hallway' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'help', 'ask', 'talk', 'facts'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -116,6 +117,8 @@ function lay(what: Over): void {
 }
 function lift(): void {
   if (over.pop() === 'cast') closet.drop();
+  // What was bought in the meantime is there to choose.
+  if (over.at(-1) === 'pack') pack.show();
   glass();
   layers();
   const to = before.pop();
@@ -339,6 +342,15 @@ function boost(): void { if (!hall) return; hall.fast = Math.min(2, (quick > 0 ?
 let sped = 1;
 const shop = new Shop({ say: toast, sing, land, looks() { company?.be(self()); looks(); }, alone: (on, slot) => (slot === 'pal' ? palOf(on.pal) : alone(on, slot === 'back' ? 6 : 0)) });
 $('shopShut').onclick = () => { sing('back'); lift(); };
+/** What one takes along into the game whose card is there. */
+const pack = new Pack({ sing, looks() { company?.be(self()); looks(); }, leads: () => !!company });
+/** The game of this place, if anything from the shop does something in it. */
+const goes = (p: Place | null): Goes | null => { const g = GAMES.find((o) => o.id === p?.of); return g?.boosts ? { id: g.id, name: g.name[prefs.lang], boosts: g.boosts, shared: g.shared === true } : null; };
+function packs(): void { const g = goes(thing); if (!g) return; sing('pick'); lay('pack'); pack.open(g); }
+$('kit').onclick = packs;
+$('packShut').onclick = () => { sing('back'); lift(); };
+$('packShop').onclick = () => { lay('shop'); shop.open('food'); };
+$('eats').onclick = () => { lift(); lay('shop'); shop.open('food'); };
 /** Uses the gadget at hand. */
 function gadget(): void {
   const id = stuff().held, t = toolOf(id);
@@ -812,7 +824,7 @@ function show(): void {
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
   choosing(under); if (over.includes('facts')) facts();
   housed(); looks(); bank.show(); talk.show(); if (over.includes('ask')) ask.show();
-  $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); luck.show(); glass();
+  $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); pack.show(); $('eats').lastElementChild!.textContent = words('eats'); luck.show(); glass();
   hint();
   sign(true);
 }
@@ -941,7 +953,7 @@ const step = (time: number): void => {
   if (way && document.activeElement === $('amount') && way[0]) bank.slide(way[0]); else if (way) move(way);
 };
 /** Through these one sees the hall, so it goes on. */
-const THIN: Over[] = ['bank', 'drinks', 'shop', 'help', 'talk'];
+const THIN: Over[] = ['bank', 'drinks', 'shop', 'pack', 'help', 'talk'];
 /** The hall behind the title. With less motion it hardly needs a picture. */
 let rest = 0;
 function backdrop(dt: number): void { rest += dt; if (prefs.calm && rest < 0.6) return; hall!.draw(Math.min(0.1, rest)); rest = 0; hall!.pace(gap); }
@@ -1042,6 +1054,8 @@ function sign(anew = false): void {
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
+  const takes = goes(p); $('kit').hidden = !takes;
+  if (takes) { $('kitSay').textContent = words('pack'); along($('kitPics'), takes); }
 }
 /** Does what the card says. `by` is where one has pointed. */
 function play(by?: [number, number]): void {
@@ -1120,7 +1134,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
@@ -1134,6 +1148,7 @@ function stroll(dt: number): void {
   if (says && canMeet) return company ? chat() : meet('hallway');
   if (mic && company) void talk.mic();
   if (who) return dress();
+  if (takes && goes(thing)) return packs();
   if (plan) return large();
   if (all) { came = 'hallway'; return list('games'); }
   if (act) return play();

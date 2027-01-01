@@ -421,13 +421,13 @@ export class Sim {
         this.put(u, 'hide', 1, k.secs); this.put(u, 'haste', k.v, k.secs); this.dash(u, a, k.range, 0.25, 'slip'); break;
       }
       case 'fox2': this.zone({ k: 'mails', x: tx, y: ty, r: k.r, wait: 0.3, t: k.secs, every: k.secs / k.count, n: k.v }, u); break;
-      case 'bee0': case 'bee2': {
+      case 'squirrel0': case 'squirrel2': {
         const m = heroes(u.x, u.y, k.range).filter((h) => h !== u).sort((q, w) => (len > 0.02 ? hyp(q.x - u.x - ax * k.range, q.y - u.y - ay * k.range) - hyp(w.x - u.x - ax * k.range, w.y - u.y - ay * k.range) : 0))[0] ?? u;
         if (slot === 2) { this.zone({ k: 'swarm', x: m.x, y: m.y, r: k.r, t: k.secs, every: 0.4, n: k.v * 0.55, on: m.id }, u); break; }
         if (m !== u) { const d = dist(m, u); this.dash(u, Math.atan2(m.y - u.y, m.x - u.x), Math.max(0, d - 50), Math.max(0.12, d / 1500), 'fly'); this.put(m, 'shield', k.v, k.secs); if (m.hero) p.healed += k.v * 0.5; }
         this.put(u, 'shield', k.v, k.secs); break;
       }
-      case 'bee1': this.zone({ k: 'honey', x: tx, y: ty, r: k.r, wait: 0.35, t: k.secs, every: 0.5, n: k.v / 2 }, u); break;
+      case 'squirrel1': this.zone({ k: 'resin', x: tx, y: ty, r: k.r, wait: 0.35, t: k.secs, every: 0.5, n: k.v / 2 }, u); break;
       case 'capybara0': this.zone({ k: 'load', x: u.x, y: u.y, r: k.r, wait: k.secs, t: 0.1, every: 9, n: k.v, on: u.id }, u); break;
       case 'capybara1': for (const o of this.around(u.team, u.x, u.y, k.r)) { this.hurt(u, o, k.v, true); if (!o.dead) { this.shove(o, Math.atan2(o.y - u.y, o.x - u.x), 175); this.put(o, 'slow', 0.4, k.secs + 0.6); } } boom(u.x, u.y, k.r); break;
       case 'capybara2': this.zone({ k: 'spa', x: tx, y: ty, r: k.r, wait: 0.2, t: k.secs, every: 0.5, n: k.v / 2 }, u); break;
@@ -443,7 +443,7 @@ export class Sim {
       z.t -= dt;
       const there = () => this.around(z.team, z.x, z.y, z.r), boom = (k = z.k, x = z.x, y = z.y, r = z.r) => this.events.push({ e: 'boom', k, x, y, r, team: z.team });
       if (z.k === 'whirl') for (const o of there()) { const d = dist(o, z); if (d > 20 && o.kind !== 'boss' && !this.has(o, 'safe')) { o.x += ((z.x - o.x) / d) * 150 * dt; o.y += ((z.y - o.y) / d) * 150 * dt; this.fit(o); } }
-      if (z.k === 'ice' || z.k === 'honey' || z.k === 'ink' || z.k === 'whirl') for (const o of there()) this.put(o, 'slow', { ice: 0.42, honey: 0.45, ink: 0.25, whirl: 0.35 }[z.k], 0.3);
+      if (z.k === 'ice' || z.k === 'resin' || z.k === 'ink' || z.k === 'whirl') for (const o of there()) this.put(o, 'slow', { ice: 0.42, resin: 0.45, ink: 0.25, whirl: 0.35 }[z.k], 0.3);
       if (z.k === 'mail') {
         if (this.around(z.team, z.x, z.y, 48).length) { for (const o of there()) { this.hurt(u, o, z.n, true); this.put(o, 'stun', 1, z.on); } boom(); z.t = 0; }
         continue;
@@ -519,7 +519,7 @@ export class Sim {
         p.still = 0;
         let quick = 1;
         if (p.busy?.k === 'smash') quick = 0.55; else if (this.has(u, 'shell')) quick = 0.7; else if (u.shot < 0.22 && !this.has(u, 'haste')) quick = 0.62;
-        if (this.s.units.some((b) => b.hero?.who === 'bee' && b.team === u.team && !b.dead && b !== u && dist(b, u) < 340)) quick *= 1.07;
+        if (this.s.units.some((b) => b.hero?.who === 'squirrel' && b.team === u.team && !b.dead && b !== u && dist(b, u) < 340)) quick *= 1.07;
         this.move(u, i.mx, i.my, dt, quick);
       } else { u.walk = 0; p.still += dt; }
     } else p.still = 0;

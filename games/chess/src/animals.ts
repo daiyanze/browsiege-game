@@ -67,7 +67,7 @@ const MADE: Record<number, Made> = {
   [ROOK]: { who: 'rhino', eyes: [[18, 33, 6, 5], [35, 33, 6, 5]], tower: 25, up: 6 },
   [KNIGHT]: { who: 'horse', eyes: [[20, 26, 6, 5], [34, 26, 6, 5]] },
   [BISHOP]: { who: 'elephant', eyes: [[19, 33, 7, 5], [32, 33, 7, 5]], hat: [MITRE, 27, 28] },
-  [QUEEN]: { who: 'bee', eyes: [[20, 30, 7, 4], [31, 30, 7, 4]], hat: [TIARA, 29, 25], steps: 1 },
+  [QUEEN]: { who: 'squirrel', eyes: [[20, 36, 6, 5], [32, 36, 6, 5]], off: [[21, 19, 16, 9]], hat: [TIARA, 29, 31], steps: 1 },
   [KING]: { who: 'lion', eyes: [[20, 38, 7, 4], [31, 38, 7, 4]], off: [[22, 0, 18, 24]], hat: [CROWN, 29, 29], steps: 2 },
 };
 

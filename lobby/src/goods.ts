@@ -6,22 +6,26 @@
 // Whoever wants a certain thing buys just that, for a price that is written on it.
 import { earn, spend, toCookies } from '../../shared/content/coins';
 import { scores } from '../../shared/content/scores';
+import { GOODS, take } from '../../shared/content/kit';
 import { keep, kept } from '../../shared/engine';
 import { SLOTS, type Outfit, type Slot } from './wear/dress';
 
 export type Tier = 0 | 1 | 2;
 /** A win at normal difficulty is about 200 coins a minute, so these are three, eight and twenty minutes. */
 export const TIERS = [600, 1500, 4000] as const;
-export interface Wear { id: string; slot: Slot; tier: Tier }
+export interface Wear { id: string; slot: Slot; tier: Tier; /** What it costs, where that does not go by its tier. */ price?: number }
 const LIST: Record<Slot, [string, Tier][]> = {
   hat: [['party', 0], ['cap', 0], ['beanie', 0], ['cone', 0], ['chef', 0], ['topper', 1], ['propeller', 1], ['popup', 1], ['antenna', 1], ['wizard', 1], ['crown', 2], ['halo', 2]],
   face: [['round', 0], ['shades', 0], ['moustache', 0], ['patch', 0], ['hearts', 1], ['pixel', 1], ['vr', 2]],
   neck: [['scarf', 0], ['bow', 0], ['tie', 0], ['cable', 0], ['garland', 1], ['medal', 2]],
   coat: [['stripes', 0], ['safety', 0], ['jersey', 0], ['aloha', 1], ['code', 1], ['tuxedo', 1], ['space', 2], ['gold', 2]],
   back: [['pack', 0], ['key', 1], ['cape', 1], ['wings', 2], ['jet', 2]],
+  // These do a little in the games too, see shared/content/kit.ts, so they are never won by lot.
+  charm: [],
   pal: [['cursor', 1], ['folder', 1], ['plane', 1], ['crumb', 1], ['cloud', 2], ['sweeper', 2]],
 };
-export const WEARS: Wear[] = SLOTS.flatMap((slot) => LIST[slot].map(([id, tier]) => ({ id, slot, tier })));
+export const WEARS: Wear[] = SLOTS.flatMap((slot) => (slot === 'charm' ? GOODS.filter((g) => g.sort === 'charm').map((g): Wear => ({ id: g.id, slot, tier: 1, price: g.price })) : LIST[slot].map(([id, tier]): Wear => ({ id, slot, tier }))));
+export const priceOf = (w: Wear): number => w.price ?? TIERS[w.tier];
 export const wearOf = (id: string): Wear | undefined => WEARS.find((w) => w.id === id);
 
 /** What is used up in the hall. `secs`: how long it lasts, 0 for a single moment. The three drinks are only sold at the bar. */
@@ -65,7 +69,8 @@ export function outfit(v: unknown, own?: string[]): Outfit {
   if (v && typeof v === 'object') for (const s of SLOTS) { const w = wearOf(String((v as Outfit)[s])); if (w?.slot === s && (!own || own.includes(w.id))) on[s] = w.id; }
   return on;
 }
-const save = (s: Stuff): void => keep('hall-goods', s);
+/** The games look for a charm among what is taken along, and that is the one that is worn. */
+const save = (s: Stuff): void => { keep('hall-goods', s); take('charm', s.on.charm); };
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
 /** Hands out the tickets that are due. Says how many of each sort were new. */
@@ -84,7 +89,7 @@ export interface Won { field: number; at: number; kind: Kind; n: number; /** Whi
 const oneOf = <T>(all: readonly T[], dice: () => number): T => all[Math.min(all.length - 1, Math.floor(dice() * all.length))];
 /** Something to wear that one does not have yet. Where a tier has nothing new left, the nearest one steps in. */
 function fresh(own: string[], tier: number, dice: () => number): Wear | null {
-  for (const t of [tier, tier - 1, tier + 1, tier - 2, tier + 2]) { const all = WEARS.filter((w) => w.tier === t && !own.includes(w.id)); if (all.length) return oneOf(all, dice); }
+  for (const t of [tier, tier - 1, tier + 1, tier - 2, tier + 2]) { const all = WEARS.filter((w) => w.tier === t && !w.price && !own.includes(w.id)); if (all.length) return oneOf(all, dice); }
   return null;
 }
 /** Takes a ticket and turns the wheel. What was won is one's own at once, however long the wheel goes on turning. */
@@ -112,7 +117,7 @@ export function turn(dice: () => number = Math.random): Won | null {
 // ---- buying, wearing, using --------------------------------------------------------------------------------
 export function buyWear(id: string): boolean {
   const s = stuff(), w = wearOf(id);
-  if (!w || s.own.includes(id) || !spend(TIERS[w.tier])) return false;
+  if (!w || s.own.includes(id) || !spend(priceOf(w))) return false;
   s.own.push(id); s.on[w.slot] = id;
   save(s);
   return true;

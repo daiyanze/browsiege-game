@@ -144,7 +144,7 @@ if (part('page')) {
     await page.focus('#paints button:nth-child(24)'); await page.keyboard.press('Enter');
     await page.screenshot({ path: 'dist/out/blockade-dress.png' });
     await page.keyboard.press('Escape');
-    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 蜜蜂' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('bee'); }));
+    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 松鼠' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('squirrel'); }));
   }
   await page.click('#kinds button:nth-child(1)'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
   await page.click('#start');
@@ -211,7 +211,7 @@ if (part('page')) {
   check('3 is torpedoes, and a click launches them', fish.torp && await page.evaluate(() => blockade.sim.torps.some((t) => t.by === 0)));
   /* A warning of torpedoes would stand in place of the course. */ await page.evaluate(() => { blockade.sim.torps.length = 0; }); await page.keyboard.press('m'); await run(4); await page.mouse.click(480, 200); await page.keyboard.press('m'); await run(4);
   check('the large chart sets a course', (await page.textContent('#warn')).includes('自动航行'));
-  await page.keyboard.press('Escape'); await page.waitForFunction(() => blockade.mode === 'pause');
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => blockade.mode === 'paused');
   await page.click('#on'); check('Escape stops and the button goes on', (await at()).mode === 'play');
   await page.evaluate(() => { const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); });
   check('all sunk is a win with three stars at most', (await at()).mode === 'done' && (await page.textContent('#result')) === '胜利' && /★/.test(await page.textContent('#stars')));
@@ -371,7 +371,7 @@ if (part('touch')) {
   await tap('map'); const open = await page.isVisible('#chart'); await page.evaluate(() => { blockade.sim.torps.length = 0; }); await page.tap('#chart canvas', { position: { x: 150, y: 120 } }); await run(2);
   check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')), await page.textContent('#warn') + (await at()).mode);
   await page.screenshot({ path: 'dist/out/blockade-phone.png' });
-  await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'pause' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
+  await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'paused' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
   await page.tap('#quit'); await page.tap('#kinds button:nth-child(4)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(5); await tap('k1'); await run(50); const up = await page.evaluate(() => wing());
   await put(1, 90, 300); await put(1, 136, 300); await run(40); await lift(1); const right = await page.evaluate(() => wing());
@@ -427,7 +427,7 @@ if (part('pad')) {
   check('pad: the belt shows its buttons', (await page.innerText('#belt')).includes('□') && !(await page.innerText('#belt')).includes('R\n'));
   await press('view'); const open = await page.isVisible('#chart'); await stick(0.7, -0.7, false, 14); await stick(0, 0); await page.screenshot({ path: 'dist/out/blockade-pad-chart.png' }); await page.evaluate(() => { blockade.sim.torps.length = 0; }); await press('south'); await step(2);
   check('pad: a course is set on the chart', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('Ⓛ'), await page.textContent('#warn'));
-  await press('menu'); const stopped = await at(); await press('east'); check('pad: pause and back', stopped.mode === 'pause' && (await at()).mode === 'play');
+  await press('menu'); const stopped = await at(); await press('east'); check('pad: pause and back', stopped.mode === 'paused' && (await at()).mode === 'play');
   await page.evaluate(() => { blockade.set.kind = 'cv'; blockade.start(3); blockade.stop(); run(10); }); await press('right'); await press('r2'); await step(50); const up = await page.evaluate(() => wing());
   await stick(1, 0, false, 30); const right = await page.evaluate(() => wing()); await stick(0, 0); await hold('up'); await step(25); const fast = await page.evaluate(() => wing()); await hold('up', false); await step(20);
   await press('r2'); await step(25); const going = await page.evaluate(() => wing()); await press('r2'); await step(1); const dropped = await page.evaluate(() => wing()); await press('east'); await step(2); const back = await page.evaluate(() => wing());
@@ -440,7 +440,7 @@ if (part('pad')) {
     await page.evaluate(() => { blockade.set.kind = 'ca'; blockade.start(3); blockade.stop(); run(10); }); const one = await see(); await stick(0.8, 0, true, 15); await stick(0, 0, true); const two = await see(); await stick(0, -1, false, 60); await stick(0, 0); const three = await see(); await press('l2'); await step(30); const four = await see(); await page.evaluate(() => { for (const t of blockade.sim.ships[0].turrets) t.load = 0; }); await step(60); await press('r2'); await step(3); const five = await see(); await press('r3'); const six = await see();
     check('pad: from behind, look round, steer to where one looks, enlarge, fire, and back', two.yaw > one.yaw + 0.2 && three.ship > two.ship + 0.05 && four.fov < one.fov / 1.9 && five.shots > four.shots && six.eyes === 'high', JSON.stringify([one, two, three, four, five, six]));
   }
-  await page.evaluate(() => { globalThis.gamepad = null; run(1); }); check('pad: unplugged, it pauses', (await at()).mode === 'pause');
+  await page.evaluate(() => { globalThis.gamepad = null; run(1); }); check('pad: unplugged, it pauses', (await at()).mode === 'paused');
   check('pad: nothing went wrong', !wrong.length, wrong.join(' | ')); await browser.close();
 }
 
@@ -460,7 +460,7 @@ if (part('words')) {
     for (const kind of ['dd', 'ca', 'bb', 'cv']) { await page.evaluate((k) => { blockade.set.kind = k; blockade.start(2); blockade.stop(); run(10); }, kind); await look(kind); }
     await page.evaluate(() => { document.body.dispatchEvent(new TouchEvent('touchstart', { bubbles: true })); run(1); });
     for (const kind of ['dd', 'ca', 'bb', 'cv']) { await page.setViewportSize({ width: 667, height: 375 }); await page.evaluate((k) => { blockade.set.kind = k; blockade.start(2); blockade.stop(); run(3); }, kind); await look(`phone ${kind}`); bad.push(...await crowded(page)); }
-    await page.evaluate(() => { blockade.show('pause'); }); await look('pause');
+    await page.evaluate(() => { blockade.show('paused'); }); await look('pause');
     await page.evaluate(() => { blockade.show('play'); const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); }); await look('end');
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); if (r?.g !== 'blockade' || r.r !== 'won' || r.u !== 'score' || !(r.n[0] > 0) || r.n[1] !== 0 || !r.h) bad.push(`end: not on the scoreboard: ${JSON.stringify(r)}`); }
     { const s = await page.evaluate(() => { const e = document.querySelector('#done .coins-got'), r = e?.getBoundingClientRect(), q = document.getElementById('again').getBoundingClientRect(); return { ok: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0 && q.top >= r.bottom - 1 && q.bottom <= innerHeight, text: e?.textContent }; }); if (!s.ok || !/\d/.test(s.text)) bad.push(`end: the coins do not fit: ${JSON.stringify(s)}`); }

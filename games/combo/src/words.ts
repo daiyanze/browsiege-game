@@ -18,7 +18,7 @@ const zh = {
   keysHelp: '[W][A][S][D] 走路，[1] 到 [4] 放技能，[Q] 丢掉手里的键帽，[Esc] 暂停。普通攻击自动打。',
   padHelp: '{lstick} 走路，{south} {east} {west} {north} 放技能，{l1} 丢掉手里的键帽，{menu} 开始和暂停，{view} 静音。普通攻击自动打。',
   touchHelp: '按住画面任意处拖动来走路，点下面的按钮放技能。普通攻击自动打。',
-  resume: '继续', restart: '重新开始', again: '再来一局', change: '换角色', paused: '暂停', soundOff: '关声音', soundOn: '开声音', recipes: '合成表',
+  resume: '继续', restart: '重新开始', again: '再来一局', change: '换角色', paused: '暂停', recipes: '合成表',
   levelN: (n: number) => `第 ${n} 关`,
   runs: (n: number) => `${n} 关`, about: (min: number) => `约 ${min} 分钟`,
   runHelp: '每 5 关打一个首领，技能一路带着走。倒下了可以从这一关重来，中途离开也能接着玩。',
@@ -37,7 +37,7 @@ const zh = {
   ] as Two[],
   role: { H: '擅长过热：打得疼', F: '擅长卡死：拖住敌人', R: '擅长刷新：救队友', E: '擅长电流：一次打一串', W: '擅长防火墙：扛伤害' } as Record<Key, string>,
   roleMore: '含这个键的技能强两成',
-  heroes: { badger: '蜜獾', penguin: '企鹅', capybara: '水豚', fox: '狐狸', owl: '猫头鹰', panda: '熊猫', bee: '蜜蜂', rooster: '公鸡', turtle: '乌龟', elephant: '大象' } as Partial<Record<HeroId, string>>,
+  heroes: { badger: '蜜獾', penguin: '企鹅', capybara: '水豚', fox: '狐狸', owl: '猫头鹰', panda: '熊猫', squirrel: '松鼠', rooster: '公鸡', turtle: '乌龟', elephant: '大象' } as Partial<Record<HeroId, string>>,
   you: '你',
   skills: {
     HHH: ['系统过热', '大范围爆炸，地面继续烧'],
@@ -137,8 +137,8 @@ const en: Words = {
   again: 'Play again',
   change: 'Change hero',
   paused: 'Paused',
-  soundOff: 'Sound off',
-  soundOn: 'Sound on',
+ 
+ 
   recipes: 'All skills',
   levelN: (n) => `Level ${n}`,
   runs: (n) => `${n} levels`,
@@ -161,7 +161,7 @@ const en: Words = {
   ],
   role: { H: 'Best with Overheat: hits hard', F: 'Best with Freeze: holds foes back', R: 'Best with Refresh: saves teammates', E: 'Best with Current: hits many in a row', W: 'Best with Firewall: takes the blows' },
   roleMore: 'Skills with this key are 20% stronger',
-  heroes: { badger: 'Honey badger', penguin: 'Penguin', capybara: 'Capybara', fox: 'Fox', owl: 'Owl', panda: 'Panda', bee: 'Bee', rooster: 'Rooster', turtle: 'Turtle', elephant: 'Elephant' },
+  heroes: { badger: 'Honey badger', penguin: 'Penguin', capybara: 'Capybara', fox: 'Fox', owl: 'Owl', panda: 'Panda', squirrel: 'Squirrel', rooster: 'Rooster', turtle: 'Turtle', elephant: 'Elephant' },
   you: 'You',
   skills: {
     HHH: ['Meltdown', 'A big blast, and the ground keeps burning'],
@@ -279,8 +279,8 @@ const fr: Words = {
   again: 'Rejouer',
   change: 'Changer de héros',
   paused: 'Pause',
-  soundOff: 'Couper le son',
-  soundOn: 'Activer le son',
+ 
+ 
   recipes: 'Compétences',
   levelN: (n) => `Niveau ${n}`,
   runs: (n) => `${n} niveaux`,
@@ -303,7 +303,7 @@ const fr: Words = {
   ],
   role: { H: 'À l’aise avec Surchauffe : frappe fort', F: 'À l’aise avec Gel : retient les ennemis', R: 'À l’aise avec Actualiser : sauve les autres', E: 'À l’aise avec Courant : touche en chaîne', W: 'À l’aise avec Pare-feu : encaisse les coups' },
   roleMore: 'Ses compétences avec cette touche sont 20 % plus fortes',
-  heroes: { badger: 'Ratel', penguin: 'Manchot', capybara: 'Capybara', fox: 'Renard', owl: 'Hibou', panda: 'Panda', bee: 'Abeille', rooster: 'Coq', turtle: 'Tortue', elephant: 'Éléphant' },
+  heroes: { badger: 'Ratel', penguin: 'Manchot', capybara: 'Capybara', fox: 'Renard', owl: 'Hibou', panda: 'Panda', squirrel: 'Écureuil', rooster: 'Coq', turtle: 'Tortue', elephant: 'Éléphant' },
   you: 'Vous',
   skills: {
     HHH: ['Surchauffe', 'Une grande explosion, et le sol continue de brûler'],
@@ -421,8 +421,8 @@ const de: Words = {
   again: 'Noch einmal',
   change: 'Anderer Held',
   paused: 'Pause',
-  soundOff: 'Ton aus',
-  soundOn: 'Ton an',
+ 
+ 
   recipes: 'Alle Fähigkeiten',
   levelN: (n) => `Level ${n}`,
   runs: (n) => `${n} Level`,
@@ -445,7 +445,7 @@ const de: Words = {
   ],
   role: { H: 'Stark mit Hitze: haut fest zu', F: 'Stark mit Frost: hält Gegner auf', R: 'Stark mit Neuladen: rettet andere', E: 'Stark mit Strom: trifft viele nacheinander', W: 'Stark mit Firewall: hält viel aus' },
   roleMore: 'Fähigkeiten mit dieser Taste sind 20 % stärker',
-  heroes: { badger: 'Honigdachs', penguin: 'Pinguin', capybara: 'Capybara', fox: 'Fuchs', owl: 'Eule', panda: 'Panda', bee: 'Biene', rooster: 'Hahn', turtle: 'Schildkröte', elephant: 'Elefant' },
+  heroes: { badger: 'Honigdachs', penguin: 'Pinguin', capybara: 'Capybara', fox: 'Fuchs', owl: 'Eule', panda: 'Panda', squirrel: 'Eichhörnchen', rooster: 'Hahn', turtle: 'Schildkröte', elephant: 'Elefant' },
   you: 'Du',
   skills: {
     HHH: ['Hitzschlag', 'Eine große Explosion, und der Boden brennt weiter'],
@@ -563,8 +563,8 @@ const pt: Words = {
   again: 'Jogar de novo',
   change: 'Trocar de herói',
   paused: 'Pausa',
-  soundOff: 'Desligar som',
-  soundOn: 'Ligar som',
+ 
+ 
   recipes: 'Habilidades',
   levelN: (n) => `Fase ${n}`,
   runs: (n) => `${n} fases`,
@@ -587,7 +587,7 @@ const pt: Words = {
   ],
   role: { H: 'Forte com Calor: bate pesado', F: 'Forte com Travar: segura os inimigos', R: 'Forte com Atualizar: salva os outros', E: 'Forte com Corrente: acerta vários em sequência', W: 'Forte com Firewall: aguenta os golpes' },
   roleMore: 'Habilidades com essa tecla ficam 20% mais fortes',
-  heroes: { badger: 'Ratel', penguin: 'Pinguim', capybara: 'Capivara', fox: 'Raposa', owl: 'Coruja', panda: 'Panda', bee: 'Abelha', rooster: 'Galo', turtle: 'Tartaruga', elephant: 'Elefante' },
+  heroes: { badger: 'Ratel', penguin: 'Pinguim', capybara: 'Capivara', fox: 'Raposa', owl: 'Coruja', panda: 'Panda', squirrel: 'Esquilo', rooster: 'Galo', turtle: 'Tartaruga', elephant: 'Elefante' },
   you: 'Você',
   skills: {
     HHH: ['Derreter', 'Uma grande explosão, e o chão continua queimando'],

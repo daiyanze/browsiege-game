@@ -13,7 +13,7 @@ const { SKILLS } = await import('data:text/javascript;base64,' + Buffer.from(out
 /** What each of them carries, by its name inside the drawing. Boxing gloves become paws. */
 const LEFT_AT_HOME = {
   gorilla: ['key'], croc: ['brush'], elephant: ['nozzle'], beaver: ['saw'], raccoon: ['bin'], shark: ['board', 'float'], penguin: ['cross'], kangaroo: ['glove'], frog: ['link'],
-  panda: ['knob'], pig: ['card', 'coin'], lion: ['pin'], llama: ['say'], fox: ['rod'], octopus: ['tab'], rabbit: ['spin'],
+  panda: ['knob'], pig: ['card', 'coin'], lion: ['pin'], llama: ['say'], fox: ['rod'], octopus: ['tab'], rabbit: ['spin'], squirrel: ['acorn'],
 };
 const bare = { name: 'bare', setup(b) {
   b.onLoad({ filter: /tools\/heroes\/.*\.mjs$/ }, ({ path }) => {

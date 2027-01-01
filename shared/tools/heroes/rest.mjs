@@ -156,23 +156,6 @@ const shark = (() => {
   };
 })();
 
-// ---- bee: a real bug, with a mouse pointer for a sting --------------------------------------------------------------------
-const bee = (() => {
-  const Y = '#ffd21f', wg = '#d8f3ff', w2 = '#9fd6f0', br = '#7a3b12';
-  const flap = (p) => (p.step === 1 || p.act ? 26 : p.step === 2 ? -20 : 0);
-  const wing = (p) => G(`rotate(${flap(p)},160,270)`, G('rotate(24,80,210)', E(80, 210, 112, 60, wg)) + S('M146,240 L40,194', w2, 11)) + G(`rotate(${flap(p) * 0.6},160,310)`, G('rotate(-16,98,336)', E(98, 336, 78, 40, w2)));
-  const sting = (y) => P(`M250,${y + 100} L186,${y - 10} L236,${y + 2} V${y - 40} H264 V${y + 2} L314,${y - 10}Z`, K) + P(`M250,${y + 66} L222,${y + 14} L250,${y + 24} L278,${y + 14}Z`, W);
-  const belly = (p) => sting(p.act ? 470 : 452) + `<clipPath id="bb${p.step}${p.act ? 'a' : ''}"><ellipse cx="250" cy="376" rx="96" ry="98"/></clipPath><g clip-path="url(#bb${p.step}${p.act ? 'a' : ''})">` + R(140, 270, 220, 220, 0, Y) + R(140, 358, 220, 28, 0, K) + R(140, 414, 220, 30, 0, K) + '</g>';
-  const horns = S('M206,100 Q190,34 150,24 M294,100 Q310,34 350,24', K, 15) + E(146, 22, 20, 20, K) + E(354, 22, 20, 20, K);
-  const head = fuzz(250, 208, 128, 112, 22, 10, Y);
-  const lift = (p, s) => G(`translate(0,${p.step === 1 ? -14 : p.step === 2 ? 4 : -4})`, s);
-  return {
-    front: (p) => size(0.88, lift(p, MIR(wing(p)) + belly(p) + horns + head + eyes(184, 316, 198, 52, { skin: Y, iris: br, slant: 0.5 }) + (p.act ? E(250, 288, 48, 32, RED) + teeth(214, 286, 262, 26, 2) : R(208, 262, 84, 34, 16, RED) + teeth(216, 284, 262, 20, 2)) + MIR(E(134, 256, 22, 14, '#ff9a5a')) + MIR(S('M172,346 Q136,360 146,392', K, 22)))),
-    side: (p) => size(0.88, lift(p, G(`rotate(${flap(p)},220,300)`, G('rotate(38,120,200)', E(120, 200, 118, 58, wg)) + S('M200,280 L90,170', w2, 11)) + G('rotate(24,250,340)', belly(p)) + S('M262,100 Q270,30 316,22 M310,108 Q340,50 384,48', K, 15) + E(320, 22, 20, 20, K) + E(388, 48, 20, 20, K) + G('translate(24,0)', head) + eye(332, 198, 52, 1, { skin: Y, iris: br, dx: 10, slant: -0.45 }) + eye(240, 202, 32, -1, { skin: Y, iris: br, dx: 8 }) + (p.act ? E(350, 286, 40, 30, RED) + teeth(320, 380, 262, 24, 2) : S('M310,280 Q350,296 384,274', RED, 14)) + E(276, 262, 20, 13, '#ff9a5a') + S('M300,340 Q350,350 356,384', K, 22))),
-    back: (p) => size(0.88, lift(p, belly(p) + horns + head + S('M250,140 V230', '#e89a00', 16) + MIR(wing(p)))),
-  };
-})();
-
 // ---- gorilla: swings the enter key --------------------------------------------------------------------------------------------
 const gorilla = (() => {
   const c = '#4f557c', d = '#33375a', f = '#a7adc4', b1 = '#ff6fa5', b2 = '#e0407f', KG = '#b0a89e', B = '#2f5fe0';
@@ -196,4 +179,4 @@ const gorilla = (() => {
   };
 })();
 
-export const REST = { beaver, opossum, capybara, hamster, sloth, rooster, elephant, chameleon, crab, shark, bee, gorilla };
+export const REST = { beaver, opossum, capybara, hamster, sloth, rooster, elephant, chameleon, crab, shark, gorilla };

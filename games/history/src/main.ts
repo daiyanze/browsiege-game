@@ -4,8 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
 import '../../../shared/content/saving';
-import { Loop, Menu, Thumbs, keep, kept, onPress } from '../../../shared/engine';
+import { Loop, Thumbs, keep, kept, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { image } from '../../../shared/content/image';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -24,14 +25,12 @@ import { RULES } from './mods';
 import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
-type Screen = 'title' | 'play' | 'shop' | 'paused' | 'done';
-let screen: Screen = 'title';
 let sim: Sim;
 let stage: Stage;
 const pay = new Pay(), drops = new Drops($('stage'), () => stage.onPage(sim.me.x, sim.me.y - 30));
 let endIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); show('title'); } });
+const party = Party.here<null, Opts>({ game: online, begin: together, back: () => { away(); shell.show('title'); } });
 let live: Live<Sim, Input> | null = null;
 /** What happened since the last picture, on whichever device runs the rules. */
 let gossip: Said[] = [];
@@ -77,37 +76,45 @@ const save = () => keep('history', { mode, level, nights, fastest });
 // ---- what the player does ---------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 'shoot' | 'eat' | 'build' | 'stop' | 'raise';
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const io = inputs<Act, Act>({
+const io = inputs<Act, Act, 'shop'>({
   id: 'history', lines: () => lines,
   keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'hit', KeyJ: 'hit', KeyK: 'shoot', KeyE: 'eat', KeyB: 'build', KeyX: 'stop', KeyF: 'raise' },
   pad: { south: 'hit', west: 'raise', r2: 'shoot', r1: 'shoot', east: 'stop', l1: 'eat', l2: 'eat', north: 'build', left: 'left', right: 'right', up: 'up', down: 'down' },
-  on: () => screen === 'play',
   used: () => { if (touch) setTouch(false); },
-  change: (lost) => {
+  change: () => {
     if (pad.active) { point = null; sound.wake(); if (touch) setTouch(false); }
     document.body.classList.toggle('gamepad', pad.active);
-    if (lost && (screen === 'play' || screen === 'shop')) pause();
   },
-  // Escape first puts away what one is about to build.
-  pause: (byPad, e) => { if (screen === 'play') { if (e && sim.plan) { take(null); fresh = true; } else pause(); } else if (screen === 'paused' || (screen === 'shop' && !byPad)) go(); },
-  mute: () => { sound.muted = !sound.muted; },
-  when: () => !party?.sheet && screen !== 'shop',
-  stop: () => { if (screen !== 'play') return; pause(); return () => { if (screen === 'paused') go(); }; },
+  when: (): boolean => shell.now !== 'shop',
+  settings: gameSettings('history', [sound], () => { sound.wake(); sound.play('pick'); }), party,
+  around: {
+    screens: { title: $('title'), shop: $('shop'), paused: $('paused'), done: $('done') },
+    alone: () => !live,
+    change(now) {
+      document.body.classList.toggle('playing', now === 'play');
+      document.body.classList.toggle('inside', now !== 'title');
+      if (now === 'title') settings();
+      thumbs.clear(); mouse = clicked = second = false; secondDown = false; raising = 0; if (sim && !live) sim.row = null; tapped = null; before = new Set(); openShop = false;
+      if (now === 'play') { fresh = true; loop.rest(); }
+    },
+    back: () => { if (shell.now === 'shop') shell.show('play'); },
+    // First what one is about to build is put away.
+    escape: () => { if (!sim.plan) return false; take(null); return (fresh = true); },
+  },
 });
-const { controls, keys, pad, guide } = io;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (screen === 'play' ? null : $(screen)), () => { if (guide.close() || party?.back()) return; if (screen === 'paused' || screen === 'shop') go(); else if (screen === 'done') show('title'); });
+const { controls, keys, pad, guide, shell } = io;
 let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 function setTouch(on: boolean): void { touch = on; if (on) point = null; document.body.classList.toggle('touch', on); }
 // On the body and not on the window: an iPhone sends no touches into a frame in which only the window listens.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 // Not pointer events: they say nothing of a second button while the first is held. After a touch there are mouse events as well.
 $('stage').addEventListener('mousedown', (e) => {
-  if (touch || screen !== 'play') return;
+  if (touch || shell.now !== 'play') return;
   point = { x: e.clientX, y: e.clientY }; sound.wake();
   if (e.button === 0) { mouse = clicked = true; } else if (e.button === 2) second = secondDown = true;
 });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) point = { x: e.clientX, y: e.clientY }; });
-document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (shell.now === 'play') e.preventDefault(); });
 {
   // A short tap on the ground, beside the buttons and the stick.
   let down: { id: number; x: number; y: number; t: number } | null = null;
@@ -124,19 +131,10 @@ document.addEventListener('contextmenu', (e) => { if (screen === 'play') e.preve
 }
 addEventListener('mouseup', (e) => { if (e.button === 0) mouse = false; if (e.button === 2) secondDown = false; });
 onPress((e) => {
-  if (guide.front) return;
-  if (screen === 'shop' && controls.keys('build').includes(e.code)) go();
-  else if (screen === 'play' || screen === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') pick(BUILD_LIST[10]); }
-  else if (screen === 'title' && !party?.sheet && e.code === 'Enter' && document.activeElement === document.body) start();
-});
-/** The arrow keys go from button to button in every panel, like the cross of a gamepad. */
-addEventListener('keydown', (e) => {
-  const way = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.code];
-  if (!way || screen === 'play' || party?.sheet || guide.front) return;
-  e.preventDefault();
-  const all = [...$(screen).querySelectorAll<HTMLElement>('button,a[href]')].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled);
-  const at = all.indexOf(document.activeElement as HTMLElement);
-  all[(at + way + all.length) % all.length]?.focus();
+  if (io.front) return;
+  if (shell.now === 'shop' && controls.keys('build').includes(e.code)) shell.show('play');
+  else if (shell.now === 'play' || shell.now === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') pick(BUILD_LIST[10]); }
+  else if (shell.now === 'title' && e.code === 'Enter' && document.activeElement === document.body) start();
 });
 function read(): Input {
   const i = idle();
@@ -192,12 +190,12 @@ function pick(k: BuildKind | GearKind): void {
   if (!take(k)) { sound.play('no'); news(T.say.poor); return; }
   fresh = true;
   if (k in GEAR && !live) { stage.events(sim.events.splice(0), sim); sound.play('built'); news(T.things[k][0]); } else sound.play('pick');
-  if (screen === 'shop') go();
+  if (shell.now === 'shop') shell.show('play');
 }
 /** The row of buildings at the lower edge, for a mouse. */
 function bar(): void { for (const b of $('bar').children as HTMLCollectionOf<HTMLElement>) { const k = b.dataset.kind as BuildKind; b.classList.toggle('dear', !sim.can(BUILDS[k])); b.classList.toggle('on', sim.plan === k); } }
 function shop(): void {
-  show('shop');
+  shell.show('shop');
   $('s-wood').textContent = `${sim.bag.wood}`; $('s-stone').textContent = `${sim.bag.stone}`;
   for (const b of document.querySelectorAll<HTMLButtonElement>('#things button')) {
     const k = b.dataset.kind as BuildKind, own = k in GEAR && sim.gear[k as unknown as GearKind];
@@ -206,20 +204,9 @@ function shop(): void {
     b.querySelector<HTMLElement>('.cost')!.hidden = own;
     b.querySelector<HTMLElement>('.has')!.hidden = !own;
   }
-  if (!touch) $('things').querySelector('button')!.focus();
 }
 
 // ---- screens ------------------------------------------------------------------------------------------
-function show(next: Screen): void {
-  screen = next;
-  for (const id of ['title', 'shop', 'paused', 'done'] as const) $(id).hidden = id !== next;
-  document.body.classList.toggle('playing', next === 'play');
-  document.body.classList.toggle('inside', next !== 'title');
-  if (next === 'title') settings();
-  keys.clear(); thumbs.clear(); pad.clear(); mouse = clicked = second = false; secondDown = false; raising = 0; if (sim && !live) sim.row = null; tapped = null; before = new Set(); openShop = false;
-}
-function go(): void { show('play'); (document.activeElement as HTMLElement | null)?.blur(); fresh = true; loop.rest(); }
-function pause(): void { show('paused'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   away();
@@ -234,7 +221,7 @@ function together({ who, opts }: Deal<null, Opts>): void {
   gossip = [];
   want = undefined;
   // Whoever looks at a page stands still and lets go of the row.
-  live = party!.playLive(online, () => (screen === 'play' ? read() : { ...idle(), undo: true }), (events) => gossip.push(...events));
+  live = party!.playLive(online, () => (shell.now === 'play' ? read() : { ...idle(), undo: true }), (events) => gossip.push(...events));
   ({ sim } = live);
   sim.who = sim.mine = live.mine;
   stage.names = new Map(who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
@@ -246,7 +233,7 @@ function land(): void {
   endIn = 0; tip = 0; tipIn = 1.5; newsIn = 0;
   point = null;
   $('news').textContent = ''; $('tip').hidden = true;
-  go();
+  shell.show('play');
 }
 const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 function settings(): void {
@@ -270,7 +257,7 @@ function finish(): void {
   pay.prize(value.prize(sim)); pay.show($('story'));
   // To be rescued is a matter of time. Without a rescue the days count.
   scored({ g: 'history', r: won ? 'won' : 'lost', ...(won ? { u: 'time' as const, n: [Math.round(secs)] } : { u: 'day' as const, n: [sim.day] }), m: `${sim.set.mode}-${sim.set.level}`, s: secs, h: 'badger' });
-  save(); show('done'); $('again').focus();
+  save(); shell.show('done');
 }
 
 // ---- what happened, for the ears and in words ------------------------------------------------------------
@@ -336,11 +323,11 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
-  controls.read();
-  if (screen === 'shop' && pad.active && pad.pressed('north')) return go();
-  menu.read(dt);
+  const shopping = shell.now === 'shop';
+  io.look(dt);
+  if (shopping && shell.now === 'shop' && pad.active && pad.pressed('north')) return shell.show('play');
   // With friends the round goes on while one looks at a page.
-  if (screen !== 'play' && !(live && !party!.alone)) return;
+  if (shell.now !== 'play' && !(live && !party!.alone)) return;
   let between = loop.between;
   const happened = () => {
     stage.events(sim.events, sim);
@@ -408,18 +395,17 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   [...$('modes').children].forEach((b, n) => click(b, () => { mode = n ? 'endless' : 'rescue'; settings(); }));
   [...$('levels').children].forEach((b, n) => click(b, () => { level = n; settings(); }));
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
-  for (const id of ['on', 'shut']) $(id).addEventListener('click', go);
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); show('title'); });
-  $('pause').addEventListener('click', () => { if (screen === 'play') pause(); });
+  $('on').addEventListener('click', () => shell.resume());
+  $('shut').addEventListener('click', () => shell.show('play'));
+  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); shell.show('title'); });
+  $('pause').addEventListener('click', () => shell.pause());
   setTouch(touch);
-  addEventListener('resize', () => { stage.fit(); if (screen !== 'play' && screen !== 'title' && !live) stage.draw(sim, 1, 0); });
-  addEventListener('blur', () => { if (screen === 'play' && !touch && !live) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play' && !live) pause(); });
+  addEventListener('resize', () => { stage.fit(); if (shell.now !== 'play' && shell.now !== 'title' && !live) stage.draw(sim, 1, 0); });
   // For the tests, which look at the state and cannot wait for a whole round.
-  Object.assign(globalThis, { island: { get sim() { return sim; }, get screen() { return screen; }, get stage() { return stage; }, frame, start, party, get live() { return live; }, hold() { loop.stop(); } } });
-  show('title');
+  Object.assign(globalThis, { island: { get sim() { return sim; }, get screen() { return shell.now; }, get stage() { return stage; }, frame, start, party, get live() { return live; }, hold() { loop.stop(); } } });
+  shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'history', samples, mod, party, loop, sound, keys: ['history', 'history-keys'], set: () => ({ history: { mode, level } }) });
+  mods({ id: 'history', samples, mod, party, loop, sound: io.settings, keys: ['history', 'history-keys', 'history-settings'], set: () => ({ history: { mode, level } }) });
   guideButtons(io, '#on');
   fitted('title');
   loop.start();

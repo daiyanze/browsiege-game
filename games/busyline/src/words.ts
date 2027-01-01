@@ -24,7 +24,7 @@ export interface Words {
   /** On round buttons of 54 pixels, so as short as can be. */
   aim: string; fire: string; jump: string; duck: string; zoom: string; quiet: string; burst: string; lob: string; reload: string; use: string; night: string; view: string; pause: string;
   paused: string; resume: string; other: string; restart: string; hall: string;
-  turning: string; slower: string; faster: string; auto: string; sound: string; on: string; off: string;
+  turning: string; slower: string; faster: string; auto: string; on: string; off: string;
   again: string; broken: string; brokenWhy: string; stuck: string;
   won: string; lost: string; story(ours: number, theirs: number, mins: number, secs: number): string;
   ours: string; theirs: string; kills: string; deaths: string; taken: string; assists: string; score: string; ranking: string; back: string;
@@ -83,7 +83,7 @@ const zh: Words = {
   life: '生命', armor: '护甲', helmet: '+盔',
   aim: '瞄准\n开枪', fire: '开火', jump: '跳', duck: '蹲', zoom: '镜', quiet: '消音', burst: '连发', lob: '轻抛', reload: '换弹', use: '拆', night: '夜间', view: '视角', pause: '暂停',
   paused: '暂停', resume: '继续', other: '换兵种、武器和重生点', restart: '重新开局', hall: '返回列表',
-  turning: '转动快慢', slower: '慢一点', faster: '快一点', auto: '对准敌人自动开火', sound: '声音', on: '开', off: '关',
+  turning: '转动快慢', slower: '慢一点', faster: '快一点', auto: '对准敌人自动开火', on: '开', off: '关',
   again: '再来一局', broken: '画不出来', brokenWhy: '这个浏览器没有开启 WebGL。请在浏览器设置里打开硬件加速，或者换一个浏览器。', stuck: '此页面没有响应',
   won: '你们赢了', lost: '你们输了', story: (a, b, m, s) => `剩余流量 ${a} 比 ${b}，打了 ${m} 分 ${s} 秒`,
   ours: '我方', theirs: '对手', kills: '击倒', deaths: '倒下', taken: '占点', assists: '助攻', score: '分数',
@@ -141,7 +141,7 @@ const en: Words = {
   life: 'Health', armor: 'Armor', helmet: ' +H',
   aim: 'AIM\nSHOOT', fire: 'FIRE', jump: 'Jump', duck: 'Crouch', zoom: 'Scope', quiet: 'Quiet', burst: 'Burst', lob: 'Lob', reload: 'Reload', use: 'Unpin', night: 'Dark', view: 'View', pause: 'Pause',
   paused: 'Paused', resume: 'Continue', other: 'Change class, weapons or spawn', restart: 'New match', hall: 'Back to list',
-  turning: 'Turning speed', slower: 'Slower', faster: 'Faster', auto: 'Auto-fire on target', sound: 'Sound', on: 'On', off: 'Off',
+  turning: 'Turning speed', slower: 'Slower', faster: 'Faster', auto: 'Auto-fire on target', on: 'On', off: 'Off',
   again: 'Play again', broken: 'Cannot draw', brokenWhy: 'WebGL is off in this browser. Turn on hardware acceleration in its settings, or try another browser.', stuck: 'This page isn’t responding',
   won: 'You won', lost: 'You lost', story: (a, b, m, s) => `Traffic left: ${a} to ${b}. Time: ${m} min ${s} s`,
   ours: 'Us', theirs: 'Them', kills: 'Kills', deaths: 'Deaths', taken: 'Flags', assists: 'Assists', score: 'Score',
@@ -199,7 +199,7 @@ const fr: Words = {
   life: 'Vie', armor: 'Gilet', helmet: ' +C',
   aim: 'VISER\nTIRER', fire: 'FEU', jump: 'Saut', duck: 'Accroupi', zoom: 'Lunette', quiet: 'Discret', burst: 'Rafale', lob: 'Court', reload: 'Charger', use: 'Retirer', night: 'Sombre', view: 'Vue', pause: 'Pause',
   paused: 'Pause', resume: 'Continuer', other: 'Changer de classe, d’armes ou d’entrée', restart: 'Nouvelle partie', hall: 'Retour à la liste',
-  turning: 'Vitesse de rotation', slower: 'Moins vite', faster: 'Plus vite', auto: 'Tir auto sur la cible', sound: 'Son', on: 'Oui', off: 'Non',
+  turning: 'Vitesse de rotation', slower: 'Moins vite', faster: 'Plus vite', auto: 'Tir auto sur la cible', on: 'Oui', off: 'Non',
   again: 'Rejouer', broken: 'Affichage impossible', brokenWhy: 'WebGL est désactivé dans ce navigateur. Activez l’accélération matérielle dans les réglages, ou essayez un autre navigateur.', stuck: 'Cette page ne répond pas',
   won: 'Victoire', lost: 'Défaite', story: (a, b, m, s) => `Trafic restant : ${a} contre ${b}. Durée : ${m} min ${s} s`,
   ours: 'Nous', theirs: 'Eux', kills: 'Éliminés', deaths: 'Chutes', taken: 'Drapeaux', assists: 'Aides', score: 'Score',
@@ -257,7 +257,7 @@ const de: Words = {
   life: 'Leben', armor: 'Weste', helmet: ' +H',
   aim: 'ZIELEN\nFEUERN', fire: 'FEUER', jump: 'Sprung', duck: 'Ducken', zoom: 'Zoom', quiet: 'Leise', burst: 'Salve', lob: 'Kurz', reload: 'Laden', use: 'Lösen', night: 'Dunkel', view: 'Sicht', pause: 'Pause',
   paused: 'Pause', resume: 'Weiter', other: 'Klasse, Waffen oder Einstieg ändern', restart: 'Neue Runde', hall: 'Zur Liste',
-  turning: 'Drehtempo', slower: 'Langsamer', faster: 'Schneller', auto: 'Automatisch feuern', sound: 'Ton', on: 'An', off: 'Aus',
+  turning: 'Drehtempo', slower: 'Langsamer', faster: 'Schneller', auto: 'Automatisch feuern', on: 'An', off: 'Aus',
   again: 'Noch mal', broken: 'Keine Anzeige möglich', brokenWhy: 'WebGL ist in diesem Browser aus. Schalte in den Einstellungen die Hardwarebeschleunigung ein oder nimm einen anderen Browser.', stuck: 'Diese Seite reagiert nicht',
   won: 'Gewonnen', lost: 'Verloren', story: (a, b, m, s) => `Traffic übrig: ${a} zu ${b}. Dauer: ${m} min ${s} s`,
   ours: 'Wir', theirs: 'Gegner', kills: 'Treffer', deaths: 'Ausfälle', taken: 'Flaggen', assists: 'Hilfen', score: 'Punkte',
@@ -315,7 +315,7 @@ const pt: Words = {
   life: 'Vida', armor: 'Colete', helmet: ' +C',
   aim: 'MIRAR\nATIRAR', fire: 'FOGO', jump: 'Pular', duck: 'Agachar', zoom: 'Luneta', quiet: 'Silêncio', burst: 'Rajada', lob: 'Curto', reload: 'Recarga', use: 'Tirar', night: 'Escuro', view: 'Vista', pause: 'Pausa',
   paused: 'Pausa', resume: 'Continuar', other: 'Trocar classe, armas ou entrada', restart: 'Nova partida', hall: 'Voltar à lista',
-  turning: 'Velocidade de giro', slower: 'Mais devagar', faster: 'Mais rápido', auto: 'Tiro automático no alvo', sound: 'Som', on: 'Sim', off: 'Não',
+  turning: 'Velocidade de giro', slower: 'Mais devagar', faster: 'Mais rápido', auto: 'Tiro automático no alvo', on: 'Sim', off: 'Não',
   again: 'Jogar de novo', broken: 'Não dá para exibir', brokenWhy: 'O WebGL está desligado neste navegador. Ligue a aceleração de hardware nas configurações ou use outro navegador.', stuck: 'Esta página não está respondendo',
   won: 'Vocês venceram', lost: 'Vocês perderam', story: (a, b, m, s) => `Tráfego restante: ${a} a ${b}. Tempo: ${m} min ${s} s`,
   ours: 'Nós', theirs: 'Eles', kills: 'Abates', deaths: 'Quedas', taken: 'Bandeiras', assists: 'Assist.', score: 'Pontos',

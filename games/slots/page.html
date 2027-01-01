@@ -69,7 +69,7 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 #rank span{display:flex;align-items:center;gap:6px;white-space:nowrap}#rank img{height:42px}#rank i{font-size:21px;font-weight:900}#rank .me{color:var(--sun)}
 /* ---- pages over it ---- */
 .page{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
-#title{background:var(--bg)}#title .lead,#keys,#purse{color:var(--lead)}#done,#rules{background:var(--paper)}#paused{background:var(--bg)}#paused :is(h2,.lead){color:var(--on)}#m-quit{grid-column:1/-1}
+#title{background:var(--bg)}#title .lead,#keys,#purse{color:var(--lead)}#done,#rules{background:var(--paper)}#paused{background:var(--bg)}#paused :is(h2,.lead){color:var(--on)}
 h1{font-size:clamp(42px,10vmin,86px);line-height:1.05;font-weight:900;color:#fff;text-shadow:0 .06em 0 var(--k)}
 [data-scene=sand] h1{color:var(--on);text-shadow:0 .05em 0 #fff9}
 h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
@@ -138,6 +138,8 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 @media(orientation:landscape) and (max-height:500px){#title[data-tight]{gap:5px;padding-top:calc(5px + var(--t));padding-bottom:calc(5px + var(--b))}#title[data-tight] h1{font-size:24px}#title[data-tight] .plain{padding-inline:10px;font-size:15px}}
 [data-unfold]{background:var(--paper);color:var(--ink)}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style>.settings{--set-back:var(--k)}</style>
 </head>
 <body>
 <main id="title" class="page"><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div><div id="levels" role="group"></div>
@@ -155,7 +157,7 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 <div id="acts"><button id="b-pull"></button><button id="b-force"></button></div>
 <div id="rank"></div>
 </section>
-<section id="paused" class="page" hidden><h2 data-t="paused"></h2><p id="sofar" class="lead"></p><div id="opts"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-sound" class="plain set"></button><button id="m-hints" class="plain set"></button><button id="m-scene" class="plain set"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
+<section id="paused" class="page" hidden><h2 data-t="paused"></h2><p id="sofar" class="lead"></p><div id="opts"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-hints" class="plain set"></button><button id="m-scene" class="plain set"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
 <section id="done" class="page" hidden><h2 id="result"></h2><div id="ends"></div><p id="why" class="lead"></p><p id="got" class="lead"></p><button id="swap" class="plain" hidden></button><div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><h3 data-t="chances"></h3><table id="odds"></table><div class="row"><button id="close" class="big" data-t="close" data-first></button></div></section>
 <script src="slots.js"></script>

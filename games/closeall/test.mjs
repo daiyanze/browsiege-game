@@ -274,7 +274,7 @@ if (part('keys')) {
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const p = await state(page); await page.waitForTimeout(200);
-  check('Escape stops the clock', p.mode === 'pause' && (await state(page)).tick === p.tick);
+  check('Escape stops the clock', p.mode === 'paused' && (await state(page)).tick === p.tick);
   await page.keyboard.press('Escape');
   await page.evaluate(() => { closeall.begin(1000); const m = closeall.sim.me; m.human = false; m.mind.skill = 0.7; m.mind.leads = true; closeall.stop(); while (closeall.mode === 'play') closeall.tick(); });
   check('the end shows how it went', await page.isVisible('#done') && (await page.textContent('#result')) === '全部关闭！' && (await page.locator('#stats div').count()) === 6);
@@ -335,7 +335,7 @@ if (part('touch')) {
   const overlap = await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b]')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return r.some((p, i) => r.some((q, k) => k > i && Math.hypot(p.x + p.width / 2 - q.x - q.width / 2, p.y + p.height / 2 - q.y - q.height / 2) < (p.width + q.width) / 2 - 1)) || r.some((p) => p.right > innerWidth || p.bottom > innerHeight); });
   check('the buttons do not touch and are all on the screen', !overlap);
   await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(200);
-  check('upright it stops and asks to be turned', (await state(page)).mode === 'pause' && await page.isVisible('#turn'));
+  check('upright it stops and asks to be turned', (await state(page)).mode === 'paused' && await page.isVisible('#turn'));
   check('nothing went wrong and nothing was loaded', !wrong.length, wrong.join('; '));
 }
 if (part('words')) {

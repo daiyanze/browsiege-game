@@ -87,13 +87,13 @@ export type Squad = (typeof SQUADS)[number];
 export const KINDS = [
   'pig', 'beaver', 'goat', 'crab', 'badger', 'elephant',
   'hamster', 'frog', 'owl', 'bat', 'octopus', 'shark',
-  'duck', 'rabbit', 'bee', 'penguin', 'kangaroo', 'lion',
+  'duck', 'rabbit', 'squirrel', 'penguin', 'kangaroo', 'lion',
 ] as const satisfies readonly HeroId[];
 export type Kind = (typeof KINDS)[number];
 export const SQUAD: Record<Squad, Kind[]> = {
   site: ['pig', 'beaver', 'goat', 'crab', 'badger', 'elephant'],
   night: ['hamster', 'frog', 'owl', 'bat', 'octopus', 'shark'],
-  rush: ['duck', 'rabbit', 'bee', 'penguin', 'kangaroo', 'lion'],
+  rush: ['duck', 'rabbit', 'squirrel', 'penguin', 'kangaroo', 'lion'],
 };
 
 /** What an animal can be raised to: most stop at the second level. */
@@ -126,7 +126,7 @@ export const ANIMALS: Record<Kind, Animal> = {
   // The express: many, fast, and good for each other.
   duck: animal([20, 65, 1.1, 1.103, 0.7, M, 'stab', 'light', 'pistol', {}, { burst: 0.2 }]),
   rabbit: animal([40, 95, 1.05, 1.115, 0.6, M, 'hit', 'medium', 'webCrawler', { dodge: 0.1 }, { dodge: 0.22 }, 1.051, [190, 1.04, { dodge: 0.3, crit: 0.15 }]]),
-  bee: animal([75, 130, 0.8, 1.218, 0.7, 3.2, 'stab', 'light', 'pinMine', { poison: 0.25 }, { poison: 0.4 }, 1.159, [250, 1.13, { poison: 0.5, chain: 1 }]]),
+  squirrel: animal([75, 130, 0.8, 1.218, 0.7, 3.2, 'stab', 'light', 'pinMine', { poison: 0.25 }, { poison: 0.4 }, 1.159, [250, 1.13, { poison: 0.5, chain: 1 }]]),
   penguin: animal([120, 160, 0.9, 1.02, 1.3, 4.2, 'zap', 'medium', 'dart', { slow: 0.15 }, { splash: 0.5, slow: 0.2 }]),
   kangaroo: animal([170, 210, 1.3, 1.195, 0.9, 0.9, 'hit', 'heavy', 'spread', { haste: 0.08 }, { haste: 0.16, stun: 0.08 }]),
   lion: animal([265, 320, 1.2, 1.081, 1, 1, 'all', 'heavy', 'spread', { power: 0.1 }, { power: 0.18, splash: 0.2 }]),

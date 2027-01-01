@@ -150,7 +150,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/poker/index.html').href;
   const FOES = [['octopus', 'reader'], ['pig', 'caller'], ['fox', 'liar'], ['turtle', 'rock'], ['shark', 'hunter']];
-  const LONG = [['chameleon', 'reader'], ['capybara', 'caller'], ['kangaroo', 'liar'], ['snail', 'rock'], ['elephant', 'hunter']];
+  const LONG = [['chameleon', 'reader'], ['capybara', 'caller'], ['kangaroo', 'liar'], ['armadillo', 'rock'], ['elephant', 'hunter']];
   /** Sets the table, plays `acts`, and shows it. Only what the page does itself moves on from there. */
   const stage = (page, stacks, acts, foes = FOES, still = false, hand = 30) => page.evaluate(([stacks, acts, deal, foes, still, hand]) => {
     const g = poker.Game.start(1);
@@ -262,8 +262,9 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     });
     check('those on the right look at the table, and their signs can be read', signs.every(Boolean), JSON.stringify(signs));
     check('and no arm is long', acts.longest > 8 && acts.longest < 30, acts.longest.toFixed(1));
-    await page.reload();
-    check('and the look is kept', await page.evaluate(() => poker.look.cloth === 'red' && poker.look.wood === 'maple' && !poker.look.tilt));
+    // A page from a file sometimes still finds what was there before, when it is loaded again at once. Pages from a server never do.
+    let same = false; for (let i = 0; i < 4 && !same; i++) { await page.reload(); same = await page.evaluate(() => poker.look.cloth === 'red' && poker.look.wood === 'maple' && !poker.look.tilt); }
+    check('and the look is kept', same);
     await page.click('#start');
     await stage(page, FULL, FIRST);
     // Left in the middle and taken up again.

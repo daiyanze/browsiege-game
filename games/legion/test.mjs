@@ -155,7 +155,7 @@ if (part('mouse')) {
   await page.keyboard.press('z'); check('mouse: and a key back', (await now()).place.lane === 1);
   await page.keyboard.press('Space');
   await page.waitForFunction(() => __legion.sim.s.phase === 'fight', null, { timeout: 15000 }); check('mouse: the rest of the break is skipped', true);
-  await page.keyboard.press('p'); check('mouse: a pause shows all eight players', (await now()).mode === 'pause' && await page.locator('#table1 tr').count() === 9); await shot('pause');
+  await page.keyboard.press('p'); check('mouse: a pause shows all eight players', (await now()).mode === 'paused' && await page.locator('#table1 tr').count() === 9); await shot('pause');
   await page.click('#resume');
   await page.evaluate(() => { __legion.sim.s.teams[1].hp = -50; });
   await page.waitForFunction(() => __legion.mode === 'done', null, { timeout: 15000 });
@@ -195,7 +195,7 @@ if (part('touch')) for (const [name, size] of [['upright', { width: 390, height:
   await tap('#tabs button >> nth=1'); await tap('#hires button >> nth=0'); await shot(`${name}-hire`); await tap('#tabs button >> nth=2'); await tap('#eco button >> nth=0');
   s = await now(); check(`${name}: hires and buys`, s.queue === 1 && s.threads === 2); await shot(`${name}-eco`);
   await tap('#go'); await page.waitForFunction(() => __legion.sim.s.phase === 'fight', null, { timeout: 15000 });
-  await tap('#pause'); check(`${name}: pauses`, (await now()).mode === 'pause'); await shot(`${name}-pause`);
+  await tap('#pause'); check(`${name}: pauses`, (await now()).mode === 'paused'); await shot(`${name}-pause`);
   check(`${name}: the page does not get wider than the screen`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#paused').scrollWidth <= innerWidth));
   await done(name);
 }
@@ -216,7 +216,7 @@ if (part('pad')) {
   await pad.press('south'); check('pad: and the lower button leaves them', !(await now()).drawer);
   await pad.press('l2'); check('pad: sold', !(await now()).pets.length);
   await pad.press('r2'); await page.waitForFunction(() => __legion.sim.s.phase === 'fight', null, { timeout: 15000 }); check('pad: the shoulder skips the rest of the break', true);
-  await pad.press('menu'); check('pad: the menu button pauses', (await now()).mode === 'pause'); await pad.press('south'); check('pad: and the lower one goes on', (await now()).mode === 'play');
+  await pad.press('menu'); check('pad: the menu button pauses', (await now()).mode === 'paused'); await pad.press('south'); check('pad: and the lower one goes on', (await now()).mode === 'play');
   await pad.unplug?.();
   await done('pad');
 }
