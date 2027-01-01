@@ -1,4 +1,5 @@
 // Draws the island. The ground is made once, small, and drawn large, so that its pixels match those of the figures.
+import { around } from '../../../shared/content/paint';
 import { Bits, Camera, Dark, atEdge, fillWindow, words } from '../../../shared/engine';
 import * as A from './art';
 import { ARM, BUILDS, BUILD_LIST, CATAPULT, CELL, DINOS, FAN, FIRE, H, MENDER, TOP, TURRET, W, upgrade, type BuildKind } from './data';
@@ -74,8 +75,8 @@ export class Stage {
     const x0 = -cam.ox / s, y0 = -cam.oy / s;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    g.fillStyle = '#2f86ad'; g.fillRect(0, 0, this.c.width, this.c.height);
     g.setTransform(s, 0, 0, s, Math.round(cam.ox + jx), Math.round(cam.oy + jy));
+    g.fillStyle = '#2f86ad'; around(g, 0, 0, W, H);
     g.drawImage(this.ground, 0, 0, W, H);
     const seen = (x: number, y: number, r = 90) => x > x0 - r && x < x0 + vw + r && y > y0 - r && y < y0 + vh + r * 1.7;
     const list: [number, () => void][] = [];

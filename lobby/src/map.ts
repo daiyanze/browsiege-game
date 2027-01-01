@@ -53,7 +53,7 @@ export class HallMap {
   private tile(p: Place): [number, number, number, number] { const w = Math.min(p.w, 7.8), d = p.of === 'exit' ? 2.6 : p.of === 'slots' ? 3.2 : 5.6; return [p.x - w / 2, Math.min(p.z - d / 2, D - d - 0.4), w, d]; }
   private paint(g: Ctx, kx: number, kz: number, large: boolean, px: number): void {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
-    // The three floors as they are, with a line of gold along their edges. Around them is the night.
+    // The three parts as they are, with a line of gold along their edges. Around them is the night.
     g.save(); g.scale(kx, kz);
     for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
       // The small games and the sports have a colour of their own, as on the floor itself.

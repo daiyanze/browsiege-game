@@ -1,5 +1,6 @@
 // Draws a round of the combo game. It only reads the state, and keeps for itself what is for the
 // eye alone: sparks, rings, numbers.
+import { around } from '../../../shared/content/paint';
 import { Bits, Camera, FONT, atEdge, picture, words } from '../../../shared/engine';
 import { CAST } from '../../../shared/content/cast';
 import { foePic } from '../../../shared/content/popups';
@@ -289,13 +290,13 @@ export class Renderer {
     this.cam.glide(tx, ty, dt, 9);
     this.cam.settle(dt, 0, 9);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#17424a';
-    g.fillRect(0, 0, this.el.width, this.el.height);
     const z = (this.cam.scale = this.k * this.dpr);
     const [sx, sy] = this.cam.jitter();
     g.setTransform(z, 0, 0, z, (this.w / 2) * this.dpr - this.cam.x * z - sx, (top + (this.h - top - bottom) / 2) * this.dpr - this.cam.y * z - sy);
     this.eye = g.getTransform();
-    g.fillStyle = '#0e2d33'; rounded(g, -4, -34, W + 8, H + 48, 16); g.fill();
+    // The page has round corners. Between them it covers everything.
+    g.fillStyle = '#17424a'; around(g, 24, -34, W - 48, H + 34);
+    g.fillStyle = '#0e2d33'; rounded(g, -4, -34, W + 8, H + 48, 16); g.rect(24, -32, W - 48, H + 30); g.fill('evenodd');
     g.drawImage(this.page(), 0, -34, W, H + 34);
     if (s.phase === 'won') this.loaded = Math.min(1, this.loaded + dt * 0.8);
     g.save();

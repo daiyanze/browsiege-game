@@ -236,12 +236,12 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
     };
     const GOLD = '#e3b45c', DARK = '#3b1a26', WINE = '#7d2436', LIGHT = ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'];
     g.fillStyle = '#1d0f22'; g.fillRect(left, top, wide, deep);
-    // Every floor has its own carpet, with two lines of gold along its edges.
+    // Every part has its own carpet, with two lines of gold along its edges.
     ([[2, YARNS.west], [1, PLUM], [0, YARNS.east]] as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
       const z = Math.max(0, Math.floor(top / REPEAT) * REPEAT), x = Math.max(0, Math.floor(left / REPEAT) * REPEAT);
       carpet(g, x, z, left + wide - x, top + deep - z, yarn);
       if (n === 1) for (const [s, other] of [[-1, YARNS.puzzle], [1, YARNS.sport]] as [number, Yarn][]) {
-        // From where its first bay begins to the near end of the gallery.
+        // From where its first bay begins to the near end of the front row.
         const edge = (from: number): [number, number] => { const a = CUT[+(s > 0)]; return [MID + s * Math.sin(a) * from, MIDZ - Math.cos(a) * from]; };
         g.save(); g.beginPath(); g.moveTo(...edge(20)); g.lineTo(...edge(70)); g.lineTo(MID + s * 70, MIDZ - 30); g.lineTo(MID + s * 70, MIDZ + END + 1); g.lineTo(MID, MIDZ + END + 1); g.closePath(); g.clip();
         carpet(g, x, z, left + wide - x, top + deep - z, other); g.restore();
@@ -291,9 +291,9 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
   });
 }
 const PLUM: Yarn = ['#4b2045', '#6d3762', '#dcae5c'];
-/** The edge of one of the floors, from its near end on the left around to the right. */
+/** The edge of one of the parts, from its near end on the left around to the right. */
 function outline(g: Ctx, n: 0 | 1 | 2): void { const r = RINGS[n]; g.moveTo(MID - r.x, MIDZ + END); g.lineTo(MID - r.x, MIDZ); g.ellipse(MID, MIDZ, r.x, r.z, 0, Math.PI, Math.PI * 2); g.lineTo(MID + r.x, MIDZ + END); }
-/** A floor by itself, for `evenodd`: a gallery without what is inside of it, or the floor of the hall. */
+/** A part by itself, for `evenodd`: a row without what is inside of it, or the floor of the hall. */
 export function region(g: Ctx, n: 0 | 1 | 2): void {
   outline(g, n);
   if (n) { g.closePath(); outline(g, (n - 1) as 0 | 1); g.closePath(); return; }

@@ -1,4 +1,5 @@
 // Draws the brawl on one canvas: the page, whoever fights on it, what flies about, and the bar below.
+import { but } from '../../../shared/content/paint';
 import { Bits, Camera, Figures, FONT, fillWindow, words } from '../../../shared/engine';
 import { H, HEROES, HZ, PLATS, SPOTS, STATS, SWINGS, TRICKS, W, type HeroId } from './data';
 import { bodyOf, type Ev, type Fighter, type Sim, type Thing } from './sim';
@@ -163,7 +164,9 @@ export class Stage {
     const [jx, jy] = this.cam.off(s.tick);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = INK;
-    g.fillRect(0, 0, this.c.width, this.c.height);
+    // The page covers the rest, as far as it reaches when it shakes.
+    const [wx, wy] = [Math.max(0, jx), Math.max(0, jy)];
+    but(g, 0, 0, this.c.width, this.c.height, ox + wx, oy + wy, W * scale - Math.abs(jx), H * scale - Math.abs(jy));
     g.save();
     g.beginPath();
     g.rect(ox, oy, W * scale, H * scale);
