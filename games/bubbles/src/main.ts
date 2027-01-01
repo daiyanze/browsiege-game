@@ -20,6 +20,7 @@ import * as value from './coins';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 /** Which one the player is: the first, but for a round with friends. */
@@ -234,7 +235,7 @@ function tell(): void {
   const me = sim.s.people[mine_];
   for (const e of sim.events) {
     const mine = 'id' in e && e.id === mine_, by = 'by' in e && e.by === mine_;
-    const near = 'x' in e ? Math.max(0.15, 1 - Math.hypot(e.x - me.x, e.y - me.y) / 9) : 0.6;
+    const near = 'x' in e ? Math.max(0.15, 1 - hyp(e.x - me.x, e.y - me.y) / 9) : 0.6;
     switch (e.e) {
       case 'count':
         if (e.n === 3 && sim.s.round > 1) { rush = false; $('skip').hidden = true; }

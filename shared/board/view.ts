@@ -3,6 +3,7 @@
 import { picture } from '../engine';
 import type { HeroId } from '../content/cast';
 import type { BoardGame, Position } from './game';
+import { hyp } from '../content/hyp';
 
 /** Where a board that fills the window lies, in CSS pixels: a cell is `ux` by `uy`, and `left`, `top`, `right` and `bottom` are the edges of the window seen from the corner of the first cell. `high` and `low` are where the free place begins and ends. */
 export interface Field { ux: number; uy: number; left: number; top: number; right: number; bottom: number; high: number; low: number }
@@ -237,7 +238,7 @@ export class BoardView {
   /** A hand whose fingers are on the piece at that place, and the arm from there to where its owner sits. */
   private arm(g: CanvasRenderingContext2D, side: number, x: number, y: number): void {
     const [picture, colour] = this.hand!(side), { u } = this, down = this.below(side) ? 1 : -1, w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const dot = (u * 1.7) / picture.width, ox = w / 2 + (x - w / 2) * 0.55 + u * 1.2 * down, oy = (down > 0 ? h : 0) + u * 3 * down, far = Math.hypot(ox - x, oy - y) + u, at = u * 0.1, wrist = at + dot * (picture.height - 1);
+    const dot = (u * 1.7) / picture.width, ox = w / 2 + (x - w / 2) * 0.55 + u * 1.2 * down, oy = (down > 0 ? h : 0) + u * 3 * down, far = hyp(ox - x, oy - y) + u, at = u * 0.1, wrist = at + dot * (picture.height - 1);
     g.save();
     g.translate(x, y); g.rotate(Math.atan2(y - oy, x - ox) + Math.PI / 2);
     g.fillStyle = '#1b1626'; g.fillRect(-dot * 4, wrist, dot * 8, far);

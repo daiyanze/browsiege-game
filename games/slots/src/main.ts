@@ -20,6 +20,7 @@ import { online, type Opts, type Sight, type Table as Round } from './online';
 import { sound } from './sound';
 import { TONGUES, WORDS, type Lang } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const ME = 0;
@@ -446,7 +447,7 @@ function lever(box: HTMLElement): void {
     letGo();
     if (!p) return;
     if (p.far >= TUG) pull();
-    else if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
+    else if (hyp(e.clientX - p.x, e.clientY - p.y) < 10) { if (machines[ME].busy) machines[ME].hurry(); else if (p.reel >= 0) pin(p.reel); else pull(); }
   });
   box.addEventListener('pointercancel', letGo);
 }

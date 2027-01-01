@@ -153,7 +153,8 @@ export function hands<K extends string = never, B extends string = never>(o: {
   const caps = (root: ParentNode = document): void => {
     const write = (el: HTMLElement, s: string): void => { if (el.textContent !== s) el.textContent = s; };
     for (const el of root.querySelectorAll<HTMLElement>('[data-cap]')) write(el, button(el.dataset.cap!));
-    for (const el of root.querySelectorAll<HTMLElement>('[data-key]')) write(el, key(el.dataset.key!));
+    // Only these: elsewhere some games note in `data-key` what they have drawn.
+    for (const el of root.querySelectorAll<HTMLElement>('kbd[data-key]')) write(el, key(el.dataset.key!));
   };
 
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.

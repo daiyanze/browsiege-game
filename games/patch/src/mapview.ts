@@ -1,4 +1,5 @@
 // The map on the screen: the land, the grey of what has not loaded, who stands where and who is walking.
+import { around } from '../../../shared/content/paint';
 import { D, FOE, INK, ME, SUN, canvas, drawHero, drawUnit, flagOf, flagPic, greyPic, landPic, nodePic, stamp, townPic } from './art';
 import type { HeroId, UnitId } from './data';
 import type { Game } from './rules';
@@ -73,7 +74,7 @@ export class MapView {
   draw(c: CanvasRenderingContext2D, o: { sel: HeroId | null; cursor: number; way: Way | null; many: (n: number) => string }): void {
     this.clear();
     const { game: { g }, s, seen } = this, { mid } = this, x0 = mid.x - this.cam.x * s, y0 = mid.y - this.cam.y * s, wd = g.world;
-    c.fillStyle = '#c9ced8'; c.fillRect(0, 0, this.w, this.h);
+    c.fillStyle = '#c9ced8'; around(c, x0, y0, W * D * s, H * D * s);
     c.imageSmoothingEnabled = false;
     c.drawImage(this.land, x0, y0, W * D * s, H * D * s);
     const X = (tx: number) => x0 + (tx * D + D / 2) * s, Y = (ty: number) => y0 + (ty * D + D - 1) * s;

@@ -7,7 +7,7 @@ import { SERVER } from '../../shared/online/table';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
 import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
-import { CHAIRS, D, chairAt, here } from './hall/plan';
+import { CHAIRS, chairAt, here, there } from './hall/plan';
 import type { Outfit } from './wear/dress';
 
 declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs'; /** Only from the program for the computer: a room here that needs nobody in it, see desktop/house.js. */ lobbyServer?: Server } }
@@ -78,8 +78,10 @@ export class Company {
   walk(p: Spot): void {
     const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
+    // Apps with the hall before this one read `x`, `z`, `y` and `d`, so those say where one would be there. `h` is where one really is.
+    const old = there(p.x, p.z, p.y), cut = (n: number) => Math.round(n * 100) / 100;
     // What may get lost must be said again, so whoever stands says so once a second.
-    this.line.say({ t: 'at', x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, y: Math.round(p.y * 100) / 100, way: p.way, moves: p.moves, d: D, c: p.moves ? -1 : CHAIRS.indexOf(chairAt(p.x, p.z)!) }, { fast: text !== this.last || p.moves });
+    this.line.say({ t: 'at', x: cut(old.x), z: cut(old.z), y: cut(old.y), way: p.way, moves: p.moves, d: old.d, c: p.moves ? -1 : CHAIRS.indexOf(chairAt(p.x, p.z)!), h: [cut(p.x), cut(p.z), cut(p.y)] }, { fast: text !== this.last || p.moves });
     this.sent = now; this.last = text;
   }
   leave(): void { this.line.leave(); }
@@ -89,7 +91,10 @@ export class Company {
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
-    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') this.told.at(from, { ...here(d.x, d.z, d.d > 45 && d.d < 500 ? Number(d.d) : D, Number(d.c)), y: Number(d.y), way: Number(d.way), moves: d.moves === true });
+    if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') {
+      const [x, z, y] = Array.isArray(d.h) ? d.h.map(Number) : [], same = [x, z, y].every(Number.isFinite);
+      this.told.at(from, { ...(same ? { x, z, y } : here(d.x, d.z, Number(d.y), d.d > 45 && d.d < 500 ? Number(d.d) : 104.5, Number(d.c))), way: Number(d.way), moves: d.moves === true });
+    }
     if (d?.t === 'did' && (['confetti', 'rocket', 'coins', 'cookies', 'tool', 'drink', 'jackpot'].includes(d.what) || (typeof d.what === 'string' && wearOf(d.what)))) this.told.did(from, d.what, Number.isInteger(d.n) && d.n >= 0 && d.n <= 5000 ? d.n : 0);
     if (d?.t === 'table') this.told.table(from, String(d.g), d.d);
     if (d?.t !== 'me' || from === SERVER) return;

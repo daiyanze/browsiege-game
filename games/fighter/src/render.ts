@@ -1,5 +1,6 @@
 // The ring on a canvas: a video meeting that watches, two animals and everything that flies between them.
 // The rules know nothing of this. Here y goes down and the ground is 0, one unit is one unit of the ring.
+import { around } from '../../../shared/content/paint';
 import { CROWD, FACES } from 'virtual:ring';
 import { FONT, Figures, picture as power, type Pose } from '../../../shared/engine';
 import { door, need } from '../../../shared/mods';
@@ -184,10 +185,11 @@ export class Stage {
     if (gone) ox += v > 0 ? this.way * this.cam.w * (1 - v) ** 3 : -this.way * this.cam.w * u ** 3;
     g.setTransform(1, 0, 0, 1, 0, 0);
     const tab = TABS[s.tab % TABS.length];
-    g.fillStyle = gone ? INK : tab.wall; g.fillRect(0, 0, this.W, this.H);
     g.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
     this.eye = g.getTransform();
     const x0 = -ox, x1 = x0 + this.cam.w, y0 = -oy, y1 = y0 + this.H / scale;
+    // The floor covers what is below the wall.
+    g.fillStyle = gone ? INK : tab.wall; around(g, -20, -98, RING + 40, y1 + 98 + 4);
     this.room(sim, tab, x0, x1, y0, y1);
     const final = s.bodies.find((b) => b.act.do === 'final'), dim = this.dark(sim);
     if (dim > 0) { g.globalAlpha = dim; g.fillStyle = '#0a0820'; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.globalAlpha = 1; }
@@ -229,7 +231,8 @@ export class Stage {
   // ---- the meeting ---------------------------------------------------------------------------------------------
   private room(sim: Sim, tab: (typeof TABS)[number], x0: number, x1: number, y0: number, y1: number): void {
     const { g } = this, TOP = -98;
-    g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0);
+    // Otherwise everything has this colour already.
+    if (sim.s.phase === 'through') { g.fillStyle = tab.wall; g.fillRect(-20, y0, RING + 40, TOP - y0); }
     const shift = this.cam.x * FAR, w = TW + TG, h = TH + TG;
     const c0 = Math.floor((Math.max(x0, -20) - shift) / w), c1 = Math.floor((Math.min(x1, RING + 20) - shift) / w), rows = Math.ceil((TOP - y0) / h);
     const talks = Math.floor(this.clock / 2.3);

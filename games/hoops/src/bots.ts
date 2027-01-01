@@ -4,6 +4,7 @@
 import { foresee, type Ball } from '../../../shared/engine';
 import { ARC, BEAT, CAN, HZ, QUICK, CLOCK, RIM, reachOf, riseOf, type Role } from './data';
 import { RULES, SOLIDS, apart, beyond, canDo, has, idle, statsOf, toRim, type Input, type Player, type Sim } from './sim';
+import { hyp } from '../../../shared/content/hyp';
 
 interface P2 { x: number; y: number }
 export interface Mind {
@@ -30,7 +31,7 @@ const SPOTS: Record<Role, [number, number][]> = {
 
 /** Runs to a real place. */
 const to = (p: Player, x: number, y: number, near = 0.25): Input => {
-  const d = Math.hypot(x - p.x, y - p.y), i = idle();
+  const d = hyp(x - p.x, y - p.y), i = idle();
   if (d > near) { const k = Math.min(1, d / 0.7) / d; i.x = (x - p.x) * k; i.y = (y - p.y) * k; }
   return i;
 };
@@ -108,7 +109,7 @@ function lastShot(sim: Sim, p: Player): Input | null {
 export function bot(sim: Sim, p: Player): Input {
   const i = thinks(sim, p);
   // Flat out to the rim, up the court, after a loose ball and back to whoever has got away, with some breath left to begin with.
-  if (Math.hypot(i.x, i.y) > 0.85 && !i.guard && !p.spent && (p.run || p.wind > 70)) {
+  if (hyp(i.x, i.y) > 0.85 && !i.guard && !p.spent && (p.run || p.wind > 70)) {
     const s = sim.s, h = sim.holder, rim = sim.rim(1 - p.team);
     i.run = h === p ? p.mind.drive > 0 || sim.far(p, p.team) > 11 : h && h.team !== p.team ? (sim.man(p) === h ? apart(p, h) > 2.2 || h.act.do === 'drive' || h.run : apart(p, rim) > 9) : h ? sim.far(p, p.team) > 11 : s.fly.kind !== 'pass' && apart(p, s.ball) < 4;
   }
@@ -357,7 +358,7 @@ function forBall(sim: Sim, p: Player): Input {
   // Tapping it back in while up there.
   if (p.act.do === 'leap') return { ...idle(), shoot: s.side === p.team };
   if (p.act.do !== 'free') return idle();
-  const end = s.fly.by >= 0 ? s.players[s.fly.by].team : 0, near = sim.local(end, p), low = b.z < 0.75 && s.fly.kind === 'loose', flat = Math.hypot(b.x - p.x, b.y - p.y);
+  const end = s.fly.by >= 0 ? s.players[s.fly.by].team : 0, near = sim.local(end, p), low = b.z < 0.75 && s.fly.kind === 'loose', flat = hyp(b.x - p.x, b.y - p.y);
   // A ball on the ground that somebody else would get first is worth a dive.
   if (low && s.phase === 'live' && flat > 0.9 && flat < 2.5 && nearest(sim.foes(p), b) < flat + 0.8 && nearest(sim.mates(p), b) > flat && sim.chance() < 0.06 + skill * 0.14 + (has(p, 'scroll') ? 0.08 : 0)) return { ...idle(), pass: !p.was.pass };
   if (m.think <= 0 || m.lob < 0) {
@@ -388,7 +389,7 @@ function landing(sim: Sim, b: Ball, team: number, good: boolean): [number, numbe
   const rim = sim.rim(team);
   if (good) return [rim.x, rim.y + (rim.y > 12 ? -0.5 : 0.5), 1];
   const path = foresee(b, RULES, SOLIDS[sim.s.ground], 1 / BEAT, 50, 3);
-  const at = path.findIndex((q, i) => i > 0 && q.vz < 0 && q.z < 2.6 && Math.hypot(q.x, q.y - rim.y) > 0.2);
+  const at = path.findIndex((q, i) => i > 0 && q.vz < 0 && q.z < 2.6 && hyp(q.x, q.y - rim.y) > 0.2);
   const q = path[at < 0 ? path.length - 1 : at];
   return [q.x, q.y, (at * 3) / BEAT];
 }

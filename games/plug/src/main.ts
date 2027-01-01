@@ -20,6 +20,7 @@ import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit }
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
+import { hyp } from '../../../shared/content/hyp';
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 type Mode = 'title' | 'cast' | 'play' | 'shop' | 'paused' | 'done';
@@ -88,7 +89,7 @@ function fit(): void { if (!art) return; art.size(innerWidth, innerHeight); art.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
 
 const mouse = { x: 0, y: 0, down: false, used: false };
-addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) > 2) mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; if (hyp(e.clientX - mouse.x, e.clientY - mouse.y) > 2) mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 $('stage').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button) return; if (touch) setTouch(false); sound.wake(); mouse.down = mouse.used = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('pointerup', () => { mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
@@ -117,14 +118,14 @@ const orders: string[] = [];
 const say = (what: 'come' | 'back' | 'boss') => { orders.push(`say:${what}`); document.body.classList.remove('calling'); };
 function perk(n: number): void { if (sim.owed(me().hero!) >= 0) orders.push(`perk:${n}`); }
 /** From the animal to the mouse, 1 for as far as the skill reaches. */
-function atMouse(range: number): [number, number] { const [x, y] = art.toMap(mouse.x, mouse.y), u = me(), dx = x - u.x, dy = y - u.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / range) / d; return [dx * k, dy * k]; }
+function atMouse(range: number): [number, number] { const [x, y] = art.toMap(mouse.x, mouse.y), u = me(), dx = x - u.x, dy = y - u.y, d = hyp(dx, dy) || 1, k = Math.min(1, d / range) / d; return [dx * k, dy * k]; }
 function read(): Input {
   const i = idle(), u = me(), p = u.hero!, taken = thumbs.take(), s = thumbs.pulled, a = thumbs.aimed;
   i.mx = keys.axis('left', 'right'); i.my = keys.axis('up', 'down');
-  if (!i.mx && !i.my) { if (s && Math.hypot(s.dx, s.dy) > 9) { i.mx = s.dx / 40; i.my = s.dy / 40; } else if (pad.active) { i.mx = pad.left.x; i.my = pad.left.y; } }
-  const d = Math.hypot(i.mx, i.my); if (d > 1) { i.mx /= d; i.my /= d; }
+  if (!i.mx && !i.my) { if (s && hyp(s.dx, s.dy) > 9) { i.mx = s.dx / 40; i.my = s.dy / 40; } else if (pad.active) { i.mx = pad.left.x; i.my = pad.left.y; } }
+  const d = hyp(i.mx, i.my); if (d > 1) { i.mx /= d; i.my /= d; }
   i.hit = keys.down('hit') || mouse.down || pad.down('hit') || taken.has('hit');
-  if (mouse.down) [i.ax, i.ay] = atMouse(60); else if (pad.active && Math.hypot(pad.right.x, pad.right.y) > 0.3) { i.ax = pad.right.x; i.ay = pad.right.y; }
+  if (mouse.down) [i.ax, i.ay] = atMouse(60); else if (pad.active && hyp(pad.right.x, pad.right.y) > 0.3) { i.ax = pad.right.x; i.ay = pad.right.y; }
   if (keys.hit('s0') || keys.hit('s1') || keys.hit('s2') || keys.hit('hit')) mouse.used = false;
   for (let n = 0; n < 3; n++) {
     if (keys.hit(`s${n}` as Act)) wish = { slot: n, ax: 0, ay: 0, t: 0.35 };
@@ -135,7 +136,7 @@ function read(): Input {
   if (held && held.slot !== now) { wish = { slot: held.slot, ax: held.aimed ? held.ax : 0, ay: held.aimed ? held.ay : 0, t: 0.35 }; held = null; }
   if (now !== undefined) {
     held ??= { slot: now, ax: 0, ay: 0, aimed: false };
-    const [x, y] = a ? [a.dx / 44, a.dy / 44] : pad.active ? [pad.right.x, pad.right.y] : [0, 0], q = Math.hypot(x, y);
+    const [x, y] = a ? [a.dx / 44, a.dy / 44] : pad.active ? [pad.right.x, pad.right.y] : [0, 0], q = hyp(x, y);
     if (q > 0.28) { held.aimed = true; held.ax = x / Math.max(1, q); held.ay = y / Math.max(1, q); }
     else if (a) held.aimed = false;
   }
@@ -294,14 +295,14 @@ function line(): [string, string] {
   if (p.recall > 0) return [T.line.homing, ''];
   if (s.units.some((q) => q.team === them() && (q.kind === 'tower' || q.kind === 'core') && !q.dead && q.target === ME)) return [T.line.shot, 'bad'];
   if (u.hp < u.max * 0.3 && !sim.atHome(u)) return [T.line.low, 'bad'];
-  const near = PLUGS[them()].findIndex(([x, y], l) => s.plugs[them()][l] && Math.hypot(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === them() && q.lane === l));
+  const near = PLUGS[them()].findIndex(([x, y], l) => s.plugs[them()][l] && hyp(x - u.x, y - u.y) < 700 && !s.units.some((q) => q.kind === 'tower' && q.team === them() && q.lane === l));
   if (near >= 0) return [T.line.free, 'good'];
-  if (Math.hypot(CORES[them()][0] - u.x, CORES[them()][1] - u.y) < 620 && !s.plugs[them()].includes(false)) return [T.line.shield, ''];
+  if (hyp(CORES[them()][0] - u.x, CORES[them()][1] - u.y) < 620 && !s.plugs[them()].includes(false)) return [T.line.shield, ''];
   if (p.wait.length) return [T.line.bought, ''];
   if (played < 5) {
     if (inFold(u) >= 0) return [T.line.fold, ''];
-    const wall = s.units.find((q) => q.kind === 'tower' && q.team === them() && Math.hypot(q.x - u.x, q.y - u.y) < 640);
-    if (wall && !s.units.some((q) => isMob(q) && q.team === us() && Math.hypot(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
+    const wall = s.units.find((q) => q.kind === 'tower' && q.team === them() && hyp(q.x - u.x, q.y - u.y) < 640);
+    if (wall && !s.units.some((q) => isMob(q) && q.team === us() && hyp(q.x - wall.x, q.y - wall.y) < wall.range)) return [T.line.cover, ''];
     if (!tipped) { if (s.units.filter((q) => q.kind === 'tower' && q.team === them()).length < 6) tipped = true; return [T.line.first, '']; }
   }
   return ['', ''];
@@ -347,7 +348,7 @@ function earned(events: Ev[]): void {
 function tell(events: Ev[]): void {
   const u = me();
   for (const e of events) {
-    const loud = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[us()] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
+    const loud = (x: number, y: number) => Math.max(0, 1 - hyp(x - u.x, y - u.y) / 1000), of = (id: number) => { const q = sim.unit(id); return q ? (id === ME ? 1 : q.seen[us()] ? loud(q.x, q.y) * 0.5 : 0) : 0; };
     switch (e.e) {
       case 'hurt': if (e.id === ME) sound.play('hurt', 0.8); else if (e.by === ME) sound.play('hit', 0.8); break;
       case 'swing': case 'shoot': { const v = of(e.id); if (v > 0.05) sound.play(e.e, e.id === ME ? 0.8 : v * 0.5); break; }
