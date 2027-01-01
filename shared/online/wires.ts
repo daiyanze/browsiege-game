@@ -17,6 +17,8 @@ export interface Wires {
   /** Returns what stops it again. A line that was dialled has no `came`. */
   on(fn: (e: Wire) => void): () => void;
 }
+/** With what a server needs besides. */
+export interface ServerWires extends Wires { /** Whether much of what was sent there has not gone out yet. */ behind(id: number): boolean }
 export interface Wire { what: 'came' | 'heard' | 'gone'; /** 0 is the door. */ id: number; line?: string }
 
 // ---- the code ----
@@ -53,40 +55,77 @@ const read = (line = ''): any => { try { return JSON.parse(line); } catch { retu
 /** The system asks people whether an app may use the local network. */
 const no = (e: unknown): 'blocked' | null => (/denied/.test(String((e as Error)?.message)) ? 'blocked' : null);
 
+/** The door of one room. With `server`, whoever comes is told that there is no player behind it, and the line stays. */
+async function door(wires: Wires, again: string | undefined, server: boolean, on: { came(id: number): void; heard(id: number, d: unknown): void; left(id: number): void; shut(): void }) {
+  const [address] = await wires.addresses().catch(() => []);
+  if (!address) throw new LanError('offline');
+  const ports = Array.from({ length: PORTS }, (_, i) => PORT + i), was = again ? placeOf(again, [address]) : null;
+  // The same code as before if it is still true.
+  if (was?.hosts[0] === address) ports.unshift(was.port);
+  const port = await wires.listen(ports).catch((e) => { throw new LanError(no(e) ?? 'offline'); }), guests = new Set<number>();
+  let code = codeOf(address, port);
+  const stop = wires.on(({ what, id, line }) => {
+    if (id === 0) { if (what === 'gone') { stop(); on.shut(); } return; }
+    if (what === 'gone') { if (guests.delete(id)) on.left(id); return; }
+    if (what !== 'heard') return;
+    const m = read(line);
+    if (guests.has(id)) { if (m?.d) on.heard(id, m.d); return; }
+    // Anybody in the network can come to the door. Only who knows the code gets in.
+    if (m?.browsiege !== code || guests.size >= MOST) { wires.close(id); return; }
+    guests.add(id);
+    wires.send(id, JSON.stringify({ browsiege: code, ...(server && { server: true }) }));
+    on.came(id);
+  });
+  return {
+    get code() { return code; },
+    /** The device has another address now. */
+    moved(to: string) { code = codeOf(to, port); },
+    tell: (guest: number, d: unknown) => wires.send(guest, JSON.stringify({ d })),
+    end(guest: number) { guests.delete(guest); wires.close(guest); },
+    close() { stop(); wires.close(0); for (const id of guests) wires.close(id); },
+  };
+}
+
+/** What a server says of itself here, see the engine's `ServerRoom`. */
+interface Served { code: string; enter(line: { send(d: unknown): void; close(): void; behind(): boolean }): { heard(d: unknown): void; lost(): void } }
+/** For a server: its room has a door on this device and its code. When the address changes so does the code, which is `told`. */
+export async function serveWires(wires: ServerWires, room: Served, told: () => void): Promise<{ close(): void }> {
+  const guests = new Map<number, ReturnType<Served['enter']>>();
+  let now: Awaited<ReturnType<typeof door>> | null = null, over = false;
+  const open = async () => {
+    const d = await door(wires, room.code || undefined, true, {
+      came: (id) => { guests.set(id, room.enter({ send: (m) => d.tell(id, m), close: () => d.end(id), behind: () => wires.behind(id) })); },
+      heard: (id, m) => guests.get(id)?.heard(m),
+      left: (id) => { guests.get(id)?.lost(); guests.delete(id); },
+      shut: () => { now = null; },
+    });
+    if (over) return d.close();
+    now = d;
+    say();
+  };
+  const say = () => { if (now && now.code !== room.code) { room.code = now.code; told(); } };
+  await open();
+  const look = setInterval(async () => {
+    // The door is gone when the computer has slept or the network was away for long.
+    if (!now) { await open().catch(() => {}); return; }
+    const all = await wires.addresses().catch(() => []);
+    // One of several networks may come and go. The code stays as long as its own is there.
+    if (now && all.length && !all.some((a) => codeOf(a, placeOf(now!.code, [a])!.port) === now!.code)) { now.moved(all[0]); say(); }
+  }, 3000);
+  return { close() { over = true; clearInterval(look); now?.close(); } };
+}
+
 /** For `Room`: the host opens a door on its own device, and the others go to it. */
 export function meetWires(wires: Wires): Meet {
   return {
-    async open(on, again) {
-      const [address] = await wires.addresses().catch(() => []);
-      if (!address) throw new LanError('offline');
-      const ports = Array.from({ length: PORTS }, (_, i) => PORT + i), was = again ? placeOf(again, [address]) : null;
-      // The same code as before if it is still true.
-      if (was?.hosts[0] === address) ports.unshift(was.port);
-      const port = await wires.listen(ports).catch((e) => { throw new LanError(no(e) ?? 'offline'); }), code = codeOf(address, port), guests = new Set<number>();
-      const stop = wires.on(({ what, id, line }) => {
-        if (id === 0) { if (what === 'gone') { stop(); on.lost(); } return; }
-        if (what === 'gone') { guests.delete(id); return; }
-        if (what !== 'heard') return;
-        const m = read(line);
-        if (guests.has(id)) { if (m?.d) on.heard(id, m.d); return; }
-        // Anybody in the network can come to the door. Only who knows the code gets in.
-        if (m?.browsiege !== code || guests.size >= MOST) { wires.close(id); return; }
-        guests.add(id);
-        wires.send(id, JSON.stringify({ browsiege: code }));
-      });
-      return {
-        code,
-        tell: (guest, d) => wires.send(guest, JSON.stringify({ d })),
-        close() { stop(); wires.close(0); for (const id of guests) wires.close(id); },
-      };
-    },
+    open: (on, again) => door(wires, again, false, { came() {}, heard: (id, d) => on.heard(id, d), left() {}, shut: () => on.lost() }),
     async join(code, on) {
       const mine = await wires.addresses().catch(() => []);
       if (!mine.length) throw new LanError('offline');
       const place = placeOf(code, mine);
       if (!place) throw new LanError('unknown');
       const early: { id: number; e: Wire }[] = [];
-      let id = -1, take = (e: Wire): void => { early.push({ id: e.id, e }); };
+      let id = -1, server = false, take = (e: Wire): void => { early.push({ id: e.id, e }); };
       const stop = wires.on((e) => take(e));
       try {
         ({ id } = await wires.dial(place.hosts, place.port));
@@ -95,7 +134,9 @@ export function meetWires(wires: Wires): Meet {
           take = (e) => {
             if (e.id !== id) return;
             clearTimeout(late);
-            if (e.what === 'heard' && read(e.line)?.browsiege === code) yes(); else no(new Error('somebody else'));
+            const m = e.what === 'heard' ? read(e.line) : null;
+            server = m?.server === true;
+            if (m?.browsiege === code) yes(); else no(new Error('somebody else'));
             // What comes right behind it is for the room.
             take = later;
           };
@@ -107,7 +148,7 @@ export function meetWires(wires: Wires): Meet {
         if (e.id !== id) return;
         if (e.what === 'gone') { stop(); on.lost(); } else { const m = read(e.line); if (m?.d) on.heard(m.d); }
       }
-      return { tell: (d) => wires.send(id, JSON.stringify({ d })), close() { stop(); wires.close(id); } };
+      return { server, tell: (d) => wires.send(id, JSON.stringify({ d })), close() { stop(); wires.close(id); } };
     },
   };
 }

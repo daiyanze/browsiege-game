@@ -55,7 +55,7 @@ export class Turns<G, A, V> {
   /** Everything has been told. From now on nobody is missed. */
   private over = false;
   /** `lost` is called when the one who gave out the round is gone, which ends it. */
-  constructor(private table: Table, private deal: Deal<any, any>, private rules: TurnGame<G, A, V, any, any>, private lost: () => void, seed = crypto.getRandomValues(new Int32Array(1))[0]) {
+  constructor(private table: Table, private deal: Deal<any, any>, private rules: TurnGame<G, A, V, any, any>, private lost: () => void, seed = crypto.getRandomValues(new Int32Array(1))[0], /** An error in the rules, which nobody else would hear of. */ private failed?: (e: unknown) => void) {
     table.hear('turns', (from, m) => { if (m?.r === deal.round) this.heard(from, m); });
     this.stop = table.watch(() => { if (!this.ended && !this.over && !table.plays(deal.lead) && deal.lead !== table.me) { this.end(); this.lost(); } });
     if (deal.lead !== table.me) return;
@@ -112,7 +112,7 @@ export class Turns<G, A, V> {
   private name(places: unknown): void {
     if (Array.isArray(places)) for (const [id, at] of places) { const w = this.deal.who.find((x) => x.id === id); if (w && id !== this.table.me) this.names.set(at, w.name); }
   }
-  private soon(ms = PATIENCE.bot): void { if (this.ended) return; if (this.timer !== null) clearTimeout(this.timer); this.timer = setTimeout(() => this.look(), ms); }
+  private soon(ms = PATIENCE.bot): void { if (this.ended) return; if (this.timer !== null) clearTimeout(this.timer); this.timer = setTimeout(() => { if (!this.failed) return this.look(); try { this.look(); } catch (e) { this.failed(e); } }, ms); }
   /** Does what the computer has to do: for empty places, for those who left, and for those who take too long. */
   private look(): void {
     const g = this.game!, now = Date.now(), turn = this.rules.turn(g);
