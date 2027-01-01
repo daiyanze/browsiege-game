@@ -45,6 +45,17 @@ export function drawFaces(lang: string): void {
   if (!all) { all = document.createElement('div'); all.id = 'faces'; all.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; all.setAttribute('aria-hidden', 'true'); document.body.append(all); }
   all.innerHTML = `<svg width="0" height="0">${Array.from({ length: 42 }, (_, k) => `<symbol id="f${k}" viewBox="0 0 60 80">${sign(k, lang, false)}</symbol><symbol id="m${k}" viewBox="0 0 60 80">${sign(k, lang, true)}</symbol>`).join('')}</svg>`;
 }
+const images = new Map<string, HTMLImageElement>();
+/** A face as a picture, for a canvas. Null until it has come, then `come` is called. */
+export function faceOf(k: Kind, lang: string, small: boolean, come: () => void): HTMLImageElement | null {
+  const key = `${k} ${lang} ${+small}`, known = images.get(key);
+  if (known) return known.complete && known.naturalWidth ? known : null;
+  const i = new Image();
+  i.onload = come;
+  i.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="240" viewBox="0 0 60 80">${sign(k, lang, small)}</svg>`)}`;
+  images.set(key, i);
+  return null;
+}
 /** A tile, face down when it is -1. */
 export function tile(c: Tile, name: string, button = false): HTMLElement {
   const e = document.createElement(button ? 'button' : 'span'), k = kindOf(c);

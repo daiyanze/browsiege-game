@@ -13,6 +13,7 @@ import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
 import { Loop, Menu, Nudges, Pad, keep, kept, type PadCap } from '../../../shared/engine';
+import { Board } from './board';
 import { SKILLS, hint } from './bots';
 import * as value from './coins';
 import { drawFaces, tile } from './face';
@@ -79,7 +80,7 @@ const face = (c: Tile, button = false) => tile(c, c < 0 ? '' : T.tile(kindOf(c))
 /** A tile of a kind, where it does not matter which. */
 const kind = (k: Kind) => face(k < 34 ? k * 4 : k + 102);
 const nameOf = (p: number) => (p === ME ? T.you : turns?.names.get(p) ?? T.name(who[p]));
-const scene = new Seats(look), quiet = matchMedia('(prefers-reduced-motion: reduce)');
+const scene = new Seats(look), board = new Board(scene), quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 const shut = (g = game!) => g.s.phase !== 'scored' && g.s.phase !== 'over';
 /** Only makes an element's inside anew when something in it has changed. A finger on a tile goes on being heard, and phones have less to do. */
@@ -115,14 +116,13 @@ function plate(p: number): HTMLElement {
 }
 const plateKey = (p: number) => { const g = game!, s = g.s; return [lang, nameOf(p), s.turn === p && s.phase, g.out(p), s.dealer, s.rule, s.without[p], s.flowers[p].length, s.total[p], s.now[p], shut()].join(); };
 function drawTable(): void {
-  const s = game!.s;
+  const s = game!.s, shown = (m: Meld) => order(m.tiles).map((c, i) => (m.hidden && shut() && (i === 0 || i === 3) ? -1 : c));
+  board.show({ lang, wall: s.wall.length, last: thrown, places: SEATS.map((p) => ({ river: s.rivers[p], open: !shut(), hand: p === ME ? [] : order(shut() ? s.hands[p].map(() => -1) : s.hands[p]), melds: p === ME ? [] : s.melds[p].map((m) => ({ t: m.t, tiles: shown(m) })) })) });
   for (const p of SEATS) {
-    const spot = $(`spot${p}`), river = spot.querySelector<HTMLElement>('.river')!, open = spot.querySelector<HTMLElement>('.open')!;
-    fill(river, [lang, s.rivers[p]].join(), () => s.rivers[p].map((c) => face(c)));
-    river.classList.toggle('many', s.rivers[p].length > 24);
-    for (const [i, c] of s.rivers[p].entries()) river.children[i].classList.toggle('last', c === thrown);
-    if (p !== ME) fill(open, [lang, shut(), s.hands[p], s.melds[p].map((m) => [m.t, m.k, m.tiles])].join(), () => { const rack = el('span', 'rack'); rack.append(...order(shut() ? s.hands[p].map(() => -1) : s.hands[p]).map((c) => face(c))); return [...melds(s.melds[p]), rack]; });
-    fill(spot.querySelector<HTMLElement>('.shout')!, shouts.filter((x) => x.p === p).map((x) => x.text + x.t).join(), () => shouts.filter((x) => x.p === p).slice(-1).map((x) => el('em', x.loud ? 'loud' : '', x.text)));
+    const spot = $(`spot${p}`), names = (l: readonly Tile[]) => l.filter((c) => c >= 0).map((c) => T.tile(kindOf(c))).join(', ');
+    // The tiles are a picture. This is what it says to those who cannot see it.
+    spot.setAttribute('aria-label', [nameOf(p), names(s.rivers[p]), ...(p === ME ? [] : s.melds[p].map((m) => `${T.calls[m.t]} ${names(shown(m))}`))].filter(Boolean).join('. '));
+    fill(spot, shouts.filter((x) => x.p === p).map((x) => x.text + x.t).join(), () => shouts.filter((x) => x.p === p).slice(-1).map((x) => el('em', x.loud ? 'loud' : '', x.text)));
     if (p !== ME) { $(`s${p}`).firstElementChild ?? $(`s${p}`).append(el('div', 'body'), el('div')); const seat = $(`s${p}`), key = plateKey(p); if (keys.get(seat) !== key) { keys.set(seat, key); seat.lastElementChild!.replaceWith(plate(p)); } }
   }
   for (const id of ['my', 'mine']) fill($(id), plateKey(ME), () => [plate(ME)]);
@@ -306,7 +306,7 @@ function happened(late = false): void {
   for (const x of n) {
     wait += TIME[x.do] ?? 0;
     const shout = (text: string, loud = false) => shouts.push({ p: x.p, text, loud, t: SHOUT * (loud ? 1.5 : 1) });
-    if (x.do === 'drop') { thrown = x.c!; fresh = []; sound.play('drop'); if (!quiet.matches) scene.move(x.p, 'lay'); }
+    if (x.do === 'drop') { thrown = x.c!; fresh = []; sound.play('drop'); if (!quiet.matches) { scene.move(x.p, 'lay'); board.throw(x.p, x.c!); } }
     else if (x.do === 'chow' || x.do === 'pung' || x.do === 'kong') { thrown = -1; shout(T.calls[x.do]); sound.play(x.do === 'kong' ? 'kong' : 'call'); if (!quiet.matches) scene.move(x.p, 'slam'); }
     else if (x.do === 'win') { shout(T.calls.win, true); sound.play('win'); if (!quiet.matches) scene.move(x.p, 'slam'); }
     else if (x.do === 'flower') { shout(T.flower); if (!flowers) sound.play('flower'); flowers = true; }
@@ -348,6 +348,7 @@ const tick = (dt: number): void => {
   if (turns && !game) heard();
   if (!game || $('game').hidden || !$('look').hidden) return;
   scene.tick(dt);
+  board.tick(dt);
   if (shouts.length) { for (const x of shouts) x.t -= dt; if (shouts.some((x) => x.t <= 0)) { shouts = shouts.filter((x) => x.t > 0); drawTable(); } }
   // The others have seen enough of how the hand ended.
   if (turns?.waits && !$('done').hidden && $('rules').hidden) { heard(); return; }
@@ -414,6 +415,7 @@ function sit(dealt: boolean): void {
   if (dealt) thrown = -1;
   told = s.told; wait = 0.9;
   scene.still();
+  board.still();
   show('game');
   if (dealt) {
     sound.play('deal');
@@ -561,7 +563,7 @@ mods({ id: 'mahjong', samples, mod, party, loop, sound, pauses: false, keys: ['m
 loop.start();
 // For the tests and the film.
 Object.assign(window, { mahjong: {
-  scene, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
+  scene, board, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
   set(g: Game, names: HeroId[]) { game = g; who = names; sit(false); wait = 0; }, film: () => loop.stop(), frame: (dt: number) => { command(dt); tick(dt); },
   options(o: { rule?: Rule; length?: number; swaps?: boolean; level?: number }) { rule = o.rule ?? rule; length = o.length ?? length; swaps = o.swaps ?? swaps; level = o.level ?? level; options(); },
 } });

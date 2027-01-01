@@ -66,6 +66,14 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   still(): void { this.going.clear(); this.stale = true; }
   move(seat: number, move: M): void { this.going.set(seat, { move: this.motions[move], t: 0 }); }
   private get goal(): number { return leanOf(this.look.tilt, this.plates); }
+  get leaning(): boolean { return this.lean !== this.goal; }
+  /** The table as it is seen now, for a page that puts things on it itself: see `TableArt.fit`. `x` and `y` are where its middle is, from the corner of #table. */
+  get ground() {
+    const f = this.box('#felt');
+    if (!f.w) { this.boxes.clear(); return null; }
+    const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth), t = TableArt.fit(f, parseFloat(css.borderTopLeftRadius), rim, this.lean);
+    return { ...t, rim, x: f.x - t.left, y: f.y - t.top };
+  }
   get busy(): boolean { return !!this.going.size || this.lean !== this.goal; }
   /** The look has changed. `now` leaves out the way there. */
   dress(now = false): void { if (now) this.lean = this.goal; this.floorKey = ''; this.measure(); }
