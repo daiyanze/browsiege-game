@@ -119,8 +119,8 @@ export const POPUPS: readonly { hp: number; speed: number; r: number }[] = [{ hp
 
 /** `half` is half its length. The beaver's dam is one as well. */
 export interface FireWall { x: number; y: number; dx: number; dy: number; t: number; half: number; dam?: boolean }
-/** Helpers and baits of heroes. Zombies go for all but the bees. */
-export interface Pal { id: number; kind: 'mail' | 'clone' | 'bee' | 'duck'; owner: number; x: number; y: number; ox: number; oy: number; t: number; hp: number; cd: number; face: number }
+/** Helpers and baits of heroes. Zombies go for all but the small squirrels. */
+export interface Pal { id: number; kind: 'mail' | 'clone' | 'squirrel' | 'duck'; owner: number; x: number; y: number; ox: number; oy: number; t: number; hp: number; cd: number; face: number }
 export type GameEvent =
   | { t: 'shot'; x: number; y: number; to: [number, number][]; gun: GunKind; id: number }
   | { t: 'hit'; x: number; y: number }
@@ -152,7 +152,7 @@ export interface State {
   people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
   /** Bytes on the floor: how many, and seconds left. */
   bytes: { id: number; x: number; y: number; ox: number; oy: number; n: number; t: number }[];
-  slime: { x: number; y: number; t: number; web?: boolean }[];
+  slime: { x: number; y: number; t: number; net?: boolean }[];
   pickups: { kind: ItemKind; x: number; y: number; back: number }[];
   stage: number; phase: 'run' | 'hold' | 'board' | 'over';
   /** Share of the current hold that is done, and seconds left of boarding. */
@@ -286,7 +286,7 @@ export class Sim {
     // Teammates have what they have: some a lot, most not much.
     for (const p of people) if (!p.live) p.bytes = Math.round(rng.next() ** 2 * PURSE);
     if (!prep) this.put(this.plan.startGate, OPEN);
-    for (const p of people) if (p.hero === 'bee') for (let n = 0; n < 2; n++) this.addPal('bee', p, p.x, p.y, 1e9, 1);
+    for (const p of people) if (p.hero === 'squirrel') for (let n = 0; n < 2; n++) this.addPal('squirrel', p, p.x, p.y, 1e9, 1);
     this.aimAtGoal();
   }
   addPal(kind: Pal['kind'], p: Person, x: number, y: number, t: number, hp: number): void {
@@ -796,7 +796,7 @@ export class Sim {
   /** Raises a claw at a human in reach, and turns them if they are still there when it falls. */
   private scratch(z: Body, reach: number, wind: number, by: Person | null): void {
     if (z.ice || z.daze) { z.claw = 0; return; }
-    const bait = this.s.pals.find((q) => q.kind !== 'bee' && hyp(q.x - z.x, q.y - z.y) < reach);
+    const bait = this.s.pals.find((q) => q.kind !== 'squirrel' && hyp(q.x - z.x, q.y - z.y) < reach);
     if (z.claw) {
       z.claw = Math.max(0, z.claw - DT);
       if (z.claw) return;
@@ -854,7 +854,7 @@ export class Sim {
     let d = 230;
     for (const q of this.s.pals) {
       const e = hyp(q.x - z.x, q.y - z.y) * 0.5;
-      if (q.kind !== 'bee' && e < 135 && e < d) { d = e; near = q; }
+      if (q.kind !== 'squirrel' && e < 135 && e < d) { d = e; near = q; }
     }
     for (const h of this.prey()) {
       const e = hyp(h.x - z.x, h.y - z.y);
@@ -946,10 +946,10 @@ export class Sim {
     for (const q of s.slime) q.t -= DT;
     s.slime = s.slime.filter((q) => q.t > 0);
     for (const z of this.zombies()) for (const q of s.slime) {
-      const r = q.web ? 66 : 26;
+      const r = q.net ? 66 : 26;
       if (Math.abs(z.x - q.x) > r || Math.abs(z.y - q.y) > r) continue;
       z.mire = Math.max(z.mire, 0.4);
-      if (q.web) z.slow = 0.3;
+      if (q.net) z.slow = 0.3;
       break;
     }
   }
@@ -1073,7 +1073,7 @@ export class Sim {
   private camp(stage: number, back: boolean): void {
     const { s } = this, before = this.plan.stages[stage - 1], place = before ? before.zone : this.plan.start;
     Object.assign(s, { stage, phase: 'run', done: 0, owed: 0, bridge: 0, bars: [], plates: [], first: false, fuse: FUSE, lurked: stage, popups: [], walls: [], bolts: [], slime: [], crashIn: 0 });
-    s.pals = s.pals.filter((q) => q.kind === 'bee');
+    s.pals = s.pals.filter((q) => q.kind === 'squirrel');
     s.crash = s.crashTo = before ? (place.r + place.h + 2) * CELL : this.map.rows * CELL + 400;
     s.prep = s.people.some((p) => p.live) ? REST : PREP_BOTS;
     this.relay();

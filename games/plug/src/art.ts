@@ -25,7 +25,7 @@ export const SIDE: Colors[] = [
   { main: '#ff7f32', dark: '#b3441c', lit: '#ffd0a0', deep: '#692312' },
   { main: '#8fc93a', dark: '#4f7d1f', lit: '#d9f29a', deep: '#22380e' },
 ];
-const paint = (g: Ctx, list: [string, number, number, number, number][]) => { for (const [c, x, y, w, h] of list) { g.fillStyle = c; g.fillRect(x, y, w, h); } };
+export const paint = (g: Ctx, list: [string, number, number, number, number][]) => { for (const [c, x, y, w, h] of list) { g.fillStyle = c; g.fillRect(x, y, w, h); } };
 
 // ---- the floor --------------------------------------------------------------------------------
 /** From one's own evening to the other's: the floor by how far along the diagonal it is. */
@@ -130,9 +130,9 @@ export function blockArt(n: number, res: number, labels: string[]): HTMLCanvasEl
     face('#1d1722', '#0d0a10');
     g.fillStyle = '#3a2d42'; g.fillRect(8, 8, w - 16, d - 30);
     for (let i = 0; i < 5; i++) bar(8, 8 + i * ((d - 30) / 5), w - 16, i % 2 ? '#40324a' : '#352940', (d - 30) / 5);
-    g.fillStyle = '#ff3d4d'; g.beginPath(); g.roundRect(w / 2 - 28, d / 2 - 26, 56, 38, 10); g.fill();
+    g.fillStyle = '#2fb8a6'; g.beginPath(); g.arc(w / 2, d / 2 - 7, 22, 0, 7); g.fill();
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(w / 2 - 8, d / 2 - 17); g.lineTo(w / 2 + 12, d / 2 - 7); g.lineTo(w / 2 - 8, d / 2 + 3); g.fill();
-    bar(10, d - 14, w - 20, '#5a4d62'); bar(10, d - 14, w * (0.2 + chance(n, 3) * 0.5), '#ff3d4d');
+    bar(10, d - 14, w - 20, '#5a4d62'); bar(10, d - 14, w * (0.2 + chance(n, 3) * 0.5), '#2fb8a6');
   } else if (kind === 2) {
     // An advertisement.
     face('#ffcf33', '#a5371f');
@@ -185,7 +185,7 @@ export function wildArt(kind: 'cookie' | 'captcha' | 'video'): HTMLCanvasElement
       g.fillStyle = '#eab36e'; g.beginPath(); g.arc(22, 20, 12, 0, 7); g.fill();
       paint(g, [['#5a3018', 14, 12, 5, 4], ['#5a3018', 28, 10, 5, 5], ['#5a3018', 35, 24, 4, 4], ['#5a3018', 12, 30, 4, 4], ['#5a3018', 24, 34, 5, 3], [INK, 18, 20, 4, 5], [INK, 30, 20, 4, 5], ['#fff', 18, 20, 2, 2], ['#fff', 30, 20, 2, 2], [INK, 20, 28, 13, f === 2 ? 5 : 3], ['#fff', 22, 28, 2, 2], ['#fff', 28, 28, 2, 2]]);
     } else if (kind === 'captcha') paint(g, [[INK, 3, 9, 42, 30], ['#fffdf5', 5, 11, 38, 26], ['#c9b89a', 5, 34, 38, 3], [INK, 8, 16, 14, 14], ['#fff', 10, 18, 10, 10], ['#2f9e77', 12, 22, 3, 4], ['#2f9e77', 15, 23, 3, 3], ['#2f9e77', 17, 19, 3, 4], [INK, 27, 17, 3, 5], [INK, 36, 17, 3, 5], [INK, 27, 26, 12, f === 2 ? 6 : 3], ['#ff5a5f', 29, 27, 8, f === 2 ? 3 : 1]]);
-    else paint(g, [[INK, 3, 8, 42, 32], ['#33283c', 5, 10, 38, 24], ['#ff3d4d', 16, 14, 16, 12], ['#fff', 21, 16, 3, 8], ['#fff', 24, 18, 3, 4], ['#e9eef7', 8, 13, 4, 4], ['#e9eef7', 36, 13, 4, 4], [INK, 9, 14, 2, 3], [INK, 37, 14, 2, 3], ['#8d7a96', 6, 36, 36, 2], ['#ff3d4d', 6, 36, 14, 2], [INK, 18, 28, 12, f === 2 ? 5 : 3], ['#fff', 20, 28, 2, 2], ['#fff', 26, 28, 2, 2]]);
+    else paint(g, [[INK, 3, 8, 42, 32], ['#33283c', 5, 10, 38, 24], ['#2fb8a6', 16, 14, 16, 12], ['#fff', 21, 16, 3, 8], ['#fff', 24, 18, 3, 4], ['#e9eef7', 8, 13, 4, 4], ['#e9eef7', 36, 13, 4, 4], [INK, 9, 14, 2, 3], [INK, 37, 14, 2, 3], ['#8d7a96', 6, 36, 36, 2], ['#2fb8a6', 6, 36, 14, 2], [INK, 18, 28, 12, f === 2 ? 5 : 3], ['#fff', 20, 28, 2, 2], ['#fff', 26, 28, 2, 2]]);
     return c;
   });
 }
@@ -276,9 +276,9 @@ const SIGNS: Record<string, Part[]> = {
   fox0: [['M2 6h20v13H2z', C.p], ['M2 6l10 8 10-8', C.r, 2.500]],
   fox1: [['M3 20V9l4 3h3l4-3v11z', C.o], ['M13 20V9l3 3h2l4-3v11z', '#ff9d4a88']],
   fox2: [['M2 3h9v6H2zM13 5h9v6h-9zM4 13h9v6H4z', C.p], ['M2 3l4.500 4L11 3M13 5l4.500 4L22 5M4 13l4.500 4 4.500-4', C.r, 1.500]],
-  bee0: [['M12 21C3 15 3 8 7 7c3 0 5 2 5 4 0-2 2-4 5-4 4 1 4 8-5 14z', C.y], ['M4 4l3 1M20 4l-3 1M12 2v3', C.p, 2]],
-  bee1: [['M12 2l5 3v6l-5 3-5-3V5zM6 13l4 2.500V20l-4 2-4-2v-4.500zM18 13l4 2.500V20l-4 2-4-2v-4.500z', C.y]],
-  bee2: [[ring(7, 8, 2), C.y, 4], [ring(17, 7, 2), C.y, 4], [ring(12, 16, 2), C.y, 4], ['M5 4l2 2M15 3l2 2M10 12l2 2', C.p, 2]],
+  squirrel0: [['M12 21C3 15 3 8 7 7c3 0 5 2 5 4 0-2 2-4 5-4 4 1 4 8-5 14z', C.o], ['M4 4l3 1M20 4l-3 1M12 2v3', C.p, 2]],
+  squirrel1: [['M12 2c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', C.o], ['M9 13a3 3 0 0 0 3 3', C.p, 2], ['M3 21h18', C.o, 3]],
+  squirrel2: [['M6 9c0 5 2 7 6 10 4-3 6-5 6-10z', '#e0a04a'], ['M4 9c0-4 3-6 8-6s8 2 8 6z', '#a8602f'], ['M12 3V1', C.p, 2], ['M9 13l2 3', C.p, 2]],
   capybara0: [['M12 3a9 9 0 1 1-8 5', C.g, 3], ['M12 8v8M8 12h8', C.p, 2.500]],
   capybara1: [[ring(12, 12, 3), C.p, 3], ['M12 6V1M12 18v5M6 12H1M18 12h5M8 8L4 4M16 16l4 4M16 8l4-4M8 16l-4 4', C.o, 2]],
   capybara2: [['M3 15h18a9 7 0 0 1-18 0z', C.b], ['M8 11c-2-3 2-4 0-8M12 11c-2-3 2-4 0-8M16 11c-2-3 2-4 0-8', C.p, 2]],

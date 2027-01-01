@@ -94,35 +94,6 @@ const peacock = (() => {
   };
 })();
 
-// ---- spider: crawls the web for a living -----------------------------------------------------------------------
-const spider = (() => {
-  const c = '#51447a', d = '#2f2650', p1 = '#ff4fa0';
-  const legs = (p, k = 1) => { const a = sway(p, 16) * k; return MIR(S(`M150,330 L${60 + a},${200 - a} L0,${230 - a} M140,370 L${20 - a},330 L-24,${390 + a} M150,410 L${50 + a},440 L4,${526 + a} M176,440 L${110 - a},500 L84,556`, d, 28) + S(`M${100 + a / 2},${260 - a / 2} L${60 + a},${200 - a} M${74 - a / 2},348 L${20 - a},330 M${94 + a / 2},426 L${50 + a},440`, p1, 13)); };
-  const up = (p) => (p.act ? MIR(S('M160,320 L70,170 L96,60', d, 30) + S('M110,236 L70,170', p1, 13)) : '');
-  const ball = fuzz(250, 336, 150, 138, 28, 14, c);
-  const mark = P('M250,196 l34,48 h-68Z M176,218 l40,30 l-52,14Z M324,218 l-40,30 l52,14Z', p1);
-  return {
-    front: (p) => size(0.84, legs(p) + up(p) + bob(p, ball + mark + MIR(E(126, 270, 27, 27, W) + E(132, 274, 16, 17, p1)) + eyes(186, 314, 318, 50, { skin: c, iris: p1, slant: 0.45 }) + (p.act ? E(250, 410, 70, 48, RED) + teeth(192, 308, 374, 46, 2) : R(184, 384, 132, 38, 17, RED) + teeth(198, 302, 386, 34, 2)))),
-    side: (p) => size(0.84, legs(p, -1) + up(p) + bob(p, G('translate(-14,0)', ball + mark) + E(196, 270, 24, 24, W) + E(202, 274, 14, 15, p1) + eye(330, 306, 52, 1, { skin: c, iris: p1, dx: 11, slant: -0.42 }) + eye(236, 322, 34, -1, { skin: c, iris: p1, dx: 9 }) + (p.act ? P('M262,378 L384,366 Q378,452 316,452 Q268,444 262,378Z', RED) + teeth(276, 376, 374, 44, 2) : R(270, 378, 108, 36, 16, RED) + teeth(280, 370, 380, 32, 2)))),
-    back: (p) => size(0.84, legs(p) + up(p) + bob(p, ball + P('M250,220 L316,330 L250,440 L184,330Z', p1) + P('M250,280 L282,330 L250,384 L218,330Z', c))),
-  };
-})();
-
-// ---- snake: from the game on the old phones ------------------------------------------------------------------------
-const snake = (() => {
-  const a = '#ffcf2f', b = '#f08a1f', d = '#a8500c', G2 = '#5cbf3a';
-  const sq = (x, y, k, s = 84) => R(x - s / 2 - 7, y - s / 2 - 7, s + 14, s + 14, 12, d) + R(x - s / 2, y - s / 2, s, s, 6, k);
-  const row = (p, y, n, from, x0) => Array.from({ length: n }, (_, i) => sq(x0 + i * 88, y - ((i + from) % 3 === p.step && p.step ? 14 : 0), (i + from) % 2 ? a : b)).join('');
-  const head = (s) => R(80, 96, 340, 274, 34, d) + R(94, 110, 312, 246, 24, a) + s;
-  const tongue = (p, x) => S(`M${x},330 V${p.act ? 420 : 380} l-24,24 M${x},${p.act ? 420 : 380} l24,24`, '#ff4d6d', 17);
-  const skin = [[110, 126], [350, 126], [110, 306], [350, 306]].map(([x, y]) => R(x, y, 34, 34, 4, b)).join('');
-  return {
-    front: (p) => size(0.86, row(p, 420, 3, 1, 162) + row(p, 512, 5, 0, 74) + sq(34, 436, a, 54) + G(`translate(0,${p.act ? 26 : p.step ? -10 : 0})`, head(skin + eyes(178, 322, 206, 52, { skin: a, iris: G2, slant: 0.5 }) + (p.act ? R(140, 268, 220, 92, 26, RED) + teeth(152, 220, 268, 52, 1) + teeth(280, 348, 268, 52, 1) : R(158, 284, 184, 48, 18, RED) + teeth(170, 222, 284, 36, 1) + teeth(278, 330, 284, 36, 1)) + tongue(p, 250)))),
-    side: (p) => size(0.86, sq(26, 452, a, 54) + row(p, 512, 4, 0, 74) + row(p, 424, 2, 1, 162) + G(`translate(${p.act ? 44 : 14},${p.act ? 20 : p.step ? -10 : 0})`, head(R(110, 126, 34, 34, 4, b) + R(110, 306, 34, 34, 4, b) + R(180, 126, 34, 34, 4, b) + eye(316, 200, 54, 1, { skin: a, iris: G2, dx: 11, slant: -0.45 }) + (p.act ? R(236, 266, 184, 92, 22, RED) + teeth(250, 306, 266, 48, 1) + teeth(350, 406, 266, 48, 1) + S('M390,330 H470 l22,-22 M470,330 l22,22', '#ff4d6d', 17) : R(250, 284, 170, 46, 16, RED) + teeth(262, 310, 284, 34, 1) + teeth(360, 408, 284, 34, 1))))),
-    back: (p) => size(0.86, G(`translate(0,${p.act ? 26 : p.step ? -10 : 0})`, head(skin + R(200, 180, 100, 100, 8, b) + R(228, 208, 44, 44, 5, a))) + row(p, 420, 3, 1, 162) + row(p, 512, 5, 0, 74) + sq(466, 436, a, 54)),
-  };
-})();
-
 // ---- duck: the rubber duck you explain your bugs to ------------------------------------------------------------------
 const duck = (() => {
   const c = '#ffd21f', d = '#e09c00', o = '#ff7a1f', o2 = '#ffa03d', B = '#2b2440', g = '#6fe08a';
@@ -178,4 +149,4 @@ const lion = (() => {
   };
 })();
 
-export const THIRD = { panda, rabbit, turtle, frog, owl, peacock, spider, snake, duck, llama, pig, lion };
+export const THIRD = { panda, rabbit, turtle, frog, owl, peacock, duck, llama, pig, lion };

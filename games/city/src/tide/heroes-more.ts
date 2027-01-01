@@ -8,7 +8,8 @@ import type { Foe, Tide } from './tide';
 import { hyp } from '../../../../shared/content/hyp';
 
 const COOKIE: Rect[] = [['#d49049', 2, 0, 5, 9], ['#d49049', 0, 2, 9, 5], ['#d49049', 1, 1, 7, 7], ['#5a2f16', 2, 2, 2, 2], ['#5a2f16', 5, 4, 2, 2], ['#5a2f16', 3, 6, 1, 1]];
-const MINI: Rect[] = [['#d8f3ff', 2, 0, 3, 4], ['#9fd6f0', 6, 0, 3, 4], ['#ffd21f', 0, 4, 10, 6], ['#25232d', 3, 4, 2, 6], ['#25232d', 7, 4, 2, 6], ['#25232d', 1, 5, 1, 2], ['#25232d', 10, 6, 2, 2]];
+// A squirrel that glides, with its head to the left and its tail behind.
+const MINI: Rect[] = [['#8a4f24', 12, 0, 5, 7], ['#c98a52', 13, 1, 3, 4], ['#b5713a', 4, 4, 11, 4], ['#f6e3c4', 5, 7, 9, 2], ['#b5713a', 0, 2, 6, 6], ['#8a4f24', 2, 0, 2, 2], ['#f6e3c4', 0, 6, 3, 2], ['#25232d', 1, 4, 2, 2], ['#8a4f24', 5, 9, 2, 2], ['#8a4f24', 12, 8, 2, 2]];
 
 interface Dam {
   x: number;
@@ -47,7 +48,7 @@ export class MoreActs {
   /** Shark: the dash, and where it was a step ago. */
   private surf: { a: number; t: number; hit: Set<number> } | null = null;
   private from = { x: 0, y: 0 };
-  /** Bee. */
+  /** Squirrel. */
   minis: Mini[] = [];
 
   constructor(private m: Tide, private act: HeroAct) {}
@@ -115,7 +116,7 @@ export class MoreActs {
         return this.snip();
       case 'shark':
         return this.ride(dt);
-      case 'bee':
+      case 'squirrel':
         return this.swarm(dt);
       case 'gorilla':
         return this.smash();
@@ -433,7 +434,7 @@ export class MoreActs {
     m.graceT = Math.max(m.graceT, SURF.after);
   }
 
-  // ---- bee ------------------------------------------------------------------------------------------------------
+  // ---- squirrel ------------------------------------------------------------------------------------------------------
 
   private swarm(dt: number): void {
     const m = this.m;
@@ -447,7 +448,7 @@ export class MoreActs {
       let bd = 1e9;
       for (const f of m.foes) {
         if (f.dead || f.state === 'guard') continue;
-        // Each for one of its own, and none far from the bee.
+        // Each for one of its own, and none far from the squirrel.
         const d = m.gap(f, b.x, b.y) + dist(f.x, f.y, p.x, p.y) * 0.5 + (taken.includes(f) ? 160 : 0);
         if (d < bd) {
           bd = d;
@@ -559,7 +560,7 @@ export class MoreActs {
         }
       });
     }
-    const pic = thrown(MINI, 12, 10);
+    const pic = thrown(MINI, 17, 11);
     for (const b of this.minis) {
       const up = 30 + Math.sin(this.m.t * 16 + b.x) * 2;
       add(b.x, b.y, 14, 50, true, (c) => {

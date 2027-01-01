@@ -14,16 +14,16 @@ export const SIDE = [1000, 64] as const;
 export const FLAG = [128, 88] as const;
 const GREY = '#a9b8c9';
 
-type Coat = [how: 'stripes' | 'rings' | 'spots' | 'patches' | 'scales' | 'shell' | 'feathers' | 'back' | 'dots' | 'web' | 'zigzag', base: string, mark: string, third: string, mouth?: boolean];
+type Coat = [how: 'stripes' | 'rings' | 'spots' | 'patches' | 'scales' | 'shell' | 'feathers' | 'back' | 'dots' | 'net' | 'zigzag', base: string, mark: string, third: string, mouth?: boolean];
 // No bright red and no bright blue: those say whose side one is on.
 const COATS: Record<HeroId, Coat> = {
   badger: ['back', '#2b2d38', '#f4f1ea', '#8c8f9c', true], croc: ['scales', '#4f9a4a', '#2f6b38', '#d8e29a', true], fox: ['back', '#fff3e2', '#e8792b', '#3a2a28'], kangaroo: ['back', '#f0cfa4', '#b06f3c', '#7a4a2a'],
   raccoon: ['rings', '#a7aab2', '#3b3d47', '#e8e9ee'], goat: ['patches', '#f2ead9', '#a98a63', '#5d4a3a'], puffer: ['spots', '#f6e08a', '#a9822c', '#fff8dc'], penguin: ['back', '#fbfbfd', '#2a2f3f', '#f7b733'], octopus: ['dots', '#8d5bb8', '#e7c6f5', '#5f3a86'],
-  bat: ['zigzag', '#5b3f86', '#2c2145', '#a58ad0', true], flamingo: ['feathers', '#f58fb0', '#d95f8a', '#ffd9e4'], snail: ['rings', '#d9b07a', '#8a5a34', '#f3dcb4'], beaver: ['scales', '#8a5a36', '#5c3a22', '#c99a68'], opossum: ['back', '#d9d6d2', '#77727a', '#f0b8bf'],
+  bat: ['zigzag', '#5b3f86', '#2c2145', '#a58ad0', true], flamingo: ['feathers', '#f58fb0', '#d95f8a', '#ffd9e4'], armadillo: ['rings', '#efb98c', '#a8653f', '#fff0dc'], beaver: ['scales', '#8a5a36', '#5c3a22', '#c99a68'], opossum: ['back', '#d9d6d2', '#77727a', '#f0b8bf'],
   capybara: ['back', '#c8925c', '#8f5f38', '#5b3b24'], hamster: ['patches', '#fbe6c6', '#e59a48', '#c1702c'], sloth: ['stripes', '#b89a78', '#7a6048', '#5b7a4a'], rooster: ['feathers', '#f0d9b0', '#b8642a', '#2f6b5a'],
-  elephant: ['stripes', '#a9b0ba', '#8b93a0', '#c9ced6'], chameleon: ['stripes', '#a6d23c', '#4f9a4a', '#f08a24'], crab: ['spots', '#f08a4a', '#c4582a', '#ffd9b8'], shark: ['back', '#f3f6f9', '#66788c', '#4d5c6e', true], bee: ['rings', '#ffd02e', '#26222a', '#fff3b0'],
+  elephant: ['stripes', '#a9b0ba', '#8b93a0', '#c9ced6'], chameleon: ['stripes', '#a6d23c', '#4f9a4a', '#f08a24'], crab: ['spots', '#f08a4a', '#c4582a', '#ffd9b8'], shark: ['back', '#f3f6f9', '#66788c', '#4d5c6e', true], squirrel: ['back', '#fff0d8', '#b8672f', '#5dbb3f'],
   gorilla: ['zigzag', '#4a4d59', '#2c2e37', '#8f93a3'], panda: ['patches', '#fbfbf8', '#22242c', '#22242c'], rabbit: ['patches', '#fbf6f2', '#d8c2b4', '#f3b8c4'], turtle: ['shell', '#7fae4e', '#3f6b36', '#cfe08a'],
-  frog: ['spots', '#6fc24f', '#357a38', '#d8f0a0'], owl: ['feathers', '#c89a68', '#7a5236', '#f3e2c4'], peacock: ['dots', '#1f8f86', '#f2c640', '#17544f'], spider: ['web', '#3a3644', '#e9e6f0', '#8a5bb0'], snake: ['shell', '#c9b45a', '#6b5426', '#2f2a22'],
+  frog: ['spots', '#6fc24f', '#357a38', '#d8f0a0'], owl: ['feathers', '#c89a68', '#7a5236', '#f3e2c4'], peacock: ['dots', '#1f8f86', '#f2c640', '#17544f'], otter: ['net', '#7b5140', '#c9ece8', '#ff9a3d'], lemur: ['rings', '#ffcf2f', '#a8500c', '#f08a1f'],
   duck: ['feathers', '#ffd84a', '#f0a92a', '#fff2a8'], llama: ['zigzag', '#f6eedf', '#c0713c', '#3f8f8a'], pig: ['patches', '#f7b6bd', '#e08a98', '#c96f80'], lion: ['zigzag', '#eec06a', '#b0652a', '#7a3f1c'],
 };
 const maker = (seed: number) => (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -47,7 +47,8 @@ function side(paint: Paint): HTMLCanvasElement {
     if (how === 'feathers') for (let j = 4; j >= 0; j--) for (let x = -10 + (j % 2) * 15; x < w; x += 30) { fill([mark, third, base, mark, base][j], () => blob(x, j * 14, 15, 17)); fill(mark, () => g.rect(x - 1, j * 14, 2, 14)); }
     if (how === 'back') { fill(mark, () => { g.moveTo(0, 0); g.lineTo(0, 30); for (let x = 0; x <= w; x += 64) g.quadraticCurveTo(x + 32, 38 + (x % 128 ? -10 : 6), x + 64, 28); g.lineTo(w, 0); }); fill(third, () => g.rect(0, 0, w, 7)); }
     if (how === 'dots') for (let x = 14; x < w; x += 40) for (const o of [0, 1]) { fill(third, () => blob(x + o * 20, 18 + o * 28, 13, 12)); fill(mark, () => blob(x + o * 20, 18 + o * 28, 9, 8)); fill(base, () => blob(x + o * 20, 18 + o * 28, 4, 4)); }
-    if (how === 'web') { g.strokeStyle = mark; g.lineWidth = 2.5; for (let x = 60; x < w; x += 170) { for (let k = 0; k < 10; k++) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x + Math.cos(k * 0.63) * 120, 20 + Math.sin(k * 0.63) * 120); g.stroke(); } for (let q = 14; q < 80; q += 15) { g.beginPath(); for (let k = 0; k <= 10; k++) g.lineTo(x + Math.cos(k * 0.63) * q, 20 + Math.sin(k * 0.63) * q); g.stroke(); } } }
+    // A fishing net with its floats.
+    if (how === 'net') { g.strokeStyle = mark; g.lineWidth = 2.5; for (let x = -h; x < w; x += 22) for (const s of [0, 1]) { g.beginPath(); g.moveTo(x + s * h, 8); g.lineTo(x + (1 - s) * h, h); g.stroke(); } fill(mark, () => g.rect(0, 6, w, 3)); for (let x = 16; x < w; x += 44) fill(third, () => blob(x, 8, 10, 6)); }
     if (how === 'zigzag') for (const [y, color, d] of [[14, mark, 16], [42, third, 9]] as const) { g.strokeStyle = color; g.lineWidth = d; g.lineJoin = 'miter'; g.beginPath(); for (let x = -20, k = 0; x < w + 40; x += 26, k++) g.lineTo(x, y + (k % 2 ? 12 : -8)); g.stroke(); }
     // A face at the bow.
     if (mouth) { fill('#5a1f2a', () => { g.moveTo(1016, 34); g.quadraticCurveTo(930, 40, 872, 26); g.quadraticCurveTo(910, 66, 1010, 60); }); fill('#fff', () => { for (let i = 0; i < 9; i++) { const x = 884 + i * 14, y = 30 + Math.sin(i / 3) * 7; g.moveTo(x, y); g.lineTo(x + 13, y + 2); g.lineTo(x + 7, y + 12); g.moveTo(x + 6, 60 - (i < 2 ? 14 - i * 6 : 0)); g.lineTo(x + 19, 61 - (i < 2 ? 14 - i * 6 : 0)); g.lineTo(x + 12, 50 - (i < 2 ? 12 - i * 6 : 0)); } }); }

@@ -29,11 +29,11 @@ export const need = (k: Skill, mode: Mode): number => (mode === 'duel' ? NEED : 
 const TEAMS: Record<Skill, HeroId[]> = {
   trade: ['fox', 'raccoon', 'opossum', 'penguin', 'crab'],
   smash: ['badger', 'gorilla', 'goat', 'rooster', 'kangaroo'],
-  eat: ['hamster', 'pig', 'croc', 'shark', 'snake'],
-  lift: ['elephant', 'flamingo', 'bee', 'bat'],
+  eat: ['hamster', 'pig', 'croc', 'shark', 'lemur'],
+  lift: ['elephant', 'flamingo', 'squirrel', 'bat'],
   paint: ['chameleon', 'peacock', 'puffer', 'llama'],
-  lines: ['octopus', 'spider', 'beaver', 'lion'],
-  rest: ['sloth', 'snail', 'turtle', 'capybara', 'panda'],
+  lines: ['octopus', 'otter', 'beaver', 'lion'],
+  rest: ['sloth', 'armadillo', 'turtle', 'capybara', 'panda'],
   hop: ['frog', 'rabbit', 'duck', 'owl'],
 };
 export const skillOf = (h: HeroId): Skill => SKILLS.find((k) => TEAMS[k].includes(h)) ?? 'smash';

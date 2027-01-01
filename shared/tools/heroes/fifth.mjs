@@ -169,30 +169,4 @@ const unicorn = (() => {
   };
 })();
 
-// ---- butterfly: 0.1, 0.9 and 2.0 -------------------------------------------------------------------------------------------------------------
-const bf = { c: '#7450d6', d: '#2f2170', a: '#ff9a3d', b: '#ffd23f', g: '#28c3a2', r: '#ff5a7a', i: '#5df2c0' };
-const wins = (p, f) => { const k = p.step === 1 ? 0.84 : p.step === 2 ? 1.04 : p.act ? 1.12 : 0.96;
-  const pane = (x, y, w, h, r, col, t) => G(`translate(250,0) scale(${k},1) translate(${x - 250},${y}) rotate(${r})`, R(-w / 2, -h / 2, w, h, 26, bf.d) + R(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 16, col) + R(-w / 2 + 12, -h / 2 + 12, w - 24, 26, 10, W) + (f ? t : ''));
-  return pane(80, 180, 186, 200, -14, bf.a, S('M-30,2 L-6,-14 V56 M36,54 v2', W, 18)) + pane(420, 180, 186, 200, 14, bf.r, S('M-40,2 Q-30,-22 -10,-12 Q8,6 -40,52 H4 M40,50 v2', W, 18)) + pane(136, 374, 126, 130, 20, bf.b, S('M-26,14 l18,18 l30,-38', W, 17)) + pane(364, 374, 126, 130, -20, bf.g, S('M0,40 V-6 M-24,12 L0,-12 L24,12', W, 17)); };
-const butterfly = {
-  front: (p) => size(0.94, wins(p, true) + bob(p, P('M190,320 Q194,540 250,556 Q306,540 310,320Z', bf.c) + S('M208,400 H292 M214,446 H286 M224,490 H276', bf.b, 15) + S('M216,130 Q190,50 150,40 M284,130 Q310,50 350,40', bf.d, 16) + E(146, 36, 20, 20, bf.b) + E(354, 36, 20, 20, bf.b) + fuzz(250, 236, 114, 106, 22, 10, bf.c) + eyes(194, 306, 226, 47, { skin: bf.c, iris: bf.i }) + (p.act ? E(250, 304, 44, 32, RED) + teeth(216, 284, 280, 22, 3) : S('M212,296 Q250,316 288,292', bf.d, 13)))),
-  side: (p) => size(0.94, G(`translate(150,190) rotate(${p.step === 1 ? -34 : p.step === 2 ? 6 : -14})`, R(-130, -120, 180, 190, 26, bf.d) + R(-118, -108, 156, 166, 16, bf.r) + R(-118, -108, 156, 26, 10, W) + S('M-84,-30 Q-74,-54 -54,-44 Q-36,-26 -84,20 H-40 M0,18 v2', W, 18)) + G(`translate(150,390) rotate(${p.step === 1 ? 20 : 4})`, R(-90, -60, 126, 120, 24, bf.d) + R(-78, -48, 102, 96, 14, bf.g) + S('M-28,34 V-10 M-50,8 L-28,-14 L-6,8', W, 17)) + bob(p, P('M210,310 Q180,480 220,560 Q300,520 310,320Z', bf.c) + S('M208,400 L300,404 M206,446 L286,452 M212,492 L262,500', bf.b, 15) + S('M280,130 Q300,50 350,30 M320,140 Q350,80 400,70', bf.d, 16) + E(356, 28, 20, 20, bf.b) + E(404, 68, 20, 20, bf.b) + fuzz(280, 236, 112, 106, 22, 10, bf.c) + eye(338, 226, 47, 1, { skin: bf.c, iris: bf.i, ...side }) + smouth(p, 306, 380, 304, bf.d))),
-  back: (p) => size(0.94, bob(p, S('M216,130 Q190,50 150,40 M284,130 Q310,50 350,40', bf.d, 16) + E(146, 36, 20, 20, bf.b) + E(354, 36, 20, 20, bf.b) + fuzz(250, 236, 114, 106, 22, 10, bf.c)) + wins(p, false) + P('M190,300 Q194,540 250,556 Q306,540 310,300Z', bf.c) + S('M208,360 H292 M208,408 H292 M214,454 H286 M224,498 H276', bf.b, 15)),
-};
-// How it starts: a caterpillar, then a pupa. Not heroes of their own.
-const seg = (x, y, r, k) => E(x, y, r, r * 0.94, bf.d) + E(x, y - 4, r - 9, r * 0.94 - 9, k);
-const grubFeet = (p, xs) => xs.map((x, i) => E(x, 540 - ((i % 2 ? p.step === 1 : p.step === 2) ? 14 : 0), 19, 20, bf.a)).join('');
-const feelers = (x) => S(`M${x - 34},260 L${x - 60},190 M${x + 34},260 L${x + 60},190`, bf.d, 16) + E(x - 62, 182, 20, 20, bf.b) + E(x + 62, 182, 20, 20, bf.b);
-const grub = {
-  front: (p) => size(0.9, grubFeet(p, [150, 210, 290, 350]) + seg(376, 480, 58, bf.g) + seg(330, 486, 62, bf.b) + seg(250, 490, 70, bf.g) + bob(p, feelers(250) + fuzz(250, 350, 118, 104, 22, 9, bf.c) + eyes(194, 306, 338, 46, { skin: bf.c, iris: bf.i }) + (p.act ? E(250, 412, 42, 30, RED) + teeth(218, 282, 390, 20, 3) : S('M214,404 Q250,422 286,400', bf.d, 13)))),
-  side: (p) => size(0.9, grubFeet(p, [50, 110, 170, 230, 290]) + seg(20, 500, 46, bf.g) + seg(84, 484 - (p.step === 1 ? 24 : 0), 58, bf.b) + seg(166, 474 - (p.step === 2 ? 24 : 0), 66, bf.g) + seg(248, 480, 68, bf.b) + bob(p, feelers(330) + fuzz(320, 366, 116, 104, 22, 9, bf.c) + eye(376, 354, 46, 1, { skin: bf.c, iris: bf.i, ...side }) + smouth(p, 346, 420, 428, bf.d))),
-  back: (p) => size(0.9, grubFeet(p, [150, 210, 290, 350]) + bob(p, feelers(250) + fuzz(250, 350, 118, 104, 22, 9, bf.c)) + seg(250, 430, 72, bf.g) + seg(250, 480, 76, bf.b) + seg(250, 516, 50, bf.g)),
-};
-const shellOf = (p, face) => G(`rotate(${sway(p, 7)},250,560)`, P('M250,90 Q360,130 374,300 Q380,470 250,566 Q120,470 126,300 Q140,130 250,90Z', bf.d) + P('M250,112 Q344,150 356,300 Q358,450 250,540 Q142,450 144,300 Q156,150 250,112Z', bf.g) + S('M160,250 Q250,210 340,250 M150,430 Q250,476 350,430 M196,488 Q250,510 304,488 M190,180 Q250,150 310,180', '#17806a', 15) + (face || S('M148,330 Q250,376 352,330', '#17806a', 15)) + R(170, 400, 160, 26, 8, bf.d) + R(178, 406, p.act ? 144 : 60 + p.step * 34, 14, 4, bf.b));
-const pupa = {
-  front: (p) => size(0.92, shellOf(p, R(150, 278, 200, 92, 40, bf.d) + eyes(206, 294, 324, 42, { skin: bf.c, iris: bf.i, lid: p.act ? 0.1 : 0.36, slant: 0.2 }))),
-  side: (p) => size(0.92, shellOf(p, R(230, 278, 130, 92, 40, bf.d) + eye(306, 324, 42, 1, { skin: bf.c, iris: bf.i, lid: p.act ? 0.1 : 0.36, dx: 9, slant: -0.2 }))),
-  back: (p) => size(0.92, shellOf(p)),
-};
-
-export const FIFTH = { hippo, camel, polar, koala, pangolin, mole, anteater, platypus, moose, walrus, unicorn, butterfly, grub, pupa };
+export const FIFTH = { hippo, camel, polar, koala, pangolin, mole, anteater, platypus, moose, walrus, unicorn };
