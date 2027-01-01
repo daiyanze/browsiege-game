@@ -112,10 +112,13 @@ if (pages.length) {
       check('and then it goes there', (await log(page)).split(',')[0] === CANNON);
       check('the board fills the window', await page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return !r.left && !r.top && r.width === innerWidth && r.height === innerHeight; }));
       const reached = (side) => page.waitForFunction((side) => xiangqi.view.grip?.side === side, side, { timeout: 9000 }).then(() => true, () => false);
-      check('the hand of each animal moves its pieces', await reached(0) && await reached(1));
+      check('no hand is in the way unless one wants it', !(await page.evaluate(() => xiangqi.hands)) && !(await page.evaluate(() => xiangqi.view.grip)));
       await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 9000 }); await mine(page);
       check('the computer answers and its move is written down', /[车马炮象士卒将前后][1-9]?.*[进退平]/.test(await page.textContent('#say')), await page.textContent('#say'));
       await page.click('#b-undo'); check('a move is taken back with its answer', (await log(page)) === '');
+      await page.click('#pause'); await page.click('#p-set'); await page.screenshot({ path: 'dist/out/xiangqi-settings.png' }); await page.click('#hands'); await page.click('#settings [data-do=close]'); await page.click('#on'); await mine(page);
+      await press(7, 7); await press(4, 7); check('switched on in the settings, the hand of each animal moves its pieces', await reached(0) && await reached(1));
+      await page.waitForFunction(() => xiangqi.match.count === 2 && !xiangqi.view.moving, null, { timeout: 9000 }); await mine(page); await page.click('#b-undo');
       const [fx, fy] = await spot(page, 1, 9), [tx, ty] = await spot(page, 2, 7);
       await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move((fx + tx) / 2, (fy + ty) / 2); await page.mouse.move(tx, ty); await page.mouse.up();
       check('a piece can be drawn to its place', (await log(page)).split(',')[0] === String(move(at(1, 9), at(2, 7))));
@@ -123,7 +126,7 @@ if (pages.length) {
       await page.click('#b-hint'); await page.waitForFunction(() => xiangqi.picked >= 0, null, { timeout: 9000 });
       check('a hint picks a piece and says the move', /提示/.test(await page.textContent('#say')), await page.textContent('#say'));
       const was = await log(page);
-      await page.reload(); await page.click('#resume'); check('a match that was left goes on', (await log(page)) === was);
+      await page.reload(); await page.click('#resume'); check('a match that was left goes on', (await log(page)) === was); check('and the hands are still on', await page.evaluate(() => xiangqi.hands));
       // The end.
       await set(page, nearly); await mine(page); await press(8, 2); await press(8, 0);
       await page.waitForTimeout(700); await page.screenshot({ path: 'dist/out/xiangqi-mate.png' });
@@ -175,7 +178,7 @@ if (pages.length) {
       await pad.press('l1'); check('pad: LB takes it back', (await log(page)) === '');
       await pad.press('west'); await page.waitForFunction(() => xiangqi.picked >= 0, null, { timeout: 9000 }); check('pad: X gives a hint', true);
       await pad.stick(1, 0, false, 3); await pad.stick(0, 0); check('pad: the stick moves the cursor too', await page.evaluate(() => xiangqi.cursor) >= 0);
-      await pad.press('menu'); check('pad: the menu button pauses', await page.isVisible('#paused')); await pad.frames(3); await pad.press('south'); check('pad: and goes on', await page.isHidden('#paused'));
+      await pad.press('menu'); check('pad: the menu button pauses', await page.isVisible('#paused')); await pad.frames(3); await page.focus('#p-set'); await pad.press('south'); await pad.frames(3); for (let i = 0; i < 14 && await pad.focus() !== 'hands'; i++) await pad.press('up'); await pad.press('south'); check('pad: the hands are switched on', await page.evaluate(() => xiangqi.hands), await pad.focus()); await pad.press('east'); await page.focus('#on'); await pad.frames(3); await pad.press('south'); check('pad: and goes on', await page.isHidden('#paused'));
       await set(page, nearly); await mine(page); await pad.frames(3); await to(8, 2); await pad.press('south'); await to(8, 0); await pad.press('south'); await done(page); await pad.frames(3); await pad.press('south');
       check('pad: the next match begins from the last page', await page.isHidden('#done') && await page.evaluate(() => xiangqi.match.count) <= 1);
       check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
@@ -219,7 +222,7 @@ if (pages.length) {
             await page.waitForTimeout(60);
             bad.push(...(await page.evaluate(() => {
               const out = [], box = (e) => e.getBoundingClientRect(), seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = box(e); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), say = (e) => `${e.id || e.className || e.tagName} "${e.textContent.slice(0, 24)}"`;
-              const page = document.querySelector('.page:not([hidden])');
+              const page = document.querySelector('#settings:not([hidden])') ?? document.querySelector('.page:not([hidden])');
               if (page) { if (page.scrollWidth > page.clientWidth + 1) out.push('scrolls sideways'); for (const e of page.querySelectorAll('button, h1, h2, h3, p, b')) if (e.textContent && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`cut: ${say(e)}`); return out; }
               for (const e of seen('#game > *, #acts button')) { const r = box(e); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${say(e)}`); }
               for (const e of seen('#acts button, .plate, #say')) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`cut: ${say(e)}`);
@@ -231,7 +234,7 @@ if (pages.length) {
             })).map((x) => `${name} ${what}: ${x}`));
             if (process.env.SHOTS || ['tiny', 'low'].includes(name)) await page.screenshot({ path: `dist/out/xiangqi-${lang}-${name}-${what}.png` });
           };
-          await page.reload(); await look('title');
+          await page.reload(); await look('title'); await page.click('#set'); await look('settings'); await page.click('#settings [data-do=close]');
           await page.click('#read'); await look('rules'); await page.click('#close');
           await page.evaluate(() => { xiangqi.film(); xiangqi.start(); xiangqi.frame(0.1); }); await look('begin');
           // Late in a match, with nearly everything taken and red in check: as much as there can be to say.
