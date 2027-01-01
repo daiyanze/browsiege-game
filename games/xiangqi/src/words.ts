@@ -2,11 +2,11 @@
 import type { BoardWords, Lang } from '../../../shared/board/words';
 import { noted } from './notes';
 
-/** The working title stands only here. A king without a move left is a window that does not respond. */
+/** The working title stands only here. The board is two windows side by side on one screen. */
 export const words: Record<Lang, BoardWords> = {
   zh: {
-    title: '无响应', lead: '中国象棋。两个窗口隔河对着，把对方的将帅逼到无响应。', sides: ['红', '黑'], note: (p, m) => noted(p, m, true),
-    whys: { mate: '将死，无响应', stuck: '无路可走，困毙', forever: '一直将军不变招，判负', repeat: '同样的局面出现了三次，和棋', slow: '双方各走 60 步没有吃子，和棋', bare: '双方都没有能过河的子，和棋' },
+    title: '分屏', lead: '中国象棋。两个窗口隔河对着，把对方的将帅逼到无路可走。', sides: ['红', '黑'], note: (p, m) => noted(p, m, true),
+    whys: { mate: '将死', stuck: '无路可走，困毙', forever: '一直将军不变招，判负', repeat: '同样的局面出现了三次，和棋', slow: '双方各走 60 步没有吃子，和棋', bare: '双方都没有能过河的子，和棋' },
     rules: [
       { head: '目标', text: '红方先走，双方轮流走一步。让对方的将、帅怎么走都会被吃，就赢了。对方没被将军但一步也走不了，也算你赢。' },
       { head: '帅、将，仕、士', text: '都不出九宫，就是画了斜线的那块。帅和将一次横着或竖着走一格，仕和士斜着走一格。帅和将不能在一条直线上直接对着。' },
@@ -19,8 +19,8 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   en: {
-    title: 'Not Responding', lead: 'Chinese chess. Two windows face each other across a river: freeze the other king.', sides: ['Red', 'Black'], note: (p, m) => noted(p, m, false),
-    whys: { mate: 'Checkmate: not responding', stuck: 'No move left, which loses', forever: 'Checking forever loses', repeat: 'The same position three times: a draw', slow: '60 moves each without a capture: a draw', bare: 'Nobody has a piece left that can attack: a draw' },
+    title: 'Split Screen', lead: 'Chinese chess. Two windows face each other across a river: trap the other king.', sides: ['Red', 'Black'], note: (p, m) => noted(p, m, false),
+    whys: { mate: 'Checkmate', stuck: 'No move left, which loses', forever: 'Checking forever loses', repeat: 'The same position three times: a draw', slow: '60 moves each without a capture: a draw', bare: 'Nobody has a piece left that can attack: a draw' },
     rules: [
       { head: 'The goal', text: 'Red goes first, and you take turns. Attack the other king so that it cannot get away, and you win. You also win when the other side has no move at all.' },
       { head: 'King 帅 将, guards 仕 士', text: 'They stay in the palace, the square with the diagonals. The king steps one point along a line, a guard one point diagonally. The two kings may never face each other on an open line.' },
@@ -33,8 +33,8 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   fr: {
-    title: 'Not Responding', lead: 'Les échecs chinois. Deux fenêtres face à face de part et d’autre d’un fleuve : figez le roi adverse.', sides: ['Rouge', 'Noir'], note: (p, m) => noted(p, m, false),
-    whys: { mate: 'Échec et mat : ne répond plus', stuck: 'Plus aucun coup, c’est perdu', forever: 'L’échec perpétuel perd', repeat: 'Trois fois la même position : nulle', slow: '60 coups chacun sans prise : nulle', bare: 'Plus aucune pièce pour attaquer : nulle' },
+    title: 'Split Screen', lead: 'Les échecs chinois. Deux fenêtres face à face de part et d’autre d’un fleuve : piégez le roi adverse.', sides: ['Rouge', 'Noir'], note: (p, m) => noted(p, m, false),
+    whys: { mate: 'Échec et mat', stuck: 'Plus aucun coup, c’est perdu', forever: 'L’échec perpétuel perd', repeat: 'Trois fois la même position : nulle', slow: '60 coups chacun sans prise : nulle', bare: 'Plus aucune pièce pour attaquer : nulle' },
     rules: [
       { head: 'Le but', text: 'Rouge commence, puis chacun son tour. Attaquez le roi adverse sans qu’il puisse s’échapper et vous gagnez. Vous gagnez aussi si l’autre camp n’a plus aucun coup.' },
       { head: 'Roi 帅 将, gardes 仕 士', text: 'Ils restent dans le palais, le carré aux diagonales. Le roi avance d’un point en ligne droite, un garde d’un point en diagonale. Les deux rois ne doivent jamais se faire face sur une ligne vide.' },
@@ -47,8 +47,8 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   de: {
-    title: 'Not Responding', lead: 'Chinesisches Schach. Zwei Fenster stehen sich am Fluss gegenüber: Bring den anderen König zum Einfrieren.', sides: ['Rot', 'Schwarz'], note: (p, m) => noted(p, m, false),
-    whys: { mate: 'Schachmatt: keine Rückmeldung', stuck: 'Kein Zug mehr möglich, das verliert', forever: 'Dauerschach verliert', repeat: 'Dreimal dieselbe Stellung: Remis', slow: 'Je 60 Züge ohne Schlagen: Remis', bare: 'Niemand kann mehr angreifen: Remis' },
+    title: 'Split Screen', lead: 'Chinesisches Schach. Zwei Fenster stehen sich am Fluss gegenüber: Setz den anderen König matt.', sides: ['Rot', 'Schwarz'], note: (p, m) => noted(p, m, false),
+    whys: { mate: 'Schachmatt', stuck: 'Kein Zug mehr möglich, das verliert', forever: 'Dauerschach verliert', repeat: 'Dreimal dieselbe Stellung: Remis', slow: 'Je 60 Züge ohne Schlagen: Remis', bare: 'Niemand kann mehr angreifen: Remis' },
     rules: [
       { head: 'Das Ziel', text: 'Rot beginnt, dann geht es abwechselnd. Greif den anderen König so an, dass er nicht mehr entkommt, und du gewinnst. Auch wenn der andere gar keinen Zug mehr hat, gewinnst du.' },
       { head: 'König 帅 将, Wachen 仕 士', text: 'Sie bleiben im Palast, dem Feld mit den Diagonalen. Der König geht einen Punkt gerade, eine Wache einen Punkt schräg. Die Könige dürfen sich nie auf einer freien Linie gegenüberstehen.' },
@@ -61,8 +61,8 @@ export const words: Record<Lang, BoardWords> = {
     ],
   },
   pt: {
-    title: 'Not Responding', lead: 'Xadrez chinês. Duas janelas frente a frente, com um rio no meio: trave o rei adversário.', sides: ['Vermelho', 'Preto'], note: (p, m) => noted(p, m, false),
-    whys: { mate: 'Xeque-mate: não está respondendo', stuck: 'Nenhuma jogada possível, isso perde', forever: 'Dar xeque para sempre perde', repeat: 'A mesma posição três vezes: empate', slow: '60 jogadas de cada lado sem captura: empate', bare: 'Ninguém mais pode atacar: empate' },
+    title: 'Split Screen', lead: 'Xadrez chinês. Duas janelas frente a frente, com um rio no meio: encurrale o rei adversário.', sides: ['Vermelho', 'Preto'], note: (p, m) => noted(p, m, false),
+    whys: { mate: 'Xeque-mate', stuck: 'Nenhuma jogada possível, isso perde', forever: 'Dar xeque para sempre perde', repeat: 'A mesma posição três vezes: empate', slow: '60 jogadas de cada lado sem captura: empate', bare: 'Ninguém mais pode atacar: empate' },
     rules: [
       { head: 'O objetivo', text: 'O vermelho começa, e cada um joga na sua vez. Ataque o rei adversário sem que ele possa escapar e você vence. Você também vence se o outro lado não tiver nenhuma jogada.' },
       { head: 'Rei 帅 将, guardas 仕 士', text: 'Ficam no palácio, o quadrado com as diagonais. O rei anda um ponto em linha reta, o guarda um ponto na diagonal. Os dois reis nunca podem se encarar numa linha vazia.' },
