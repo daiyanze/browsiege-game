@@ -472,7 +472,7 @@ export class Edit {
   // ---- the picture ----
   draw(hall: Hall, dt: number): void {
     if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); }
-    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const near = !!this.cam.d && v.d > 130; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? 130 : v.d }); } // Closer than all of it, it looks at the middle.
+    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = D * 1.4, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
     this.glide(dt);
     hall.free = { ...this.cam };
     hall.draw(Math.min(0.1, dt));

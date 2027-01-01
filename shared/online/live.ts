@@ -2,7 +2,7 @@
 // what they do and draw what they are told. When the one who leads is gone, the next one goes on from the last state.
 import { Match, type Own, type Room, type Rules } from '../engine/lan';
 import type { Deal, Together } from './deal';
-import type { Table } from './table';
+import { SERVER, type Table } from './table';
 
 /** What a game says about itself to be played together at the same time. It touches no page, so it can be tested without one. */
 export interface LiveGame<Sim, I, P, O> extends Together<P, O>, Pick<Rules<any, any>, 'glide' | 'turn' | 'leap'> {
@@ -25,6 +25,8 @@ export interface LiveGame<Sim, I, P, O> extends Together<P, O>, Pick<Rules<any, 
   hold?(i: I): I;
   /** Steps from one state that is sent to the next. More sends less. */
   every?: number;
+  /** Steps in a second, where it is not 60: a server has no page that would tell. */
+  hz?: number;
   own?: Own<any, I>;
 }
 
@@ -43,11 +45,11 @@ class Seats {
   private swap: (() => void) | null = null;
   private was: number;
   private stop: () => void;
-  constructor(private table: Table, private who: readonly number[], round: number) {
+  constructor(private table: Table, private who: readonly number[], round: number, private server: boolean) {
     this.was = this.lead;
     this.stop = table.watch(() => { if (this.lead === this.was) return; this.was = this.lead; this.swap?.(); });
     table.hear('live', (from, m) => {
-      if (m?.r !== round || !this.who.includes(from) || !this.notes) return;
+      if (m?.r !== round || !(this.who.includes(from) || from === this.lead) || !this.notes) return;
       // Only the one who leads says how things stand, and only that one is told what others do.
       if (typeof m.b === 'string') { if (from === this.lead) this.notes(from, bytes(m.b)); } else if (m.d && (m.d.k === 'do' ? this.host : from === this.lead)) this.notes(from, m.d);
     });
@@ -55,8 +57,8 @@ class Seats {
   }
   private round: number;
   get me(): number { return this.table.me; }
-  /** The first of those who play. One who has come later never leads this round. */
-  get lead(): number { return this.table.people.find((p) => this.who.includes(p.id) && !this.table.out.has(p.id))?.id ?? this.me; }
+  /** The server, or the first of those who play. One who has come later never leads this round. */
+  get lead(): number { return this.server ? SERVER : this.table.people.find((p) => this.who.includes(p.id) && !this.table.out.has(p.id))?.id ?? this.me; }
   get host(): boolean { return this.lead === this.me; }
   get seats() { return this.table.over ? [] : this.table.people.filter((p) => this.who.includes(p.id) && !this.table.out.has(p.id)).map((p) => ({ id: p.id, name: p.name, away: p.away, ping: 0 })); }
   async lock(): Promise<void> {}
@@ -79,7 +81,7 @@ export class Live<Sim, I> {
     this.sim = sim;
     deal.who.forEach((w, i) => this.seat.set(w.id, seats[i]));
     this.mine = this.seat.get(table.me) ?? seats[0];
-    this.room = new Seats(table, deal.who.map((w) => w.id), deal.round);
+    this.room = new Seats(table, deal.who.map((w) => w.id), deal.round, deal.lead === SERVER);
     const { glide, turn, leap, every, own, hold } = game;
     this.match = new Match<any, I>(this.room as unknown as Room, {
       glide, turn, leap, every,

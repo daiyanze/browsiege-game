@@ -6,7 +6,7 @@
       "name": "browsiege",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.25.0",
-        "syndroo": "0.4.0",
+        "syndroo": "0.5.0",
       },
       "devDependencies": {
         "@types/chrome": "^0.3.10",
@@ -147,7 +147,7 @@
 
     "standardwebhooks": ["standardwebhooks@1.3.0", "", { "dependencies": { "@stablelib/base64": "^1.0.0", "fast-sha256": "^1.3.0" } }, "sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg=="],
 
-    "syndroo": ["syndroo@0.4.0", "", { "dependencies": { "@types/three": "0.188.0", "three": "0.188.0" } }, "sha512-jR3CQsXi5rnmImWS+6jwCXu4P+CRI8trDzK6KjAum+uWRzHIvgdFH+Ax/3sLvyGpBWk6oVmX+uvhxUkKms9NeQ=="],
+    "syndroo": ["syndroo@0.5.0", "", { "dependencies": { "@types/three": "0.188.0", "three": "0.188.0" } }, "sha512-7yATy5tw9OGHKw5QkdE+guW3wB1CXmtoDUPbvScGz2dsx8/3x3G64IOmV1UBaBzPCk8Y4vcu2XDSX2Z2Zun/Pg=="],
 
     "three": ["three@0.188.0", "", {}, "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg=="],
 

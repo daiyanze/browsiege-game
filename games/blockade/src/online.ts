@@ -45,6 +45,7 @@ export const online: LiveGame<Sim, Order, Pick, Opts> = {
     };
   },
   hold: (o) => ({ ...o, fire: 0, torp: null, control: false, use: [false, false], fly: o.fly && { ...o.fly, launch: null, strike: false, home: false } }),
+  hz: HZ,
   every: HZ / 10,
   glide: ['x', 'y', 'z'],
   turn: ['yaw'],

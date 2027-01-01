@@ -214,16 +214,22 @@ dist/           全部构建结果，一款一个文件夹
 | 弹窗篮球 | [`games/hoops/`](games/hoops/README.md) | 2 对 2 到 4 对 4，半场、全场和杯赛 |
 | 全员上线 | [`games/legion/`](games/legion/README.md) | 1 对 1 到 4 对 4 守线 |
 | 取消点赞 | [`games/hearts/`](games/hearts/README.md) | 四人扑克，红心大战 |
+| 分屏 | [`games/xiangqi/`](games/xiangqi/README.md) | 中国象棋，对电脑、两人同屏或联机 |
+| 碎片整理 | [`games/mahjong/`](games/mahjong/README.md) | 麻将，国标和四川两种打法 |
 | 谁是队友 | [`games/partners/`](games/partners/README.md) | 四人扑克 |
 | 最大化 | [`games/maximize/`](games/maximize/README.md) | 四人扑克，2 最大，抢先出完 |
 | 管理员 | [`games/admin/`](games/admin/README.md) | 三人扑克，一个打两个 |
 | 空标签页 | [`games/patience/`](games/patience/README.md) | 接龙合集 |
+| 未响应 | [`games/chess/`](games/chess/README.md) | 国际象棋，还没进大厅 |
 | 下拉刷新 | [`games/slots/`](games/slots/README.md) | 四人比 Cookie 的老虎机，只上官网 |
 | 全选 | [`games/poker/`](games/poker/README.md) | 德州扑克 |
 | 再开一个 | [`games/blackjack/`](games/blackjack/README.md) | 21 点淘汰赛 |
 | 清空回收站 | [`games/pool/`](games/pool/README.md) | 台球 |
+| 连上了 | [`games/gomoku/`](games/gomoku/README.md) | 五子棋，自由和黑棋禁手 |
 | 跳出率 | [`games/pinball/`](games/pinball/README.md) | 弹珠台，十张结构不同的台 |
+| 清理缓存 | [`games/cache/`](games/cache/README.md) | 换位三消：闯关、对战、限时、慢慢玩，最多 4 人 |
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
+| 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
@@ -231,6 +237,7 @@ dist/           全部构建结果，一款一个文件夹
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
+- `shared/board/` 两人棋类共用的页面、对局、联机和电脑思考的地方，每款只写规则和画法，见 `shared/board/README.md`
 - `shared/mods/` 每款游戏的 Mod 列表、隔离框和规则怎么接进去，见“每款游戏都能加 Mod”
 - `shared/content/` 几款游戏共用的内容：角色名单 `cast.ts`、弹窗怪的图 `popups.ts`、大厅的地毯 `carpet.ts`。只能引用引擎
   - 卡牌游戏的背景都是大厅的地毯：在 `main.ts` 画东西之前调用一次 `layCarpet()`，牌桌四周、顶栏、按钮栏和各个页面（`.page`）就会变成半透明，透出地毯，不用自己写背景色。图案和颜色只改 `carpet.ts`。测试用 `test/carpet.mjs` 的 `carpetSeen()`
@@ -292,11 +299,14 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “谁是队友”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“空标签页”“全选”“再开一个”“群发”“结束任务”“取消点赞”“最大化”“管理员”“下拉刷新”“拔网线”“清除历史记录”“滑动验证”“跳出率”“分屏”“清理缓存”的手柄在 `games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 多人联机
 
-**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务：一位玩家的设备当主机，别人输入房间码进来，主机走了由引擎自动换一位。
+**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务，有两种开法，进房间都是输入房间码：
+
+- **开房间**：一位玩家的设备当主机，他自己也在玩。主机走了由引擎自动换一位。
+- **开服务器**（只有电脑版能开）：电脑在后台算规则，自己不占座位，开的人可以不玩。关掉游戏窗口也不断，托盘图标里能重新打开或停止；停止、退出程序或电脑睡眠，房间就没了，不会换别人接着当。
 
 一层管一件事，上面的不知道下面怎么做：
 
@@ -305,26 +315,29 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 | `games/<代号>/src/online.ts` | 这款游戏怎么一起玩：几个人、能选什么、怎么开局和走一步。不碰页面 |
 | `shared/online/` | 准备面板（`Party`）和五种走法，不认识任何一款游戏 |
 | `lobby/src/tables.ts`、`company.ts` | 房间里打开同一款游戏的人坐一桌，把话送到 |
+| `shared/online/room.ts` | 房间叫什么、最多几人、第几版。联机消息变了就把 `version` 加一 |
+| `shared/online/keeper.ts`、`house.ts` | 开服务器时在后台算规则、发牌、管座位。规则就用各款的 `online.ts`，用的是引擎的 `syndroo/server` |
+| `lobby/src/server.ts`、`desktop/house.js` | 服务器自己的进程，和电脑版里开、关它的地方 |
 | `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
 | `desktop/wires.js`、`Lan.java`、`Lan.swift` | 网页做不到的普通连线，三个平台各一份，做的事一样 |
 
 走法选最简单又合适的一种：
 
-- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。
+- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。规则每秒不是走 60 步的，在 `online.ts` 里写 `hz`，服务器没有画面，只能靠它知道。
 - `turns`：牌桌。只有带头的那台有整副牌，每人只收到自己看得到的 `view()`，绝不能把整个状态发出去。
 - `moves`：规则完全确定的回合游戏。每台都算整局，只传每一步，对不上就重发整个状态。
 - `race`：各玩各的同一道题，只传进度。先完成的赢；`most` 是都倒下后走得最远的赢。
 
 给游戏接联机：
 
-1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。
+1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。它也会在没有网页的服务器里运行，所以它和它引用的文件加载时不能碰 `document`、`window`。
 2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
 3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
-4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
 
 文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
 
-其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打
 

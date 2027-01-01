@@ -10,6 +10,7 @@ export class Seated implements Line {
   private was = '';
   constructor(private company: Company, readonly game: string) {}
   get me(): number { return this.company.me; }
+  get served(): boolean { return this.company.served; }
   people() { return this.company.all.filter((m) => m.in === this.game).map((m) => ({ id: m.id, name: m.name, color: TINTS[m.tint], away: m.away, sat: m.sat })); }
   say(data: unknown, to?: number, fast = false): void { this.company.hand(this.game, data, to, fast); }
   listen(ear: Ear | null): void { this.ear = ear; }

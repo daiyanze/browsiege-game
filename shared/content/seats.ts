@@ -6,7 +6,7 @@ import type { HeroId } from './cast';
 import { Figures, REACH, TableArt, around, cardBack, ease, leanOf, mine, mix, offCloth, opened, out, plated, resting, room, seatAround, sheet, stretch, unseat, type Box, type P, type Style } from './table';
 
 /** What one seat shows: who it is, and how many cards it has. Never which. */
-export interface Seat { hero: HeroId; cards: number }
+export interface Seat { hero: HeroId; cards: number; /** What it holds does not look like cards and is shown by the page. */ bare?: boolean }
 /** Something done with one hand or both, in so many seconds: put forward to the middle, or knocked on the table. */
 export interface Motion { seconds: number; both?: boolean; knock?: boolean }
 /** Cards laid, cards that beat nearly everything laid with both hands, and a knock for a pass. */
@@ -66,6 +66,14 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
   still(): void { this.going.clear(); this.stale = true; }
   move(seat: number, move: M): void { this.going.set(seat, { move: this.motions[move], t: 0 }); }
   private get goal(): number { return leanOf(this.look.tilt, this.plates); }
+  get leaning(): boolean { return this.lean !== this.goal; }
+  /** The table as it is seen now, for a page that puts things on it itself: see `TableArt.fit`. `x` and `y` are where its middle is, from the corner of #table. */
+  get ground() {
+    const f = this.box('#felt');
+    if (!f.w) { this.boxes.clear(); return null; }
+    const css = getComputedStyle(this.root.querySelector('#felt')!), rim = parseFloat(css.borderTopWidth), t = TableArt.fit(f, parseFloat(css.borderTopLeftRadius), rim, this.lean);
+    return { ...t, rim, x: f.x - t.left, y: f.y - t.top };
+  }
   get busy(): boolean { return !!this.going.size || this.lean !== this.goal; }
   /** The look has changed. `now` leaves out the way there. */
   dress(now = false): void { if (now) this.lean = this.goal; this.floorKey = ''; this.measure(); }
@@ -196,7 +204,7 @@ export class Seats<M extends string = keyof typeof MOTIONS> {
     if (ring) { const flat = 0.94 - 0.36 * this.lean; x.strokeStyle = `rgba(255,255,255,${ring * 0.8})`; x.lineWidth = Math.max(1.5, u); for (const r of [8, 12]) { x.beginPath(); x.ellipse(right.x, right.y, r * u * ring, r * u * ring * flat, 0, 0, 7); x.stroke(); } }
     const arm = (h: (typeof pose)[number]) => { if (g && !me) this.longest = Math.max(this.longest, Math.hypot(h.x - h.root.x, h.y - h.root.y) / o); this.figures.arm(x, s.hero, h, u, h === pose[0], me, false); };
     if (f) arm(left);
-    if (!me && s.cards) this.fan(x, { x: home.x + f * 24 * o, y: home.y - (f ? 5 : 3) * o }, s.cards, o, f);
+    if (!me && s.cards && !s.bare) this.fan(x, { x: home.x + f * 24 * o, y: home.y - (f ? 5 : 3) * o }, s.cards, o, f);
     if (!f) arm(left);
     arm(right);
   }

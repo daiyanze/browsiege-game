@@ -2,7 +2,7 @@
 import { Rng } from '../../../shared/engine';
 import type { LiveGame } from '../../../shared/online';
 import { one, stick } from '../../../shared/online/check';
-import { GROUNDS, HEROES, HERO_OF, LENGTHS, SIZES, type Ground, type HeroId, type Size } from './data';
+import { GROUNDS, HEROES, HERO_OF, HZ, LENGTHS, SIZES, type Ground, type HeroId, type Size } from './data';
 import { Sim, idle, rolesFor, slotOf, type Ev, type Input } from './sim';
 import { allowed, type SkillId } from './skills';
 
@@ -48,6 +48,7 @@ export const online: LiveGame<Sim, Input, Pick, Opts> = {
     const both = seats.some((s) => s >= n) && seats.some((s) => s < n);
     return { sim: new Sim(seed, teams, [...seats].sort((x, y) => x - y), both ? [a, a] : [a, b], { ground, minutes, kits }), seats };
   },
+  hz: HZ,
   step: (sim, inputs) => sim.step(inputs),
   events: (sim) => sim.events as Ev[],
   gone(sim, seat) { sim.s.humans = sim.s.humans.filter((h) => h !== seat); },

@@ -1,0 +1,10 @@
+{
+  "api": 1,
+  "id": "twins",
+  "version": "1.0.0",
+  "name": { "zh": "满屏都一样", "en": "All alike", "fr": "Tous pareils", "de": "Alles gleich", "pt": "Tudo igual" },
+  "about": { "zh": "图案更少，时间也少一半，比的是手快", "en": "Fewer pictures and half the time: quick hands win", "fr": "Moins d’images et moitié moins de temps : aux mains rapides", "de": "Weniger Bilder und halb so viel Zeit: Schnelle Hände gewinnen", "pt": "Menos imagens e metade do tempo: vence a mão rápida" },
+  "time": { "easy": 2.6, "normal": 1.7, "hard": 1.2 },
+  "more": { "easy": -4, "normal": -4, "hard": -4 },
+  "row": { "secs": 2, "from": 5 }
+}

@@ -1,5 +1,7 @@
 // The people of one room who have the same game open. The lobby holds the room and puts a `Line` to it on its window; a game
 // finds it there and has a table, or finds nothing and is played alone. Nothing in here knows a game, or how one is kept in step.
+/** What a server is called where people have their numbers. It is at every table and sits at none, see keeper.ts. */
+export const SERVER = -1;
 export interface Person {
   /** Their number in the room, from 0. It stays the same as long as they are there. */
   id: number;
@@ -12,6 +14,8 @@ export interface Person {
 export interface Ear { heard(from: number, data: any): void; /** Somebody came, went or looks away. */ changed(): void; /** The room is gone. */ over(): void }
 export interface Line {
   readonly me: number;
+  /** The room is on a server. */
+  readonly served?: boolean;
   /** Everybody who has this game open, oneself too. */
   people(): readonly Person[];
   /** To everybody at the table, or to one. `fast` may get lost and never waits. At most 60 KB. */
@@ -40,7 +44,7 @@ export class Table {
   constructor(private line: Line) {
     line.listen({
       heard: (from, m) => {
-        if (!m || typeof m !== 'object' || !this.people.some((p) => p.id === from)) return;
+        if (!m || typeof m !== 'object' || !this.has(from)) return;
         const fn = this.parts.get(m.p);
         if (fn) fn(from, m.d); else if (this.early.push([m.p, from, m.d]) > 400) this.early.shift();
       },
@@ -51,12 +55,14 @@ export class Table {
   /** For the parts: something changed that is not in the list of people. */
   tell(): void { for (const fn of [...this.changes]) fn(); }
   get me(): number { return this.line.me; }
+  /** A server gives out the rounds and leads them. */
+  get served(): boolean { return this.line.served === true; }
   /** In the order in which they sat down. */
   get people(): Person[] { return [...this.line.people()].sort((a, b) => a.sat - b.sat || a.id - b.id); }
   /** Who decides: whoever has been here longest. Everybody works it out from the same list, so nobody has to be asked. */
   get lead(): number { return this.people[0]?.id ?? this.me; }
   get leads(): boolean { return this.lead === this.me; }
-  has(id: number): boolean { return !this.over && this.people.some((p) => p.id === id); }
+  has(id: number): boolean { return !this.over && (id === SERVER ? this.served : this.people.some((p) => p.id === id)); }
   /** Those who are here but have gone out of the round that is on. */
   out = new Set<number>();
   plays(id: number): boolean { return this.has(id) && !this.out.has(id); }
