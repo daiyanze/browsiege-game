@@ -8,6 +8,7 @@ import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
 import { Loop, Menu, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines as controlLines } from './guide';
 import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
@@ -32,21 +33,19 @@ const coarse = matchMedia('(pointer:coarse)').matches;
 
 let art: Renderer;
 let sim: Sim;
-let mode: 'title' | 'pick' | 'maps' | 'play' | 'pause' | 'done' = 'title';
 let touch = coarse;
 /** Which of the twelve the player is: the first, but for a round with friends. */
 let who = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
-const party = Party.here<Pick, Opts>({ game: online, begin: together, back: () => { over(); mode = 'title'; show('title'); if (sim.s.people.some((p) => p.live)) { sim = demo(); art.reset(sim); } } });
+const party = Party.here<Pick, Opts>({ game: online, begin: together, back: () => { over(); shell.show('title'); if (sim.s.people.some((p) => p.live)) { sim = demo(); art.reset(sim); } } });
 let live: Live<Sim, Input> | null = null;
 /** With friends the round goes on while one looks at the pause page. */
-const still = () => mode === 'pause' && !(live && !party!.alone);
+const still = () => shell.now === 'paused' && !(live && !party!.alone);
 /** Seconds until the next pulse under a hold. */
 let pulse = 0;
 let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
 let turnedAt: [number, 'crash' | 'pit' | ''] | null = null;
-let muted = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
 { const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
@@ -77,39 +76,58 @@ const inside = () => view !== 'above' && !!deep;
 
 // ---- keys and mouse -------------------------------------------------------------
 type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'use' | 'reload';
+/** How far each key moves a choice in a grid this wide. */
+const ARROWS = (cols: number): Record<string, number> => ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols });
+/** Where one chooses an animal or a map the arrows move the choice, wherever the focus is. Before the `Shell` moves that. */
+addEventListener('keydown', (e) => {
+  const on = shell.now, of = on === 'pick' ? $('grid') : on === 'maps' ? $('plans') : null, way = of && ARROWS(getComputedStyle(of).gridTemplateColumns.split(' ').length)[e.code];
+  if (!of || !way || io.front || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const n = (on === 'pick' ? CAST.indexOf(hero) : MAP_IDS.indexOf(map)) + way, to = of.children[n] as HTMLElement | undefined;
+  if (!to) return;
+  if (on === 'pick') choose(CAST[n]); else chart(MAP_IDS[n]);
+  to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest' });
+}, true);
+const tuned = gameSettings('escape', [sound], () => { sound.wake(); sound.play('reload'); });
 // Made before anything else listens, so that it always hears of the keyboard and the mouse.
-const io = inputs({
+const io = inputs<Action, 'jump' | 'use' | 'reload' | 'fire', 'pick' | 'maps'>({
   id: 'escape', lines: () => controlLines,
   keys: {
     KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
     Space: 'jump', KeyE: 'use', KeyR: 'reload',
   },
   pad: { south: 'jump', east: 'use', l2: 'use', west: 'reload', r2: 'fire' },
-  on: () => mode === 'play', padOn: () => !shopping,
   // Where one chooses an animal the upper button leads to the maps.
-  round: () => mode !== 'title' && mode !== 'pause',
-  change: (lost) => {
+  round: (): boolean => shell.now !== 'title' && shell.now !== 'paused',
+  change: () => {
     if (pad.active) { sound.wake(); touch = false; mouse.left = mouse.right = false; thumbs.clear(); }
     labels();
-    if (lost && mode === 'play') pause();
   },
-  // P does nothing where one chooses an animal, Escape goes back from there.
-  pause: (byPad, e) => { if (mode === 'play') pause(); else if (mode === 'pause') resume(); else if (mode === 'pick') { if (!byPad) { if (e) leavePick(); } else if (!party?.sheet) start(); } else if (mode === 'maps' && e?.code === 'Escape') toPick(); },
   runs: {
-    shop: { keys: ['KeyB'], pad: ['north'], run: () => { if (mode === 'play' && sim.s.prep) shop(!shopping); } },
-    ready: { keys: ['Enter'], pad: ['view'], run: () => { if (mode === 'play' && sim.s.prep) ready(); } },
-    mute: { keys: ['KeyM'], run: () => mute() },
+    shop: { keys: ['KeyB'], pad: ['north'], run: () => { if (shell.now === 'play' && sim.s.prep) shop(!shopping); } },
+    ready: { keys: ['Enter'], pad: ['view'], run: () => { if (shell.now === 'play' && sim.s.prep) ready(); } },
+    mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   },
-  when: () => !party?.sheet,
-  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') resume(); }; },
+  settings: tuned, party,
+  around: {
+    screens: { title: $('title'), pick: $('cast'), maps: $('maps'), paused: $('paused'), done: $('done') },
+    alone: () => !live,
+    change(now) {
+      document.body.classList.toggle('playing', now === 'play' || now === 'paused');
+      document.body.classList.toggle('shopping', shopping);
+      $('shop').hidden = now !== 'play' || !shopping;
+      letGo();
+      if (now !== 'play') document.exitPointerLock?.(); else if (!shopping) lock();
+    },
+    back: () => { if (shell.now === 'pick') shell.show(back); else if (shell.now === 'maps') toPick(); },
+    begin: () => { if (shell.now === 'pick') start(); },
+  },
 });
-const { controls, keys, pad, guide } = io;
-/** How far each key moves a choice in a grid this wide. */
-const ARROWS = (cols: number): Record<string, number> => ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols });
+const { keys, pad, guide, shell } = io;
 const mouse = { x: 0, y: 0, left: false, right: false };
 onPress((e) => {
-  if (guide.front) return;
-  if (mode === 'play' && sim.s.prep) {
+  if (io.front) return;
+  if (shell.now === 'play' && sim.s.prep) {
     if (shopping) {
       const by = ARROWS(getComputedStyle($('shelves')).gridTemplateColumns.split(' ').length)[e.code];
       const to = SHELVES[SHELVES.indexOf(shelf) + (by || 0)];
@@ -117,26 +135,19 @@ onPress((e) => {
       if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); want = shelf; }
     }
   }
-  if (mode === 'maps') {
-    const by = ARROWS(getComputedStyle($('plans')).gridTemplateColumns.split(' ').length)[e.code];
-    const to = MAP_IDS[MAP_IDS.indexOf(map) + (by || 0)];
-    if (by && to) { e.preventDefault(); chart(to); $('plans').children[MAP_IDS.indexOf(to)].scrollIntoView({ block: 'nearest' }); }
+  if (shell.now === 'maps') {
     if (/^(Digit|Numpad)[123]$/.test(e.code)) grade((+e.code.slice(-1) - 1) as Level);
     if (e.code === 'Enter') { e.preventDefault(); toPick(); }
     return;
   }
-  if (mode === 'pick') {
-    if (e.code === 'Tab' && !e.shiftKey && document.activeElement === document.body) { e.preventDefault(); $('map').focus(); return; }
+  if (shell.now === 'pick') {
+    if (e.code === 'Tab' && !e.shiftKey && (document.activeElement === document.body || $('grid').contains(document.activeElement))) { e.preventDefault(); $('map').focus(); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === $('map')) { e.preventDefault(); maps(); return; }
     if (e.code === 'KeyN') { maps(); return; }
-    const cols = getComputedStyle($('grid')).gridTemplateColumns.split(' ').length;
-    const by = ARROWS(cols)[e.code];
-    const to = CAST.indexOf(hero) + (by || 0);
-    if (by && CAST[to]) { e.preventDefault(); choose(CAST[to]); }
     if (e.code === 'Enter') { e.preventDefault(); start(); }
     return;
   }
-  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') mode === 'pause' ? resume() : mode === 'title' ? pick() : mode === 'done' && start();
+  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (shell.now === 'paused') shell.resume(); else if (shell.now === 'title') pick(); else if (shell.now === 'done') start(); }
 });
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointermove', (e) => {
@@ -144,7 +155,7 @@ addEventListener('pointermove', (e) => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   // Some browsers report one huge jump when the lock begins.
-  if (mode === 'play' && !shopping && inside() && !touch && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) deep!.turn(e.movementX * 0.0026, e.movementY * 0.0022);
+  if (shell.now === 'play' && !shopping && inside() && !touch && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) deep!.turn(e.movementX * 0.0026, e.movementY * 0.0022);
 });
 let locked = false;
 /** Frames may forbid it. Then the mouse still turns the view, and at the edges of the window it keeps turning. */
@@ -155,14 +166,14 @@ function lock(): void {
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
   // The Escape key takes the lock away without being heard here.
-  if (locked && !now && mode === 'play') pause();
+  if (locked && !now) shell.pause();
   locked = now;
 });
 stage.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') return;
   if (touch) { touch = false; labels(); }
   sound.wake();
-  if (mode === 'play') lock();
+  if (shell.now === 'play') lock();
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   if (e.button === 2) mouse.right = true;
@@ -170,8 +181,8 @@ stage.addEventListener('pointerdown', (e) => {
 });
 addEventListener('pointerup', (e) => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
 const letGo = () => { keys.clear(); pad.clear(); mouse.left = mouse.right = false; using = false; thumbs.clear(); };
-addEventListener('blur', () => { letGo(); if (mode === 'play' && !live) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !live) pause(); });
+// With friends the round goes on, but nobody holds a key there.
+addEventListener('blur', letGo);
 
 // ---- fingers -------------------------------------------------------------------------
 /** How far the stick goes. */
@@ -190,10 +201,8 @@ $('use').addEventListener('mousedown', () => (using = true));
 addEventListener('mouseup', () => (using = false));
 
 // ---- a gamepad ------------------------------------------------------------------------
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? (shopping ? $('shop') : null) : $(mode === 'pick' ? 'cast' : mode === 'maps' ? 'maps' : mode === 'pause' ? 'paused' : mode)), () => {
-  if (guide.close() || party?.back()) return;
-  if (mode === 'play') shop(false); else if (mode === 'pause') resume(); else if (mode === 'pick') leavePick(); else if (mode === 'maps') toPick();
-});
+/** The shop lies over the round, which goes on. */
+const counter = new Menu(pad, () => (shell.playing && shopping ? $('shop') : null), () => shop(false));
 /** Where the right stick last pointed, for the view from above. */
 let pointed: number | null = null;
 /** Slow near the middle, for small corrections. */
@@ -210,10 +219,11 @@ function help(me: Sim['s']['people'][0], aim: number, within: number): number {
   return best;
 }
 function command(dt: number): void {
-  controls.read();
-  if (!pad.active) return;
-  if (mode === 'pick' && !party?.sheet && !guide.front && pad.pressed('north')) return maps();
-  if (mode !== 'play' || shopping) return menu.read(dt);
+  io.look(dt);
+  if (!pad.active || io.front) return;
+  if (shell.now === 'pick' && pad.pressed('north')) return maps();
+  if (shell.now !== 'play') return;
+  if (shopping) return counter.read(dt);
   if (inside()) deep!.turn(bend(pad.right.x) * 3.4 * dt, bend(pad.right.y) * 1.9 * dt);
   pointed = hyp(pad.right.x, pad.right.y) > 0.3 ? Math.atan2(pad.right.y, pad.right.x) : null;
 }
@@ -333,7 +343,7 @@ function hear(events: GameEvent[]): void {
       if (e.t === 'dart' ? e.look !== 'shot' : e.hero !== 'octopus') sound.play(e.t === 'dart' ? 'gift-dart' : `gift-${e.hero}`, near(e.x, e.y) * (e.id === who ? 1 : 0.4));
     } else if (e.t === 'bar') sound.play(e.broken ? 'broken' : 'bar', near(e.x, e.y));
     else if ('x' in e) sound.play(e.t, near(e.x, e.y) * (e.t === 'plate' || e.id === who ? 1 : e.t === 'reload' || e.t === 'pick' || e.t === 'buy' ? 0 : e.t === 'jump' || e.t === 'land' ? 0.3 : 0.7));
-    if (mode !== 'play' && !(live && mode === 'pause')) continue;
+    if (shell.now !== 'play' && !(live && shell.now === 'paused')) continue;
     const s = sim.s;
     if (e.t === 'jump' && e.id === who) jumps = true;
     else if (e.t === 'byte' && e.id === who) save();
@@ -422,13 +432,6 @@ function hud(): void {
 }
 
 // ---- rounds -----------------------------------------------------------------------------------
-const show = (id: string | null) => {
-  for (const p of ['title', 'cast', 'maps', 'paused', 'done']) $(p).hidden = p !== id;
-  document.body.classList.toggle('playing', id === null || id === 'paused');
-  $('shop').hidden = id !== null || !shopping;
-  document.body.classList.toggle('shopping', shopping);
-};
-
 // ---- the shop, while everybody gets ready --------------------------------------------------------
 let shopping = false;
 let shelf: Goods = SHELVES[0];
@@ -503,7 +506,7 @@ function shelves(): void {
 /** Fills in who is chosen. */
 function choose(h: HeroId): void {
   hero = h;
-  Array.from($('grid').children).forEach((b, n) => b.setAttribute('aria-pressed', String(CAST[n] === h)));
+  Array.from($('grid').children).forEach((b, n) => { b.setAttribute('aria-pressed', String(CAST[n] === h)); b.toggleAttribute('data-first', CAST[n] === h); });
   const [name, tag, about] = T.heroes[h];
   text('name', name);
   text('tag', tag);
@@ -530,12 +533,10 @@ function pick(): void {
     b.addEventListener('focus', () => { if (pad.active) choose(h); });
     $('grid').append(b);
   }
-  mode = 'pick';
   setView(view);
   chart(map);
   choose(hero);
-  show('cast');
-  if (pad.active) ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus();
+  shell.show('pick');
 }
 /** The maps to choose from, each with a picture of its way. All of them have the same scale, so a long one looks long. */
 function maps(): void {
@@ -555,11 +556,9 @@ function maps(): void {
     b.addEventListener('click', () => grade(n as Level));
     $('levels').append(b);
   });
-  mode = 'maps';
   chart(map);
   grade(level);
-  show('maps');
-  if (pad.active) ($('plans').children[MAP_IDS.indexOf(map)] as HTMLElement).focus(); else (document.activeElement as HTMLElement | null)?.blur();
+  shell.show('maps');
 }
 const far = (id: MapId) => T.maps[LENGTH[id].long ? 'long' : 'short'](String(LENGTH[id].mins));
 function grade(l: Level): void {
@@ -578,8 +577,7 @@ function chart(id: MapId): void {
 function toPick(): void {
   keepText('exit404-map', map);
   keepText('exit404-level', String(level));
-  mode = 'pick';
-  show('cast');
+  shell.show('pick');
   if (pad.active) $('map').focus();
 }
 function setView(v: View): void {
@@ -604,10 +602,6 @@ function enter(): void {
   thumbs.side = inside() ? 0.5 : 1;
 }
 let back: 'title' | 'done' = 'title';
-function leavePick(): void {
-  mode = back;
-  show(back);
-}
 function start(): void {
   keepText('exit404-hero', hero);
   keepText('exit404-view', view);
@@ -622,7 +616,7 @@ function start(): void {
 function over(): void { live = null; party?.done(); art.me = who = 0; art.names.clear(); }
 /** A round with friends begins on every device at once. */
 function together(deal: Deal<Pick, Opts>): void {
-  live = party!.playLive(online, () => (mode === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
+  live = party!.playLive(online, () => (shell.now === 'play' ? read() : idle()), (events) => { sim.events = events; happened(); });
   ({ sim, mine: who } = live);
   art.me = who;
   art.names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
@@ -639,31 +633,11 @@ function fresh(): void {
   endIn = 0;
   loop.reset();
   drawnItem = '?';
-  mode = 'play';
   want = null;
   done = shopping = false;
   $('banner').className = '';
   shop(true);
-  show(null);
-  stage.focus();
-}
-function pause(): void {
-  mode = 'pause';
-  document.exitPointerLock?.();
-  show('paused');
-  $('resume').focus();
-}
-function resume(): void {
-  letGo();
-  mode = 'play';
-  show(null);
-  stage.focus();
-  if (!shopping) lock();
-}
-function mute(): void {
-  muted = !muted;
-  sound.mute(muted);
-  for (const b of Array.from(document.querySelectorAll('.mute'))) b.textContent = muted ? T.soundOn : T.soundOff;
+  shell.show('play');
 }
 function record(won: boolean): string {
   const had = kept('exit404');
@@ -678,8 +652,6 @@ function finish(): void {
   live = null;
   party?.done();
   scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero });
-  mode = 'done';
-  document.exitPointerLock?.();
   const s = sim.s;
   const me = s.people[who];
   const won = me.escaped;
@@ -706,8 +678,7 @@ function finish(): void {
   }
   text('earned', T.shop.earned(me.got, me.bytes));
   text('record', record(won));
-  show('done');
-  $('again').focus();
+  shell.show('done');
 }
 
 // ---- the clock ----------------------------------------------------------------------------------
@@ -720,41 +691,41 @@ function tickFrame(dt: number): void {
   if (!still()) {
     // Once for each picture, however many steps it takes.
     const [dx, dy] = thumbs.turned();
-    if (inside() && mode === 'play') deep!.turn(dx * 0.0075, dy * 0.005);
+    if (inside() && shell.now === 'play') deep!.turn(dx * 0.0075, dy * 0.005);
     loop.steps(dt, () => {
       if (live) live.step();
-      else sim.step(mode === 'play' ? { 0: read() } : {});
+      else sim.step(shell.now === 'play' ? { 0: read() } : {});
       keys.flush();
       pad.flush();
       if (!live) happened();
     });
     between = live ? live.see(loop.between) : loop.between;
-    if ((mode === 'play' || live) && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
+    if ((shell.now === 'play' || live) && sim.s.phase === 'over' && (endIn -= dt) <= 0) finish();
     pulse -= dt;
     // Faster towards the end of a hold.
-    if (mode === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
+    if (shell.now === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
-    if ((mode === 'title' || mode === 'pick' || mode === 'maps') && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
+    if ((shell.now === 'title' || shell.now === 'pick' || shell.now === 'maps') && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
     if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
   }
   if (!loop.due(!still())) return;
-  if (inside() && (mode === 'play' || mode === 'pause')) {
+  if (inside() && (shell.now === 'play' || shell.now === 'paused')) {
     deep!.draw(sim, still() ? 0 : dt, between);
-    if (mode === 'play') hud();
+    if (shell.now === 'play') hud();
     return;
   }
   let focus: { x: number; y: number } | null = null;
-  if (mode === 'title' || mode === 'pick' || mode === 'maps') {
+  if (shell.now === 'title' || shell.now === 'pick' || shell.now === 'maps') {
     const h = sim.humans().sort((a, b) => a.y - b.y);
     const p = h[h.length >> 1];
     if (p) { drift.x = p.x; drift.y = p.y; }
     focus = drift;
   }
   let look: [number, number] = [0, touch ? -20 : 0];
-  if (mode === 'play' && pad.active) look = [pad.right.x * 70, pad.right.y * 70];
-  else if (mode === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
+  if (shell.now === 'play' && pad.active) look = [pad.right.x * 70, pad.right.y * 70];
+  else if (shell.now === 'play' && !touch) look = [(mouse.x - art.w / 2) / art.k * 0.14, (mouse.y - art.h / 2) / art.k * 0.14];
   art.draw(sim, still() ? 0 : dt, between, focus, look);
-  if (mode === 'play') hud();
+  if (shell.now === 'play') hud();
 }
 
 /** Puts the words of this language into the page. */
@@ -794,17 +765,17 @@ img.onload = () => {
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
   labels();
-  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['map', maps], ['chosen', toPick], ['again', start], ['resume', resume], ['restart', start], ['pause', pause], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
-  for (const b of Array.from(document.querySelectorAll('.mute'))) b.addEventListener('click', mute);
+  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['map', maps], ['chosen', toPick], ['again', start], ['resume', () => shell.resume()], ['restart', start], ['pause', () => shell.pause()], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
     guide, party, get live() { return live; }, get me() { return who; },
-    get sim() { return sim; }, get mode() { return mode; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, go: (m: MapId, v: View) => { map = m; view = v; start(); }, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
+    get sim() { return sim; }, get mode() { return shell.now; }, get art() { return art; }, get deep() { return deep; }, get purse() { return purse; }, input, go: (m: MapId, v: View) => { map = m; view = v; start(); }, tick: tickFrame, get view() { return view; }, get shopping() { return shopping; },
   };
   ruled(mod, Sim, RULES);
-  mods({ id: 'escape', samples, mod, party, loop, sound, mute, keys: ['escape-keys', 'exit404', 'exit404-hero', 'exit404-view', 'exit404-map', 'exit404-level'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view, 'exit404-map': map, 'exit404-level': String(level) }) });
+  mods({ id: 'escape', samples, mod, party, loop, sound: tuned, keys: ['escape-keys', 'escape-settings', 'exit404', 'exit404-hero', 'exit404-view', 'exit404-map', 'exit404-level'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view, 'exit404-map': map, 'exit404-level': String(level) }) });
   guideButtons(io, '#restart');
+  shell.show('title');
   loop.start();
 };
 img.src = SHEET_URL;

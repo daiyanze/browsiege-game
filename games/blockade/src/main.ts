@@ -4,8 +4,9 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Loop, Menu, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Loop, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -36,12 +37,11 @@ let names = new Map<number, string>(), coats = new Map<number, Dress>();
 const us = (): 0 | 1 => sim.ships[ME].team;
 const foe = (s: { team: 0 | 1 }): boolean => s.team !== us();
 /** Nobody can hold up the others. */
-const runs = (): boolean => mode === 'play' || (mode === 'pause' && started && !!live && !party!.alone);
+const runs = (): boolean => shell.now === 'play' || (shell.now === 'paused' && started && !!live && !party!.alone);
 const canvas = $<HTMLCanvasElement>('stage'), over = $<HTMLCanvasElement>('marks'), g = over.getContext('2d')!;
 let view: View;
 try { view = new View(canvas); } catch (e) { $('title').innerHTML = `<h1>${T.title}</h1><p>${T.no3d}</p>`; throw e; }
 
-let mode: 'title' | 'dress' | 'play' | 'pause' | 'done' = 'title';
 let sim: Sim;
 let endIn = 0;
 /** Coins fly to the player's ship, or to the lower middle where one stands on it. */
@@ -72,19 +72,14 @@ function other(step: number): void {
   sound.play('pick');
 }
 const helm = (by: number): void => { if (playing()) { want.helm = clamp(want.helm + by, -1, 1); pilot = null; } };
-const io = inputs({
+const tuned = gameSettings('blockade', [sound], () => { sound.wake(); sound.play('pick'); });
+const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' | 'up' | 'down', 'dress'>({
   id: 'blockade', lines: () => lines,
   keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Tab: 'score' },
   pad: { r2: 'fire', l1: 'score', up: 'up', down: 'down' },
-  on: () => mode === 'play', padOn: () => !!$('chart').hidden,
-  change: (lost) => {
+  change: () => {
     if (pad.active) { sound.wake(); mouse.down = false; touch = false; }
     hints();
-    if (lost && mode === 'play') pause();
-  },
-  pause: (byPad) => {
-    if (byPad) { if (mode === 'play') pause(); return; }
-    if (!$('chart').hidden) chart(false); else if (mode === 'dress') $('dressed').click(); else if (mode === 'play') pause(); else if (mode === 'pause') go();
   },
   runs: {
     port: { keys: ['KeyQ'], run: () => helm(-0.5) },
@@ -100,18 +95,29 @@ const io = inputs({
     second: { keys: ['KeyY'], pad: ['east'], run: (byPad) => { if (sails(byPad)) { if (byPad && wing()) recall(); else want.use[1] = true; } } },
     recall: { keys: ['KeyF'], run: () => { if (playing() && me().kind === 'cv') recall(); } },
     zoom: { keys: ['KeyZ'], pad: ['l2'], run: (byPad) => { if (sails(byPad)) magnify(); } },
-    eyes: { keys: ['KeyV'], pad: ['r3'], run: (byPad) => { if (mode === 'play' && !(byPad && !$('chart').hidden)) eyes(); } },
-    chart: { keys: ['KeyM'], pad: ['view'], run: (byPad) => { if (mode !== 'play') return; const open = !!$('chart').hidden; if (open && byPad) Object.assign(hand, { x: me().x, z: me().z }); chart(open); } },
-    mute: { keys: ['KeyN'], run: () => { sound.mute(!sound.muted); } },
+    eyes: { keys: ['KeyV'], pad: ['r3'], run: (byPad) => { if (shell.now === 'play' && !(byPad && !$('chart').hidden)) eyes(); } },
+    chart: { keys: ['KeyM'], pad: ['view'], run: (byPad) => { if (shell.now !== 'play') return; const open = !!$('chart').hidden; if (open && byPad) Object.assign(hand, { x: me().x, z: me().z }); chart(open); } },
+    mute: { keys: ['KeyN'], run: () => { tuned.muted = !tuned.muted; } },
   },
-  when: () => !party?.sheet,
-  stop: () => { if (mode !== 'play') return; pause(); return () => { if (mode === 'pause') go(); }; },
+  settings: tuned, party,
+  around: {
+    screens: { title: $('title'), dress: $('outfit'), paused: $('paused'), done: $('done') },
+    alone: () => !live || party!.alone,
+    change(now, was) {
+      if (now === 'title' && (was === 'paused' || was === 'done')) greet();
+      if (now === 'paused') $('so-far').innerHTML = table();
+      document.body.classList.toggle('playing', now === 'play'); document.body.classList.toggle('battle', now === 'play' || now === 'paused');
+      if (now !== 'play') { chart(false); mouse.down = false; release(); Object.assign(hand, { head: null, push: 0 }); }
+      view.lit(now === 'play' || now === 'paused'); lit = 0;
+      thumbs.clear();
+      if (now === 'play') { grab(); loop.rest(); }
+    },
+    back: () => { if (shell.now === 'dress') $('dressed').click(); },
+    // First the chart is closed.
+    escape: () => { if ($('chart').hidden) return false; chart(false); return true; },
+  },
 });
-const { controls, keys, pad, guide } = io;
-/** The parts of the title that become buttons where there is no room. */
-let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (mode === 'play' ? null : $({ title: 'title', dress: 'outfit', pause: 'paused', done: 'done' }[mode])), () => { if (guide.close() || party?.back() || folds?.close()) return; if (mode === 'dress') $('dressed').click(); else if (mode === 'pause') $('on').click(); });
-
+const { controls, keys, pad, guide, shell } = io;
 // ---- what is kept ------------------------------------------------------------------------------
 const last = kept('blockade');
 const one = <V>(v: unknown, of: readonly V[], or: V): V => (of.includes(v as V) ? (v as V) : or);
@@ -136,7 +142,7 @@ const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false
 /** The player's planes, while they are out. Then the view goes with them and the ship keeps its course. */
 /** What the stick, the left thumb and the buttons ask for: which way to go on the map, and faster. */
 const hand = { head: null as number | null, side: 0, push: 0, down: new Set<Button>(), next: 0, plane: 0, x: 0, z: 0 };
-const wing = (): Squad | null => (mode !== 'title' && mode !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
+const wing = (): Squad | null => (shell.now !== 'title' && shell.now !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
 /** After the last ones have let go one still sees what comes of it. */
 let after = { x: 0, z: 0, left: 0 };
 /** They were called back: then there is nothing more to watch. */
@@ -149,11 +155,11 @@ let mouse = { down: false, at: 0, last: -1e9, next: 0, x: 0, y: 0, inside: false
 let aim: { x: number; z: number; y: number; far: number; secs: number; foe: Ship | null; /** Where that one will be when they get there. */ lead: { x: number; z: number } | null; auto: boolean } | null = null;
 
 const me = (): Ship => sim.ships[ME];
-const playing = (): boolean => mode === 'play' && me().alive && !sim.over;
+const playing = (): boolean => shell.now === 'play' && me().alive && !sim.over;
 addEventListener('mousemove', (e) => {
   if (touch) return;
   mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true;
-  if (mode === 'play' && $('chart').hidden && behind()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (mode === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
+  if (shell.now === 'play' && $('chart').hidden && behind()) { if (Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) turn(e.movementX * 0.0019, -e.movementY * 0.0015); } else if (shell.now === 'play' && $('chart').hidden) { cam.u = clamp((mouse.x / W) * 2 - 1, -1, 1); cam.v = clamp(1 - (mouse.y / H) * 2, -1, 1); }
 });
 document.documentElement.addEventListener('mouseleave', () => { mouse.inside = false; });
 /** Half of what the picture shows of the sea, to the side and up the map. */
@@ -177,31 +183,31 @@ function eyes(to: Eyes = behind() ? 'high' : 'behind'): void {
   if (to === set.eyes) return;
   const at = aim && { x: aim.x, z: aim.z }, q = wing();
   set.eyes = to; save(); choices(); subject = ''; lit = 0; cam.glass = 0; cam.fov = GLASS[0];
-  if (mode !== 'play' && mode !== 'pause') return;
+  if (shell.now !== 'play' && shell.now !== 'paused') return;
   look(0);
   if (q) { cam.yaw = q.yaw; cam.pitch = -0.16; } else if (at) point(at.x, at.z);
   look(0);
   if (behind()) grab(); else release();
-  if (mode === 'play') { tell(T[to], 1.5); sound.play('pick', 0.6); }
+  if (shell.now === 'play') { tell(T[to], 1.5); sound.play('pick', 0.6); }
 }
 /** From behind the mouse is held, so that one can turn all the way round. */
 let locked = false, freed = false;
 function release(): void { if (document.pointerLockElement === canvas) { freed = true; document.exitPointerLock(); } }
 function grab(): void {
-  if (!behind() || mode !== 'play' || touch || pad.active || !$('chart').hidden) return;
+  if (!behind() || shell.now !== 'play' || touch || pad.active || !$('chart').hidden) return;
   if ((document.pointerLockElement === canvas && !freed) || !canvas.requestPointerLock) return;
   try { (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* Frames may forbid it. Then the edges of the window turn the view. */ }
 }
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === canvas;
   // Escape takes the mouse back without telling us about the key.
-  if (locked && !now && !freed && mode === 'play') pause();
+  if (locked && !now && !freed && shell.now === 'play') shell.pause();
   if (!now) freed = false;
   locked = now;
 });
 canvas.addEventListener('mousedown', (e) => {
   setTouch(false);
-  if (mode !== 'play') return;
+  if (shell.now !== 'play') return;
   grab();
   if (e.button === 2) { if (playing() && me().kind !== 'cv') locks(); return; }
   if (e.button) return;
@@ -237,11 +243,11 @@ function recall(): void { if (wing()) want.home = recalled = true; after.left = 
 function magnify(): void { if (behind()) { if (!wing()) cam.glass = (cam.glass + 1) % GLASS.length; } else cam.zoom = (cam.zoom + 1) % ZOOMS.length; sound.play('pick', 0.6); }
 /** The left stick or thumb, the buttons, and what the right one turns. Once for every picture, before the steps. */
 function hands(dt: number): void {
-  controls.read(); menu.read(dt);
-  document.body.classList.toggle('flying', mode === 'play' && !!wing());
-  if (mode !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
+  io.look(dt);
+  document.body.classList.toggle('flying', shell.now === 'play' && !!wing());
+  if (shell.now !== 'play') { hand.head = null; hand.push = 0; hand.down = thumbs.take(); poked = null; return; }
   const now = thumbs.take(), was = hand.down, hit = (b: Button): boolean => now.has(b) && !was.has(b), flies = !!wing(), look = thumbs.turned(), P = pad;
-  if (hit('pause')) { hand.down = now; pause(); return; }
+  if (hit('pause')) { hand.down = now; shell.pause(); return; }
   if (!$('chart').hidden) {
     // The cross on the chart goes where the stick pushes it.
     hand.down = now; hand.head = null; hand.push = 0;
@@ -288,11 +294,11 @@ function tryFire(): void {
 }
 addEventListener('mouseup', (e) => { if (!e.button) mouse.down = false; });
 addEventListener('contextmenu', (e) => e.preventDefault());
-addEventListener('wheel', (e) => { if (mode === 'play' && $('chart').hidden && e.deltaY && behind()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (mode === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
+addEventListener('wheel', (e) => { if (shell.now === 'play' && $('chart').hidden && e.deltaY && behind()) { if (!wing()) cam.glass = clamp(cam.glass - Math.sign(e.deltaY), 0, GLASS.length - 1); } else if (shell.now === 'play' && $('chart').hidden && e.deltaY) cam.zoom = clamp(cam.zoom + Math.sign(e.deltaY), 0, ZOOMS.length - 1); }, { passive: true });
 onPress((e) => {
   setTouch(false);
   // The bells of the ship are left alone while one flies.
-  if (mode !== 'play' || guide.front || !playing() || wing()) return;
+  if (shell.now !== 'play' || guide.front || !playing() || wing()) return;
   if (controls.keys('up').includes(e.code)) telegraph(1); else if (controls.keys('down').includes(e.code)) telegraph(-1); else return;
   e.preventDefault();
 });
@@ -309,7 +315,7 @@ let lit = 0;
 let subject = '', from = { x: 0, z: 0 };
 function stand(id: number, w: Flight | null, dt: number): void {
   const flown = id === ME && (!!w || after.left > 0), name = flown ? 'planes' : `${id}`, k = Math.min(1, dt * 12);
-  if (mode === 'play' && lit !== -1) { lit = -1; view.lit(true, 130, true); }
+  if (shell.now === 'play' && lit !== -1) { lit = -1; view.lit(true, 130, true); }
   if (subject !== name) {
     // Whoever takes off looks where the planes go, and is back behind the ship afterwards.
     if (flown && w) { cam.yaw = w.yaw; cam.pitch = -0.16; cam.glass = 0; } else if (subject === 'planes') cam.pitch = -0.04;
@@ -349,7 +355,7 @@ function tapped(x: number, y: number): Ship | null {
   return best;
 }
 function look(dt: number): void {
-  const id = me().alive || mode !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
+  const id = me().alive || shell.now !== 'play' ? ME : watching >= 0 ? watching : ME, p = view.poses[id], q = wing(), w = q ? view.flights.get(q.id) : null;
   if (q && w) after = { x: w.x, z: w.z, left: recalled ? 0 : 2.6 };
   if (behind()) { stand(id, w ?? null, dt); return; }
   view.glass = false;
@@ -360,7 +366,7 @@ function look(dt: number): void {
   // Upright a phone shows little to the sides, so there one looks from higher up.
   const wide = W / H, far = HIGH[me().kind] * ZOOMS[cam.zoom] * (wide < 1.25 ? Math.min(2, 1.25 / wide) : 1) * (H < 500 ? 0.84 : 1), k = Math.min(1, dt * 5);
   // Shadows over all one sees, however far up one is.
-  if (mode === 'play' && lit !== far) view.lit(true, (lit = far) * 0.66);
+  if (shell.now === 'play' && lit !== far) view.lit(true, (lit = far) * 0.66);
   cam.far = cam.far ? cam.far + (far - cam.far) * k : far;
   const [a, b] = shows();
   let x = cam.u * LEAN * a, z = -cam.v * LEAN * b;
@@ -437,18 +443,7 @@ function order(): Order {
 }
 
 // ---- screens -----------------------------------------------------------------------------------------
-function show(next: typeof mode): void {
-  mode = next;
-  for (const [id, of] of [['title', 'title'], ['outfit', 'dress'], ['paused', 'pause'], ['done', 'done']] as const) $(id).hidden = of !== next;
-  document.body.classList.toggle('playing', next === 'play'); document.body.classList.toggle('battle', next === 'play' || (next === 'pause' && started));
-  if (next !== 'play') { chart(false); mouse.down = false; release(); }
-  view.lit(next === 'play' || next === 'pause'); lit = 0;
-  keys.clear(); pad.clear(); thumbs.clear();
-  if (next !== 'play') Object.assign(hand, { head: null, push: 0 });
-}
-function go(): void { if (!started) { show('title'); return; } show('play'); (document.activeElement as HTMLElement | null)?.blur(); grab(); loop.rest(); }
 let started = false;
-function pause(): void { $('p-title').textContent = T.paused; $('on').textContent = T.resume; $('quit').hidden = false; $('so-far').innerHTML = table(); $('so-far').hidden = false; show('pause'); $('on').focus(); }
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake(); save();
   if (party) { away(); return party.ready({ kind: set.kind, hero: set.flag, paint: set.paint }, { mode: set.mode, size: set.mode === 'duel' ? set.duel : set.few, chart: set.chart, level: set.level, versus: false }); }
@@ -480,7 +475,7 @@ function battle(effort: (typeof EFFORTS)[number]): void {
   // All that takes long is done here and not when the first shell hits.
   view.stage.warm();
   tell(T.begin[sim.set.mode], 5);
-  go();
+  shell.show('play');
 }
 /** A battle by itself behind the title. */
 function demo(): void { ME = view.us = 0; names.clear(); coats.clear(); sim = new Sim({ ...setup((Math.random() * 1e6) | 0, true), mode: 'duel', size: 9, level: 1 }); view.reset(sim, suit); loop.reset(); for (let i = 0; i < HZ * 26; i++) { view.remember(sim); sim.step({}); } }
@@ -525,7 +520,7 @@ function finish(): void {
   if (sim.few && !party) { const k = `${set.few}-${set.level}`; if (st > (best[k] ?? 0)) { best[k] = st; save(); } }
   sound.play(w ? 'won' : 'lost');
   started = false;
-  show('done'); $('again').focus();
+  shell.show('done');
 }
 
 // ---- the things on the screen ----------------------------------------------------------------------------
@@ -849,14 +844,14 @@ let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
   music.page('game');
   hands(dt);
-  if (mode === 'pause' && !runs()) return;
-  if (mode === 'title' || mode === 'dress' || mode === 'done') {
-    const runs = mode !== 'done';
+  if (shell.now === 'paused' && !runs()) return;
+  if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {
+    const runs = shell.now !== 'done';
     if (runs) loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
     if (sim.over && runs) { demo(); wear(); }
     view.place(sim, runs ? loop.between : 1, dt);
     // Around the ship that is picked. When one dresses it, it is seen from the side and from near.
-    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = mode === 'dress';
+    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = shell.now === 'dress';
     spin += dt * (near ? 0.16 : 0.09);
     if (s.id !== shownShip) { shownShip = s.id; if (runs) wear(); }
     const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = near ? Math.tan(0.4) * far * Math.min(0.62, (W / H) * 0.34) : 0;
@@ -937,36 +932,33 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick
     pick<Paint>('paints', PAINTS, (p) => (p === 'plain' ? T.plain : heroName(p)), (p) => { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return c; }, () => set.paint, (p) => { set.paint = p; }),
   ];
   for (const m of marks) m();
-  $('dress').onclick = () => { wear(); show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
-  $('dressed').onclick = () => { show('title'); wear(); settings(); $('dress').focus(); };
+  $('dress').onclick = () => { wear(); shell.show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
+  $('dressed').onclick = () => { shell.show('title'); wear(); settings(); $('dress').focus(); };
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) b.onclick = () => { sound.wake(); sound.play('pick'); eyes(b.dataset.eyes as Eyes); };
 $('start').onclick = () => start();
 $('again').onclick = () => start();
-$('on').onclick = go;
-const home = (): void => { away(); started = false; show('title'); settings(); demo(); wear(); };
+$('on').onclick = () => shell.resume();
+/** What the title shows, however one got there. */
+function greet(): void { away(); started = false; settings(); demo(); wear(); }
+const home = (): void => { if (shell.now === 'title') greet(); shell.show('title'); };
 $('quit').onclick = home;
 $('other').onclick = home;
 { const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
-$('pause').onclick = () => { if (mode === 'play') pause(); };
+$('pause').onclick = () => shell.pause();
 $('shut').onclick = (e) => { e.stopPropagation(); chart(false); };
-const voice = (): void => { $('voice').textContent = `${T.sound} ${sound.muted ? T.off : T.on}`; };
-$('voice').onclick = () => { sound.mute(!sound.muted); voice(); };
-voice();
 addEventListener('resize', fit);
-addEventListener('blur', () => { if (mode === 'play' && (!live || party!.alone)) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && (!live || party!.alone)) pause(); });
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show, get sim() { return sim; }, get mode() { return mode; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
+Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show: (s: 'title' | 'dress' | 'play' | 'paused' | 'done') => shell.show(s), get sim() { return sim; }, get mode() { return shell.now; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings(); hints();
 if (touch) view.stage.sharp = 0.8;
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
 void loadAnimals().catch(() => {}).then(() => {
   // Somebody may have been quicker than the pictures.
-  if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); show('title'); }
+  if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); shell.show('title'); }
   ruled(mod, Sim, RULES);
-  mods({ id: 'blockade', samples, mod, party, loop, sound: { get muted() { return sound.muted; }, set muted(v) { sound.mute(v); voice(); } }, keys: ['blockade', 'blockade-keys'], set: () => ({ blockade: set }) });
+  mods({ id: 'blockade', samples, mod, party, loop, sound: tuned, keys: ['blockade', 'blockade-keys', 'blockade-settings'], set: () => ({ blockade: set }) });
   guideButtons(io, '#on');
-  folds = fitted('title', { match: 'match' });
+  fitted('title', { match: 'match' });
   loop.start(); Object.assign(globalThis, { ready: true });
 });

@@ -1,9 +1,10 @@
 // What a game with keys, a gamepad and thumbs needs for its page of controls, without being written anew: it gives the
 // `Keys` and `Pad` it had, but what they listen to is one `Controls`, in which players choose other buttons. The game
 // says what each action is called, and its hints ask `named` what the buttons are called now.
-import { Controls, Keys, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton, type Shell } from '../engine';
+import { unfolded } from './fit';
+import { Controls, Keys, Shell, type Bound, type Device, type Guide, type GuideRow, type Pad, type PadButton, type Screen } from '../engine';
 import { gameGuide, keyNames, lang } from './guide';
-import { lobby } from './settings';
+import { SETTING_WORDS, lobby, type gameSettings } from './settings';
 
 /** The same in Chinese, English, French, German and Portuguese. */
 export type Five = readonly [zh: string, en: string, fr: string, de: string, pt: string];
@@ -31,6 +32,24 @@ const WORDY: Record<string, string> = {
   Esc: 'Escape', Échap: 'Escape', '←': 'ArrowLeft', '→': 'ArrowRight', '↑': 'ArrowUp', '↓': 'ArrowDown',
 };
 
+type GameSettings = ReturnType<typeof gameSettings>;
+/** The screens around a game, for the engine's `Shell`, which then shows them, pauses, goes back and leads from button to button. */
+export interface Around<S extends string> {
+  screens: Record<S, HTMLElement> & Record<Exclude<Screen, 'play'>, HTMLElement>;
+  during?: S[];
+  /** False while others play on, so that nothing stops by itself. */
+  alone?: () => boolean;
+  /** As for `Shell`: with each screen, before the focus goes into it. */
+  change?: (now: S | Screen, was: S | Screen) => void;
+  /** Going back on the title or a screen of the game's own, when nothing lies in front. */
+  back?: () => void;
+  /** What Escape does in the middle of a round instead of the pause, such as putting away what is in hand. False when there was nothing. */
+  escape?: () => boolean;
+  /** The button for the menu where it does not pause, on a gamepad: it often begins as well. */
+  begin?: () => void;
+}
+export type Shelled<K extends string, B extends string, S extends string> = Hands<K, B> & { shell: Shell<S, any>; /** Instead of `controls.read` and `Menu`: once for every picture. */ look(dt: number): void };
+
 const ALL: PadButton[] = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 
 export interface Hands<K extends string, B extends string> {
@@ -39,6 +58,12 @@ export interface Hands<K extends string, B extends string> {
   keys: Keys<K>;
   pad: Pad<B>;
   guide: Guide;
+  /** With `settings`: what opens them, for `guideButtons`. */
+  settings?: GameSettings;
+  /** What lies in front of the game now: the page of controls, the settings or the panel of friends. The first one for a `Menu`. */
+  readonly front: HTMLElement | null;
+  /** Closes that. False when there was nothing. */
+  close(): boolean;
   /** Forgets what the player has chosen here and begins with `first`, when that is another set now. */
   begin(): void;
   /** What a hint calls a key or button by its usual name, such as `J`, `Space` or `south`, is the one that does the same now. */
@@ -83,8 +108,14 @@ export function shellGuide(shell: Shell<any, any>, lines: () => readonly Line[],
   return { guide: gameGuide(shell, { rows: (device) => rowsOf(shell.controls, [...lines(), pauses(true), ...(shell.controls.keys('mute').length ? [MUTE] : [])], device), when }), caps: (root) => shell.controls.caps(root) };
 }
 
-/** In `read` this is called instead of `pad.read()`; everything else stays as it was. Before the game listens for keys itself, or a key that the player chooses here does something there as well. */
-export function hands<K extends string = never, B extends string = never>(o: {
+type Common<K extends string, B extends string> = Omit<Parameters<typeof plain<K, B>>[0], 'on' | 'pause' | 'stop' | 'around'>;
+/** With `around` the engine's `Shell` has the screens, and `look` is called for every picture. Without, the game has its own and calls `controls.read()` instead of `pad.read()`. */
+export function hands<K extends string = never, B extends string = never, S extends string = never>(o: Common<K, B> & { around: Around<S> }): Shelled<K, B, S>;
+export function hands<K extends string = never, B extends string = never>(o: Parameters<typeof plain<K, B>>[0]): Hands<K, B>;
+export function hands(o: any): any { return plain<any, any>(o.around ? { on: () => false, pause: () => {}, ...o } : o); }
+
+/** Before the game listens for keys itself, or a key that the player chooses here does something there as well. */
+function plain<K extends string, B extends string>(o: {
   /** The name of the game. The choices are kept under it with `-keys` behind. */
   id: string;
   keys?: Record<string, K>;
@@ -112,7 +143,17 @@ export function hands<K extends string = never, B extends string = never>(o: {
   when?: () => boolean;
   /** Stops a round that is played alone, and gives what goes on with it. */
   stop?: () => (() => void) | void;
-}): Hands<K, B> {
+  /** The game's `gameSettings`, for which the page is made here. Then `mute` is theirs. */
+  settings?: GameSettings;
+  /** Whether the game shakes the phone or the gamepad, with `controls.rumble`. */
+  shakes?: boolean;
+  /** The friends at this table. Their panel lies in front of the game, and nothing else opens over it. */
+  party?: { sheet: HTMLElement | null; back(): boolean } | null;
+  around?: Around<string>;
+}): Hands<K, B> & { shell?: Shell<string, any>; look(dt: number): void } {
+  const { settings, party, around } = o, mute = o.mute ?? (settings && (() => { settings.muted = !settings.muted; }));
+  let shell: Shell<string, any> | undefined;
+  const on = (): boolean => (shell ? shell.playing : o.on());
   const map = o.keys ?? ({} as Record<string, K>), usual = o.pad ?? {}, acts: Record<string, Bound> = {};
   // Whether a command comes from the gamepad: those are run while it is read.
   let reading = false, ready = false;
@@ -121,20 +162,29 @@ export function hands<K extends string = never, B extends string = never>(o: {
   for (const [b, a] of Object.entries(usual) as [PadButton, string][]) act(a).pad!.push(b);
   // Whoever has no ways of their own has none.
   for (const w of ['up', 'down', 'left', 'right']) act(w);
-  acts.pause = { keys: o.pauseKeys ?? ['KeyP'], pad: ['menu'], run: () => { if (guide.front) { if (reading) guide.close(); } else o.pause(reading); } };
-  if (o.mute) acts.mute = { keys: ['KeyM'], pad: ['view'], run: o.mute };
-  for (const [a, b] of Object.entries(o.runs ?? {})) acts[a] = { keys: b.keys, pad: b.pad, run: () => { if (!guide.front) b.run(reading); } };
+  acts.pause = { keys: o.pauseKeys ?? ['KeyP'], pad: ['menu'], run: () => { if (front()) { if (reading) guide.close(); } else o.pause(reading); } };
+  if (mute) acts.mute = { keys: ['KeyM'], pad: ['view'], run: mute };
+  for (const [a, b] of Object.entries(o.runs ?? {})) acts[a] = { keys: b.keys, pad: b.pad, run: () => { if (!guide.front && !settings?.front) b.run(reading); } };
   const before = structuredClone(Object.fromEntries(Object.entries(acts).map(([a, { keys = [], pad = [] }]) => [a, { keys, pad }])));
 
   const live = {} as Record<string, K>;
   const refill = (): void => { for (const c of Object.keys(live)) delete live[c]; for (const a of new Set(Object.values(map))) for (const c of controls.keys(a)) live[c] = a; };
-  const controls = new Controls<any>(acts, {
-    on: () => o.on() && (!pad?.active || o.padOn?.() !== false), save: `${o.id}-keys`, names: keyNames(),
-    change: (lost) => { if (!ready) return; refill(); caps(); o.change?.(lost); },
-  });
+  const kept = { save: `${o.id}-keys`, names: keyNames() }, change = (lost: boolean): void => { if (!ready) return; refill(); caps(); o.change?.(lost); };
+  if (around) {
+    const { pause, ...rest } = acts;
+    // Before the `Shell` hears of it.
+    if (around.escape) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && shell!.playing && around.escape!()) e.stopImmediatePropagation(); }, true);
+    shell = new Shell<string, any>(around.screens, { ...rest, pause: { keys: pause!.keys, pad: pause!.pad } }, {
+      ...kept, during: around.during, alone: around.alone, front: () => (ready ? front() : null), change: around.change,
+      back: () => { if (!close() && !unfolded()) around.back?.(); }, hints: () => change(false),
+    });
+    // Until the game has its pictures and words and shows it.
+    around.screens.title.hidden = true;
+  }
+  const controls: Controls<any> = shell?.controls ?? new Controls<any>(acts, { on: () => o.on() && (!pad?.active || o.padOn?.() !== false), ...kept, change });
   const pad = controls.pad as Pad<B>;
   refill();
-  const keys = new Keys<K>(live, o.on, o.used);
+  const keys = new Keys<K>(live, on, o.used);
   const look = controls.read.bind(controls);
   controls.read = () => { reading = true; try { look(); } finally { reading = false; } };
 
@@ -158,13 +208,34 @@ export function hands<K extends string = never, B extends string = never>(o: {
   };
 
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.
-  const guide = gameGuide(controls, { rows: (device) => rowsOf(controls, [...o.lines(), ...(o.menu ? [['pause', o.menu, { keys: null, touch: null }] as Line] : [pauses(!!controls.keys('pause').length)]), ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && (o.round ?? o.on)()) && o.when?.() !== false, stop: o.stop, first: o.first });
+  const guide = gameGuide(shell ?? controls, { rows: (device) => rowsOf(controls, [...o.lines(), ...(o.menu ? [['pause', o.menu, { keys: null, touch: null }] as Line] : [pauses(!!controls.keys('pause').length)]), ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && (o.round ?? on)()) && !settings?.front && !party?.sheet && o.when?.() !== false, stop: o.stop, first: o.first });
+  const front = (): HTMLElement | null => guide.front ?? settings?.front ?? party?.sheet ?? null;
+  const close = (): boolean => { if (guide.close()) return true; if (settings?.front) { settings.close(); return true; } return !!party?.back(); };
   const begin = (): void => { controls.reset(); controls.suggest({ ...o.first?.(), ...lobby().keys }); };
+  // The way out of everything, which nobody can give away.
+  if (!shell) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !close()) o.pause(false, e); });
+  if (settings) {
+    settings.page(controls, {}, o.shakes);
+    // The keys of the lobby came with them, and a set of the game's own goes under these.
+    if (o.first) { const ask = (): void => controls.suggest({ ...o.first!(), ...lobby().keys }); ask(); addEventListener('storage', (e) => { if (e.key === 'lobby') ask(); }); }
+  }
+  // Only now: what the game does on a change uses what it gets from here.
   ready = true;
   refill();
-  // The way out of everything, which nobody can give away.
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !guide.close()) o.pause(false, e); });
-  return { controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
+  const see = (dt: number): void => {
+    if (!shell) return controls.read();
+    const waits = !['play', 'paused', ...(around!.during ?? [])].includes(shell.now) && !front();
+    shell.read(dt);
+    if (waits && buttons('pause').some((b) => pad.pressed(b))) around!.begin?.();
+  };
+  return { shell, look: see, settings, get front() { return front(); }, close, controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
+}
+
+/** Names every button of the page with `data-settings-open`, in the language of the page, and lets it open the settings. In one with a picture the name goes into its `span`. */
+export function settingButtons(settings: GameSettings): void {
+  const all = document.querySelectorAll<HTMLElement>('[data-settings-open]'), say = (): void => all.forEach((e) => { (e.querySelector('span') ?? e).textContent = SETTING_WORDS[lang()].title; });
+  say(); new MutationObserver(say).observe(document.documentElement, { attributeFilter: ['lang'] });
+  for (const e of all) e.addEventListener('click', () => settings.open());
 }
 
 /**
@@ -172,7 +243,7 @@ export function hands<K extends string = never, B extends string = never>(o: {
  * the end of the row in which `resume` is. Where its name would lie on something, such as a long
  * title on a small phone, it is a question mark. `where` is for a title with something else in that corner.
  */
-export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'caps'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): [title: HTMLButtonElement, pause: HTMLButtonElement] {
+export function guideButtons({ guide, caps, settings }: Pick<Hands<any, any>, 'guide' | 'caps' | 'settings'>, resume: string, title = '#title', where?: (b: HTMLButtonElement) => void): [title: HTMLButtonElement, pause: HTMLButtonElement] {
   const make = (): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.dataset.guideOpen = ''; return b; }, first = make();
   Object.assign(first.style, { position: 'absolute', zIndex: '3', top: 'calc(8px + env(safe-area-inset-top,0px))', right: 'calc(8px + env(safe-area-inset-right,0px))', width: 'auto', minHeight: '42px', margin: '0', padding: '4px 12px', fontSize: '15px', lineHeight: '1.2' });
   const page = document.querySelector<HTMLElement>(title)!;
@@ -196,6 +267,11 @@ export function guideButtons({ guide, caps }: Pick<Hands<any, any>, 'guide' | 'c
   void document.fonts?.ready.then(later);
   // On the pause page it is one of several in a row. Where that is too much for the page or the row it is a question mark, too.
   const second = make(), row = document.querySelector<HTMLElement>(resume)!.parentElement!, pause = row.closest<HTMLElement>('.panel,.page,section') ?? row;
+  // The settings are opened there too, and wherever the page of the game has a button for them.
+  if (settings) {
+    const b = make(); delete b.dataset.guideOpen; b.dataset.settingsOpen = ''; row.append(b);
+    settingButtons(settings);
+  }
   row.append(second);
   const shorten = (): void => { if (!second.offsetParent) return; second.removeAttribute('data-short'); if (pause.scrollHeight > pause.clientHeight + 1 || [...second.parentElement!.children].some((e) => e.scrollWidth > e.clientWidth + 1)) second.dataset.short = ''; };
   const soon = (): void => { shorten(); requestAnimationFrame(shorten); };

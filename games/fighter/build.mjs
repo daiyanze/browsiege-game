@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // The larger pictures of tools/heroes/fight.mjs, and everybody else as a crowd that watches.
@@ -7,7 +8,7 @@ export default async function makeFighter() {
   const out = 'dist/fighter';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/fighter/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('fighter'));
   const { outputFiles } = await build({ stdin: { contents: "export { HEROES } from './games/fighter/src/data'; export { PICS } from './games/fighter/src/kits';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const { HEROES, PICS } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
   const png = (id, name) => `data:image/png;base64,${readFileSync(`${id === 'badger' ? 'shared/assets/player' : `shared/assets/heroes/${id}`}/${name}.png`).toString('base64')}`;

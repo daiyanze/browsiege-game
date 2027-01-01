@@ -167,7 +167,7 @@ if (part('page')) {
     const way = at > 450 ? 'a' : 'd';
     await page.keyboard.down(way); await page.waitForTimeout(400); await page.keyboard.press('Space'); await page.waitForTimeout(120); s = await me(page); await page.keyboard.up(way);
     check('keys walk and jump', Math.abs(s.x - at) > 60 && s.on < 0, `${Math.round(s.x - at)}`);
-    await page.keyboard.press('Escape'); check('Escape pauses', (await me(page)).mode === 'pause');
+    await page.keyboard.press('Escape'); check('Escape pauses', (await me(page)).mode === 'paused');
     await page.keyboard.press('Escape'); check('and goes on', (await me(page)).mode === 'play');
     await page.evaluate(() => { const r = climb.sim.s.racers[0]; r.y = climb.sim.tower.y(10) - 20; r.on = -1; r.vy = 0; });
     await page.waitForSelector('#skip:visible');
@@ -187,7 +187,7 @@ if (part('page')) {
     await pad.press('south'); await ready(page);
     const at = await me(page); await pad.press('south'); const s = await me(page);
     check('a gamepad starts and jumps', s.mode === 'play' && s.y < at.y, `${Math.round(at.y - s.y)}`);
-    await pad.press('menu'); check('and pauses', (await me(page)).mode === 'pause');
+    await pad.press('menu'); check('and pauses', (await me(page)).mode === 'paused');
     // Whoever comes up still presses jump: that must not end the race under the ten seconds.
     await pad.press('menu'); await page.evaluate(() => { const r = climb.sim.s.racers[0]; r.y = climb.sim.tower.y(climb.sim.set.floors) - 20; r.on = -1; r.vy = 0; });
     await page.waitForSelector('#skip:visible'); for (let i = 0; i < 4; i++) await pad.press('south');

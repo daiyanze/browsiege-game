@@ -1,12 +1,14 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
-import { fitted } from '../../../shared/content/fit';
+import { fitted, unfolded } from '../../../shared/content/fit';
 import { gameGuide, keyNames } from '../../../shared/content/guide';
+import { settingButtons } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:busyline';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
-import { Controls, Fit, Loop, Menu, Thumbs, keep, kept } from '../../../shared/engine';
+import { Loop, Menu, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
 import { Drops, Pay } from '../../../shared/content/pay';
@@ -36,7 +38,7 @@ let live: Live<import('./online').Round, Does> | null = null, news: Event[] = []
 let names = new Map<number, string>();
 const us = (): Team => sim.s.people[ME].team, them = (): Team => (1 - us()) as Team;
 /** Nobody can hold up the others. */
-const goesOn = (): boolean => state === 'play' || (state === 'paused' && !!live && !party!.alone);
+const goesOn = (): boolean => shell.now === 'play' || (shell.now === 'paused' && !!live && !party!.alone);
 
 // ---- what the player chose -----------------------------------------------------------------
 const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
@@ -52,7 +54,6 @@ const kit = (): Kit => ({ job: chosen.job, main: chosen.main, pistol: chosen.pis
 const sound = new Sound();
 const music = newMusic(sound);
 let view: View, sim: Sim, bots: Bots;
-let state: 'start' | 'play' | 'paused' | 'done' = 'start';
 /** The panel to choose weapons and a place on, while one is down. */
 let deploying = false;
 let spot = -1, backTo: number | null = null, leave = false;
@@ -71,14 +72,15 @@ let touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 let ducks = false, zooms = false, held = new Set<Button>(), aiming: [number, number] | null = null, onIt = 0;
 function setTouch(on: boolean): void { touch = on; body.classList.toggle('touch', on); }
 /** In the fight, and not on the panel to choose from. */
-const fights = (): boolean => state === 'play' && !deploying;
+const fights = (): boolean => shell.now === 'play' && !deploying;
 /** Whether it is the gamepad whose commands run just now. */
 let asks = false;
 /** Counts how often the names of the buttons may have changed. */
 let caps = 0;
 const turnOver = (): void => setLook(view.look === 'eyes' ? 'above' : 'eyes');
 /** Everything a key, a button of the mouse or one of the gamepad does. The thumbs have buttons and ways of their own, see `readThumbs`. */
-const controls = new Controls({
+const tuned = gameSettings('busyline', [sound], () => { sound.wake(); sound.play('got'); });
+const shell = new Shell({ title: $('start'), paused: $('paused'), done: $('done') }, {
   fire: { keys: ['Mouse0'], pad: ['r2'] }, zoom: { keys: ['Mouse2'], pad: ['l2'] },
   use: { keys: ['KeyE'], pad: ['north'] }, item: { keys: ['KeyF'], pad: ['down'] }, reload: { keys: ['KeyR'], pad: ['west'] },
   jump: { keys: ['Space'], pad: ['south'] }, duck: { keys: ['KeyC'], pad: ['east'] }, run: { keys: ['ShiftLeft', 'ShiftRight'], pad: ['l3'] },
@@ -86,19 +88,27 @@ const controls = new Controls({
   slot1: slot(1), slot2: slot(2), slot3: slot(3), slot4: slot(4), slot5: slot(5), slot6: slot(6),
   prev: { pad: ['l1'], run: () => { if (fights() && me().hp > 0) next(-1); } }, next: { pad: ['r1'], run: () => { if (fights() && me().hp > 0) next(1); } },
   // On the panel to choose from, the cross moves about.
-  flip: { keys: ['KeyV'], pad: ['right'], run: () => { if (state === 'play' && !(asks && deploying)) turnOver(); } },
+  flip: { keys: ['KeyV'], pad: ['right'], run: () => { if (shell.now === 'play' && !(asks && deploying)) turnOver(); } },
   night: { keys: ['KeyN'], pad: ['left'], run: () => { if (fights() && me().gear === 'night') night = !night; } },
   leave: { keys: ['KeyK'], run: () => { if (fights()) leave = true; } },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => { if (asks || state === 'play') $('mute').click(); } },
-  pause: { keys: ['KeyP'], pad: ['menu'], run: () => { if (guide.front) { if (asks) guide.close(); } else if (state === 'play') pause(); else if (!asks || party?.sheet) return; else if (state === 'paused') resume(); else if (state === 'done') $('again').click(); else begin(view.look); } },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => { if (!shell.front) tuned.muted = !tuned.muted; } },
 }, {
-  on: () => state === 'play', save: 'busyline-keys', names: keyNames(),
-  change: (lost) => {
+  save: 'busyline-keys', names: keyNames(),
+  alone: () => !live || party!.alone,
+  front: () => guide.front ?? tuned.front ?? party?.sheet ?? null,
+  back: () => { if (guide.close()) return; if (tuned.front) tuned.close(); else if (!party?.back()) unfolded(); },
+  hints: () => {
     if (pad.active) { sound.wake(); if (touch) setTouch(false); }
     hints();
-    if (lost) pause();
+  },
+  change(now, was) {
+    if (now !== 'play') { letGo(); body.classList.remove('fighting'); document.exitPointerLock?.(); }
+    if (now === 'title' && was !== 'title') { away(); body.classList.remove('on', 'choosing'); $('deploy').hidden = true; }
+    if (now === 'paused') { $('quit-life').hidden = deploying; showRates(); text('sens', String(chosen.sens)); }
+    if (now === 'play' && was === 'paused') { loop.rest(); if (view.look === 'eyes' && !deploying) lock(); }
   },
 });
+const { controls } = shell;
 const { pad } = controls;
 function slot(n: number): { keys: string[]; run: () => void } { return { keys: [`Digit${n}`, `Numpad${n}`], run: () => { if (fights()) once.slot = n; } }; }
 /** The name of the button for something, on the gamepad or on the keys. */
@@ -155,12 +165,12 @@ function setLook(look: Look): void {
   if (bots) bots.sight = SIGHT[look];
   recent = [];
   $('flip').textContent = $('deploy-flip').textContent = T.turnTo[look === 'eyes' ? 'above' : 'eyes'];
-  if (state !== 'play' || deploying) return;
+  if (shell.now !== 'play' || deploying) return;
   if (look === 'eyes') lock(); else document.exitPointerLock?.();
 }
 /** Without the lock, in frames that forbid it, the mouse still turns the view and the edges keep turning it. */
 function lock(): void {
-  if (state !== 'play' || touch || pad.active || document.pointerLockElement === stage || !stage.requestPointerLock) return;
+  if (shell.now !== 'play' || touch || pad.active || document.pointerLockElement === stage || !stage.requestPointerLock) return;
   try { (stage.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ }
 }
 
@@ -178,7 +188,7 @@ let first: Look = 'eyes';
 /** The battle as it goes on every device at the table. */
 function together(deal: Deal<number, Opts>): void {
   news = [];
-  live = party!.playLive(online, () => ({ ...(state === 'play' ? input() : idle(yaw)), above: view.look === 'above', quit: quits() }), (events) => { news.push(...(events as Event[])); });
+  live = party!.playLive(online, () => ({ ...(shell.now === 'play' ? input() : idle(yaw)), above: view.look === 'above', quit: quits() }), (events) => { news.push(...(events as Event[])); });
   ({ sim: { sim, bots }, mine: ME } = live);
   names = new Map(deal.who.filter((w) => w.id !== party!.table.me).map((w) => [live!.seat.get(w.id)!, w.name]));
   battle(first, party!.alone ? deal.opts.level : 'normal');
@@ -202,13 +212,12 @@ function battle(look: Look, level: Level): void {
   night = false;
   spot = -1;
   backTo = null;
-  state = 'play';
-  for (const p of ['start', 'paused', 'done']) $(p).hidden = true;
+  deploying = true;
+  shell.show('play');
   body.classList.add('on');
   sound.wake();
   if (touch) wholeScreen();
   loop.reset();
-  deploying = true;
   setLook(look);
   openDeploy(T.ready);
   // All that takes long is done here and not in the first pictures, and it does not count as one.
@@ -223,33 +232,12 @@ function wholeScreen(): void {
 }
 function letGo(): void { controls.clear(); runs = using = false; thumbs.clear(); held.clear(); ducks = zooms = false; once = {}; aiming = null; }
 
-function pause(): void {
-  if (state !== 'play') return;
-  state = 'paused';
-  letGo();
-  body.classList.remove('fighting');
-  $('quit-life').hidden = deploying;
-  showRates();
-  text('sens', String(chosen.sens));
-  $('paused').hidden = false;
-  document.exitPointerLock?.();
-}
-function resume(): void {
-  state = 'play';
-  $('paused').hidden = true;
-  loop.rest();
-  if (view.look === 'eyes' && !deploying) lock();
-  stage.focus();
-}
 function finish(): void {
   guide.close();
   live = null; party?.done();
   const left = [sim.s.traffic[us()], sim.s.traffic[them()]].map(Math.ceil);
   scored({ g: 'busyline', r: sim.s.over === us() ? 'won' : 'lost', u: 'score', n: left, s: sim.s.tick * DT });
-  state = 'done';
-  letGo();
-  body.classList.remove('fighting', 'choosing');
-  document.exitPointerLock?.();
+  body.classList.remove('choosing');
   $('deploy').hidden = true;
   const [a, b] = left, done = $('done'), mins = sim.s.tick * DT / 60;
   done.querySelector('h2')!.textContent = sim.s.over === us() ? T.won : T.lost;
@@ -258,7 +246,7 @@ function finish(): void {
   pay.show(done.querySelector('p')!);
   $('table').innerHTML = table(8);
   showRates();
-  done.hidden = false;
+  shell.show('done');
 }
 /** The best of both teams, and always the player. */
 function table(most: number): string {
@@ -335,7 +323,7 @@ function showList(): void {
   if (on && (!listed || sim.s.tick % 15 === 0)) { const now = table(12); if (now !== listed) $('ranks').innerHTML = listed = now; }
 }
 function enter(): void {
-  if (!deploying || me().back > 0 || state !== 'play') return;
+  if (!deploying || me().back > 0 || shell.now !== 'play') return;
   if (!sim.open(us(), spot)) spot = -1;
   backTo = spot;
   sound.wake();
@@ -346,31 +334,33 @@ function enter(): void {
 /** A line with the keys in [brackets], for what the player holds and has chosen. */
 const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return named(said, cap); };
 /** The list of what every button does, and the place to choose others. A round stops for it, or with friends only the own person does. */
-const guide = gameGuide(controls, {
+const guide = gameGuide(shell, {
   rows: (device) => (device === 'touch' ? [...T.hands, ...T.pad.filter(([on]) => ['zoom', 'jump', 'duck', 'flip', 'pause'].includes(on))] : device === 'pad' ? T.pad : T.keys).map(([on, what]) => { const [acts, says] = on.split('='); return { what: withCars(what, chosen.vehicles), acts: acts ? acts.split(' ') : [], says }; }),
-  when: () => !party?.sheet,
-  stop: () => { fit?.close(); if (state !== 'play') return; pause(); return () => { if (state === 'paused') resume(); }; },
+  when: () => !tuned.front && !party?.sheet,
 });
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? (state !== 'play' ? $(state) : deploying ? $('deploy') : null), () => { if (guide.close() || party?.back() || fit?.close()) return; if (state === 'paused') resume(); else if (state === 'done') $('again').click(); });
+/** The panel to choose from belongs to the round, which goes on. */
+const kits = new Menu(pad, () => (shell.playing && deploying ? $('deploy') : null), () => {});
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
-  const was = state;
+  const was = shell.now, waits = (was === 'title' || was === 'done') && !shell.front;
   asks = true;
-  controls.read();
+  shell.read(dt);
   asks = false;
+  // The button for the menu often begins as well.
+  if (waits && shell.now === was && pad.pressed('menu')) { if (was === 'done') restart(); else if (view) begin(view.look); }
   // A button that led to another panel must not press something there too.
-  if (state !== was) return;
+  if (shell.now !== was) return;
   if (fights()) {
     const down = controls.down('use');
     if (down !== using) { using = down; useKey(down); }
   }
-  if (state === 'play' && pad.active) {
+  if (shell.now === 'play' && pad.active) {
     if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); } else if (me().hp > 0) {
       if (pad.hit('run')) runs = true;
       if (view.look === 'eyes') { turnView(dt); follow(dt); } else point();
     }
   }
-  menu.read(dt);
+  if (shell.playing) kits.read(dt);
 }
 /** The next thing to hold, or in a car the next seat that is free. */
 function next(step: number): void {
@@ -408,30 +398,26 @@ function follow(dt: number): void {
 }
 
 // ---- input --------------------------------------------------------------------------------------
-// What the player cannot give to other keys: Escape, and those of the panel to choose from.
+// What the player cannot give to other keys: those of the panel to choose from.
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'Escape') { if (!guide.close()) { if (state === 'play') pause(); else if (state === 'paused') resume(); } return; }
-  if (state !== 'play' || !deploying) return;
+  if (!shell.playing || !deploying) return;
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
   if (n) pickSpot(n - 2); else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); enter(); }
 });
-// In a frame on a phone the focus comes and goes without a reason.
-addEventListener('blur', () => { if (!touch && (!live || party!.alone)) pause(); });
 // On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (!live || party!.alone)) pause(); });
 document.addEventListener('pointerlockchange', () => {
   const now = document.pointerLockElement === stage;
   // Escape takes the lock away without telling us about the key.
-  if (locked && !now && view.look === 'eyes' && !deploying) pause();
+  if (locked && !now && view.look === 'eyes' && !deploying) shell.pause();
   locked = now;
 });
 addEventListener('mousemove', (e) => {
   mouse.inside = true;
   mouse.x = e.clientX;
   mouse.y = e.clientY;
-  if (state !== 'play' || deploying || view.look !== 'eyes') return;
+  if (shell.now !== 'play' || deploying || view.look !== 'eyes') return;
   // Some browsers report one huge jump when the lock begins.
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
   const k = 0.00044 * chosen.sens * lens(me());
@@ -455,7 +441,7 @@ const works = (p: Person): boolean => p.tow >= 0 || !!sim.pinNear(p) || !!sim.ca
 const grabs = (p: Person): Pack | null => (sim.cars.near(p) ? null : sim.items.packNear(p));
 const tap = (p: Person): void => { if (grabs(p)) once.pick = true; else once.enter = true; };
 function useKey(down: boolean): void {
-  if (state !== 'play' || deploying) return;
+  if (shell.now !== 'play' || deploying) return;
   const p = me();
   if (down) { usedAt = performance.now(); if (!works(p)) { tap(p); usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) tap(p);
 }
@@ -498,7 +484,7 @@ function aimCar(p: Person, i: Input): void {
 /** What two thumbs do. Pushing the left one all the way runs. */
 function readThumbs(p: Person, i: Input): void {
   const now = thumbs.take(), hit = (b: Button): boolean => now.has(b) && !held.has(b), eyes = view.look === 'eyes', g = GUNS[p.hand], toss = isToss(p.hand);
-  if (hit('pause')) { pause(); return; }
+  if (hit('pause')) { shell.pause(); return; }
   if (hit('flip')) setLook(eyes ? 'above' : 'eyes');
   if (hit('night')) night = !night;
   if (hit('duck')) ducks = !ducks;
@@ -852,7 +838,7 @@ function hud(dt: number): void {
 
   body.classList.toggle('fighting', up);
   if (!up) {
-    if (!deploying && state === 'play' && (deadT -= dt) <= 0) openDeploy(why);
+    if (!deploying && shell.now === 'play' && (deadT -= dt) <= 0) openDeploy(why);
     if (deploying) deployHud(dt);
     return;
   }
@@ -1103,17 +1089,17 @@ let before = 0;
 /** For films: the computer plays for the player too, and the camera follows. */
 let pilot = false;
 const loop = new Loop((dt) => {
-  music.scene(state === 'play' || state === 'paused' ? 'game' : null, state === 'paused');
+  music.scene(shell.now === 'play' || shell.now === 'paused' ? 'game' : null, shell.now === 'paused');
   const now = performance.now(), gap = now - before;
   before = now;
   command(dt);
   if (!goesOn() || !sim) return;
-  if (state === 'play' && view.look === 'eyes' && !locked && !touch && !pad.active && !deploying && mouse.inside) {
+  if (shell.now === 'play' && view.look === 'eyes' && !locked && !touch && !pad.active && !deploying && mouse.inside) {
     // No lock here: near the edge of the window the view keeps turning.
     const e = (mouse.x / innerWidth) * 2 - 1;
     if (Math.abs(e) > 0.75) yaw += Math.sign(e) * (Math.abs(e) - 0.75) * 10 * dt;
   }
-  if (touch && !deploying && state === 'play') turnView(dt);
+  if (touch && !deploying && shell.now === 'play') turnView(dt);
   loop.steps(dt, () => {
     if (!goesOn()) return;
     if (!touch) aim = view.look === 'above' && !deploying ? pad.active ? aimed(me()) : view.point(mouse.x, mouse.y, me().car >= 0 ? sim.ground.ground(me().x, me().z) : me().y) : null;
@@ -1154,8 +1140,6 @@ const loop = new Loop((dt) => {
   rate(gap, rules, performance.now() - now);
 });
 
-/** Makes the first panel fit into the window. */
-let fit: Fit | null = null;
 /** What the page says about keys or buttons. */
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
@@ -1178,7 +1162,7 @@ function words(): void {
   stage.setAttribute('aria-label', T.title);
 }
 
-function restart(): void { guide.close(); away(); state = 'start'; body.classList.remove('on', 'choosing', 'fighting'); for (const p of ['paused', 'done', 'deploy']) $(p).hidden = true; $('start').hidden = false; }
+function restart(): void { guide.close(); away(); shell.show('title'); }
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(sheet: HTMLImageElement): void {
@@ -1201,14 +1185,13 @@ function choices(sheet: HTMLImageElement): void {
   show();
   for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
   $('enter').addEventListener('click', enter);
-  $('resume').addEventListener('click', resume);
-    $('deploy-flip').addEventListener('click', turnOver);
+  $('resume').addEventListener('click', () => shell.resume());
+  $('deploy-flip').addEventListener('click', turnOver);
   $('deploy-list').addEventListener('click', list);
-  $('flip').addEventListener('click', () => { turnOver(); resume(); });
-  $('quit-life').addEventListener('click', () => { leave = true; resume(); });
-  const switches = (): void => { text('auto', chosen.auto ? T.on : T.off); text('mute', sound.muted ? T.off : T.on); };
+  $('flip').addEventListener('click', () => { turnOver(); shell.resume(); });
+  $('quit-life').addEventListener('click', () => { leave = true; shell.resume(); });
+  const switches = (): void => { text('auto', chosen.auto ? T.on : T.off); };
   $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
-  $('mute').addEventListener('click', () => { sound.mute(!sound.muted); switches(); });
   switches();
   $('quit').addEventListener('click', restart);
   $('again').addEventListener('click', restart);
@@ -1220,16 +1203,18 @@ const sheet = new Image();
 sheet.onload = () => {
   try { view = new View(stage, sheet, touch); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
   choices(sheet);
+  tuned.page(controls, {});
+  settingButtons(tuned);
   resize();
   addEventListener('resize', resize);
   setLook('eyes');
   ruled(mod, Sim, ON);
-  mods({ id: 'busyline', samples, mod, party, loop, sound, mute: () => sound.mute(!sound.muted), keys: ['busyline', 'busyline-keys'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro', put: (b) => { b.style.cssText = 'padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
-  fit = fitted('start', { match: 'match', animal: 'hero', cars: 'cars', intro: 'rules' });
+  mods({ id: 'busyline', samples, mod, party, loop, sound: tuned, keys: ['busyline', 'busyline-keys', 'busyline-settings'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro', put: (b) => { b.style.cssText = 'padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
+  fitted('start', { match: 'match', animal: 'hero', cars: 'cars', intro: 'rules' });
   loop.start();
 };
 setTouch(touch);
 sheet.src = sheetUrl;
 
 /** For tests and for measuring. */
-Object.assign(window, { busyline: { party, controls, guide, get live() { return live; }, get sim() { return sim; }, get bots() { return bots; }, get state() { return state; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });
+Object.assign(window, { busyline: { party, controls, guide, get live() { return live; }, get sim() { return sim; }, get bots() { return bots; }, get state() { return shell.now; }, get look() { return view.look; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get view() { return view; }, get spots() { return [...spotted.keys()]; }, begin, enter, set pilot(on: boolean) { pilot = on; }, setLook, summary, rates, face(y: number, p = 0) { yaw = y; pitch = p; }, BODY } });

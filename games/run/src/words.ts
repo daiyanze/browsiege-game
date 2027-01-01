@@ -18,7 +18,7 @@ export interface Words {
   high: string; low: string; bombs: string; heart: string; lives(n: number): string; gap: string;
   won: string; over: string; score(n: number): string;
   time: string; took(min: number, sec: number): string; beaten: string; foes(n: number): string; fell: string; times(n: number): string; rescued: string; nobody: string;
-  paused: string; resume: string; swap: string; again: string; anew: string; hall: string; soundOn: string; soundOff: string;
+  paused: string; resume: string; swap: string; again: string; anew: string; hall: string;
   /** From where on a tip shows, with keys and with thumbs. */
   tips: [string, string][];
 }
@@ -39,7 +39,7 @@ const zh: Words = {
   high: '↗ 上路：有动物等着救', low: '下路：怪多，补给多 →', bombs: '刷新弹 +5', heart: '+1 心', lives: (n) => `还能再来 ${n} 次`, gap: '车过不去，下车跳过去',
   won: '过关！', over: '没站起来', score: (n) => `${n} 分`,
   time: '用时', took: (m, s) => `${m} 分 ${s} 秒`, beaten: '打掉', foes: (n) => `${n} 只怪`, fell: '倒下', times: (n) => `${n} 次`, rescued: '救出', nobody: '还没有',
-  paused: '暂停', resume: '继续', swap: '换角色', again: '从这里继续', anew: '再玩一次', hall: '全部游戏', soundOn: '打开声音', soundOff: '关掉声音',
+  paused: '暂停', resume: '继续', swap: '换角色', again: '从这里继续', anew: '再玩一次', hall: '全部游戏',
   tips: [
     ['[A] [D] 走，[空格] 跳，[J] 开火', '左手推着走，右手“开火”按住不放'],
     ['[W] 朝上瞄，[S] 蹲下躲子弹', '往上推朝上瞄，往下推蹲下躲子弹'],
@@ -64,7 +64,7 @@ const en: Words = {
   high: '↗ High road: someone needs help', low: 'Low road: more foes, more supplies →', bombs: 'F5 bombs +5', heart: '+1 heart', lives: (n) => `Lives left: ${n}`, gap: 'Too wide to drive. Get out and jump',
   won: 'Level clear!', over: 'Down and out', score: (n) => `${n} points`,
   time: 'Time', took: (m, s) => `${m} min ${s} s`, beaten: 'Foes beaten', foes: (n) => `${n}`, fell: 'Knocked out', times: (n) => (n === 1 ? 'once' : `${n} times`), rescued: 'Rescued', nobody: 'nobody yet',
-  paused: 'Paused', resume: 'Resume', swap: 'Change hero', again: 'Go on from here', anew: 'Play again', hall: 'All games', soundOn: 'Sound on', soundOff: 'Sound off',
+  paused: 'Paused', resume: 'Resume', swap: 'Change hero', again: 'Go on from here', anew: 'Play again', hall: 'All games',
   tips: [
     ['[A] [D] to walk, [Space] to jump, [J] to shoot', 'Push with your left thumb to walk, hold “Fire” with your right'],
     ['[W] aims up, [S] crouches under shots', 'Push up to aim up, push down to crouch under shots'],
@@ -89,7 +89,7 @@ const fr: Words = {
   high: '↗ En haut\u00a0: quelqu’un attend de l’aide', low: 'En bas\u00a0: plus d’ennemis, plus de bonus →', bombs: 'Bombes F5 +5', heart: '+1 cœur', lives: (n) => `Vies restantes\u00a0: ${n}`, gap: 'La voiture ne passe pas. Descendez et sautez',
   won: 'Niveau réussi\u00a0!', over: 'À terre', score: (n) => `${n} points`,
   time: 'Temps', took: (m, s) => `${m} min ${s} s`, beaten: 'Ennemis vaincus', foes: (n) => `${n}`, fell: 'Mis à terre', times: (n) => `${n} fois`, rescued: 'Sauvés', nobody: 'personne pour l’instant',
-  paused: 'Pause', resume: 'Reprendre', swap: 'Changer de héros', again: 'Continuer d’ici', anew: 'Rejouer', hall: 'Tous les jeux', soundOn: 'Activer le son', soundOff: 'Couper le son',
+  paused: 'Pause', resume: 'Reprendre', swap: 'Changer de héros', again: 'Continuer d’ici', anew: 'Rejouer', hall: 'Tous les jeux',
   tips: [
     ['[A] [D] pour marcher, [Espace] pour sauter, [J] pour tirer', 'Poussez du pouce gauche pour marcher, maintenez «\u00a0Tir\u00a0» à droite'],
     ['[W] vise en haut, [S] s’accroupit sous les tirs', 'Vers le haut pour viser en haut, vers le bas pour s’accroupir'],
@@ -114,7 +114,7 @@ const de: Words = {
   high: '↗ Oben: Da braucht jemand Hilfe', low: 'Unten: mehr Gegner, mehr Vorräte →', bombs: 'F5-Bomben +5', heart: '+1 Herz', lives: (n) => `Leben übrig: ${n}`, gap: 'Zu breit fürs Auto. Aussteigen und springen',
   won: 'Geschafft!', over: 'K. o.', score: (n) => `${n} Punkte`,
   time: 'Zeit', took: (m, s) => `${m} min ${s} s`, beaten: 'Gegner besiegt', foes: (n) => `${n}`, fell: 'Umgefallen', times: (n) => `${n}-mal`, rescued: 'Gerettet', nobody: 'noch niemand',
-  paused: 'Pause', resume: 'Weiter', swap: 'Held wechseln', again: 'Von hier weiter', anew: 'Noch mal', hall: 'Alle Spiele', soundOn: 'Ton an', soundOff: 'Ton aus',
+  paused: 'Pause', resume: 'Weiter', swap: 'Held wechseln', again: 'Von hier weiter', anew: 'Noch mal', hall: 'Alle Spiele',
   tips: [
     ['[A] [D] zum Laufen, [Leertaste] zum Springen, [J] zum Schießen', 'Links drücken zum Laufen, rechts „Feuer“ halten'],
     ['[W] zielt nach oben, [S] duckt sich unter Schüssen weg', 'Nach oben drücken zielt hoch, nach unten duckt sich'],
@@ -139,7 +139,7 @@ const pt: Words = {
   high: '↗ Por cima: alguém precisa de ajuda', low: 'Por baixo: mais inimigos, mais suprimentos →', bombs: 'Bombas F5 +5', heart: '+1 coração', lives: (n) => `Vidas restantes: ${n}`, gap: 'O carro não passa. Saia e pule',
   won: 'Fase concluída!', over: 'Nocaute', score: (n) => `${n} pontos`,
   time: 'Tempo', took: (m, s) => `${m} min ${s} s`, beaten: 'Inimigos derrotados', foes: (n) => `${n}`, fell: 'Quedas', times: (n) => `${n}`, rescued: 'Salvos', nobody: 'ninguém ainda',
-  paused: 'Pausa', resume: 'Continuar', swap: 'Trocar de herói', again: 'Continuar daqui', anew: 'Jogar de novo', hall: 'Todos os jogos', soundOn: 'Ligar som', soundOff: 'Desligar som',
+  paused: 'Pausa', resume: 'Continuar', swap: 'Trocar de herói', again: 'Continuar daqui', anew: 'Jogar de novo', hall: 'Todos os jogos',
   tips: [
     ['[A] [D] para andar, [Espaço] para pular, [J] para atirar', 'Empurre com o polegar esquerdo para andar, segure “Fogo” com o direito'],
     ['[W] mira para cima, [S] agacha e escapa dos tiros', 'Para cima, mira no alto; para baixo, agacha e escapa dos tiros'],

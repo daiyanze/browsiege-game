@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pageOf } from '../../shared/tools/page.mjs';
 import { WHOLE, samples } from '../../shared/mods/build.mjs';
 
 // A game of its own. Its heroes have poses without a weapon, drawn by tools/run/draw.mjs.
@@ -7,7 +8,7 @@ export default async function makeRun() {
   const out = 'dist/run';
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync('games/run/page.html', `${out}/index.html`);
+  writeFileSync(`${out}/index.html`, pageOf('run'));
   const png = (f) => `data:image/png;base64,${readFileSync(f).toString('base64')}`;
   // The order is POSES in games/run/src/render.ts. The blow is the one everybody has already.
   const poses = ['stand', 'run-0', 'run-1', 'run-2', 'run-3', 'crouch', 'air', 'throw', 'down'];

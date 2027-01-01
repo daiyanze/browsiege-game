@@ -5,7 +5,8 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:partners';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { MENU, lines } from './guide';
 import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -42,7 +43,7 @@ let rule: Rule = RULES.includes(last.rule as Rule) ? (last.rule as Rule) : 'clas
 let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
-sound.muted = last.muted === true;
+const tuned = gameSettings('partners', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 layCarpet();
 let T = WORDS[lang];
 let game: Game | null = null;
@@ -59,7 +60,7 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('partners', { lang, level, rule, hero, look, muted: sound.muted });
+const save = () => keep('partners', { lang, level, rule, hero, look });
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -302,23 +303,22 @@ const io = inputs({
     if (game) draw();
   },
   pause: (byPad) => { if ((byPad && party?.sheet) || shut() || !byPad) return; if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); } }, pauseKeys: [], menu: MENU,
-  mute: () => $('b-mute').click(),
   runs: {
     hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
     pass: { keys: ['KeyP'], run: () => { if (plays(false)) pass(); } },
     play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) play(); } },
   },
-  when: () => !party?.sheet,
+  settings: tuned, party,
 });
 const { pad, guide } = io;
 const asked = () => mine() && game!.s.phase !== 'play';
-const menu = new Menu(pad, () => guide.front ?? party?.sheet ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : asked() ? $('acts') : null), () => { if (guide.close() || party?.back() || folds.close() || shut()) return; if (bar) bar = false; else if (asked()) $('acts').querySelector('button')!.click(); });
+const menu = new Menu(pad, () => io.front ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : asked() ? $('acts') : null), () => { if (io.close() || folds.close() || shut()) return; if (bar) bar = false; else if (asked()) $('acts').querySelector('button')!.click(); });
 const nudges = new Nudges(pad);
 function command(dt: number): void {
   io.controls.read();
   if (!pad.active) return;
   if (pad.pressed('menu')) return;
-  if (guide.front) return menu.read(dt);
+  if (io.front) return menu.read(dt);
   if (bar || !mine() || asked()) return menu.read(dt);
   menu.read(dt);
   if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
@@ -410,8 +410,6 @@ function talk(): void {
   $('lang').lang = next;
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
-  $('b-mute').lastElementChild!.textContent = sound.muted ? T.unmute : T.mute;
-  $('b-mute').classList.toggle('off', sound.muted);
   $('levels').setAttribute('aria-label', T.level);
   $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
   $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
@@ -449,9 +447,8 @@ $('home').onclick = $('b-quit').onclick = leave;
 $('read').onclick = $('b-rules').onclick = rules;
 $('close').onclick = () => { $('rules').hidden = true; };
 $('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('b-mute').onclick = () => { sound.muted = !sound.muted; save(); talk(); if (game) draw(); };
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || guide.front) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || io.front) return;
   if (!mine()) return;
   if (game!.s.phase !== 'play') return;
   const go: Record<string, () => void> = { Enter: () => { if (hand.picked.size) play(); else (document.activeElement as HTMLElement | null)?.click(); } };
@@ -462,8 +459,9 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, ON);
-mods({ id: 'partners', samples, mod, party, loop, sound, pauses: false, keys: ['partners', 'partners-keys'], set: () => ({ partners: { lang, level, rule, hero, look } }) });
-guideButtons(io, '#close');
+mods({ id: 'partners', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['partners', 'partners-keys', 'partners-settings'], set: () => ({ partners: { lang, level, rule, hero, look } }) });
+settingButtons(tuned);
+guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();
 // For the tests and the film.
 Object.assign(window, { partners: { guide, scene, look, dress, deal, party, get turns() { return turns; }, get mine() { return mine(); }, get game() { return game; }, get resting() { return resting; }, set(g: Game, names: HeroId[]) { game = g; who = names; resting = true; scene.still(); wait = 0.1; hand.picked.clear(); show('game'); draw(); if (g.s.ask === ME) step(); }, Game,
