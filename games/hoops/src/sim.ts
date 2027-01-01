@@ -655,7 +655,8 @@ export class Sim {
     if (mine && hit.pass && a.t > 5 && a.t < a.go - 1) { a.done = true; this.send(p, this.aimPass(p, i)); }
     // To the other paw: another way is pushed than the one it took off with, or the button for moves is pressed. Asked for while the feet are still down, it comes in the air.
     const push = Math.hypot(i.x, i.y), to = Math.atan2(i.y, i.x), ahead = Math.atan2(rim.y - a.y, rim.x - a.x), bend = (x: number) => Math.abs(Math.atan2(Math.sin(to - x), Math.cos(to - x)));
-    if (mine && (hit.move || (push > 0.4 && bend(a.ty2) > (a.t < a.pre ? 0.7 : 0.5) && Math.abs(Math.sin(to - ahead)) > (a.t < a.pre ? 0.6 : 0.4)))) a.next = 1;
+    // Out of a dunk the shoot button pressed once more does it too.
+    if (mine && (hit.move || (a.kind === 'dunk' && hit.shoot && a.t > 1) || (push > 0.4 && bend(a.ty2) > (a.t < a.pre ? 0.7 : 0.5) && Math.abs(Math.sin(to - ahead)) > (a.t < a.pre ? 0.6 : 0.4)))) a.next = 1;
     if (mine && a.next && (a.kind === 'layup' || a.kind === 'dunk') && a.t > a.pre + 1 && a.t < (a.kind === 'dunk' ? a.go - 4 : a.best)) {
       // Out of a dunk it goes on as a layup, from as high as it is.
       if (a.kind === 'dunk') { const at = this.spotAt(p, 0.62), left = Math.max(0, HIGH.layup * 1.1 - p.z); a.tx = at.tx; a.ty = at.ty; a.style = 0; a.up = Math.sqrt(2 * HIGH.layup * 28 * left); a.best = 0; }
@@ -672,6 +673,8 @@ export class Sim {
       if (a.t <= a.go) p.z = air <= 0 ? 0 : high * (air < 0.68 ? Math.sin((air / 0.68) * Math.PI * 0.5) : 1 - ((air - 0.68) / 0.32) ** 2 * 0.2); else if (a.done && !mine && s.fly.good) p.z = high * 0.8 - Math.sin(Math.min(1, (a.t - a.go) / 9) * Math.PI) * 0.07;
     } else {
       if (mine && a.t <= a.go) a.go = this.holds(a, i, hit.shoot, a.pre) || a.t <= a.pre ? Math.max(a.best, Math.min(a.best + TIMING.late, a.t + 1)) : Math.min(a.go, Math.max(a.t + 1, a.pre + 9, a.kind === 'switch' ? a.x2 + SWAP : 0));
+      // Only tapped, it goes by itself as well, a little later than is best.
+      if (mine && a.kind === 'switch' && !i.shoot && a.t - a.x2 <= 9) { a.set = true; a.go = a.best; }
       a.long = a.go + 12;
       // What is left of the way is spread over what is left of the time, so that nothing jumps when that changes.
       const left = Math.max(1, a.best - a.t + 1);
@@ -715,7 +718,7 @@ export class Sim {
   /** Whether the shot is still held. One that was asked for early lets go by itself, unless the button is down in the air. */
   private holds(a: Act, i: Input, hit: boolean, air: number): boolean {
     if (a.set && (hit || (i.shoot && a.t > air))) a.set = false;
-    return a.set ? a.t < a.best + READY.go : i.shoot;
+    return a.set ? a.t < a.best + (a.kind === 'switch' ? easeOf('switch').exact + 2 : READY.go) : i.shoot;
   }
   private aim(p: Player, i: Input): void {
     const kind = this.shotFor(p, i), st = statsOf(p), d = this.far(p, p.team);
