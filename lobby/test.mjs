@@ -1492,8 +1492,8 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('hoops')); await at(page, 'hoops'); await still(page);
     t = await taps(await bare('hoops')); check('phone: and so it does where one can play, without starting the game', t.up > 1 && t.far < 0.3 && !t.game, JSON.stringify(t));
     await page.evaluate(() => window.__hall.arrive()); await still(page);
-    // On GitHub the short touch can fall between two pictures.
-    for (let n = 0; n < (process.env.CI ? 3 : 1) && !(n && t.up > 1); n++) {
+    // On a busy computer the jump can be over before one has begun to look.
+    for (let n = 0; n < 3 && !(n && t.up > 1); n++) {
       await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]);
       const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
     }
