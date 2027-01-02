@@ -6,7 +6,7 @@ export const near = (a, b) => a[0] === b[0] && a[1].join() === b[1].join() && Ma
 /** The ten seconds are there in the hall too, on the real page: up first, and the others still have their time. */
 export const lastly = async (g, check) => {
   await g.evaluate(() => { const { sim, me } = climb; Object.assign(sim.s.racers[me], { y: sim.tower.y(sim.set.floors) - 1, on: -1, vy: 0 }); });
-  await g.waitForTimeout(3000);
+  await g.waitForFunction(() => climb.sim.s.left > 0 && climb.sim.s.left / 60 < 8.5, null, { timeout: 8000 }).catch(() => {});
   const [mode, left, text] = await g.evaluate(() => [climb.mode, climb.sim.s.left / 60, document.querySelector('#news').textContent]);
   check('climb: up first, and the ten seconds are counted down', mode === 'play' && left > 4 && left < 9 && /\d/.test(text), `${mode} ${left.toFixed(1)} ${text}`);
   await g.waitForFunction(() => climb.mode === 'done', null, { timeout: 15000 }).then(() => check('climb: then it ends by itself', true), () => check('climb: then it ends by itself', false));

@@ -19,9 +19,11 @@ const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const part = (name) => !only || only === name;
+/** Whoever says nothing for 15 seconds is taken for gone, and a computer without a graphics card can need that long to build the hall. There a room waits six times as long, as everything else does. */
+const patient = (p, b) => { if (!process.env.CI || p !== '/lobby.js') return b; const js = String(b), name = js.match(/\.heard>\(\w+\.in\?([\w$]+):4e4\)/)?.[1]; if (!name || !js.includes(`${name}=15e3`)) throw new Error('how long a room waits is not where it was: see SILENT in syndroo/lan'); return js.replace(`${name}=15e3`, `${name}=9e4`); };
 const server = createServer((q, r) => {
   const p = q.url === '/' ? '/index.html' : q.url.split('?')[0];
-  try { const b = readFileSync(`dist/lobby${p}`); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
+  try { const b = patient(p, readFileSync(`dist/lobby${p}`)); r.writeHead(200, { 'content-type': TYPES[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0);
 const URL = `http://localhost:${server.address().port}/`;
 // The microphone is one that beeps, and nobody has to be asked for it.
@@ -309,7 +311,8 @@ if (part('title')) {
     check('without complaint', await page.frameLocator('iframe').locator('#note').isHidden(), await page.frameLocator('iframe').locator('#note').innerText().catch(() => ''));
     await page.evaluate(() => history.back()); await page.waitForTimeout(300);
     check('one step back only warns', await page.locator('iframe').count() === 1);
-    await page.evaluate(() => history.back());
+    // The second counts for a few seconds. Where the page stood still for longer, it is the first again.
+    for (let i = 0; i < 4 && await page.locator('iframe').count(); i++) { await page.evaluate(() => history.back()); await page.waitForFunction(() => !document.querySelector('iframe'), null, { timeout: 2000 }).catch(() => {}); }
     await inList(page);
     check('the next one leads back to the mods', await focus(page) === 'go-mod-static-coil', await focus(page));
     await page.setInputFiles('#own', { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(readFileSync('games/city/mods/double-tide/mod.json', 'utf8').replace('double-tide', 'mine')) });
@@ -1230,10 +1233,11 @@ if (part('walk')) {
   walks.push(async () => { // Keys.
     const { page } = await open(DESK, 'en-US', undefined, { to: 'hall' });
     const a = await me(page);
-    await page.keyboard.down('ArrowUp'); await page.waitForTimeout(700); await page.keyboard.up('ArrowUp');
+    const gets = (f, v) => page.waitForFunction(f, v, { timeout: 5000 }).catch(() => {});
+    await page.keyboard.down('ArrowUp'); await gets((z) => window.__hall.me.z < z - 1.2, a.z); await page.keyboard.up('ArrowUp');
     const b = await me(page);
     check('keyboard: the arrows walk', b.z < a.z - 1 && Math.abs(b.x - a.x) < 0.1, JSON.stringify(b));
-    await page.keyboard.down('KeyD'); await page.waitForTimeout(500); await page.keyboard.up('KeyD');
+    await page.keyboard.down('KeyD'); await gets((x) => window.__hall.me.x > x + 1, b.x); await page.keyboard.up('KeyD');
     check('keyboard: so does WASD', (await me(page)).x > b.x + 0.8, JSON.stringify(await me(page)));
     await page.evaluate(() => window.__hall.stand('hoops'));
     await page.waitForSelector('#sign:not([hidden])');

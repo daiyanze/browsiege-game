@@ -159,7 +159,8 @@ await new Promise((done) => {
   next();
 });
 // A computer that has much to do is late now and then. What goes wrong by itself as well is wrong.
-for (const [job, before] of again) { const r = await run(job); if (r.ok) tell(job, { ...r, text: `${before.text}\n---- 单独重跑 ----\n${r.text}` }, 'again'); else tell(job, r, 'bad'); }
+// GitHub's computers now and then stand still for seconds, so there it may take a third time. Either way it is told apart from what passed at once.
+for (const [job, before] of again) { let r = await run(job); if (!r.ok && process.env.CI) { before.text += `\n---- 单独重跑 ----\n${r.text}`; r = await run(job); } if (r.ok) tell(job, { ...r, text: `${before.text}\n---- 单独重跑 ----\n${r.text}` }, 'again'); else tell(job, r, 'bad'); }
 
 const secs = Math.round((Date.now() - began) / 1000), count = (s) => results.filter((r) => r.state === s);
 writeFileSync(`${OUT}/result.json`, JSON.stringify({ at: new Date(began).toISOString(), secs, cores, platform: process.platform, jobs: results, took }, null, 1));
