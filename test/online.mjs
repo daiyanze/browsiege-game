@@ -275,11 +275,11 @@ for (const id of readdirSync('games').sort()) {
   const file = `games/${id}/src/online.ts`;
   if (!existsSync(file)) { missing.push(id); continue; }
   const { online } = await import(resolve(file)), kit = existsSync(`games/${id}/online.test.mjs`) ? await import(resolve(`games/${id}/online.test.mjs`)) : {};
-  check(`${id}: how many can play`, online.seats[0] >= 1 && online.seats[1] >= 2 && online.seats[1] <= 8, online.seats.join(' to '));
+  check(`${id}: how many can play`, online.seats[0] >= 1 && online.seats[1] >= 2 && online.seats[1] <= (id === 'busyline' ? 64 : 8), online.seats.join(' to '));
   if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await race(id, online, kit);
   games.push([id, online, kit]);
 }
-/** More people than the lobby lets in yet, so that a game is ready for them. Twelve look at it, the others only move: 64 pages do not fit on one machine. */
+/** As many as a server lets in, and with the smallest teams picked, which have to grow. Twelve look at it, the others only move: 64 pages do not fit on one machine. */
 async function crowd(id, g, { press = () => null, picks = [null], opts = {} }, n = 64, looking = 12) {
   const ears = new Map(), line = { bytes: 0 }, sent = { bytes: 0, texts: 0 }, people = Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', away: false, sat: i + 1 }));
   const deal = { round: 1, seed: 5, lead: SERVER, who: people.map(({ id, name }) => ({ id, name, team: id % 2, color: '#fff', pick: g.pick(picks[id % picks.length]) })), opts: g.opts(opts) };
@@ -303,7 +303,7 @@ async function crowd(id, g, { press = () => null, picks = [null], opts = {} }, n
 
 const crowds = games.filter(([id]) => id === 'busyline');
 while (games.length) await Promise.all(games.splice(0, 5).map((g) => served(...g)));
-for (const [id, g, kit] of crowds) await crowd(id, g, { ...kit, opts: { ...kit.opts, size: 32 } });
+for (const [id, g, kit] of crowds) await crowd(id, g, { ...kit, opts: { ...kit.opts, size: 8 } });
 if (missing.length) console.log(`not yet together: ${missing.join(' ')}`);
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

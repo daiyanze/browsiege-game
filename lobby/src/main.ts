@@ -8,6 +8,7 @@ import { COIN_SVG, COIN_WORDS, short } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Ask } from './ask';
+import { MANY } from '../../shared/online/walks';
 import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
 import { Talk, idlePads, within } from './talk';
@@ -174,7 +175,7 @@ function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
   const on = top().id;
-  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'keeps') keeps.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
+  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'den') { if (!den.by(by)) return false; sing('move'); } else if (on === 'keeps') keeps.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
   return true;
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
@@ -523,8 +524,10 @@ async function meetUp(to: string): Promise<void> {
     const with_ = { mates() {
       if (!company) return;
       const names = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
-      for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
-      for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
+      // Among many that would never stop.
+      const few = names.size < MANY;
+      if (few) for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
+      if (few) for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       // Whoever takes over opens the door at another address.
       if (room && company.code !== room) toast(put(company.served ? t().movedCode : t().newCode, { code: company.code }));
@@ -561,6 +564,8 @@ addEventListener('pagehide', () => { if (company) leaveAll(); });
 const spots = new Map<number, { x: number; z: number; y: number; way: number; moves: boolean }>();
 /** The names over the heads, the number and the colour of everybody. */
 const heads = new Map<number, HTMLElement>();
+/** As many names as are shown where there are more people than MANY. */
+const NAMES = 10;
 function tags(): void {
   const mates = company ? company.all : [{ ...self(), id: 0, tint: prefs.tint, away: false }], here = new Set<number>(), mine = company?.me ?? 0;
   for (const m of mates) {
@@ -1324,7 +1329,11 @@ function stroll(dt: number): void {
   h.draw(drawn++ ? dt : 0.016);
   if (drawn > 20) h.pace(gap);
   mapped(dt);
-  for (const at of h.heads()) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
+  const tops = h.heads(), own = tops.find((at) => at.id < 0);
+  // Among many the names would cover everybody, so only those close by have theirs, and whoever says something.
+  const off = (at: { x: number; y: number }) => (own ? Math.hypot(at.x - own.x, at.y - own.y) : 0), last = tops.length > MANY ? tops.map(off).sort((a, b) => a - b)[NAMES] : Infinity;
+  for (const at of tops) { const e = heads.get(at.id); e?.classList.toggle('far', off(at) > last && !e.classList.contains('talks') && !e.querySelector('em')); }
+  for (const at of tops) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
 }
 
 /** What time it is, as on any console. */

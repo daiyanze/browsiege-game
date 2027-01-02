@@ -49,7 +49,9 @@ export function placeOf(code: string, from: readonly string[]): { hosts: string[
 }
 
 // ---- the way in ----
+/** At the door of a player, and at that of a server. */
 const MOST = 32;
+const MANY = 80;
 const read = (line = ''): any => { try { return JSON.parse(line); } catch { return null; } };
 
 /** The system asks people whether an app may use the local network. */
@@ -71,7 +73,7 @@ async function door(wires: Wires, again: string | undefined, server: boolean, on
     const m = read(line);
     if (guests.has(id)) { if (m?.d) on.heard(id, m.d); return; }
     // Anybody in the network can come to the door. Only who knows the code gets in.
-    if (m?.browsiege !== code || guests.size >= MOST) { wires.close(id); return; }
+    if (m?.browsiege !== code || guests.size >= (server ? MANY : MOST)) { wires.close(id); return; }
     guests.add(id);
     wires.send(id, JSON.stringify({ browsiege: code, ...(server && { server: true }) }));
     on.came(id);

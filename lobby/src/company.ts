@@ -5,6 +5,7 @@ import { Beacon, Chat, LanError, Nearby, Room, Voice, aroundTabs, meetTabs, type
 import { around, type Air } from '../../shared/online/near';
 import { ROOM } from '../../shared/online/room';
 import { SERVER } from '../../shared/online/table';
+import { MANY, often, type All } from '../../shared/online/walks';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
 import { LASTING, outfit, wearOf, type Tool } from './goods';
 import { TINTS } from './hall/hall';
@@ -29,13 +30,14 @@ export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
 export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; /** Somebody takes everybody in the room without the hall into this game, '' for one that is not known here. */ starts(id: number, game: string): void; ended(): void }
 
-/** People see where somebody is so many times a second, and in between they walk on. */
-const OFTEN = 80;
-
 export class Company {
   private known = new Map<number, Self>();
   private sent = 0;
   private last = '';
+  /** Counts what is different about the people, and the list as it was with that. */
+  private news = 0;
+  private list: { news: number; seats: unknown; all: Mate[] } | null = null;
+  private late = 0;
   /** What others in the network see of this room, while one leads it. */
   private sign: Beacon | null;
   /** Everybody knows it, so that it stays so when another one leads. */
@@ -44,9 +46,9 @@ export class Company {
     this.sign = air && new Beacon(line, air, { name: self.name, data: this.shown });
     line.on('seats', () => {
       for (const id of this.known.keys()) if (!line.seats.some((s) => s.id === id)) this.known.delete(id);
-      // Whoever has just come knows nobody yet.
-      this.tell(); this.last = '';
-      told.mates();
+      // Whoever has just come knows nobody yet. A server tells them itself.
+      if (!this.served) { this.tell(); this.last = ''; }
+      this.changed();
     });
     // Whoever has taken over has another code from then on.
     line.on('door', () => told.mates());
@@ -69,6 +71,18 @@ export class Company {
   get me(): number { return this.line.me; }
   /** Everybody, oneself too, by their number. Each has a colour that no one before them has. */
   get all(): Mate[] {
+    if (this.list?.news === this.news && this.list.seats === this.line.seats) return this.list.all;
+    const all = this.sorted();
+    this.list = { news: this.news, seats: this.line.seats, all };
+    return all;
+  }
+  /** Tells the page. Where many come and go at once it hears of it a few times a second. */
+  private changed(): void {
+    this.news++;
+    if (this.line.seats.length <= MANY) { this.told.mates(); return; }
+    this.late ||= window.setTimeout(() => { this.late = 0; if (!this.line.closed) this.told.mates(); }, 100);
+  }
+  private sorted(): Mate[] {
     const used = new Set<number>();
     return [...this.line.seats].sort((a, b) => a.id - b.id).map((s) => {
       const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', sat: 0, cup: 0, on: {}, has: [], den: false, wish: '' };
@@ -81,7 +95,7 @@ export class Company {
   /** One looks different now, or has gone into a game. */
   be(self: Self): void {
     self.sat = !self.in ? 0 : self.in === this.self.in ? this.self.sat : 1 + Math.max(0, ...[...this.known.values()].map((m) => m.sat));
-    this.self = self;
+    this.self = self; this.news++;
     if (this.sign) { this.sign.data = this.shown; this.sign.name = self.name; }
     this.tell(); this.told.mates(); }
   /** What the list of the others says of it besides the name. */
@@ -100,8 +114,13 @@ export class Company {
   /** Everybody who waits comes along into this game. */
   start(game: string): void { this.line.say({ t: 'go', g: game }); }
   walk(p: Spot): void {
-    const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
-    if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
+    const now = performance.now(), { served } = this, text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
+    if (now - this.sent < often(this.line.seats.length) || (text === this.last && now - this.sent < (served ? 5000 : 1000))) return;
+    if (served) {
+      this.line.say({ t: 'at', p: [p.x * 100, p.z * 100, p.y * 100, p.way, +p.moves].map(Math.round) }, { to: SERVER });
+      this.sent = now; this.last = text;
+      return;
+    }
     // Apps with the hall before this one read `x`, `z`, `y` and `d`, so those say where one would be there. `h` is where one really is.
     const old = there(p.x, p.z, p.y), cut = (n: number) => Math.round(n * 100) / 100;
     // What may get lost must be said again, so whoever stands says so once a second.
@@ -115,6 +134,7 @@ export class Company {
 
   /** Other people's pages say this, so nothing is taken as it comes. */
   private hear(from: number, d: any): void {
+    if (from === SERVER && d?.t === 'all') { this.hearAll(d); return; }
     if (d?.t === 'at' && typeof d.x === 'number' && typeof d.z === 'number') {
       const [x, z, y] = Array.isArray(d.h) ? d.h.map(Number) : [], same = [x, z, y].every(Number.isFinite);
       this.told.at(from, { ...(same ? { x, z, y } : here(d.x, d.z, Number(d.y), d.d > 45 && d.d < 500 ? Number(d.d) : 104.5, Number(d.c))), way: Number(d.way), moves: d.moves === true });
@@ -124,6 +144,18 @@ export class Company {
     if (d?.t === 'go' && this.known.get(from)?.den) this.told.starts(from, GAMES.some((g) => g.id === d.g) ? d.g : '');
     if (d?.t !== 'me' || from === SERVER) return;
     if (from === this.lead) this.bolt(d.lock === true);
+    this.learn(from, d);
+    this.changed();
+  }
+  /** What a server says for everybody. */
+  private hearAll({ me, at }: Partial<All>): void {
+    const here = (id: unknown): id is number => id !== this.me && this.line.seats.some((s) => s.id === id);
+    for (const p of Array.isArray(at) ? at : []) if (Array.isArray(p) && here(p[0]) && p.every(Number.isFinite)) this.told.at(p[0], { x: p[1] / 100, z: p[2] / 100, y: p[3] / 100, way: p[4], moves: p[5] === 1 });
+    let news = false;
+    for (const m of Array.isArray(me) ? me : []) if (Array.isArray(m) && here(m[0]) && m[1]) { this.learn(m[0], m[1]); news = true; }
+    if (news) this.changed();
+  }
+  private learn(from: number, d: any): void {
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),
       hero: Object.hasOwn(CAST, String(d.hero)) ? String(d.hero) : 'badger',
@@ -134,6 +166,5 @@ export class Company {
       on: outfit(d.on), has: LASTING.filter((h) => Array.isArray(d.has) && d.has.includes(h)),
       den: d.den === true, wish: GAMES.some((g) => g.id === d.wish) ? String(d.wish) : '',
     });
-    this.told.mates();
   }
 }

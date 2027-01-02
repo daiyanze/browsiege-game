@@ -31,6 +31,7 @@ const LOOK = `.party{position:fixed;inset:0;z-index:900;display:grid;place-items
 .party .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px;min-height:0;overflow:auto}
 .party section{display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;border:3px solid #51436a;border-radius:14px}.party section.yours{border-color:#ffd257}
 .party section>button{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 10px;min-height:44px}.party section.yours>button{opacity:1;background:none}
+.party .leaf{display:flex;align-items:center;justify-content:center;gap:12px}.party .leaf b{min-width:4em;text-align:center;font-size:16px}.party .leaf button{flex:none;width:64px;min-height:44px;padding:0}
 .party small{font-size:14px;font-weight:500}
 .party section ul{grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));overflow:visible}
 .party .split button,.party section li{font-size:15px}.party section li{min-width:0;min-height:44px;padding:0 8px}.party section li.self{outline:2px solid #ffd257;outline-offset:-2px}
@@ -38,8 +39,14 @@ const LOOK = `.party{position:fixed;inset:0;z-index:900;display:grid;place-items
 .party li button[aria-pressed=true]{outline:3px solid #fff;outline-offset:-3px;border-radius:10px}.party li u{flex:none;text-decoration:none;color:#ffd257}
 @media(max-width:480px){.party .teams{grid-template-columns:1fr}}
 @media(max-height:700px) and (max-width:480px),(max-height:430px){.party .split{gap:7px;padding:10px 12px}.party .split h2{display:none}.party .split p{font-size:14px;line-height:1.25}}
+@media(max-height:620px) and (min-width:400px){.party .crowd .teams{grid-template-columns:1fr 1fr}}
+@media(max-width:480px),(max-height:620px){.party .crowd section ul{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.party .crowd nav button{flex:1 1 84px;min-height:44px;padding:2px 6px;font-size:14px}.party .crowd nav .go{flex:1 0 100%}}
+@media(max-height:620px){.party .leaf b{min-width:3em}.party .leaf button{min-height:44px;width:54px}}
 @media(max-height:430px){.party .split{gap:5px;padding:7px 12px}.party .split nav{gap:6px}.party .split nav button{flex:1 1 96px;padding:2px 6px;font-size:14px}.party .split .go{order:0}.party>div{gap:6px;padding:10px 14px}.party h2{font-size:18px}.party p{font-size:14px}}`;
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+/** More than the eight that fit into the panel at once. */
+const many = (people: number): boolean => people > 8;
 
 export interface Host<P, O> {
   /** What everybody plays: how many, and what may be picked. */
@@ -87,6 +94,8 @@ export class Party<P, O> {
   private teams: Teams | null = null;
   /** Whom the one who leads has pressed while the other team is full. The next one over there changes places with them. */
   private chosen = -1;
+  /** Which page of the list is shown, when there are too many for one. */
+  private page = 0;
 
   /** Null when this page is played alone. */
   static here<P, O>(host: Host<P, O>): Party<P, O> | null { const line = lineHere(); return line ? new Party(line, host) : null; }
@@ -109,6 +118,8 @@ export class Party<P, O> {
     if (typeof host.sides === 'function') { this.teams = sidesAt(this.table, host.game.seats[1]); this.teams.on('change', () => { this.fit(); this.draw(); }); }
     this.tell();
     setInterval(() => this.look(), 500);
+    // Another window has room for more of them, or for less.
+    addEventListener('resize', () => { if (many(this.table.people.length)) this.draw(); });
     // Whatever is typed is for the panel while it is open, not for the page below.
     addEventListener('keydown', (e) => {
       if (!this.sheet) return;
@@ -149,7 +160,9 @@ export class Party<P, O> {
     const { sides } = this.host, { teams } = this;
     if (!teams || typeof sides !== 'function' || !this.opts || !this.table.leads) return;
     const size = sides(this.opts, this.table.people.length);
-    if (teams.size[0] !== size) teams.set({ size });
+    // More than one side can take, which only a server lets in: then there have to be two.
+    const two = many(this.table.people.length) && this.table.people.length > size && teams.together;
+    if (teams.size[0] !== size || two) teams.set({ size, ...(two && { together: false }) });
   }
   /** There are teams to pick from, with what has been picked. */
   private get split(): boolean { return !!this.teams && !this.teams.together && this.teams.size[0] > 0; }
@@ -252,7 +265,15 @@ export class Party<P, O> {
     if (this.live && this.live.lead !== this.lead) { this.lead = this.live.lead; if (!this.live.over) this.say(this.lead === this.table.me ? this.w.youLead : this.w.leads(this.nameOf(this.lead))); }
     this.draw();
   }
+  private soon = 0;
+  /** Where many come at once it is drawn once for all of them. */
   private draw(): void {
+    if (!this.sheet) return;
+    if (!many(this.table.people.length)) return this.paint();
+    this.soon ||= window.setTimeout(() => { this.soon = 0; this.paint(); }, 60);
+  }
+  /** `each` is how many of a list are on one page. It is tried with less until everything is in sight. */
+  private paint(each = 8): void {
     if (!this.sheet) return;
     const w = this.w, { people, me, lead, leads } = this.table, [least, most] = this.host.game.seats, name = (id: number) => this.nameOf(id);
     const all = people.filter((p) => !p.away), able = this.able.length, busy = people.some((p) => p.id !== me && this.cards.get(p.id)?.round), nav = el('nav'), { teams } = this;
@@ -279,6 +300,10 @@ export class Party<P, O> {
       e.append(b);
       return e;
     };
+    // With several pages one finds oneself on the first one.
+    const crowd = many(people.length), longest = split ? Math.max(...teams!.all.map((ids) => ids.length)) : people.length, pages = crowd ? Math.max(1, Math.ceil(longest / each)) : 1;
+    this.page = Math.max(0, Math.min(this.page, pages - 1));
+    const part = (of: (typeof people)[number][]) => (crowd ? [...of.filter((p) => p.id === me), ...of.filter((p) => p.id !== me)].slice(this.page * each, (this.page + 1) * each) : of).map(row);
     let list: HTMLElement;
     if (split) {
       list = el('div', 'teams');
@@ -286,11 +311,11 @@ export class Party<P, O> {
         const e = el('section', team === teams!.mine ? 'yours' : ''), ul = el('ul'), full = teams!.full(team), own = team === teams!.mine;
         const queued = teams!.waits(me) === team, join = button(`t${team}`, '', () => { teams!.want(queued ? teams!.mine : team); }, own);
         join.append(el('span', '', w.team(team + 1)), el('small', '', `${ids.length}/${teams!.size[team]} ${own ? w.yours : queued ? w.queued : over.length ? w.trade(over[0].name) : full ? w.queue : w.join}`));
-        ul.append(...people.filter((p) => ids.includes(p.id)).map(row));
+        ul.append(...part(people.filter((p) => ids.includes(p.id))));
         e.append(join, ul);
         return e;
       }));
-    } else { list = el('ul'); list.append(...people.map(row)); }
+    } else { list = el('ul'); list.append(...part([...people])); }
     const text = busy ? w.playing : people.length > most ? w.full(most) : able < least ? w.need(least) : people.length < 2 ? w.alone  : first >= 0 ? w.pick(people.find((p) => p.id === first)?.name ?? '') : over.length ? w.asks(over[0].name) : leads ? (split ? w.moves : w.first) : `${split ? `${w.picks} ` : ''}${w.rules(name(lead))}`;
     const had = this.box.contains(document.activeElement) && ((document.activeElement as HTMLElement).dataset.key ?? '');
     const back = button('back', w.change, () => this.back()), go = button('go', !leads ? w.waitFor(name(lead)) : able < Math.min(all.length, most) ? w.without(able, Math.min(all.length, most)) : w.go, () => this.start(), !leads || able < least || busy);
@@ -301,17 +326,28 @@ export class Party<P, O> {
       nav.prepend(button('side', `${versus ? w.against : w.with_}${leads ? ' ⇄' : ''}`, () => {
         if (teams) { teams.set({ together: versus }); return; }
         this.card = { ...this.card, versus: !this.card.versus }; this.tell(); this.draw();
-      }, !leads || people.length < 2));
+      }, !leads || people.length < 2 || (!!teams && crowd && people.length > teams.size[0])));
     }
-    const in_ = el('div', split ? 'split' : '');
+    const in_ = el('div', `${split ? 'split' : ''}${crowd ? ' crowd' : ''}`.trim());
     in_.append(el('h2', '', w.title), list, el('p', '', text));
     if (this.host.free) in_.append(el('p', '', w.free));
+    if (pages > 1) {
+      const leaf = el('div', 'leaf'), turn = (key: string, text: string, by: number) => { const b = button(key, text, () => { this.page += by; this.paint(); }, by < 0 ? !this.page : this.page >= pages - 1); b.setAttribute('aria-label', `${this.page + 1 + by} / ${pages}`); return b; };
+      leaf.append(turn('less', '◀', -1), el('b', '', `${this.page + 1} / ${pages}`), turn('more', '▶', 1));
+      in_.append(leaf);
+    }
     in_.append(nav);
     this.box.setAttribute('aria-label', w.title);
     this.box.replaceChildren(in_);
+    if (crowd && each > 1 && (list.scrollHeight > list.clientHeight + 1 || in_.scrollHeight > in_.clientHeight + 1 || this.box.scrollHeight > this.box.clientHeight + 1)) {
+      // Whoever was on this page stays near.
+      const at = this.page * each, less = each > 4 ? each - 2 : each - 1;
+      this.page = Math.floor(at / less);
+      return this.paint(less);
+    }
     if (had === false) return;
     // Whoever has gone over is on the button of the other team, which is the one to press next.
-    const now = [had, had === 't0' ? 't1' : had === 't1' ? 't0' : '', 'go', 'back'].map((k) => k && this.box.querySelector<HTMLButtonElement>(`[data-key="${k}"]:not(:disabled)`)).find(Boolean);
+    const now = [had, had === 't0' ? 't1' : had === 't1' ? 't0' : had === 'less' ? 'more' : had === 'more' ? 'less' : '', 'go', 'back'].map((k) => k && this.box.querySelector<HTMLButtonElement>(`[data-key="${k}"]:not(:disabled)`)).find(Boolean);
     if (now) now.focus({ preventScroll: true });
   }
 }
