@@ -19,7 +19,7 @@ const OWN = 8, LARGE = 100_000;
 const WAIT = 4;
 
 /** One file, and what has come of it. `own` ones have been brought by whoever plays, the others are the samples. */
-interface Addon { file: string; text: string; own: boolean; on: boolean; brings: Brought | null; fault: string; frame: ModFrame | null; asks: Map<number, (did: unknown) => void> }
+interface Addon { file: string; text: string; own: boolean; on: boolean; brings: Brought | null; fault: string; frame: ModFrame | null; /** It has not answered a question in time. */ slow: boolean; asks: Map<number, (did: unknown) => void> }
 export interface Asks { say(text: string): void; sing(what: 'move' | 'pick' | 'back' | 'tick' | 'win'): void; /** Something is on or off now, or has arrived. */ changed(): void }
 /** A tool of a mod that is on. */
 export interface Tool { key: string; name: string; about: string; brush: boolean }
@@ -42,7 +42,7 @@ export class Addons {
     const file = $<HTMLInputElement>('addonFile'); $('addonOpen').onclick = () => file.click();
     file.onchange = async () => { const f = file.files?.[0]; file.value = ''; if (f) await this.bring(f); };
   }
-  private fresh(file: string, text: string, own: boolean, on: boolean): Addon { return { file, text, own, on, brings: null, fault: '', frame: null, asks: new Map() }; }
+  private fresh(file: string, text: string, own: boolean, on: boolean): Addon { return { file, text, own, on, brings: null, fault: '', frame: null, slow: false, asks: new Map() }; }
   /** False if the browser has no room for it. */
   private store(): boolean {
     const has = { off: this.all.filter((a) => !a.own && !a.on).map((a) => a.file), own: this.all.filter((a) => a.own).map(({ file, text, on }) => ({ file, text, on })) };
@@ -52,7 +52,7 @@ export class Addons {
   // ---- what runs ----
   begin(who: 'make' | 'page'): void { this.busy.add(who); for (const a of this.all) this.read(a); this.asks.changed(); }
   end(who: 'make' | 'page'): void { this.busy.delete(who); if (!this.busy.size) for (const a of this.all) this.halt(a); }
-  private halt(a: Addon): void { this.wait(a, false); a.frame?.stop(); a.frame = null; for (const f of a.asks.values()) f(null); a.asks.clear(); }
+  private halt(a: Addon): void { this.wait(a, false); a.frame?.stop(); a.frame = null; a.slow = false; for (const f of a.asks.values()) f(null); a.asks.clear(); }
   /** Finds out what is in it. A script is asked in its frame, and goes on running there for its tools. */
   private read(a: Addon): void {
     const script = a.file.endsWith('.js');
@@ -77,12 +77,15 @@ export class Addons {
     if (!said || typeof said !== 'object') return;
     this.wait(a, false); const s = said as { has?: unknown; n?: unknown; did?: unknown };
     if ('has' in s) { if (a.brings || a.fault || !s.has) return; const mod = hearMod(s.has); if (mod) this.take(a, mod); else a.fault = 'not understood'; if (a.fault) this.halt(a); this.news(); return; }
-    if (typeof s.n === 'number') { const f = a.asks.get(s.n); a.asks.delete(s.n); f?.(s.did); }
+    if (typeof s.n === 'number') { a.slow = false; const f = a.asks.get(s.n); a.asks.delete(s.n); f?.(s.did); }
   }
   private wrong(a: Addon, p: Problem): void {
     const text = `${p.at ? `${p.at}: ` : ''}${p.text}${p.line ? ` (${p.line})` : ''}`;
     // A tool that has failed once is not called again, but the rest of the mod still works.
     if (a.brings && p.why === 'mod') { for (const f of a.asks.values()) f(undefined); a.asks.clear(); return; }
+    // The frames may share one process, and then a loop in one stops the others too. It is put down to the one that owes an answer.
+    const owes = (o: Addon): boolean => !!o.frame && (!o.brings || o.slow || o.asks.size > 0), by = p.why === 'stuck' && !owes(a) ? this.all.find((o) => o !== a && owes(o)) : undefined;
+    if (by) { by.fault ||= text; this.halt(by); this.halt(a); this.read(a); return this.news(); }
     a.fault ||= text; this.halt(a); this.news();
   }
   private news(): void { this.asks.changed(); if (!$('addons').hidden) this.show(); }
@@ -102,7 +105,7 @@ export class Addons {
   /** Lets a tool look at the hall. Null if it wants nothing changed, undefined if it has failed. */
   async call(key: string, hall: ToolHall, most: number): Promise<{ add: Item[]; take: number[] } | null | undefined> {
     const [id, tool] = key.slice(5).split('/'), a = this.live.find((o) => o.brings.id === id); if (!a?.frame) return undefined;
-    const n = ++this.n, did = await new Promise<unknown>((done) => { a.asks.set(n, done); this.wait(a, true); a.frame!.tell({ n, tool, hall }); setTimeout(() => { if (a.asks.delete(n)) done(undefined); }, WAIT * 1000); });
+    const n = ++this.n, did = await new Promise<unknown>((done) => { a.asks.set(n, done); this.wait(a, true); a.frame!.tell({ n, tool, hall }); setTimeout(() => { if (a.asks.delete(n)) { a.slow = true; done(undefined); } }, WAIT * 1000); });
     if (did === undefined) return undefined;
     return heard(did, hall, (k) => (Object.hasOwn(DECOR_SIZES, k) || k === 'pillar' || MADE.has(k) ? k : a.brings.decor.find((d) => d[0] === k)?.[1] ?? null), most);
   }
