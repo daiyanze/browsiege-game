@@ -105,9 +105,13 @@ export class Pages {
   /** Works out again what fits. Whatever was first on the page stays on it. */
   lay(): void {
     this.going?.ends();
-    const { clientWidth: w, clientHeight: h } = this.box;
-    if (!w || !h || !this.items.length) return;
-    const first = this.items[this.page * this.size], how = this.how(), f = fit(w, h, this.items.length, how), s = this.box.style;
+    if (!this.box.clientWidth || !this.box.clientHeight || !this.items.length) return;
+    const first = this.items[this.page * this.size], how = this.how(), s = this.box.style, room = () => fit(this.box.clientWidth, this.box.clientHeight, this.items.length, how);
+    // On a phone the dots take room only when there are several pages. So it always starts without them, and measures
+    // again once they are there: if it took the room as it finds it, the two could chase each other for ever.
+    this.dots.replaceChildren();
+    let f = room();
+    if (f.cols * f.rows < this.items.length) { this.mark(0, Math.ceil(this.items.length / (f.cols * f.rows))); f = room(); }
     this.size = f.cols * f.rows; this.cols = f.cols;
     // The last page may have fewer rows. They begin as high up as on the others.
     s.setProperty('--rows', this.pages > 1 ? `repeat(${f.rows},${f.h}px)` : 'none');
@@ -120,8 +124,11 @@ export class Pages {
     const on = new Set(this.part(page));
     for (const e of this.items) e.hidden = !on.has(e);
     if (this.less && this.more) { this.less.disabled = this.page === 0; this.more.disabled = this.page >= this.pages - 1; this.less.hidden = this.more.hidden = this.pages < 2; }
-    const many = this.pages > 12;
-    this.dots.replaceChildren(...many ? [`${this.page + 1} / ${this.pages}`] : Array.from({ length: this.pages < 2 ? 0 : this.pages }, (_, i) => { const d = document.createElement('i'); d.classList.toggle('at', i === this.page); return d; }));
+    this.mark(this.page, this.pages);
     this.dots.setAttribute('aria-label', `${this.page + 1} / ${this.pages}`);
+  }
+  /** The dots, or numbers when there would be too many. None for a single page. */
+  private mark(at: number, of: number): void {
+    this.dots.replaceChildren(...of > 12 ? [`${at + 1} / ${of}`] : Array.from({ length: of < 2 ? 0 : of }, (_, i) => { const d = document.createElement('i'); d.classList.toggle('at', i === at); return d; }));
   }
 }
