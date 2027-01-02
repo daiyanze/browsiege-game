@@ -8,10 +8,11 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:busyline';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:folk';
-import { Loop, Menu, Shell, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Menu, Notice, Shell, Thumbs, keep, kept } from '../../../shared/engine';
 import { CAST } from '../../escape/src/heroes';
 import { HERO_WORDS } from '../../../shared/content/words';
 import { Drops, Pay } from '../../../shared/content/pay';
+import { newMusic } from './music';
 import { Sound } from './sound';
 import { Bots } from './bots';
 import { Arm, BODY, CAR, CARS, CarKind, DT, GEAR, GUNS, Gear, GunId, HAUL, ITEM, ITEMS, JOBS, Job, KIT, Kit, Length, Level, MAINS, PISTOLS, RULES, SIGHT, SIZES, SHELF, SKILLS, TOOL, TOSSES, TRAFFIC, Team, TossId, isToss } from './data';
@@ -51,6 +52,7 @@ const save = (): void => keep('busyline', chosen);
 const kit = (): Kit => ({ job: chosen.job, main: chosen.main, pistol: chosen.pistol, toss: chosen.toss, gear: chosen.gear });
 
 const sound = new Sound();
+const music = newMusic(sound);
 let view: View, sim: Sim, bots: Bots;
 /** The panel to choose weapons and a place on, while one is down. */
 let deploying = false;
@@ -651,8 +653,9 @@ function tiltTo(p: Person, at: [number, number]): number {
 }
 
 // ---- what is on the screen besides the scene ---------------------------------------------------
-let sayT = 0, hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, deadT = 0, why = '', planT = 0, radarT = 0, beltKey = '';
-function say(big: string, small: string, secs: number): void { text('big', big); text('small', small); sayT = secs; }
+let hurtT = 0, hitT = 0, fromT = 0, fromAt = 0, deadT = 0, why = '', planT = 0, radarT = 0, beltKey = '';
+const banner = new Notice<{ big: string; small: string }>((n) => { if (n) { text('big', n.big); text('small', n.small); } });
+function say(big: string, small: string, secs: number): void { banner.say({ big, small }, secs); }
 
 function hear(e: Event): void {
   const ear = me();
@@ -815,8 +818,8 @@ function hud(dt: number): void {
   got.t -= dt;
   $('gains').hidden = got.t <= 0 || !up;
   $('gains').style.opacity = String(Math.min(1, got.t * 2.5));
-  hitT -= dt; sayT -= dt; hurtT -= dt; fromT -= dt * 0.8;
-  $('mid').style.opacity = String(Math.max(0, Math.min(1, sayT * 2)));
+  hitT -= dt; banner.step(dt); hurtT -= dt; fromT -= dt * 0.8;
+  $('mid').style.opacity = String(Math.min(1, banner.left * 2));
   $('hurt').style.opacity = String(Math.max(0, hurtT * 1.4) + (up && p.hp < 25 ? 0.25 : 0));
   $('alive').hidden = !up;
   const tab = controls.down('score') || (touch && held.has('score'));
@@ -1087,6 +1090,7 @@ let before = 0;
 /** For films: the computer plays for the player too, and the camera follows. */
 let pilot = false;
 const loop = new Loop((dt) => {
+  music.scene(shell.now === 'play' || shell.now === 'paused' ? 'game' : null, shell.now === 'paused');
   const now = performance.now(), gap = now - before;
   before = now;
   command(dt);
@@ -1151,7 +1155,7 @@ function words(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
   hints();
   for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
-  for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.v));
+  for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.value));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
@@ -1163,23 +1167,17 @@ function restart(): void { guide.close(); away(); shell.show('title'); }
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(sheet: HTMLImageElement): void {
-  for (const key of ['level', 'length', 'size'] as const) {
-    const all = [...$(`set-${key}`).querySelectorAll('button')], show = (): void => all.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(chosen[key]))));
-    for (const b of all) b.addEventListener('click', () => { Object.assign(chosen, { [key]: key === 'size' ? Number(b.dataset.v) : b.dataset.v }); save(); show(); });
-    show();
-  }
-  const rides = [...$('set-vehicles').querySelectorAll('button')], ridden = (): void => rides.forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === chosen.vehicles)));
-  for (const b of rides) b.addEventListener('click', () => { chosen.vehicles = b.dataset.v === 'on'; save(); ridden(); hints(); });
-  ridden();
-  const box = $('cast'), show = (): void => { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === chosen.hero))); text('who', T.hero(HERO_WORDS[LANG][CAST[chosen.hero]][0])); };
-  CAST.forEach((id, i) => {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', HERO_WORDS[LANG][id][0]);
-    b.append(canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58)));
-    b.addEventListener('click', () => { chosen.hero = i; save(); show(); });
-    box.append(b);
+  const pick = <K extends 'level' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); } }); };
+  pick('level', Object.keys(SKILLS) as Level[]);
+  pick('length', Object.keys(TRAFFIC) as Length[]);
+  pick('size', SIZES);
+  new Choice($('set-vehicles'), { of: [true, false], was: chosen.vehicles, change(v) { chosen.vehicles = v; save(); hints(); } });
+  const named = (i: number): string => HERO_WORDS[LANG][CAST[i]][0], who = (): void => text('who', T.hero(named(chosen.hero)));
+  new Choice<number>($('cast'), {
+    of: [...CAST.keys()], was: chosen.hero, name: named, change(i) { chosen.hero = i; save(); who(); },
+    draw: (i) => canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58)),
   });
-  show();
+  who();
   for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
   $('enter').addEventListener('click', enter);
   $('resume').addEventListener('click', () => shell.resume());

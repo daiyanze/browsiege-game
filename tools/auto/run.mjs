@@ -68,8 +68,8 @@ function finish(g) {
   const pay = g.counts[g.coins]?.pay;
   if (pay) {
     const rate = (e) => e.coins / (e.secs / 60);
-    c.fact('字节币', Object.entries(pay).map(([k, e]) => `${{ won: '赢', lost: '输', draw: '平' }[k] ?? k}一局平均 ${Math.round(e.coins / e.n)}（每分钟 ${Math.round(rate(e))}）`).join('，'));
-    if (pay.won) c.between('赢一局每分钟赚的字节币', rate(pay.won), [120, 380], (v) => `${Math.round(v)}`, '按电脑的时长算，目标约 200');
+    c.fact('字节币', Object.entries(pay).map(([k, e]) => `${{ won: '赢', lost: '输', draw: '平' }[k] ?? k}一局平均 ${Math.round(e.coins / e.n)}（每分钟 ${rate(e).toFixed(1)}）`).join('，'));
+    if (pay.won) c.between('赢一局每分钟赚的字节币', rate(pay.won), [12, 38], (v) => v.toFixed(1), '按电脑的时长算，目标约 20');
   }
   for (const b of g.broken) c.checks.unshift({ state: 'bad', name: '脚本没跑成', got: b, want: '', note: '' });
   Object.assign(g, { facts: c.facts, checks: c.checks, charts: c.charts });

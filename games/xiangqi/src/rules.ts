@@ -25,13 +25,13 @@ const DIAG = [[-1, -1], [1, -1], [-1, 1], [1, 1]], LINE = [[0, -1], [-1, 0], [1,
 const LEAP = [[-1, -2], [1, -2], [-1, 2], [1, 2], [-2, -1], [-2, 1], [2, -1], [2, 1]];
 const on = (x: number, y: number) => x >= 0 && y >= 0 && x < 9 && y < 10;
 /** For every cell: where a piece can go, and what must be empty for that. Made anew when a mod changes the rules. */
-const KING: number[][][] = [[], []], GUARD: number[][][] = [[], []], PAWN: number[][][] = [[], []];
+export const KING: number[][][] = [[], []], GUARD: number[][][] = [[], []], PAWN: number[][][] = [[], []];
 /** Pairs of where to and what is in the way. `HIT` is the same seen from where the horse goes. */
-const BISHOP: number[][][] = [[], []], KNIGHT: number[][] = [], HIT: number[][] = [];
+export const BISHOP: number[][][] = [[], []], KNIGHT: number[][] = [], HIT: number[][] = [];
 /** From where a soldier of that side gives check to a cell. */
-const PRICK: number[][][] = [[], []];
+export const PRICK: number[][][] = [[], []];
 /** The cells in each of four directions. */
-const RAYS: number[][][] = [];
+export const RAYS: number[][][] = [];
 export function table(): void {
   for (let c = 0; c < CELLS; c++) {
     const x = c % 9, y = Math.floor(c / 9), steps = (ways: number[][], k = 1) => ways.filter(([dx, dy]) => on(x + dx * k, y + dy * k)).map(([dx, dy]) => c + dx * k + dy * k * 9);

@@ -3,7 +3,7 @@
 import type { Pad } from '../../shared/engine';
 import { DOES, PADDED, PADS, capOf, prefs, reset, save, usable, type Does, type PadDoes, type Padded } from './prefs';
 import { FIRST_COINS, coins, cookies, restart } from '../../shared/content/coins';
-import { COIN_SVG } from '../../shared/content/coin-words';
+import { COIN_SVG, short } from '../../shared/content/coin-words';
 import { COOKIE_SVG } from './bank';
 import { still } from './pages';
 import { LANGS, WORDS, type Key, type Lang } from './words';
@@ -64,8 +64,8 @@ export class Settings {
   /** Whether the next press takes all coins and cookies away. */
   private sure = false;
   private points(): HTMLElement {
-    const t = WORDS[prefs.lang], have = document.createElement('i'), b = button(this.sure ? t.wipeSure : t.wipePoints), n = (v: number) => v.toLocaleString(LANGS[prefs.lang][0]);
-    have.innerHTML = `${COIN_SVG}<span></span>${COOKIE_SVG}<span></span>`; have.children[1].textContent = n(coins()); have.children[3].textContent = n(cookies());
+    const t = WORDS[prefs.lang], have = document.createElement('i'), b = button(this.sure ? t.wipeSure : t.wipePoints);
+    have.innerHTML = `${COIN_SVG}<span></span>${COOKIE_SVG}<span></span>`; have.children[1].textContent = short(coins()); have.children[3].textContent = short(cookies());
     b.className = `plate${this.sure ? ' sure' : ''}`; b.id = 'wipe';
     b.onclick = () => { if (this.sure) { restart(); this.asks.changed('all'); this.asks.say(t.wiped.replace('{n}', String(FIRST_COINS))); } this.sure = !this.sure; this.show(); $('wipe').focus({ preventScroll: true }); };
     // Whoever goes elsewhere has not agreed. Only the words change, so that what one goes to keeps the focus.

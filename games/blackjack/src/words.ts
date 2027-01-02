@@ -26,7 +26,7 @@ const zh = {
   table: '这一桌的对手', foes: '五种下注方式', anyone: '每局随机来四只动物，再加一只坐庄。开局后在菜单的规则里看谁怎么下注。',
   styles: { miser: '每次只下最少，等别人犯错。', steady: '每次下一成左右，很稳。', gambler: '一上来就下大注，走得快，偶尔也冲得高。', copycat: '前一个人下多少，它就下多少。', reader: '盯着名次下注。落后就追，领先就守。' } as Record<StyleId, string>,
   book: [
-    { head: '目标', text: '每人 1,000 块 Cookie 开局。每 5 手打完，最少的那个离桌，输光的也离桌。第 20 手打完，剩下的人里最多的赢。最少的有两个，就加赛一手。这 1,000 块从你自己的 Cookie 里出，不够的用字节币 1:1 换，结束时剩多少带走多少。练习桌的白送，不能带走。' },
+    { head: '目标', text: '每人 100 块 Cookie 开局。每 5 手打完，最少的那个离桌，输光的也离桌。第 20 手打完，剩下的人里最多的赢。最少的有两个，就加赛一手。这 100 块从你自己的 Cookie 里出，不够的用字节币 1:1 换，结束时剩多少带走多少。练习桌的白送，不能带走。' },
     { head: '点数', text: '手里的牌加起来尽量接近 21，超过就“崩溃”，这一注没了。J、Q、K 算 10，A 算 1 或 11，哪个好算哪个。' },
     { head: '轮到你时', text: '要牌：再拿一张。停牌：不要了。加倍：注码翻倍，只再拿一张。分牌：头两张点数一样时，拆成两手各打各的，每手一份注码。' },
     { head: '庄家', text: '一张亮着，一张扣着。大家打完才翻开，不到 17 点必须补牌，到了 17 点必须停。它不会看人出牌。' },
@@ -55,7 +55,7 @@ const en: Words = {
   table: 'At this table', foes: 'Five ways to bet', anyone: 'Every game brings four animals at random and a fifth for the bank. Once it has begun, the rules in the menu say who bets how.',
   styles: { miser: 'Bets the least each time and waits for others to slip.', steady: 'Bets about a tenth each time.', gambler: 'Bets big from the start. Leaves early, or gets far ahead.', copycat: 'Bets whatever the one before has bet.', reader: 'Watches the ranking. Chases when behind, sits tight when ahead.' },
   book: [
-    { head: 'The goal', text: 'Everybody starts with 1,000 cookies. After every 5 hands, the one with the fewest leaves. So does anybody with none. After hand 20, the one with the most wins. If two share last place, one extra hand is played. Your 1,000 are your own. Missing ones are changed from bytes, one for one, and you take home what is left. At the practice table they are free and stay there.' },
+    { head: 'The goal', text: 'Everybody starts with 100 cookies. After every 5 hands, the one with the fewest leaves. So does anybody with none. After hand 20, the one with the most wins. If two share last place, one extra hand is played. Your 100 are your own. Missing ones are changed from bytes, one for one, and you take home what is left. At the practice table they are free and stay there.' },
     { head: 'Counting', text: 'Get as close to 21 as you can. Above it your hand crashes and the bet is gone. J, Q and K count 10. An ace counts 1 or 11, whichever is better.' },
     { head: 'Your turn', text: 'Hit: take a card. Stand: take no more. Double: double the bet and take just one more card. Split: if your first two count the same, play them as two hands with a bet on each.' },
     { head: 'The bank', text: 'One card is up, one is down. It is turned over when everybody is done. The bank must draw below 17 and must stop from 17 on. It never decides anything.' },
@@ -83,7 +83,7 @@ const fr: Words = {
   table: 'À cette table', foes: 'Cinq façons de miser', anyone: 'Chaque partie réunit quatre animaux au hasard, et un cinquième tient la banque. Une fois la partie lancée, les règles du menu disent qui mise comment.',
   styles: { miser: 'Mise toujours le minimum et attend les erreurs.', steady: 'Mise environ un dixième à chaque fois.', gambler: 'Mise gros dès le début. Sort vite, ou prend le large.', copycat: 'Mise autant que le joueur d’avant.', reader: 'Surveille le classement. Attaque en retard, se protège en avance.' },
   book: [
-    { head: 'Le but', text: 'Chacun commence avec 1 000 cookies. Toutes les 5 mains, celui qui en a le moins sort. Celui qui n’en a plus aussi. Après la main 20, le plus riche gagne. Si deux joueurs partagent la dernière place, on joue une main en plus. Vos 1 000 cookies sont à vous. S’il en manque, des octets sont changés, un pour un, et vous repartez avec ce qui reste. À la table d’essai, ils sont offerts et y restent.' },
+    { head: 'Le but', text: 'Chacun commence avec 100 cookies. Toutes les 5 mains, celui qui en a le moins sort. Celui qui n’en a plus aussi. Après la main 20, le plus riche gagne. Si deux joueurs partagent la dernière place, on joue une main en plus. Vos 100 cookies sont à vous. S’il en manque, des octets sont changés, un pour un, et vous repartez avec ce qui reste. À la table d’essai, ils sont offerts et y restent.' },
     { head: 'Compter', text: 'Approchez-vous de 21. Au-delà, la main plante et la mise est perdue. J, Q et K valent 10. L’as vaut 1 ou 11, au mieux.' },
     { head: 'À votre tour', text: 'Carte : en prendre une. Rester : ne plus en prendre. Doubler : doubler la mise et prendre une seule carte. Séparer : si vos deux premières cartes ont la même valeur, en faire deux mains avec une mise sur chacune.' },
     { head: 'La banque', text: 'Une carte est visible, l’autre cachée. On la retourne quand tout le monde a fini. La banque doit tirer sous 17 et s’arrêter à partir de 17. Elle ne décide rien.' },
@@ -111,7 +111,7 @@ const de: Words = {
   table: 'An diesem Tisch', foes: 'Fünf Arten zu setzen', anyone: 'In jedem Spiel kommen vier zufällige Tiere, ein fünftes hält die Bank. Sobald es läuft, steht in den Regeln im Menü, wer wie setzt.',
   styles: { miser: 'Setzt immer das Minimum und wartet auf Fehler.', steady: 'Setzt jedes Mal etwa ein Zehntel.', gambler: 'Setzt sofort hoch. Fliegt früh raus oder zieht davon.', copycat: 'Setzt so viel wie der Spieler davor.', reader: 'Achtet auf die Rangliste. Greift hinten an, sichert vorn ab.' },
   book: [
-    { head: 'Das Ziel', text: 'Alle beginnen mit 1.000 Cookies. Nach je 5 Händen geht, wer am wenigsten hat. Wer keine mehr hat, geht auch. Nach Hand 20 gewinnt, wer am meisten hat. Teilen sich zwei den letzten Platz, gibt es eine Extrahand. Deine 1.000 bringst du selbst mit. Fehlende werden eins zu eins aus Bytes getauscht, und was übrig ist, nimmst du mit. Am Übungstisch sind sie geschenkt und bleiben dort.' },
+    { head: 'Das Ziel', text: 'Alle beginnen mit 100 Cookies. Nach je 5 Händen geht, wer am wenigsten hat. Wer keine mehr hat, geht auch. Nach Hand 20 gewinnt, wer am meisten hat. Teilen sich zwei den letzten Platz, gibt es eine Extrahand. Deine 100 bringst du selbst mit. Fehlende werden eins zu eins aus Bytes getauscht, und was übrig ist, nimmst du mit. Am Übungstisch sind sie geschenkt und bleiben dort.' },
     { head: 'Zählen', text: 'Komm so nah wie möglich an 21. Darüber stürzt die Hand ab und der Einsatz ist weg. J, Q und K zählen 10. Das Ass zählt 1 oder 11, je nachdem, was besser ist.' },
     { head: 'Wenn du dran bist', text: 'Karte: eine nehmen. Halten: keine mehr. Verdoppeln: doppelter Einsatz und genau eine Karte. Teilen: Zählen deine ersten zwei gleich viel, spielst du sie als zwei Hände mit je einem Einsatz.' },
     { head: 'Die Bank', text: 'Eine Karte liegt offen, eine verdeckt. Sie wird umgedreht, wenn alle fertig sind. Unter 17 muss die Bank ziehen, ab 17 muss sie halten. Sie entscheidet nichts.' },
@@ -139,7 +139,7 @@ const pt: Words = {
   table: 'Nesta mesa', foes: 'Cinco jeitos de apostar', anyone: 'Cada partida traz quatro animais ao acaso, e um quinto cuida da banca. Depois de começar, as regras no menu dizem quem aposta como.',
   styles: { miser: 'Aposta sempre o mínimo e espera os erros dos outros.', steady: 'Aposta cerca de um décimo por vez.', gambler: 'Aposta alto desde o início. Sai cedo ou dispara na frente.', copycat: 'Aposta o mesmo que o jogador anterior.', reader: 'Olha a classificação. Ataca quando está atrás, se protege na frente.' },
   book: [
-    { head: 'O objetivo', text: 'Todos começam com 1.000 cookies. A cada 5 mãos, sai quem tem menos. Quem fica sem nada também sai. Depois da mão 20, vence quem tem mais. Se dois dividem o último lugar, joga-se uma mão extra. Esses 1.000 são seus. Se faltarem, bytes são trocados, um por um, e você leva o que sobrar. Na mesa de treino, eles são de graça e ficam lá.' },
+    { head: 'O objetivo', text: 'Todos começam com 100 cookies. A cada 5 mãos, sai quem tem menos. Quem fica sem nada também sai. Depois da mão 20, vence quem tem mais. Se dois dividem o último lugar, joga-se uma mão extra. Esses 100 são seus. Se faltarem, bytes são trocados, um por um, e você leva o que sobrar. Na mesa de treino, eles são de graça e ficam lá.' },
     { head: 'Contar', text: 'Chegue o mais perto possível de 21. Acima disso a mão trava e a aposta se perde. J, Q e K valem 10. O ás vale 1 ou 11, o que for melhor.' },
     { head: 'Na sua vez', text: 'Carta: pegar uma. Parar: não pegar mais. Dobrar: dobrar a aposta e pegar só mais uma. Dividir: se as duas primeiras valem o mesmo, jogar duas mãos com uma aposta em cada.' },
     { head: 'A banca', text: 'Uma carta fica aberta, a outra fechada. Ela é virada quando todos terminam. A banca tem de pegar carta abaixo de 17 e parar a partir de 17. Ela não decide nada.' },

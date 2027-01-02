@@ -3,7 +3,7 @@
 // the same way. What belongs to a basket is worked out as if it stood at y = 0 (`local`), for on a whole court each team has its own.
 import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } from '../../../shared/engine';
 import { bot, freshMind, type Mind } from './bots';
-import { ARC, BALL_R, BANK, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, QUICK, REACH, TALL, READY, RIM, SHOT, SLAMS, SPRINT, STEAL, SWAT, TIMING, TIP, dunkFrom, easeOf, leapOf, reachOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
+import { ARC, BALL_R, BANK, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, DUNKER, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, GRIP, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, PAINT, QUICK, REACH, TALL, READY, RIM, SHOT, SLAMS, SPRINT, STEAL, SWAT, TIMING, TIP, dunkFrom, easeOf, leapOf, reachOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, canOf, raised, usual, type SkillId } from './skills';
 import { hyp } from '../../../shared/content/hyp';
 
@@ -145,7 +145,9 @@ const flight = (kind: Flight['kind'], by: number): Flight => ({ kind, by, to: -1
 export const isDunk = (k: Act['kind']): boolean => k === 'dunk' || k === 'alley' || k === 'putback';
 
 /** Where a new attack begins: the first is with the ball. The others stand by their position. */
-const PLACES: Record<Role, [number, number]> = { PG: [0, 9.6], SG: [4.6, 7.4], SF: [-5.2, 6], PF: [2.8, 3.6], C: [-2.2, 3] };
+const PLACES: Record<Role, [number, number]> = { PG: [0, 10.6], SG: [5.2, 8.3], SF: [-5.8, 6.7], PF: [3.8, 5], C: [-2.5, 3.2] };
+/** So far to the side somebody can stand with the ball at the start. */
+const SIDE = COURTS.half.half - 0.3;
 /** Which of the places of a team a position is for, with two, three and four on a side. */
 export const slotOf = (r: Role, n: Size): number => (n === 2 ? (r === 'PG' || r === 'SG' || r === 'SF' ? 0 : 1) : n === 3 ? { PG: 0, SG: 0, SF: 1, PF: 1, C: 2 }[r] : { PG: 0, SG: 1, SF: 1, PF: 2, C: 3 }[r]);
 const FOR: Record<Size, Role[][]> = { 2: [['PG', 'SG', 'SF'], ['PF', 'C']], 3: [['PG', 'SG'], ['SF', 'PF'], ['C']], 4: [['PG'], ['SG', 'SF'], ['PF'], ['C']] };
@@ -210,7 +212,7 @@ export class Sim {
     Object.assign(p, { x, y, z: 0, vx: 0, vy: 0, vz: 0, act: free(), pose: '', slow: 0, wait: 0, call: 0, numb: 0, flicks: [], flick: 0, side: 0, queue: 0, ready: 0, dribble: 0, has: 0, chain: 0, row: 0, step: 0, face: Math.atan2(r.y - y, r.x - x), mind: freshMind() });
   }
   private tip(): void {
-    const s = this.s, full = s.ground === 'full', mid = full ? COURTS.full.deep / 2 : 5.8;
+    const s = this.s, full = s.ground === 'full', mid = full ? COURTS.full.deep / 2 : PAINT.deep;
     s.phase = 'tip';
     s.wait = 80;
     for (const p of s.players) {
@@ -235,8 +237,8 @@ export class Sim {
       s.wait = 24;
       const from = s.spot ?? (() => { const back = this.rim(1 - team); return { x: 1.3, y: back.y + (back.y > 12 ? 1 : -1) }; })();
       for (const p of s.players) { p.act = free(); p.dribble = 0; p.slow = Math.min(p.slow, 20); }
-      this.place(own[0], clamp(from.x, -7.2, 7.2), clamp(from.y, 0.4, COURTS.full.deep - 0.4));
-      for (const q of s.players) if (q.team !== team && apart(q, own[0]) < 2.4) { const a = Math.atan2(this.rim(team).y - own[0].y, -own[0].x); q.x = clamp(own[0].x + Math.cos(a) * 2.6, -7.2, 7.2); q.y = clamp(own[0].y + Math.sin(a) * 2.6, 0.4, COURTS.full.deep - 0.4); }
+      this.place(own[0], clamp(from.x, -SIDE, SIDE), clamp(from.y, 0.4, COURTS.full.deep - 0.4));
+      for (const q of s.players) if (q.team !== team && apart(q, own[0]) < 2.4) { const a = Math.atan2(this.rim(team).y - own[0].y, -own[0].x); q.x = clamp(own[0].x + Math.cos(a) * 2.6, -SIDE, SIDE); q.y = clamp(own[0].y + Math.sin(a) * 2.6, 0.4, COURTS.full.deep - 0.4); }
       s.spot = null;
       this.give(own[0], false);
       return;
@@ -250,7 +252,7 @@ export class Sim {
       p.face = Math.atan2(man.y - p.y, man.x - p.x);
     }
     // Those who would only be in the way wait in the corners.
-    if (s.drill === 'shoot') for (const p of s.players) if (p.team) { this.place(p, p.id % 2 ? 7.3 : -7.3, 10.8); p.on = []; }
+    if (s.drill === 'shoot') for (const p of s.players) if (p.team) { this.place(p, p.id % 2 ? 8.2 : -8.2, 12.1); p.on = []; }
     this.give(own[0], false);
   }
   private give(p: Player, tell = true): void {
@@ -287,12 +289,12 @@ export class Sim {
   odds(p: Player, kind: ShotKind, off = 0): number {
     const st = statsOf(p), at = this.local(p.team, p), d = toRim(at), three = beyond(this.local(p.team, this.off(p))), catches = p.has < 50 && p.dribble === 0;
     let k: number;
-    if (isDunk(kind)) k = (kind === 'dunk' ? 0.87 : 0.8) + (st.close - 5) * 0.015;
+    if (isDunk(kind)) k = (kind === 'dunk' ? 0.84 : 0.78) + (st.dunk - 5) * 0.022;
     else if (kind === 'tip') k = 0.5 + (st.close - 5) * 0.025 + (has(p, 'patch') ? 0.12 : 0) - Math.max(0, d - 1) * 0.15;
     else if (kind === 'layup' || kind === 'switch') k = 0.74 + (st.close - 5) * 0.022 - (kind === 'switch' && !has(p, 'drag') ? 0.05 : 0);
     else if (kind === 'hook') k = 0.5 + (st.close - 5) * 0.024 + (has(p, 'hook') ? 0.07 : 0) - Math.max(0, d - 3) * 0.05;
     else if (kind === 'float') k = 0.47 + (st.close + st.middle - 10) * 0.013 + (has(p, 'float') ? 0.05 : 0) - Math.max(0, d - 4) * 0.03;
-    else if (three) k = 0.35 + (st.three - 5) * 0.022 - Math.max(0, d - (has(p, 'remote') ? 9.6 : 7.4)) * 0.09;
+    else if (three) k = 0.35 + (st.three - 5) * 0.022 - Math.max(0, d - (has(p, 'remote') ? ARC.r + 2.9 : ARC.r + 0.7)) * 0.09;
     else if (d > 2.4) k = 0.46 + (st.middle - 5) * 0.026 - Math.max(0, d - 4.5) * 0.02;
     else k = 0.56 + (st.close - 5) * 0.026;
     if (kind === 'fade') k += (has(p, 'tilt') ? 0 : CAN[p.role].fade ? -0.05 : -0.12) - (three && !has(p, 'tilt') ? 0.06 : 0) + (has(p, 'page') ? 0.05 : 0);
@@ -305,11 +307,11 @@ export class Sim {
       if (this.grips(p, 'mirror')) k += 0.1;
       if (p.wait > CHAIN.wait - 12 && kind === 'jump') k -= 0.04;
       if (has(p, 'trend')) k += Math.min(4, p.hot) * 0.03;
-      if (has(p, 'corner') && Math.abs(at.x) > 5.6 && at.y < 4) k += 0.08;
+      if (has(p, 'corner') && Math.abs(at.x) > 6.3 && at.y < 4.4) k += 0.08;
     }
     // Nobody gets better at the rim than their position allows.
     if (isDunk(kind)) k = Math.min(k, FINISH[p.role].dunk); else if (kind === 'layup' || kind === 'switch') k = Math.min(k, FINISH[p.role].layup);
-    const soft = { jump: 1, side: 0.72, fade: 0.5, step: 0.85, hook: 0.62, float: 0.4, layup: 0.75, switch: 0.34, dunk: 0.5, alley: 0.45, putback: 0.5, tip: 0.5 }[kind];
+    const soft = { jump: 1, side: 0.72, fade: 0.5, step: 0.85, hook: 0.62, float: 0.4, layup: 0.75, switch: 0.34, dunk: clamp(0.5 - (st.dunk - 5) * 0.045, 0.25, 0.6), alley: 0.45, putback: 0.5, tip: 0.5 }[kind];
     let bother = 0;
     for (const q of this.foes(p)) {
       const dd = apart(p, q), rim = this.rim(p.team);
@@ -343,8 +345,8 @@ export class Sim {
     const over = this.foes(p).some((q) => { const a = apart(p, q); return a < 1.5 && q.act.do !== 'fall' && q.act.do !== 'dive' && ((q.x - p.x) * (rim.x - p.x) + (q.y - p.y) * (rim.y - p.y)) / (a * d || 1) > -0.2; });
     let n = (this.s.seed ^ Math.imul(this.s.gave.at + 1000, 2654435761) ^ Math.imul(p.tried * 11 + p.id + 1, 1597334677)) >>> 0;
     n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0; n = (n ^ (n >>> 13)) >>> 0;
-    const [free2, hard, most] = SLAMS[p.role];
-    return n / 4294967296 < Math.min(over ? most * 0.6 : most, (over ? hard : free2) + (p.run || (p.act.do === 'drive' && p.act.how === 'dash') ? 0.15 : 0) + (owns(p, 'brute') || owns(p, 'full') ? 0.15 : 0));
+    const [free2, hard, most] = SLAMS[p.role], more = (statsOf(p).dunk - DUNKER[p.role]) * 0.03;
+    return n / 4294967296 < Math.min(over ? most * 0.6 : most, (over ? hard : free2) + more + (p.run || (p.act.do === 'drive' && p.act.how === 'dash') ? 0.15 : 0) + (owns(p, 'brute') || owns(p, 'full') ? 0.15 : 0));
   }
   /** Whether the guard button holds a place: while the ball is in the air, and in defence against somebody close who does not have it. */
   boxes(p: Player): boolean {
@@ -447,7 +449,8 @@ export class Sim {
     const f = flight('pass', p.id), lob = s.clear && this.flies(q) && apart(p, q) > 1.5, quick = (has(p, 'link') ? 1.35 : 1) * (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 1.5 : 1);
     f.to = q.id;
     f.of = Math.round((0.12 + apart(p, q) / ((11.5 + st.pass * 0.45) * quick)) * BEAT);
-    f.safe = (has(p, 'link') ? 0.2 : 0) + (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 9 : 0);
+    // The first pass after a rebound goes out over everybody's head.
+    f.safe = (has(p, 'link') ? 0.2 : 0) + (p.fresh > 0 && !s.clear ? 0.15 : 0) + (p.fresh > 0 && has(p, 'upload') || this.grips(p, 'cutin') ? 9 : 0);
     Object.assign(f, from);
     if (lob) {
       // The one who catches it takes off so that both meet at the rim.
@@ -836,6 +839,8 @@ export class Sim {
     let k = 0.16 + (statsOf(p).steal - statsOf(h).dribble) * 0.022;
     if (h.act.do === 'drive') k += h.act.how === 'behind' || h.act.how === 'under' || h.act.how === 'spin' || isTrick(h.act.how) ? -0.06 : 0.12;
     if (h.pose === 'post' || h.dribble === 2) k -= 0.08;
+    // Just down with a rebound and still holding it high.
+    if (h.fresh > 0 && h.dribble === 0) k -= 0.1;
     if (h.run) k += 0.05;
     if (h.has > 240) k += 0.08;
     if (this.rng.next() > clamp(k, 0.04, 0.5)) return;
@@ -931,6 +936,8 @@ export class Sim {
   private grips(p: Player, skill: SkillId): boolean { return p.grip > 0 && p.kept === skill; }
   /** The skill with which somebody keeps the ball of a shot they block: each is for other shots, and one for those caught up with from behind. */
   private keeps(q: Player, kind: ShotKind, late: boolean): SkillId | null {
+    // With a skill too it is rare, and for the small ones next to never.
+    if (this.rng.next() > GRIP[q.role]) return null;
     if (late && has(q, 'runback')) return 'runback';
     const near = kind === 'float' && has(q, 'cutin') || isDunk(kind) || kind === 'layup' || kind === 'switch' || kind === 'tip';
     const list: readonly SkillId[] = near ? (isDunk(kind) ? KEEPS.dunk : KEEPS.near) : KEEPS.far;
@@ -969,12 +976,12 @@ export class Sim {
         q.act.x2 = q.act.t;
         // From behind it is much harder.
         const dd = apart(q, up) || 1, late = dUp > 0.8 && ((q.x - up.x) * (rim.x - up.x) + (q.y - up.y) * (rim.y - up.y)) / (dd * dUp) < -0.2;
-        const k = 0.41 + st.block * 0.042 - (late && !has(q, 'chase') && !has(q, 'runback') ? 0.25 : 0)
+        const k = 0.24 + st.block * 0.058 - (late && !has(q, 'chase') && !has(q, 'runback') ? 0.25 : 0)
           - { jump: 0, side: 0.22, step: 0.14, layup: 0.12, switch: 0.36, fade: has(up, 'page') ? 0.56 : 0.4, hook: 0.36, float: has(up, 'float') ? 0.6 : 0.42, dunk: 0.24, alley: 0.34, putback: 0.3, tip: 0.3 }[kind]
-          + (has(q, 'snip') && !isDunk(kind) && kind !== 'layup' && kind !== 'switch' && kind !== 'tip' ? 0.2 : 0)
-          + (has(q, 'cutin') && (kind === 'layup' || kind === 'switch' || kind === 'float') ? 0.2 : 0) + (late && has(q, 'runback') ? 0.15 : 0)
-          + (has(q, 'mirror') && (h ? beyond(this.local(up.team, this.off(up))) : f.pts === 3) ? 0.3 : 0)
-          - (isDunk(kind) ? (statsOf(up).power - st.power) * 0.03 + (has(up, 'brute') ? 0.25 : 0) : 0);
+          + (has(q, 'snip') && !isDunk(kind) && kind !== 'layup' && kind !== 'switch' && kind !== 'tip' ? 0.1 : 0)
+          + (has(q, 'cutin') && (kind === 'layup' || kind === 'switch' || kind === 'float') ? 0.1 : 0) + (late && has(q, 'runback') ? 0.15 : 0)
+          + (has(q, 'mirror') && (h ? beyond(this.local(up.team, this.off(up))) : f.pts === 3) ? 0.15 : 0)
+          - (isDunk(kind) ? ((statsOf(up).dunk + statsOf(up).power) / 2 - st.power) * 0.04 + (has(up, 'brute') ? 0.25 : 0) : 0);
         if (this.rng.next() > k) continue;
         q.blk++;
         const keeps = this.keeps(q, kind, late);

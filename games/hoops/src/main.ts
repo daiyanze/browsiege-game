@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
 import '../../../shared/content/saving';
-import { Loop, Rng, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Rng, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -12,8 +12,9 @@ import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
 import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TALL, easeOf, type Ground, type HeroId, type Size } from './data';
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
-import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill } from './sim';
+import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill, type Player } from './sim';
 import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
+import { music } from './music';
 import { sound } from './sound';
 import { SKILL, STATS, T, nameOf, type Goal, type Now } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -208,6 +209,7 @@ function fresh(): void {
   stage.set(sim.s.ground === 'full', look);
   stage.reset();
   had = -1;
+  basketAt = -1; document.body.classList.remove('scored');
   $('top').dataset.ball = '';
   loop.reset();
   endIn = 0;
@@ -224,7 +226,6 @@ function choose(h: HeroId): void {
   model = new Sim(1, lineup(h, new Rng(1)));
   Object.assign(model.s.players[0], { hero: h, role: HERO_OF[h].role, dribble: 1, hand: 1, face: 0 });
   model.s.phase = 'live'; model.s.ball.held = 0;
-  for (const b of document.querySelectorAll<HTMLElement>('#heroes button')) b.setAttribute('aria-pressed', String(b.dataset.hero === h));
   const { role, stats } = HERO_OF[h], best = [...STATS].sort((a, b) => stats[b] - stats[a]);
   $('name').textContent = nameOf(h);
   $('role').textContent = `${T.roles[role][0]} ${role}`;
@@ -273,10 +274,14 @@ function equip(): void {
   }));
 }
 /** A row of buttons of which one is down. */
-function row<V>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
-  const all = values.map((v) => { const b = el('button', name(v)); b.addEventListener('click', () => { sound.wake(); sound.play('pick'); pick(v); save(); lists(); }); return b; });
-  $(id).replaceChildren(...all);
-  return () => all.forEach((b, i) => b.setAttribute('aria-pressed', String(values[i] === now())));
+function row<V extends string | number>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
+  const all = new Choice<V>($(id), {
+    of: values, was: now(), draw: name,
+    // The one that is down already counts as well: it starts a drill again.
+    press(v) { sound.wake(); sound.play('pick'); if (v === all.value) pick(v); },
+    change(v, hand) { if (hand) { pick(v); save(); lists(); } },
+  });
+  return () => { all.value = now(); };
 }
 const teamName = (n: number): string => (n ? T.teams[n - 1] : T.own);
 function turnTo(t: typeof tab): void {
@@ -354,6 +359,15 @@ function turnOf(): void {
   $('top').dataset.ball = had < 0 ? '' : had ? 'red' : 'blue';
   if (had >= 0 && !first && !s.drill && s.phase !== 'over') sound.play(had === own() ? 'ours' : 'theirs');
 }
+/** Who has just scored, and how their game goes, in one line under the score until the ball is back. */
+let basketAt = -1;
+function basket(p: Player, pts: number, helper: number): void {
+  const called = (q: Player) => stage.names.get(q.id) ?? nameOf(q.hero), who = $('who'), s = sim.s;
+  who.dataset.team = p.team ? 'red' : 'blue';
+  who.replaceChildren(el('b', `${p.id === me ? T.you(called(p)) : called(p)} +${pts}`), el('span', `${T.table[1]} ${p.pts} · ${T.table[6]} ${p.made}/${p.tried}${helper >= 0 ? ` · ${T.assist} ${called(s.players[helper])}` : ''}`));
+  basketAt = s.tick;
+  document.body.classList.add('scored');
+}
 function tell(): void {
   const s = sim.s;
   for (const e of sim.events) {
@@ -377,6 +391,7 @@ function tell(): void {
         stage.scored(sim, p!.team, isDunk(e.kind));
         stage.say(e.kind === 'alley' || e.kind === 'putback' ? `${T.kinds[e.kind]}!` : isDunk(e.kind) ? T.dunk : e.pts === 3 ? T.three : e.bank ? `${T.feats.bank} +${e.pts}` : `+${e.pts}`, 1.1, p!.team ? '#ffc2c7' : '#cfe3ff');
         if (e.helper >= 0) stage.word(s.players[e.helper], T.assist, '#ffffff');
+        if (!s.drill) basket(p!, e.pts, e.helper);
         break;
       }
       case 'rim': sound.play('rim', Math.min(1, e.speed / 5)); break;
@@ -447,6 +462,7 @@ function around(): void {
   const s = sim.s;
   if (s.drill) { const p = s.players[me]; if (p.pose === 'stance' || p.pose === 'hands' || p.pose === 'box') done(p.pose); if (p.run) done('run'); }
   const left = Math.ceil(s.left / HZ);
+  if (basketAt >= 0 && (s.tick > basketAt + 2.4 * HZ || s.tick < basketAt)) { basketAt = -1; document.body.classList.remove('scored'); }
   turnOf();
   put('n-blue', `${s.score[0]}`);
   put('n-red', `${s.score[1]}`);
@@ -468,7 +484,7 @@ function around(): void {
   });
   const p = s.players[me];
   const t = T.tips;
-  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(sim.local(p.team, p)) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? t.mate : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
+  put('tip', n === 'out' ? t.out : n === 'ball' ? (p.dribble === 2 ? t.stopped : beyond(sim.local(p.team, p)) ? t.open(touch ? $('b-shoot').textContent! : cap(0)) : t.near) : n === 'mate' ? (s.clear ? t.mate : t.outside) : n === 'foe' ? t.foe : s.phase === 'tip' ? t.tip : t.air);
 }
 
 /** Set while the game is filmed: then the computer plays for the player too. */
@@ -476,6 +492,7 @@ let filmed = false;
 const body = $<HTMLCanvasElement>('body').getContext('2d')!;
 let clock = 0;
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   if (shell.now === 'title' && model) { clock += dt * 60; portrait(body, model, 0.5 + Math.sin(clock * 0.012) * 0.7, clock); }
   if (shell.now !== 'play' && shell.now !== 'done' && !live) return;
@@ -536,16 +553,13 @@ void load().then(() => {
     n.append(el('small', r));
     d.append(n, ...HEROES.filter((h) => HERO_OF[h].role === r).map((h) => {
       const b = el('button');
-      b.dataset.hero = h;
-      b.setAttribute('aria-label', nameOf(h));
-      b.title = nameOf(h);
+      b.dataset.value = h;
       b.append(picture(h));
-      b.addEventListener('click', () => { sound.wake(); sound.play('pick'); choose(h); save(); });
-      b.addEventListener('dblclick', start);
       return b;
     }));
     return d;
   }));
+  new Choice<HeroId>($('heroes'), { of: HEROES, was: hero, name: nameOf, press() { sound.wake(); sound.play('pick'); }, twice: start, change(h) { choose(h); save(); } });
   rows = [
     row('grounds', GROUNDS, (g) => T.grounds[g], () => ground, (g) => { ground = g; }),
     row('sizes', SIZES, T.size, () => size, (n) => { size = n; }),

@@ -2,7 +2,7 @@
 // lobby/src/inside.ts in front. Paths are from the top of the repository.
 import { build } from 'esbuild';
 import { pageOf } from '../shared/tools/page.mjs';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
 const ALL = ['shared/content/cast.ts', 'CAST'];
@@ -58,7 +58,7 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(`${out}/games`, { recursive: true });
   cpSync('lobby/page.html', `${out}/index.html`);
-  for (const d of ['art', 'fonts', 'film']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true, filter: (f) => { const [, id] = /([a-z]+)-[a-z]+\.\w+$/.exec(f) ?? []; return !app || !id || d === 'fonts' || has.includes(id); } });
+  for (const d of ['art', 'fonts', 'film']) cpSync(`lobby/${d}`, `${out}/${d}`, { recursive: true, filter: (f) => { const [, id] = /([a-z]+)-[a-z]+\.\w+$/.exec(f) ?? []; return !app || !id || id === 'hall' || d === 'fonts' || has.includes(id); } });
   cpSync('app/web/fonts/smiley-latin.woff2', `${out}/fonts/smiley-latin.woff2`);
   cpSync('extension/icons/icon-128.png', `${out}/icon.png`);
 
@@ -79,14 +79,15 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
     for (const f of ['arcade.js', 'mods.js']) cpSync(`dist/arcade/${f}`, `${out}/games/${f}`);
     for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`games/city/web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
   }
+  const most = await seats(games);
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
-    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared })))};` }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared, most: most[id] })))};` }));
   } };
   const yard = { name: 'bays', setup(b) { b.onLoad({ filter: /hall\/bays\.json$/ }, () => ({ contents: JSON.stringify(bays), loader: 'json' })); } };
-  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { EDIT: String(edit), IN_APP: String(!!app) } });
-  // To move things about in the hall it takes no games.
-  if (edit) { for (const d of ['games', 'film', ...readdirSync(`${out}/art`).filter((f) => /-(en|fr|de|pt)\./.test(f)).map((f) => `art/${f}`)]) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { IN_APP: String(!!app) } });
+  // To arrange the hall, and to test that, it takes no games.
+  if (edit) { for (const d of ['games', 'film']) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
   await build({ ...common, entryPoints: ['lobby/src/tune.ts'], outfile: `${out}/games/tune.js` });
 
@@ -123,15 +124,27 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   return `${out}, ${games.length} games`;
 }
 
-/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. */
-export async function makeServer(out) {
-  const games = listGames().map((g) => [g.id, `games/${g.id === 'tide' ? 'city' : g.id}/src/online.ts`]);
-  const missing = games.filter(([, file]) => !existsSync(file));
+/** How each of these games is played together, as `virtual:online`. */
+function rules(list) {
+  const games = list.map((g) => [g.id, `games/${g.id === 'tide' ? 'city' : g.id}/src/online.ts`]), missing = games.filter(([, file]) => !existsSync(file));
   if (missing.length) throw new Error(`cannot be played together: ${missing.map(([id]) => id)}`);
-  const online = { name: 'online', setup(b) {
+  return { name: 'online', setup(b) {
     b.onResolve({ filter: /^virtual:online$/ }, () => ({ path: 'online', namespace: 'online' }));
     b.onLoad({ filter: /.*/, namespace: 'online' }, () => ({ resolveDir: '.', contents: `${games.map(([, file], i) => `import { online as g${i} } from './${file}';`).join('\n')}\nexport const GAMES = { ${games.map(([id], i) => `${id}: g${i}`).join(', ')} };` }));
   } };
+}
+/** How many can play each of them together. Only these numbers go into the lobby, not the rules. */
+async function seats(list) {
+  const { outputFiles } = await build({ stdin: { contents: "export { GAMES } from 'virtual:online';", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning', plugins: [rules(list)] });
+  const { GAMES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  return Object.fromEntries(Object.entries(GAMES).map(([id, g]) => [id, g.seats[1]]));
+}
+
+/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. Beside it desktop/near.js with the package that it needs. */
+export async function makeServer(out) {
+  const online = rules(listGames());
   await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['lobby/src/server.ts'], outfile: `${out}/server.js`, plugins: [online] });
+  // That package is an older kind, which asks for the parts of Node in its own way.
+  await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'inline', entryPoints: ['desktop/near.js'], outfile: `${out}/near.js`, banner: { js: "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);" } });
   return `${out}/server.js`;
 }

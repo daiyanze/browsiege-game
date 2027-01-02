@@ -12,7 +12,7 @@ const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './games/partners/src/rules'; export * from './games/partners/src/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Game, read, beats, view, decide, foe, SKILLS, RANKS, isPublic, combos, RULES } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Game, read, beats, view, decide, foe, Mind, rounds, SKILLS, RANKS, isPublic, combos, RULES } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 /** "10h 9s": hearts, diamonds, spades, clubs. */
 const cards = (t) => (t ? t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1)) * 4 + 'hdsc'.indexOf(x.slice(-1))) : []);
 const over = (a, b) => beats(read(cards(a)), read(cards(b)));
@@ -138,6 +138,30 @@ if (part('rules')) {
     const seats = [0, 1, 2, 3].map((p) => Array.from({ length: 1500 }, (_, i) => +(combos(Game.deal(i).s.hands[p]).some((c) => read(c).kind === 'bomb'))).reduce((a, b) => a + b));
     check('three of a kind in about a third of hands, alike for all seats', three > 0.28 && three < 0.4 && Math.max(...seats) - Math.min(...seats) < 130, `${(three * 100).toFixed(0)}%  ${seats}`);
   }
+  {
+    // The sides are open. 0 and 1 hold the red tens.
+    const open = (hands, first = 0) => { const t = Game.of(hands.map(cards), first); no(t, t.s.ask); while (t.s.phase === 'show') no(t, t.s.ask); t.s.phase = 'play'; t.s.ask = first; t.s.open = true; return t; };
+    const does = (t, k) => decide(view(t, t.s.ask), SKILLS[k], 5);
+    for (const k of [1, 2, 3]) {
+      const a = open(['10h 4s 9s 9c', '10d', 'Ks 7c 7h Jc 5s', 'Kc 8s 8d Jh 3c']);
+      const fed = does(a, k); check(`level ${k}: leads one low card when the partner has one left`, fed.do === 'play' && fed.cards.length === 1 && RANKS[fed.cards[0] >> 2] === '4', JSON.stringify(fed));
+      const b = open(['10h Kd 9s 9c 6d 6h', '10d Qs', '7s 7c 7h Jc 5s', '5c 8s 8d Jh 3c'], 1); lay(b, 1, 'Qs'); while (b.s.ask !== 0) no(b, b.s.ask);
+      check(`level ${k}: does not take the round from a partner who is nearly out`, does(b, k).do === 'no');
+      const c = open(['10h 9s 9c 2s', '10d Js Jd 6s 7c', '5s', '5c 8s 8d Jh 3c']);
+      const shut = does(c, k); check(`level ${k}: leads no low single before a foe with one card`, shut.cards?.length === 2 || RANKS[shut.cards?.[0] >> 2] === '2', JSON.stringify(shut));
+    }
+    const d = Game.deal(77);
+    while (d.s.phase !== 'play') no(d, d.s.ask);
+    const me = d.s.ask, mind = new Mind(); let waits = 0, act;
+    while (!(act = mind.ask(d, me, SKILLS[3], 0))) waits++;
+    check('the expert thinks a little at a time and comes to the same', waits > 50 && JSON.stringify(act) === JSON.stringify(decide(view(d, me), SKILLS[3], (d.s.seed ^ (d.s.log.length * 7919 + me)) | 0)) && mind.ask(d, me, SKILLS[3], 0) === act, `${waits} times`);
+    // The others' cards dealt anew: what it may know is the same, so what it does is too.
+    const e = new Game(structuredClone(d.s)), rest = [1, 2, 3].map((i) => (me + i) % 4), pool = rest.flatMap((p) => e.s.hands[p]).reverse();
+    for (const p of rest) e.s.hands[p] = pool.splice(0, 13);
+    e.s.reds = [0, 1].map((i) => e.s.hands.findIndex((h) => h.includes(28 + i)));
+    check('no level looks at the cards of others', SKILLS.every((s) => JSON.stringify(decide(view(d, me), s, 9)) === JSON.stringify(decide(view(e, me), s, 9))));
+    check('one red ten in hand is not taken for another card', rounds(cards('10h 5s')) !== rounds(cards('3s 10h 5s')) && Math.abs(rounds(cards('10h Js')) - rounds(cards('10s Js'))) < 1e-9);
+  }
   let kinds = new Set();
   let hold = true;
   const results = new Set();
@@ -223,13 +247,16 @@ if (part('page')) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
     await page.goto(url);
     // The rules: chosen with the mouse and the keyboard, kept, told on the page of rules, and played by.
-    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.v, document.activeElement.dataset.v ?? '', document.getElementById('about').textContent].join('|'));
+    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.value, document.activeElement.dataset.value ?? '', document.getElementById('about').textContent].join('|'));
     const first = await now();
-    await page.click('#ruleset [data-v=bounty]'); const second = await now();
-    await page.focus('#ruleset [data-v=even]'); await page.keyboard.press('Enter'); const third = await now();
+    await page.click('#ruleset [data-value=bounty]'); const second = await now();
+    await page.focus('#ruleset [data-value=even]'); await page.keyboard.press('Enter'); const third = await now();
     check('mouse and keys: the rules', first.startsWith('classic|') && second.startsWith('bounty|bounty|') && third.startsWith('even|even|') && new Set([first, second, third].map((x) => x.split('|')[2])).size === 3, [first, second, third].join(' / '));
     await page.reload(); check('and they are kept', (await now()).startsWith('even|'));
     await page.click('#read'); check('the page of rules tells those that are chosen', /less than 5/i.test(await page.textContent('#list'))); await page.click('#close');
+    const level = () => page.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value);
+    await page.click('#levels [data-value="2"]'); const clicked = await level(); await page.focus('#levels [data-value="3"]'); await page.keyboard.press('Enter');
+    check('mouse and keys: the level, up to the expert', clicked === '2' && (await level()) === '3', `${clicked} ${await level()}`);
     await page.click('#start');
     check('and the hand is played by them', await page.evaluate(() => partners.game.s.rule === 'even'));
     const acts = await page.evaluate(() => {
@@ -270,8 +297,10 @@ if (part('page')) {
     const tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
     const spot = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
     const up = () => f.evaluate(() => [...document.querySelectorAll('#hand .up')].map((e) => +e.dataset.c));
-    await tap(await spot('#ruleset [data-v=bounty]'));
-    check(`${name}: a finger chooses the rules`, await f.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.v === 'bounty'));
+    await tap(await spot('#ruleset [data-value=bounty]'));
+    check(`${name}: a finger chooses the rules`, await f.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.value === 'bounty'));
+    await tap(await spot('#levels [data-value="3"]'));
+    check(`${name}: and the expert`, await f.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value === '3'));
     await tap(await spot('#start'));
     await f.evaluate(() => { const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49, 8, 0], [29, 25, 21], [30, 26, 22], [31, 27, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
     await f.waitForFunction(() => partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt'));
@@ -289,6 +318,28 @@ if (part('page')) {
     check(`${name}: a finger changes the cloth`, await f.evaluate(() => partners.look.cloth === 'blue' && document.getElementById('look').hidden));
     await page.context().close();
   }));
+  // The expert thinks while the picture goes on, also on a phone six times as slow as this computer.
+  {
+    const page = await (await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-CN' })).newPage();
+    await page.goto(url);
+    await page.click('#levels [data-value="3"]');
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await page.click('#start');
+    const r = await page.evaluate(() => new Promise((done) => {
+      partners.film(); partners.deal(11);
+      const long = [], slow = []; let at = 0, n = -1, took = 0;
+      for (let i = 0; i < 6000 && !partners.game.s.end && long.length < 60; i++) {
+        const s = partners.game.s;
+        if (s.ask === 0) { if (!partners.resting) { partners.frame(0.016); continue; } const top = s.top, go = partners.game.moves(); partners.act(0, s.phase !== 'play' || top ? { do: 'no' } : { do: 'play', cards: go[0] }); n = -1; continue; }
+        if (s.log.length !== n) { if (n >= 0) { long.push(took); } n = s.log.length; took = 0; }
+        at = performance.now(); partners.frame(0.016); at = performance.now() - at; slow.push(at); took++;
+      }
+      done({ most: Math.max(...long), long: long.sort((a, b) => a - b), slow: slow.sort((a, b) => a - b) });
+    }));
+    const usual = r.slow[Math.floor(r.slow.length * 0.95)];
+    check('the expert never holds up the picture on a slow phone', usual < 34, `19 of 20 pictures within ${usual.toFixed(0)} ms, the slowest ${r.slow.at(-1).toFixed(0)}; a move takes ${r.long[r.long.length >> 1]} pictures, at most ${r.most}`);
+    await page.context().close();
+  }
   // The website's page of every language: its own words everywhere, the way back to the list, nothing wider than the phone.
   await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
     const file = `dist/partners/test-${lang}.html`;
@@ -297,7 +348,7 @@ if (part('page')) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(pathToFileURL(file).href);
-    await page.click('#ruleset [data-v=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
+    await page.click('#ruleset [data-value=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
     const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden, document.body.innerText.includes('undefined')]);
     await page.click('#read');
     const wide = () => page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth));

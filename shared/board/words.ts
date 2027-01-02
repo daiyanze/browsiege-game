@@ -20,7 +20,7 @@ export const LANGS: Lang[] = ['zh', 'en', 'fr', 'de', 'pt'];
 export const TONGUES: Record<Lang, string> = { zh: '中文', en: 'English', fr: 'Français', de: 'Deutsch', pt: 'Português' };
 
 const zh = {
-  start: '开始', resume: '接着下', hall: '返回列表', levels: ['轻松', '普通', '困难', '两人同屏'], level: '和谁下', firsts: ['我先走', '对方先走', '轮流先走'], first: '谁先走', rules: '规则', close: '知道了',
+  start: '开始', resume: '接着下', hall: '返回列表', levels: ['轻松', '普通', '困难', '两人同屏'], expert: '高手', level: '和谁下', firsts: ['我先走', '对方先走', '轮流先走'], first: '谁先走', rules: '规则', close: '知道了',
   pause: '暂停', paused: '已暂停', on: '继续', give: '认输', draw: '提和', home: '回到首页', again: '再来一局', see: '看棋盘', unsee: '看结果',
   hint: '提示', undo: '悔棋', put: '落子', left: '左', right: '右', up: '上', down: '下', ok: '选子、落子', drop: '放下',
   you: '你', guest: '对手', turn: '轮到你', turnOf: (n: string) => `轮到${n}`, thinks: (n: string) => `${n}在想`, waits: (n: string) => `等${n}走`, asks: '等对方回答',
@@ -32,7 +32,7 @@ const zh = {
 };
 export type Words = typeof zh;
 const en: Words = {
-  start: 'Start', resume: 'Continue', hall: 'All games', levels: ['Easy', 'Normal', 'Hard', 'Two players'], level: 'Opponent', firsts: ['I go first', 'They go first', 'Take turns'], first: 'Who goes first', rules: 'Rules', close: 'Got it',
+  start: 'Start', resume: 'Continue', hall: 'All games', levels: ['Easy', 'Normal', 'Hard', 'Two players'], expert: 'Expert', level: 'Opponent', firsts: ['I go first', 'They go first', 'Take turns'], first: 'Who goes first', rules: 'Rules', close: 'Got it',
   pause: 'Pause', paused: 'Paused', on: 'Resume', give: 'Resign', draw: 'Offer a draw', home: 'Front page', again: 'Play again', see: 'See the board', unsee: 'See the result',
   hint: 'Hint', undo: 'Undo', put: 'Place it', left: 'Left', right: 'Right', up: 'Up', down: 'Down', ok: 'Choose, move', drop: 'Put back',
   you: 'You', guest: 'Opponent', turn: 'Your turn', turnOf: (n) => `${n} to move`, thinks: (n) => `${n} is thinking`, waits: (n) => `Waiting for ${n}`, asks: 'Waiting for an answer',
@@ -43,7 +43,7 @@ const en: Words = {
   keys: '{up}{left}{down}{right} move, {ok} choose and place, {hint} hint, {undo} undo, {pause} pause', touch: 'Tap a piece, then where it should go, or drag it there.', touchPut: 'Tap to see the spot, tap again to place it.',
 };
 const fr: Words = {
-  start: 'Jouer', resume: 'Reprendre', hall: 'Tous les jeux', levels: ['Facile', 'Normal', 'Difficile', 'À deux'], level: 'Adversaire', firsts: ['Je commence', 'L’autre commence', 'À tour de rôle'], first: 'Qui commence', rules: 'Règles', close: 'Compris',
+  start: 'Jouer', resume: 'Reprendre', hall: 'Tous les jeux', levels: ['Facile', 'Normal', 'Difficile', 'À deux'], expert: 'Expert', level: 'Adversaire', firsts: ['Je commence', 'L’autre commence', 'À tour de rôle'], first: 'Qui commence', rules: 'Règles', close: 'Compris',
   pause: 'Pause', paused: 'En pause', on: 'Continuer', give: 'Abandonner', draw: 'Proposer la nulle', home: 'Accueil', again: 'Rejouer', see: 'Voir le plateau', unsee: 'Voir le résultat',
   hint: 'Aide', undo: 'Annuler', put: 'Poser', left: 'Gauche', right: 'Droite', up: 'Haut', down: 'Bas', ok: 'Choisir, jouer', drop: 'Reposer',
   you: 'Vous', guest: 'Adversaire', turn: 'À vous', turnOf: (n) => `Au tour de : ${n}`, thinks: (n) => `${n} réfléchit`, waits: (n) => `En attente de ${n}`, asks: 'En attente d’une réponse',
@@ -54,7 +54,7 @@ const fr: Words = {
   keys: '{up}{left}{down}{right} déplacer, {ok} choisir et jouer, {hint} aide, {undo} annuler, {pause} pause', touch: 'Touchez une pièce, puis sa destination, ou faites-la glisser.', touchPut: 'Touchez pour voir la place, touchez encore pour poser.',
 };
 const de: Words = {
-  start: 'Los', resume: 'Weiter', hall: 'Alle Spiele', levels: ['Leicht', 'Normal', 'Schwer', 'Zu zweit'], level: 'Gegner', firsts: ['Ich beginne', 'Gegner beginnt', 'Abwechselnd'], first: 'Wer beginnt', rules: 'Regeln', close: 'Alles klar',
+  start: 'Los', resume: 'Weiter', hall: 'Alle Spiele', levels: ['Leicht', 'Normal', 'Schwer', 'Zu zweit'], expert: 'Profi', level: 'Gegner', firsts: ['Ich beginne', 'Gegner beginnt', 'Abwechselnd'], first: 'Wer beginnt', rules: 'Regeln', close: 'Alles klar',
   pause: 'Pause', paused: 'Pause', on: 'Weiter', give: 'Aufgeben', draw: 'Remis anbieten', home: 'Startseite', again: 'Noch einmal', see: 'Brett ansehen', unsee: 'Ergebnis ansehen',
   hint: 'Tipp', undo: 'Zurück', put: 'Setzen', left: 'Links', right: 'Rechts', up: 'Hoch', down: 'Runter', ok: 'Wählen, ziehen', drop: 'Zurücklegen',
   you: 'Du', guest: 'Gegner', turn: 'Du bist dran', turnOf: (n) => `Am Zug: ${n}`, thinks: (n) => `${n} überlegt`, waits: (n) => `Warten auf ${n}`, asks: 'Warten auf Antwort',
@@ -65,7 +65,7 @@ const de: Words = {
   keys: '{up}{left}{down}{right} bewegen, {ok} wählen und ziehen, {hint} Tipp, {undo} zurück, {pause} Pause', touch: 'Tippe eine Figur an und dann das Ziel, oder zieh sie dorthin.', touchPut: 'Tippen zeigt die Stelle, noch einmal tippen setzt.',
 };
 const pt: Words = {
-  start: 'Jogar', resume: 'Continuar', hall: 'Todos os jogos', levels: ['Fácil', 'Normal', 'Difícil', 'Dois jogadores'], level: 'Adversário', firsts: ['Eu começo', 'O outro começa', 'Alternar'], first: 'Quem começa', rules: 'Regras', close: 'Entendi',
+  start: 'Jogar', resume: 'Continuar', hall: 'Todos os jogos', levels: ['Fácil', 'Normal', 'Difícil', 'Dois jogadores'], expert: 'Mestre', level: 'Adversário', firsts: ['Eu começo', 'O outro começa', 'Alternar'], first: 'Quem começa', rules: 'Regras', close: 'Entendi',
   pause: 'Pausar', paused: 'Pausado', on: 'Continuar', give: 'Desistir', draw: 'Propor empate', home: 'Início', again: 'Jogar de novo', see: 'Ver o tabuleiro', unsee: 'Ver o resultado',
   hint: 'Dica', undo: 'Desfazer', put: 'Colocar', left: 'Esquerda', right: 'Direita', up: 'Cima', down: 'Baixo', ok: 'Escolher, mover', drop: 'Devolver',
   you: 'Você', guest: 'Adversário', turn: 'Sua vez', turnOf: (n) => `Vez de: ${n}`, thinks: (n) => `${n} está pensando`, waits: (n) => `Esperando ${n}`, asks: 'Esperando a resposta',

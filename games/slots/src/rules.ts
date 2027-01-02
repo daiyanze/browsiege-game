@@ -10,11 +10,11 @@ export const PAY: Record<Exclude<Sym, 'R'>, number> = { W: 20, L: 12, F: 7, G: 5
 /** Which row of each reel a line runs through. */
 export const LINES = [[0, 0, 0], [1, 1, 1], [2, 2, 2], [0, 1, 2], [2, 1, 0]];
 export const HOUSE = {
-  seats: 4, pulls: 40, bet: 20,
+  seats: 4, pulls: 40, bet: 2,
   /** A forced refresh bets this many times as much, and there are so many of them in a match. */
   force: 5, forces: 8,
   /** More than forty pulls can cost, so everybody plays to the end. */
-  stack: 1500,
+  stack: 150,
   /** Pulls for nothing after a refresh on every reel, and what they multiply. */
   free: 5, times: 2,
 };

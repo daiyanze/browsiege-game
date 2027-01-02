@@ -20,10 +20,10 @@ const SPOTS: Record<'floor' | 'front' | 'back', [x: number, z: number][][]> = {
 /** The places for so many on a side. */
 const spotsOf = (k: 'floor' | 'front' | 'back', n: number): [number, number][] => { const all = SPOTS[k].find((l) => l.length >= n); if (!all) throw new Error(`There is no room for ${n} games on a side of ${k}.`); return all; };
 /** How large the house is: all of it, and how far from the door the fountain is. What is wider or deeper than usual goes to the floor in the middle. */
-export interface House { w: number; d: number; near: number }
+export interface House { w: number; d: number; near: number; /** Just one room with four walls, a shop of one's own: no gallery, no fountain, and nothing in it that `RULES` has. */ room?: boolean }
 export const BASE: House = { w: 125, d: 77.5, near: 33 };
 // These change only when the house does, in `arrange`.
-export let W = BASE.w, D = BASE.d;
+export let W = BASE.w, D = BASE.d, ROOM = false;
 /** The middle of the hall from left to right, and how far from the far wall the fountain is. */
 export let MID = W / 2, MIDZ = D - BASE.near;
 /** How high the three parts are: the floor, and the front and the back row of the gallery, which is one floor for both. A jump takes one 2.3 high (hall.ts), so over the rail and up. */
@@ -49,29 +49,36 @@ export const CUT = BAYS.from.map((n, s) => { const all = spotsOf('front', BAYS.f
 /** How much wider and deeper it is than usual. */
 let more = { x: 0, z: 0 };
 function house(h: House): void {
-  W = h.w; D = h.d; MID = W / 2; MIDZ = D - h.near;
+  W = h.w; D = h.d; ROOM = !!h.room; MID = W / 2; MIDZ = D - h.near;
   more = { x: (W - BASE.w) / 2, z: D - h.near - (BASE.d - BASE.near) };
   RINGS.splice(0, 3, ...[[36, 20], [48.5, 31.5], [61.5, 43]].map(([x, z]) => ({ x: x + more.x, z: z + more.z })));
+  DOOR.x = MID; DOOR.z = D - 2.6; ATRIUM.r = ROOM ? 0 : 8.4;
+  if (ROOM) { STAIRS.length = SAYS.length = 0; RINGS.splice(0, 3, ...[0, 1, 2].map(() => ({ x: W / 2, z: MIDZ }))); return; }
   const [one, two, out] = RINGS, inner = (one.x + two.x) / 2, outer = (two.x + out.x) / 2, high = LEVELS[1], d = 3.2;
   // One wide one in the middle, and two at each side: where the front row begins and where the back row does.
   STAIRS.splice(0, 5, { x: MID - 5.5, w: 11, z: MIDZ - one.z, d, low: 0, high }, ...[-inner, inner, -outer, outer].map((x) => ({ x: MID + x - 3, w: 6, z: MIDZ + END, d, low: 0, high })));
-  DOOR.x = MID; DOOR.z = D - 2.6;
   const foot = (n: number): number => STAIRS[n].z + STAIRS[n].d + 1.6;
   SAYS.splice(0, 6, ...[-1, 1].map((s) => ({ zone: 'table' as const, x: MID + s * 21, z: MIDZ + 23.2, w: 7.4 })), { zone: 'puzzle', x: MID - inner, z: foot(1), w: 9 }, { zone: 'sport', x: MID + inner, z: foot(1), w: 9 }, { zone: 'adventure', x: MID - outer, z: foot(3), w: 7 }, { zone: 'versus', x: MID + outer, z: foot(3), w: 7 });
 }
 house(BASE);
 /** How far this side of the fountain the floor ends, `x` from the middle: straight, with round corners. */
-export const brink = (x: number): number => END + (D - 0.6 - MIDZ - END) * (1 - Math.min(1, Math.abs(x) / RINGS[2].x) ** 4) ** 0.25;
+export const brink = (x: number): number => ROOM ? D - 0.6 - MIDZ : END + (D - 0.6 - MIDZ - END) * (1 - Math.min(1, Math.abs(x) / RINGS[2].x) ** 4) ** 0.25;
 const within = (r: Ring, x: number, z: number): boolean => x < r.x && (z > 0 || (x / r.x) ** 2 + (z / r.z) ** 2 < 1);
 /** Which part this spot is in: 0 is the floor, 1 the front row of the gallery and 2 the back row. */
 export function part(x: number, z: number): 0 | 1 | 2 {
+  if (ROOM) return 0;
   const u = Math.abs(x - MID), v = z - MIDZ;
   return v > END || within(RINGS[0], u, v) ? 0 : within(RINGS[1], u, v) ? 1 : 2;
 }
 /** Whether a spot is in the house. */
-export const indoors = (x: number, z: number): boolean => { const u = Math.abs(x - MID), v = z - MIDZ; return v > END ? u < RINGS[2].x && v < brink(u) : within(RINGS[2], u, v); };
+export const indoors = (x: number, z: number): boolean => { if (ROOM) return x > 0 && x < W && z > 0 && z < D - 0.6; const u = Math.abs(x - MID), v = z - MIDZ; return v > END ? u < RINGS[2].x && v < brink(u) : within(RINGS[2], u, v); };
 /** The edge of a part from its near end on the right, around the far side to the left, as corners. Each step is about `long`. */
 export function rim(n: 0 | 1 | 2, long = 1.2, out = 0): [x: number, z: number][] {
+  if (ROOM) {
+    const at: [number, number][] = [[W + out, D - 0.6], [W + out, -out], [-out, -out], [-out, D - 0.6]], way: [number, number][] = [at[0]];
+    for (let k = 1; k < 4; k++) { const [a, b] = [at[k - 1], at[k]], m = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / long); for (let i = 1; i <= m; i++) way.push([a[0] + ((b[0] - a[0]) * i) / m, a[1] + ((b[1] - a[1]) * i) / m]); }
+    return way;
+  }
   const r = { x: RINGS[n].x + out, z: RINGS[n].z + out }, half: [number, number][] = [], straight = Math.ceil(END / long), round = Math.ceil((r.x + r.z) / 1.28 / long);
   for (let i = 0; i < straight; i++) half.push([r.x, END * (1 - i / straight)]);
   for (let i = 0; i <= round; i++) { const a = (i / round) * (Math.PI / 2); half.push([Math.cos(a) * r.x, -Math.sin(a) * r.z]); }
@@ -89,7 +96,7 @@ export const spun = (p: { x: number; z: number; turn: Turn }, dx: number, dz: nu
 export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w, turn: 0 } : { ...p, turn: 0 });
 const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
 /** Where everything is by the rules, in a house of the usual size. */
-const RULES: Place[] = (() => {
+export const RULES: Place[] = (() => {
   const game = (['floor', 'front', 'back'] as const).flatMap((k) => BAYS[k].flatMap((side, s) => { const spots = spotsOf(k, side.length); return side.map((id, i): [string | null, Place] => {
     const court = id === 'hoops' || id === 'football';
     return [id, place(id ?? '', MID + (s ? 1 : -1) * spots[i][0], MIDZ + spots[i][1], court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
@@ -108,6 +115,10 @@ const RULES: Place[] = (() => {
 })();
 const SIZES = new Map<string, [number, number]>(RULES.map(upright).map((p) => [p.of, [p.w, p.d]]));
 SIZES.set('free', [7.4, 6.4]);
+// What only a shop of one's own has: where its owner does the books, and a stand with something to nibble.
+SIZES.set('till', [5.4, 4.4]); SIZES.set('snack', [5, 4.2]);
+/** How large a place of this kind is before it turns. */
+export const sizeOf = (of: string): [number, number] => SIZES.get(of) ?? SIZES.get('free')!;
 /** Everything one can go to. The way out, back to the title, is the last one, where guests do not go. */
 export const PLACES: Place[] = [];
 /** Where another game can move in. */
@@ -147,7 +158,14 @@ export const PILLARS: { x: number; z: number }[] = [];
 export interface Layout {
   house?: House; move?: Record<string, number[]>; gone?: string[]; more?: [of: string, x: number, z: number, turn: number][];
   plants?: number[][]; decor?: [kind: string, x: number, z: number, turn: number, k: number][]; pillars?: number[][];
+  /** Which set of carpets and which light, by number, as in art.ts and hall.ts. */
+  carpet?: number; light?: number;
+  /** What a shop of one's own has cost while it is being arranged, so that a step back also gives the money back. Never kept. */
+  paid?: number;
 }
+/** The carpets and the light there are now, and how many sets there are of each. Only add at the end: seeds have their numbers. */
+export const LOOK = { carpet: 0, light: 0 };
+export const LOOKS = { carpet: 6, light: 5 };
 /** What grows and shines where nobody has said otherwise, on the right and in a mirror on the left: from the middle of the fountain. */
 const GREEN: [kind: DecorKind, x: number, z: number, k: number][] = [
   ['palm', 6.2, 20.6, 1.6], ['palm', 6.2, 29.6, 1.6], ['lamp', 6.1, 25, 1.2], ['palm', 15.8, 7.4, 1.5], ['palm', 16.2, -5.4, 1.5], ['tree', 26, 26.5, 1.2], ['flowers', 33, 26.5, 1.2], ['tree', 40, 24, 1.2], ['palm', 47.3, 12, 1.6], ['hedge', 47.3, 9.2, 1],
@@ -156,9 +174,10 @@ const GREEN: [kind: DecorKind, x: number, z: number, k: number][] = [
 const quarter = (n = 0): Turn => (((Math.round(n) % 4) + 4) % 4) as Turn;
 export function arrange(l: Layout): void {
   house(l.house ?? BASE);
+  LOOK.carpet = l.carpet ?? 0; LOOK.light = l.light ?? 0;
   // In a larger house what is on the gallery goes outwards with them.
   const all: Place[] = [], [mx, mz] = [BASE.w / 2, BASE.d - BASE.near], usual = ([x, z]: number[]): [number, number] => { const up = part(MID + Math.max(0, Math.abs(x - mx) + more.x) * Math.sign(x - mx), MIDZ + z - mz - more.z) > 0; return [MID + x - mx + (up && Math.abs(x - mx) > 6 ? Math.sign(x - mx) * more.x : 0), MIDZ + z - mz - (up && z - mz < -6 ? more.z : 0)]; };
-  for (const p of RULES) {
+  if (!ROOM) for (const p of RULES) {
     if (l.gone?.includes(p.id)) continue;
     const [x, z, turn] = l.move?.[p.id] ?? usual([p.x, p.z]);
     all.push(place(p.id, x, z, ...SIZES.get(p.of)!, p.of, turn === undefined ? p.turn : quarter(turn)));
@@ -169,7 +188,7 @@ export function arrange(l: Layout): void {
   [ATRIUM.x, ATRIUM.z] = l.move?.fountain ?? [MID, MIDZ];
   const palms = l.plants ?? [];
   DECOR.length = 0;
-  for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...(l.decor ?? (l.plants ? [] : GREEN.flatMap(([kind, x, z, k]) => [-1, 1].map((s) => [kind, MID + s * x, MIDZ + z, 0, k] as [string, number, number, number, number])).filter(([, x, z]) => ![...PLACES, ...VACANT].some((p) => Math.abs(p.x - x) < p.w / 2 && Math.abs(p.z - z) < p.d / 2))))]) {
+  for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...(l.decor ?? (l.plants || ROOM ? [] : GREEN.flatMap(([kind, x, z, k]) => [-1, 1].map((s) => [kind, MID + s * x, MIDZ + z, 0, k] as [string, number, number, number, number])).filter(([, x, z]) => ![...PLACES, ...VACANT].some((p) => Math.abs(p.x - x) < p.w / 2 && Math.abs(p.z - z) < p.d / 2))))]) {
     const size = Object.hasOwn(DECOR_SIZES, kind) ? DECOR_SIZES[kind as DecorKind] : null, q = quarter(turn);
     if (size) DECOR.push({ kind: kind as DecorKind, x, z, turn: q, k, w: size[q & 1] * k, d: size[1 - (q & 1)] * k });
   }
@@ -216,6 +235,7 @@ export function there(x: number, z: number, y: number): { x: number; z: number; 
 
 /** The three parts in pieces that lie flat, each as `x0`, `x1`, `z0`, `z1` and its part. They are narrow where an edge runs towards the camera, so that it looks round, and wide everywhere else: a graphics card paints many slivers far slower than one large piece. */
 export function sheets(): [x0: number, x1: number, z0: number, z1: number, n: 0 | 1 | 2][] {
+  if (ROOM) return [[0, W, 0, D - 0.6, 0]];
   const R = RINGS[2].x, BAND = 2.5, xs = new Set<number>([0]), out: [number, number, number, number, 0 | 1 | 2][] = [];
   for (const r of RINGS) for (let i = 0; i <= 150; i++) xs.add(Math.sin((i / 150) * (Math.PI / 2)) * r.x);
   for (let i = 0; i <= 80; i++) xs.add(Math.sqrt(Math.sin((i / 80) * (Math.PI / 2))) * R);
@@ -280,6 +300,7 @@ function walls(): void {
   line(rim(2, 2, 1), 1);
   const front: [number, number][] = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI, u = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.5 * RINGS[2].x; front.push([MID + u, MIDZ + brink(u)]); }
   front.forEach((b, i) => { if (!i) return; const a = front[i - 1], [dx, dz] = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(dx, dz) || 1, [nx, nz] = [dz / l, -dx / l]; bar(a[0] + nx, a[1] + nz, b[0] + nx, b[1] + nz, 1); });
+  if (ROOM) return;
   const y = LEVELS[1], open = (s: { x: number; w: number }): [number, number] => [s.x, s.x + s.w];
   for (const way of gaps(rim(0, 1.2, 0.2), [open(STAIRS[0])])) RAILS.push({ y, way });
   for (const side of [-1, 1]) {

@@ -6,7 +6,8 @@ import samples from 'mods:escape';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
-import { Loop, Menu, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
+import { short } from '../../../shared/content/coin-words';
+import { Loop, Menu, Notice, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines as controlLines } from './guide';
@@ -15,6 +16,7 @@ import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
 import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
 import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T } from './words';
 import { Along, counts, packed, taken } from '../../../shared/content/kit';
@@ -303,13 +305,11 @@ function read(): Input {
 
 // ---- words ---------------------------------------------------------------------------------
 const text = (id: string, s: string) => { const el = $(id); if (el.textContent !== s) el.textContent = s; };
-let bannerFor = 0;
-function banner(big: string, small: string, tone = '', secs = 3): void {
-  text('big', big);
-  text('small', small);
-  $('banner').className = `on ${tone}`;
-  bannerFor = secs;
-}
+const notice = new Notice<{ big: string; small: string; tone: string }>((n) => {
+  if (n) { text('big', n.big); text('small', n.small); }
+  $('banner').className = n ? `on ${n.tone}` : '';
+});
+function banner(big: string, small: string, tone = '', secs = 3): void { notice.say({ big, small, tone }, secs); }
 /** A line such as "{a} infected {b}", with the names in their colours. */
 function feed(line: string, a: [string, string], b?: [string, string]): void {
   const li = document.createElement('li');
@@ -394,7 +394,7 @@ function hud(): void {
   const left = Math.ceil(s.fuse);
   const wait = Math.ceil(s.prep);
   document.body.classList.toggle('prep', wait > 0 && !shopping);
-  text('purse-n', String(me.bytes));
+  text('purse-n', short(me.bytes));
   if (shopping) text('wait', T.shop.open(wait));
   let goal = '';
   let share = -1;
@@ -504,7 +504,7 @@ function shelves(): void {
   const mine = owns(me, shelf);
   text('buy', mine ? T.shop.owned : cost > me.bytes ? T.shop.dear(cost - me.bytes) : `${me.paid[isItem(shelf) ? 1 : 0] ? T.shop.swap : T.shop.buy} ${PRICES[shelf]}`);
   $<HTMLButtonElement>('buy').disabled = mine || cost > me.bytes;
-  text('have', `${me.bytes} ${T.shop.bytes}`);
+  text('have', `${short(me.bytes)} ${T.shop.bytes}`);
 }
 /** Fills in who is chosen. */
 function choose(h: HeroId): void {
@@ -645,7 +645,7 @@ function fresh(): void {
   drawnItem = '?';
   want = null;
   done = shopping = false;
-  $('banner').className = '';
+  notice.clear();
   shop(true);
   shell.show('play');
 }
@@ -686,14 +686,14 @@ function finish(): void {
     li.append(name, what);
     row.append(li);
   }
-  text('earned', T.shop.earned(me.got, me.bytes));
+  text('earned', T.shop.earned(short(me.got), short(me.bytes)));
   text('record', record(won));
   shell.show('done');
 }
 
 // ---- the clock ----------------------------------------------------------------------------------
 const drift = { x: 600, y: 6200 };
-const loop = new Loop((dt) => { command(dt); tickFrame(dt); }, HZ);
+const loop = new Loop((dt) => { music.page('game'); command(dt); tickFrame(dt); }, HZ);
 /** After every step, of this device or of the one that runs the round. */
 function happened(): void { art.take(sim, sim.events); hear(sim.events); }
 function tickFrame(dt: number): void {
@@ -716,7 +716,7 @@ function tickFrame(dt: number): void {
     if (shell.now === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
     if ((shell.now === 'title' || shell.now === 'pick' || shell.now === 'maps') && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
-    if (bannerFor > 0 && (bannerFor -= dt) <= 0) $('banner').className = '';
+    notice.step(dt);
   }
   if (!loop.due(!still())) return;
   if (inside() && (shell.now === 'play' || shell.now === 'paused')) {

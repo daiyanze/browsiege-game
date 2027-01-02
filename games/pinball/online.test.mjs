@@ -2,7 +2,7 @@
 export const picks = [0, 0];
 export const opts = { table: 'router', level: 'easy' };
 export const task = ({ table, level }, seed) => ({ table, level, seed });
-export const start = async (g) => { await g.waitForFunction(() => window.pinball?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('[data-table=router]').click(); document.querySelector('#start').click(); }); };
+export const start = async (g) => { await g.waitForFunction(() => window.pinball?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#tables [data-value=router]').click(); document.querySelector('#start').click(); }); };
 export async function play(a, b, check, page) {
   const at = (g) => g.evaluate(() => [pinball.sim.s.table, pinball.sim.s.level, pinball.sim.s.rng].join());
   check('pinball: both have the same table', (await at(a)) === (await at(b)) && (await at(a)).startsWith('router'), await at(b));

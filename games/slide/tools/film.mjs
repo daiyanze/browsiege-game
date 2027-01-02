@@ -33,7 +33,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
       const { Bot, GOOD, PART, PARTS } = botlib, random = Math.random;
       let s0 = 11 + i; Math.random = () => { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; };
       slide.start();
-      document.querySelector(`[data-hero=${shot.hero}]`)?.click(); slide.start();
+      document.querySelector(`[data-value=${shot.hero}]`)?.click(); slide.start();
       const { sim } = slide, { s } = sim, bot = new Bot(GOOD, 5 + i), first = s.team[0];
       slide.byHand((q) => { q.s.hp = Math.max(q.s.hp, 80); return bot.think(q); });
       s.arms = shot.arms.map((gun) => ({ gun, lv: Math.min(5, 1 + shot.part), cd: 0, n: 0 }));

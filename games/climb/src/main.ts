@@ -3,8 +3,9 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:climb';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -13,6 +14,7 @@ import { Pay } from '../../../shared/content/pay';
 import { HEIGHTS, HZ, LEVELS, RACERS } from './data';
 import { Stage, figures } from './render';
 import { Sim, idle, type Input, type Racer } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock, exact } from './words';
 import { scored } from '../../../shared/content/scores';
@@ -43,15 +45,20 @@ const called = (r: Racer) => names.get(r.id) ?? T.names[r.hero];
 // ---- what is kept: the settings and the best time for each height ------------------------------------
 const last = kept('climb');
 const whole = (v: unknown, least: number, most: number, or: number) => (Number.isInteger(v) && (v as number) >= least && (v as number) <= most ? (v as number) : or);
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
+const click = () => { sound.wake(); sound.play('pick'); };
+const picked = { press: click, change() { settings(); save(); } };
+/** Who the player is. Its buttons are made when the pictures are there. */
+let hero: Choice<HeroId>;
+let menu: GameMenu | undefined;
 let racers = whole(last.racers, RACERS.least, RACERS.most, RACERS.most);
-let floors: number = HEIGHTS.includes(last.floors as 30) ? (last.floors as number) : 30;
-let level = whole(last.level, 0, LEVELS.length - 1, 1);
-let limit = last.limit !== false;
+const floors = new Choice<number>($('floors'), { of: HEIGHTS, usual: 30, was: last.floors, ...picked });
+const level = new Choice($('levels'), { of: LEVELS.map((_, n) => n), usual: 1, was: last.level, ...picked });
+const limit = new Choice($('limit'), { of: [true, false], was: last.limit, ...picked });
 const best: Record<string, number> = {};
 for (const h of HEIGHTS) { const v = (last.best as Record<string, unknown> | undefined)?.[h]; if (typeof v === 'number' && v > 0) best[h] = v; }
 const pay = new Pay();
-const save = () => keep('climb', { hero, racers, floors, level, limit, best });
+const chosen = () => ({ racers, floors: floors.value, level: level.value, limit: limit.value });
+const save = () => keep('climb', { hero: hero.value, ...chosen(), best });
 
 // ---- what the player does --------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump';
@@ -72,14 +79,13 @@ const io = inputs<Act, Act>({
     alone: () => !live,
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
-      document.body.classList.remove('choosing');
       $('tip').hidden = true;
       $('skip').hidden = now !== 'play' || !sim.s.racers[mine_].done || !!live;
       if (now === 'title') settings();
       thumbs.clear();
       if (now === 'play') loop.rest();
     },
-    back: () => document.body.classList.remove('choosing'),
+    begin: () => start(),
   },
 });
 const { controls, keys, pad, guide, shell } = io;
@@ -121,10 +127,10 @@ function read(): Input {
 function start(seed = (Math.random() * 2 ** 31) | 0): void {
   sound.wake();
   save();
-  if (party) return party.ready(hero, { racers, floors, level, limit });
-  sim = new Sim({ seed, racers, floors, level, limit, hero });
+  if (party) return party.ready(hero.value, chosen());
+  sim = new Sim({ seed, ...chosen(), hero: hero.value });
   // The last level mixes everybody.
-  pay.begin((['easy', 'normal', 'hard', 'normal'] as const)[level]);
+  pay.begin((['easy', 'normal', 'hard', 'normal'] as const)[level.value]);
   fresh();
 }
 /** A race with friends begins on every device at once. */
@@ -145,19 +151,15 @@ function fresh(): void {
 }
 
 const portrait = (h: HeroId) => { const i = figures.picture(h).cloneNode() as HTMLImageElement; i.alt = ''; return i; };
-const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 function settings(): void {
-  press($('heroes'), CAST.indexOf(hero));
-  $('who').querySelector('img')!.src = figures.picture(hero).src;
-  $('who').querySelector('b')!.textContent = T.names[hero];
+  $('who').querySelector('img')!.src = figures.picture(hero.value).src;
+  $('who').querySelector('b')!.textContent = T.names[hero.value];
   $<HTMLInputElement>('racers').value = `${racers}`;
   $('n-many').textContent = T.racers(racers);
-  press($('floors'), HEIGHTS.indexOf(floors as 30));
-  press($('levels'), level);
-  press($('limit'), limit ? 0 : 1);
-  $('n-best').textContent = best[floors] ? T.best(exact(best[floors])) : T.none;
-  $('n-about').textContent = T.about(floors * PACE[level]);
-  $('n-limit').textContent = limit ? T.limitOn : T.limitOff;
+  $('n-best').textContent = best[floors.value] ? T.best(exact(best[floors.value])) : T.none;
+  $('n-about').textContent = T.about(floors.value * PACE[level.value]);
+  $('n-limit').textContent = limit.value ? T.limitOn : T.limitOff;
+  menu?.show();
 }
 /** Where somebody ended who never got up. */
 const reached = (r: Racer) => Math.min(sim.set.floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
@@ -166,7 +168,7 @@ function finish(): void {
   live = null;
   party?.done();
   const { floors } = sim.set;
-  scored({ g: 'climb', r: sim.rankOf(mine_) === 1 && sim.s.racers[mine_].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(mine_), sim.s.racers.length], m: String(floors), s: (sim.s.racers[mine_].done || sim.s.tick) / HZ, h: hero });
+  scored({ g: 'climb', r: sim.rankOf(mine_) === 1 && sim.s.racers[mine_].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(mine_), sim.s.racers.length], m: String(floors), s: (sim.s.racers[mine_].done || sim.s.tick) / HZ, h: hero.value });
   const me = sim.s.racers[mine_];
   const rank = sim.rankOf(mine_);
   $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
@@ -263,6 +265,7 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   // Whoever was still jumping as it ended clicks nothing with that.
   if ($('done').inert) controls.read(); else io.look(dt);
   if (pad.active && shell.now === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();
@@ -301,23 +304,12 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-l]')) el.setAttri
 
 // ---- the start -----------------------------------------------------------------------------------------------
 void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
-  const click = (el: HTMLElement, fn: () => void) => el.addEventListener('click', () => { sound.wake(); sound.play('pick'); fn(); });
-  $('heroes').replaceChildren(...CAST.map((h) => {
-    const b = document.createElement('button');
-    b.append(portrait(h));
-    b.title = T.names[h];
-    b.setAttribute('aria-label', T.names[h]);
-    click(b, () => { hero = h; document.body.classList.remove('choosing'); settings(); });
-    return b;
-  }));
-  $('floors').replaceChildren(...HEIGHTS.map((h) => { const b = document.createElement('button'); b.textContent = `${h}`; click(b, () => { floors = h; settings(); }); return b; }));
-  [...$('levels').children].forEach((b, n) => click(b as HTMLElement, () => { level = n; settings(); }));
-  [...$('limit').children].forEach((b, n) => click(b as HTMLElement, () => { limit = !n; settings(); }));
+  const pressed = (el: HTMLElement, fn: () => void) => el.addEventListener('click', () => { click(); fn(); });
+  hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => portrait(h), name: (h) => T.names[h], ...picked });
   const many = (n: number) => { racers = Math.max(RACERS.least, Math.min(RACERS.most, n)); settings(); };
   $('racers').addEventListener('input', () => many(+$<HTMLInputElement>('racers').value));
-  click($('less'), () => many(racers - 1));
-  click($('more'), () => many(racers + 1));
-  click($('who'), () => document.body.classList.toggle('choosing'));
+  pressed($('less'), () => many(racers - 1));
+  pressed($('more'), () => many(racers + 1));
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
   $('same').addEventListener('click', () => start(sim.set.seed));
   $('on').addEventListener('click', () => shell.resume());
@@ -327,10 +319,15 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   setTouch(touch);
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole race, and for the film.
-  Object.assign(globalThis, { climb: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero = who; start(seed); } } });
+  Object.assign(globalThis, { climb: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero.value = who; start(seed); } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'climb', samples, mod, party, loop, sound: io.settings, keys: ['climb', 'climb-keys', 'climb-settings'], set: () => ({ climb: { hero, racers, floors, level, limit } }), put: beside('#start', 'position:sticky;bottom:0') });
-  guideButtons(io, '#on');
+  mods({ id: 'climb', samples, mod, party, loop, sound: io.settings, keys: ['climb', 'climb-keys', 'climb-settings'], set: () => ({ climb: { hero: hero.value, ...chosen() } }), put: beside('#start', 'position:sticky;bottom:0') });
+  menu = gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], race: ['比赛', 'Race', 'Course', 'Rennen', 'Corrida'] },
+    sum: () => [T.names[hero.value], T[(['easy', 'normal', 'hard', 'mixed'] as const)[level.value]!], T.racers(racers), T.floor(floors.value)],
+    rules: () => [T.intro, ...T.tips.map((t) => t.replace('{up}', touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : io.key('W')))), T.limitOn],
+  });
   loop.start();
 });

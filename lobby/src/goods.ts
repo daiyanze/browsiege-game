@@ -11,8 +11,8 @@ import { keep, kept } from '../../shared/engine';
 import { SLOTS, type Outfit, type Slot } from './wear/dress';
 
 export type Tier = 0 | 1 | 2;
-/** A win at normal difficulty is about 200 coins a minute, so these are three, eight and twenty minutes. */
-export const TIERS = [600, 1500, 4000] as const;
+/** A win at normal difficulty is about 20 coins a minute, so these are three, eight and twenty minutes. */
+export const TIERS = [60, 150, 400] as const;
 export interface Wear { id: string; slot: Slot; tier: Tier; /** What it costs, where that does not go by its tier. */ price?: number }
 const LIST: Record<Slot, [string, Tier][]> = {
   hat: [['party', 0], ['cap', 0], ['beanie', 0], ['cone', 0], ['chef', 0], ['topper', 1], ['propeller', 1], ['popup', 1], ['antenna', 1], ['wizard', 1], ['crown', 2], ['halo', 2]],
@@ -30,8 +30,8 @@ export const wearOf = (id: string): Wear | undefined => WEARS.find((w) => w.id =
 
 /** What is used up in the hall. `secs`: how long it lasts, 0 for a single moment. The three drinks are only sold at the bar. */
 export const TOOLS = [
-  { id: 'confetti', price: 20, secs: 0 }, { id: 'rocket', price: 60, secs: 0 }, { id: 'soap', price: 30, secs: 40 }, { id: 'trail', price: 40, secs: 60 },
-  { id: 'balloon', price: 50, secs: 60 }, { id: 'board', price: 60, secs: 60 }, { id: 'big', price: 40, secs: 60 }, { id: 'small', price: 40, secs: 60 },
+  { id: 'confetti', price: 2, secs: 0 }, { id: 'rocket', price: 6, secs: 0 }, { id: 'soap', price: 3, secs: 40 }, { id: 'trail', price: 4, secs: 60 },
+  { id: 'balloon', price: 5, secs: 60 }, { id: 'board', price: 6, secs: 60 }, { id: 'big', price: 4, secs: 60 }, { id: 'small', price: 4, secs: 60 },
 ] as const;
 export type Tool = (typeof TOOLS)[number]['id'];
 export const toolOf = (id: string) => TOOLS.find((t) => t.id === id);
@@ -42,13 +42,13 @@ const SACK = [...TOOLS.map((t) => t.id as string), 'drink1', 'drink2', 'drink3']
 export type Kind = 'coins' | 'cookies' | 'tool' | 'drink' | 'wear' | 'jackpot';
 /** Each field is as wide as its chance, in hundredths of the wheel, so what one sees is what one gets. */
 export const FIELDS: { kind: Kind; n: number; share: number; paint: string }[] = [
-  { kind: 'coins', n: 100, share: 20, paint: '#3f7fd0' }, { kind: 'tool', n: 2, share: 17, paint: '#e8483f' }, { kind: 'cookies', n: 100, share: 14, paint: '#2f9e77' }, { kind: 'wear', n: 1, share: 14, paint: '#8a5bd0' },
-  { kind: 'coins', n: 300, share: 10, paint: '#225a9a' }, { kind: 'drink', n: 1, share: 14, paint: '#e07a2c' }, { kind: 'cookies', n: 300, share: 7, paint: '#1f6f58' }, { kind: 'jackpot', n: 2000, share: 4, paint: '#ffd23f' },
+  { kind: 'coins', n: 10, share: 20, paint: '#3f7fd0' }, { kind: 'tool', n: 2, share: 17, paint: '#e8483f' }, { kind: 'cookies', n: 10, share: 14, paint: '#2f9e77' }, { kind: 'wear', n: 1, share: 14, paint: '#8a5bd0' },
+  { kind: 'coins', n: 30, share: 10, paint: '#225a9a' }, { kind: 'drink', n: 1, share: 14, paint: '#e07a2c' }, { kind: 'cookies', n: 30, share: 7, paint: '#1f6f58' }, { kind: 'jackpot', n: 200, share: 4, paint: '#ffd23f' },
 ];
 /** How likely each tier is when the wheel stops at something to wear, in hundredths. */
 export const ODDS = [70, 25, 5] as const;
 /** What there is instead once somebody has everything. */
-export const INSTEAD = 500;
+export const INSTEAD = 50;
 /** So many tickets for whoever comes for the first time, and so many rounds for one more. */
 export const FIRST = 3, ROUNDS = 3;
 /** A round shorter than this many seconds does not count. */

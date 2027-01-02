@@ -4,12 +4,12 @@ import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/sol
 import * as art from './art';
 import type { Area } from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS, RINGS, STAIRS, VACANT, W, block as solid, brink, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
+import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS, RINGS, ROOM, STAIRS, VACANT, W, block as solid, brink, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
 /** What has its name over it, as a shop. What one plays has it on the floor in front of it. */
-const SHOPS = new Set(['gifts', 'bank', 'bar', 'mirror', 'scores']);
+const SHOPS = new Set(['gifts', 'bank', 'bar', 'mirror', 'scores', 'till', 'snack']);
 export const onFloor = (of: string): boolean => !SHOPS.has(of) && of !== 'exit' && !of.startsWith('sofa');
 const nameOf = (id: string, q: Sign): HTMLCanvasElement => (onFloor(id) ? art.inlay(q.name, q.paint) : art.nameSign(q.name, q.paint, q.ink));
 type V = [number, number, number];
@@ -105,8 +105,8 @@ export class Room {
       p.lit.spun(spin, () => p.lamp.spun(spin, build));
       if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
     };
-    make('house', [W, D, MIDZ], FLAT, () => this.shell());
-    make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 9.5);
+    make('house', [W, D, MIDZ, ROOM], FLAT, () => (ROOM ? this.four() : this.shell()));
+    if (ATRIUM.r) make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 9.5);
     PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
     for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); if (p.of === 'gifts') this.sign(q); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
     DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
@@ -130,7 +130,7 @@ export class Room {
     const all = [...new Set([...this.parts.values()].filter(near).map((p) => p.lit))].flatMap((o) => o.faces);
     return art.canvas(wide * px, deep * px, (g) => {
       g.translate(-left * px, -top * px);
-      for (const n of [0, 1, 2] as const) {
+      for (const n of ROOM ? [0] as const : [0, 1, 2] as const) {
         const floor = LEVELS[n]; g.save(); g.scale(px, px); g.beginPath(); art.region(g, n); g.clip('evenodd'); g.scale(1 / px, 1 / px); g.fillStyle = '#c3c3d2';
         for (const faces of all) { g.beginPath(); for (const f of faces) {
           if (f.every((p) => p[1] <= floor + 0.02)) continue;
@@ -279,6 +279,25 @@ export class Room {
       this.box(gold, x, y, z, 9.4, 2, 0.5, bright); this.box(dark, x, y + 0.16, z + 0.24, 9, 1.68, 0.08); this.show(this.pics.title, x, y + 0.28, z + 0.3, 7.4, 1.4);
       for (let i = 0; i <= 24; i++) for (const h of [y + 0.08, y + 1.92]) this.bulb(x + (i / 24 - 0.5) * 9.2, h, z + 0.3);
     }
+  }
+
+  /** A shop: a wall behind and one on each side, with lamps and wainscot, and a low one towards the street with the door in it. */
+  private four(): void {
+    const dark = '#3a1420', gold = '#e3b04f', bright = '#ffd98a', stone = '#efe2cb', H = 5.6, Z = D - 0.6, { lit, lamp } = this;
+    const wall = (a: [number, number], b: [number, number], n: V): void => {
+      const put = (y0: number, y1: number, c: string, out = 0, shines = false): void => { const [u, v] = [n[0] * out, n[2] * out]; (shines ? lamp : lit).face([a[0] + u, y0, a[1] + v], [b[0] + u, y0, b[1] + v], [b[0] + u, y1, b[1] + v], [a[0] + u, y1, a[1] + v], n, c); };
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), N = Math.max(4, Math.round(l / 1.6)), at = (t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      for (let i = 0; i < N; i++) { const [p, q] = [at(i / N), at((i + 1) / N)]; lit.face([p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], H, q[1]], [p[0], H, p[1]], n, i % 2 ? '#862a40' : '#7a2136'); }
+      put(0, 0.9, dark, 0.05); put(0.84, 0.98, bright, 0.07); put(H - 0.42, H, bright, 0.07); put(H - 0.72, H - 0.58, '#ffe2a4', 0.1, true);
+      const M = Math.max(2, Math.round(l / 6.2)); for (let i = 0; i < M; i++) { const [x, z] = at((i + 0.5) / M); this.neon('#ffd58a', x + n[0] * 0.15, 2.7, z + n[2] * 0.15, n[0] ? 0.3 : 0.5, 1.2, n[0] ? 0.5 : 0.3); }
+    };
+    wall([0, 0], [W, 0], [0, 0, 1]); wall([0, Z], [0, 0], [1, 0, 0]); wall([W, 0], [W, Z], [-1, 0, 0]);
+    // On top of them, and the pillars in the corners.
+    this.box(dark, W / 2, H - 0.02, -0.35, W + 1.4, 0.1, 0.7, gold); for (const x of [-0.35, W + 0.35]) this.box(dark, x, H - 0.02, Z / 2, 0.7, 0.1, Z, gold);
+    for (const x of [0.15, W - 0.15]) { this.tube(stone, x, 0, 0.15, 0.5, H, 0.46, stone, 0, 12); this.tube(gold, x, 0, 0.15, 0.68, 0.4, 0.6, bright, 0, 12); this.tube(gold, x, H - 0.5, 0.15, 0.5, 0.5, 0.76, bright, 0, 12); }
+    // Low towards the street, so that one sees in.
+    for (const s of [-1, 1]) { const a = MID + s * 2.7, b = MID + s * (W / 2 + 0.7), m = (a + b) / 2, w = Math.abs(b - a); this.box(dark, m, -1.6, Z + 0.25, w, 2.1, 0.5, gold); }
+    this.box('#a3223a', MID, -0.55, Z + 0.9, 5, 0.53, 1.8);
   }
 
   /** Water from bowl to bowl. What sprays is in hall.ts. */
@@ -656,6 +675,25 @@ const PROPS: Record<string, (k: Kit) => void> = {
     for (const [x, c] of [[-1.6, '#ffd447'], [0.6, '#e8483f'], [2.1, '#7fd0ea'], [4.6, '#ffd447']] as [number, string][]) { k.tube('#fffdf5', x, 1.1, -0.6, 0.12, 0.3, 0.15, c); k.box('#e8483f', x + 0.05, 1.38, -0.6, 0.04, 0.2, 0.04); }
     k.tube('#8a4b34', 3.3, 1.1, -0.8, 0.34, 0.14, 0.42); for (const [x, z] of [[3.15, -0.8], [3.42, -0.7], [3.35, -0.95]]) k.tube('#ffd447', x, 1.2, z, 0.12, 0.16, 0.08);
     for (let i = 0; i < 7; i++) { const c = -5.25 + i * 1.75; k.tube('#5b3b60', c, 0, 0.8, 0.12, 0.6); k.tube('#e0a94e', c, 0, 0.8, 0.3, 0.06); k.tube('#b52f3a', c, 0.6, 0.8, 0.4, 0.14, 0.4, '#d9505a'); k.block(c, 0.8, 0.55, 0.55, 0.74); }
+  },
+  // Where whoever owns the shop does the books: a desk with a register, a screen with a line that goes up, and a safe.
+  till(k) {
+    k.box('#5a2f24', 0, 0, -0.5, 4.4, 0.95, 1.1, '#c98a4a'); k.box('#e3b04f', 0, 0.95, -0.5, 4.6, 0.1, 1.3, '#ffd98a'); for (let i = 0; i < 5; i++) k.box('#74402e', -1.7 + i * 0.85, 0.16, 0.08, 0.6, 0.62, 0.06);
+    k.box('#c9d4e4', -1.1, 1.05, -0.55, 1, 0.5, 0.7, '#eef3fa'); k.box('#2b2238', -1.1, 1.55, -0.7, 0.8, 0.42, 0.14); k.neon('#7fe0a0', -1.1, 1.62, -0.6, 0.62, 0.26, 0.04); k.box('#ffd23f', -1.1, 1.05, -0.15, 0.9, 0.16, 0.14, '#ffe79a');
+    k.box('#2b2238', 0.9, 1.05, -0.7, 1.5, 1.05, 0.16); for (let i = 0; i < 5; i++) k.neon(i === 4 ? '#ffd23f' : '#6cc6e4', 0.4 + i * 0.25, 1.17, -0.6, 0.16, 0.2 + i * 0.13, 0.04);
+    k.block(0, -0.5, 4.6, 1.3, 1.05);
+    k.box('#4a5568', 1.75, 0, -1.72, 1.2, 1.3, 0.8, '#667289'); k.tube('#e3b04f', 1.75, 0.68, -1.3, 0.2, 0.05); k.box('#e3b04f', 1.4, 0.3, -1.3, 0.1, 0.7, 0.06); k.block(1.75, -1.72, 1.2, 0.8);
+    k.R.show(k.R.names.till, k.p.x, k.y + 2.55, k.p.z - 1.55, 3.9, 0.72); k.box('#e3b04f', 0, 2.45, -1.68, 4.1, 0.92, 0.18, '#ffd98a'); for (const s of [-1, 1]) k.box('#c9963f', s * 1.9, 0, -1.7, 0.14, 2.5, 0.14);
+    for (let i = 0; i <= 10; i++) k.R.bulb(k.p.x + (i / 10 - 0.5) * 3.9, k.y + 3.42, k.p.z - 1.58);
+  },
+  // Popcorn, sweets in jars and a striped roof.
+  snack(k) {
+    k.box('#93424a', 0, 0, -0.4, 3.8, 0.95, 1.1, '#fff0d0'); for (let i = 0; i < 6; i++) k.box(i % 2 ? '#fff6e2' : '#e8483f', -1.58 + i * 0.633, 0.12, 0.17, 0.62, 0.7, 0.05);
+    k.box('#e8483f', -1.15, 0.95, -0.5, 1, 0.2, 0.8); k.box('#ffe9a8', -1.15, 1.15, -0.5, 0.84, 0.62, 0.64, '#fff6d0'); k.box('#e8483f', -1.15, 1.77, -0.5, 1.06, 0.18, 0.86, '#ff7a6a'); for (let i = 0; i < 7; i++) k.box('#fffbe8', -1.45 + (i % 4) * 0.2, 1.78 + 0.16, -0.7 + (i % 3) * 0.2, 0.16, 0.14, 0.16);
+    ['#ff8fc7', '#6cc6e4', '#ffd23f'].forEach((c, i) => { k.tube(c, 0.05 + i * 0.62, 0.95, -0.5, 0.24, 0.5, 0.24, '#fff6e2'); k.tube('#e3b04f', 0.05 + i * 0.62, 1.45, -0.5, 0.17, 0.12); });
+    k.block(0, -0.4, 3.9, 1.2, 1);
+    for (const s of [-1, 1]) k.box('#c9963f', s * 1.95, 0, -1.3, 0.14, 2.5, 0.14); for (let i = 0; i < 8; i++) k.box(i % 2 ? '#fff6e2' : '#e8483f', -1.84 + i * 0.525, 2.35, -0.95, 0.53, 0.16, 1.2);
+    k.R.show(k.R.names.snack, k.p.x, k.y + 2.6, k.p.z - 0.8, 3.9, 0.72); k.box('#e3b04f', 0, 2.5, -0.93, 4.1, 0.92, 0.18, '#ffd98a'); for (let i = 0; i <= 10; i++) k.R.bulb(k.p.x + (i / 10 - 0.5) * 3.9, k.y + 3.46, k.p.z - 0.84);
   },
   slots(k) {
     // With their backs to the wall.

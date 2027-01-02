@@ -146,7 +146,7 @@ if (part('page')) {
     await page.keyboard.press('Escape');
     check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 松鼠' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('squirrel'); }));
   }
-  await page.click('#kinds button:nth-child(1)'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
+  await page.click('#kinds button:nth-child(1)'); await page.click('#modes [data-value=few]'); await page.click('#sizes button:nth-child(1)');
   await page.click('#start');
   await page.waitForFunction(() => blockade.mode === 'play');
   check('the round is what was picked', await page.evaluate(() => { const { sim } = blockade; return sim.ships[0].kind === 'dd' && sim.alive(0).length === 1 && sim.alive(1).length === 4; }));
@@ -220,7 +220,7 @@ if (part('page')) {
   await page.click('#other'); check('back to the settings', (await at()).mode === 'title');
   {
     // The carrier: 2 launches, the mouse steers, a click begins the run and the next lets go, F calls them back.
-    await page.click('#kinds button:nth-child(4)'); await page.click('[data-mode=duel]'); await page.click('#sizes button:nth-child(1)'); await page.click('#start');
+    await page.click('#kinds button:nth-child(4)'); await page.click('#modes [data-value=duel]'); await page.click('#sizes button:nth-child(1)'); await page.click('#start');
     await page.waitForFunction(() => blockade.mode === 'play'); await page.evaluate(() => { blockade.stop(); blockade.sim.chart.height = () => -30; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0); return q && { what: q.what, planes: q.planes, run: q.run, home: q.home, yaw: q.yaw, speed: q.speed, x: q.x, z: q.z }; }; });
     const wing = () => page.evaluate(() => wing());
     check('five a side with a carrier when one is picked', await page.evaluate(() => [0, 1].every((t) => blockade.sim.alive(t).filter((s) => s.kind === 'cv').length === 1 && blockade.sim.alive(t).length === 5)));
@@ -234,7 +234,7 @@ if (part('page')) {
     check('a click begins the run, the next one lets three go', going.run > 0 && let3.planes === 6 && !let3.run && await page.evaluate(() => blockade.sim.torps.filter((t) => t.by === 0).length === 3), JSON.stringify([going, let3]));
     await page.keyboard.press('f'); await run(3); await page.mouse.move(480, 300); await run(60); const eye = await page.evaluate(() => { const e = blockade.view.focus, s = blockade.sim.ships[0]; return Math.hypot(e.x - s.x, e.z - s.z); });
     check('F calls them home and the view goes back to the ship', !(await wing())?.run && eye < 60, eye.toFixed(0));
-    await page.keyboard.press('Escape'); await page.click('#quit'); await page.click('[data-mode=few]'); await page.click('#sizes button:nth-child(1)');
+    await page.keyboard.press('Escape'); await page.click('#quit'); await page.click('#modes [data-value=few]'); await page.click('#sizes button:nth-child(1)');
   }
   {
     const over = [];
@@ -248,7 +248,8 @@ if (part('page')) {
     // Nothing blinks: not the picture when it gets less sharp on a slow computer, and not the hint to send planes.
     const got = await page.evaluate(() => {
       const { view, sim } = (blockade.set.kind = 'cv', blockade.start(4), blockade.stop(), blockade), canvas = document.getElementById('stage'), gl = canvas.getContext('webgl2'), draw = view.draw, was = CanvasRenderingContext2D.prototype.fillText, px = new Uint8Array(4), empty = []; let wide = canvas.width, eased = 0, hints = 0, said = false;
-      view.stage.sharp = 1; view.stage.resize(innerWidth, innerHeight); wide = canvas.width; run(1);
+      // What went before was slow too, so the engine may have found that less sharp does not help and leave it alone for a while. Another sharpness makes it begin anew.
+      view.stage.sharp = 0.9; view.stage.ease(1); view.stage.sharp = 1; view.stage.resize(innerWidth, innerHeight); wide = canvas.width; run(1);
       CanvasRenderingContext2D.prototype.fillText = function (t, ...at) { if (this.canvas.id === 'marks' && /[123]/.test(t) && t.length > 6 && !/km/.test(t)) said = true; return was.call(this, t, ...at); };
       // Mostly without the drawing, which takes long here.
       for (let i = 0; i < 260; i++) { view.draw = i % 60 < 57 ? () => view.stage.look(view.eye) : draw; said = false; sim.ships[0].hp = sim.ships[0].max; run(1); hints += +said; if (canvas.width !== wide) { wide = canvas.width; eased++; gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); empty.push(px[3] === 0); } }
@@ -348,7 +349,7 @@ if (part('touch')) {
   const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, u: blockade.cam.u, v: blockade.cam.v, zoom: blockade.cam.zoom, far: blockade.cam.far, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
   const tap = async (b) => { await page.tap(`#pad [data-b=${b}]`); await run(2); };
   await page.tap('#dress'); await page.tap('#flags button:nth-child(5)'); await page.tap('#dressed');
-  await page.tap('#kinds button:nth-child(2)'); await page.tap('[data-mode=few]'); await page.tap('#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
+  await page.tap('#kinds button:nth-child(2)'); await page.tap('#modes [data-value=few]'); await page.tap('#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(20); const first = await at();
   await put(1, 90, 300); await put(1, 134, 300); await run(70); const turned = await at();
   await put(2, 560, 200); await put(2, 640, 200); await run(2); const looked = await at(); await lift(1); await lift(2);

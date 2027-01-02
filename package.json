@@ -1,6 +1,6 @@
 {
   "name": "browsiege",
-  "version": "0.24.0",
+  "version": "0.26.0",
   "private": true,
   "packageManager": "bun@1.4.5",
   "scripts": {
@@ -12,11 +12,12 @@
   "devDependencies": {
     "@types/chrome": "^0.3.10",
     "esbuild": "^0.28.2",
+    "multicast-dns": "7.2.5",
     "playwright-core": "^1.63.0",
     "typescript": "^7.1.2"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "syndroo": "0.5.0"
+    "syndroo": "0.8.0"
   }
 }

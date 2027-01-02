@@ -200,7 +200,7 @@ await game('brawl', 'xbox', async (page, pad, { check, hidden, shot }) => {
   check('the first press shows its own hints', (await hidden('#title .pc')) && !(await hidden('#title .gp')));
   await pad.press('up', 'up', 'right');
   await pad.press('south');
-  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.hero);
+  const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.value);
   await shot('title');
   await pad.press('down', 'down', 'down');
   await pad.press('menu');
@@ -339,6 +339,10 @@ await game('hoops', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('the right button again in a dunk makes it a layup with the other paw', await page.evaluate(() => globalThis.turned) === ' dunk switch', await page.evaluate(() => globalThis.turned)); await pad.frames(60);
   await pad.frames(60); await page.evaluate(() => { const g = hoops.sim, s = g.s, m = s.players[hoops.me]; s.side = 1 - m.team; globalThis.seen = 0; Object.assign(s, { phase: 'live', wait: 0, clear: true, clock: 900 }); s.ball.held = -1; Object.assign(s.ball, { x: 0, y: 9, z: 5, vx: 0, vy: 0, vz: 0 }); Object.assign(s.fly, { kind: 'shot', touched: true, pts: 0, good: false, by: s.players.find((q) => q.team !== m.team).id }); const was = g.step; let n = 0; g.step = function (...a) { was.apply(g, a); if (++n === 3) { g.step = was; g.take(m); } }; });
   await pad.frames(12); check('with a gamepad too: who has the rebound, and whose ball it is', await page.evaluate(() => { const v = hoops.stage; return v.got.id === hoops.me && v.got.t < 1 && (document.querySelector('#top').dataset.ball === 'red') === (hoops.sim.s.players[hoops.me].team === 1); }));
+  await page.evaluate(() => { const g = hoops.sim, s = g.s, m = s.players[hoops.me], v = hoops.stage, was = v.way; Object.assign(s, { phase: 'live', wait: 0, clock: 900, side: m.team }); s.players.forEach((q, i) => { if (q !== m) Object.assign(q, { x: i % 2 ? 7 : -7, y: 10, z: 0 }); }); Object.assign(m, { x: 0, y: 4, z: 0, vx: 0, vy: 0, act: { ...m.act, do: 'free', t: 0 } }); g.give(m, false); s.clear = false; globalThis.glows = 0; v.way = function (...a) { globalThis.glows++; return was.apply(v, a); }; });
+  await pad.frames(4); { const glows = await page.evaluate(() => globalThis.glows); await pad.stick(0, 0.95); const out = await page.waitForFunction(() => hoops.sim.s.clear, null, { timeout: 4000 }).then(() => true, () => false); await pad.stick(0, 0); await page.evaluate(() => { globalThis.glows = 0; }); await pad.frames(4); check('with a gamepad too: the arc glows until the stick has taken the ball out', glows > 0 && out && await page.evaluate(() => globalThis.glows) === 0); }
+  await page.evaluate(() => { const g = hoops.sim, s = g.s, m = s.players[hoops.me], was = g.step; g.step = function (...a) { was.apply(g, a); g.step = was; s.ball.held = -1; Object.assign(s.fly, { kind: 'shot', by: m.id, pts: 2, good: true, how: 'layup', helper: -1 }); g.score(); }; });
+  await pad.frames(6); check('and who scored', !(await hidden('#who')) && /\+2/.test(await page.textContent('#who')), await page.textContent('#who'));
   await pad.press('menu'); check('the menu button pauses', (await mode()) === 'paused'); await shot('pause');
   check('the table names the buttons', !(await hidden('#how kbd')) && (await page.textContent('#how kbd')) === 'A');
   await pad.press('south'); check('and the lower one goes on', (await mode()) === 'play');
@@ -373,11 +377,11 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase, left: u.sim.s.t }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await pad.press('up');
-  check('the list names the buttons', /Ⓛ.*Ⓡ.*R2.*L2.*□.*△.*L1 R1.*✕.*○/.test(await page.textContent('#keys')) && /→/.test(await page.textContent('[data-t=intro]')), await page.textContent('#keys'));
+  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.mnHint === 'Options' && document.querySelector('.mn-deck [data-opens=guide]').dataset.mnHint === '△'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
   await shot('title');
-  await pad.press('south');
+  await pad.press('menu');
   let s = await now();
-  check('the first button starts with the eyes', s.state === 'play' && s.look === 'eyes');
+  check('the menu button starts with the eyes', s.state === 'play' && s.look === 'eyes');
   await page.evaluate(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
   await pad.press('right'); await pad.frames(3);
   check('the shop is open and says so', !(await hidden('#shop')) && /✕.*○/.test(await page.textContent('#where')), await page.textContent('#where'));
@@ -418,7 +422,7 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   const small = () => page.setViewportSize({ width: 480, height: 300 }), shot = async (n) => { await page.setViewportSize({ width: 1280, height: 760 }); await pad.frames(3); await at(n); await small(); await pad.frames(3); };
   const now = () => page.evaluate(() => { const b = busyline, p = b.sim.s.people[0], c = b.sim.s.cars[p.car]; return { t: performance.now(), state: b.state, look: b.look, yaw: b.yaw, pitch: b.pitch, x: p.x, z: p.z, hand: p.hand, main: p.kit.main, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, run: p.run, hp: p.hp, ground: p.ground, seat: p.seat, car: c && { kind: c.kind, x: c.x, y: c.y, z: c.z, yaw: c.yaw, hp: c.hp } }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
-  await page.evaluate(() => { document.querySelector('#set-size [data-v="8"]').click(); });
+  await page.evaluate(() => { document.querySelector('#set-size [data-value="8"]').click(); });
   await pad.press('up');
   check('the button for the controls names its own', await page.textContent('#start [data-guide-open]') === '操作 (Y)', await page.textContent('#start [data-guide-open]'));
   await pad.press('north'); const guide = () => page.evaluate(() => { const g = busyline.guide.front; return g && { text: g.textContent, reload: g.querySelector('[data-ask=reload]').textContent, focus: document.activeElement.textContent }; });
@@ -501,10 +505,12 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   check('and starts at the deal', (await pad.focus()) === 'start', await pad.focus());
   await shot('title');
   for (let n = 0; n < 6 && (await page.evaluate(() => !document.activeElement.closest('#ruleset'))); n++) await pad.press('up');
-  const rule = () => page.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.v), had = await rule(), on = await page.evaluate(() => document.activeElement.dataset.v);
+  const rule = () => page.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.value), had = await rule(), on = await page.evaluate(() => document.activeElement.dataset.value);
   if (on === had) await pad.press(on === 'even' ? 'left' : 'right');
   await pad.press('east');
   check('the rules are chosen with it', (await rule()) !== had && (await page.evaluate(() => !!document.activeElement.closest('#ruleset'))), `${had} ${on} ${await rule()}`);
+  await page.focus('#levels [data-value="2"]'); await pad.press('right'); await pad.press('east');
+  check('and the expert', await page.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value) === '3');
   await page.focus('#start');
   await pad.press('east');
   check('the right button deals', await hidden('#title'));

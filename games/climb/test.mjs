@@ -158,7 +158,7 @@ if (part('page')) {
   {
     const [c, page] = await open({ viewport: { width: 1280, height: 760 } });
     await page.goto(url); await page.waitForSelector('#start');
-    await page.click('[aria-label="青蛙"]'); await page.fill('#racers', '9'); await page.click('#less'); await page.click('#floors button:nth-child(1)'); await page.click('#levels button:nth-child(3)'); await page.click('#limit button:nth-child(2)');
+    await page.click('[aria-label="青蛙"]'); await page.click('#levels button:nth-child(3)'); await page.click('[data-tab=race]'); await page.fill('#racers', '9'); await page.click('#less'); await page.click('#floors button:nth-child(1)'); await page.click('#limit button:nth-child(2)');
     await page.screenshot({ path: 'dist/out/climb-title.png' });
     await page.click('#start');
     let s = await me(page);
@@ -183,7 +183,7 @@ if (part('page')) {
     const pad = await plug(page, 'playstation');
     await page.goto(url); await page.waitForSelector('#start');
     await pad.press('up'); await page.evaluate(() => document.querySelector('#start').focus());
-    check('the names of the buttons are on the title', /✕/.test(await page.textContent('#keys')));
+    check('the names of the buttons are on the title', (await page.getAttribute('.mn-next', 'data-mn-hint')) === '✕' && (await page.getAttribute('#title .mn-util[data-opens=settings]', 'data-mn-hint')) !== null);
     await pad.press('south'); await ready(page);
     const at = await me(page); await pad.press('south'); const s = await me(page);
     check('a gamepad starts and jumps', s.mode === 'play' && s.y < at.y, `${Math.round(at.y - s.y)}`);
@@ -204,7 +204,7 @@ if (part('page')) {
     await page.goto(url); await page.waitForSelector('#start');
     const over = await page.evaluate(() => { const t = document.querySelector('#title'); return [t.scrollWidth - t.clientWidth, t.scrollHeight - t.clientHeight]; });
     await page.screenshot({ path: `dist/out/climb-${name}-title.png` });
-    await page.tap('#who'); await page.tap('[aria-label="小猪"]'); await page.tap('#start'); await ready(page);
+    await page.tap('[aria-label="小猪"]'); await page.tap('#start'); await ready(page);
     const cdp = await c.newCDPSession(page);
     const spot = async (b) => { const r = await page.locator(`#b-${b}`).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const at = await me(page); const way = at.x > 450 ? 'left' : 'right';
@@ -222,7 +222,7 @@ if (part('page')) {
     await page.addInitScript(() => { const add = HTMLBodyElement.prototype.addEventListener; window.heard = []; HTMLBodyElement.prototype.addEventListener = function (t, ...a) { if (this === document.body) window.heard.push(t); return add.call(this, t, ...a); }; });
     await page.goto(url); await page.waitForSelector('#start');
     check('the body listens for touches, without which an iPhone sends none into a frame', await page.evaluate(() => heard.includes('touchstart')));
-    await page.fill('#racers', '2'); await page.tap('#start'); await ready(page);
+    await page.tap('[data-tab=race]'); await page.fill('#racers', '2'); await page.tap('#start'); await ready(page);
     const top = await page.evaluate(() => { const { sim } = climb; const r = sim.s.racers[0]; const rope = sim.tower.ropes.filter((l) => l.bottom - l.top > 120).at(-1); Object.assign(r, { x: rope.x, y: rope.bottom - 6, on: -1, vx: 0, vy: 0 }); return rope.top; });
     await page.tap('#pad', { position: await page.evaluate(() => { const p = document.querySelector('#pad').getBoundingClientRect(), b = document.querySelector('#b-up').getBoundingClientRect(); return { x: b.x + b.width / 2 - p.x, y: b.y + b.height / 2 - p.y }; }) });
     await page.waitForTimeout(60);
@@ -243,7 +243,7 @@ if (part('page')) {
     await page.goto(pathToFileURL(file).href); await page.waitForSelector('#start');
     const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent).flatMap((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3); return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e.contains(top) || top?.contains(e) && where === 'race') ? [`${innerWidth} ${where}: ${e.id || e.getAttribute('aria-label') || e.textContent}`] : []; }), [where, what]));
     await page.touchscreen.tap(width / 2, 4); await see('title', '#title button,#title a');
-    if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); }
+    await page.tap('#heroes button');
     await page.tap('#start'); await ready(page); await see('race', '#pad [data-b],#hold');
     const apart = await page.evaluate(() => { const [l, r, u, j] = ['left', 'right', 'up', 'jump'].map((b) => { const e = document.querySelector(`#b-${b}`).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2, w: e.width }; }); return Math.min(Math.hypot(r.x - j.x, r.y - j.y), Math.hypot(r.x - u.x, r.y - u.y), Math.hypot(u.x - j.x, u.y - j.y)); });
     if (apart < 88) cut.push(`thumbs too close: ${Math.round(apart)}`);

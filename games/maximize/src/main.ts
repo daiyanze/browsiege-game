@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:maximize';
 import '../../../shared/content/saving';
-import { Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
 import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { MENU, lines } from './guide';
@@ -19,6 +19,7 @@ import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { scored } from '../../../shared/content/scores';
 import { SKILLS, decide, hints } from './bots';
 import { FIVES, Game, HOUSE, RANKS, SUITS, fits, moves, pressed, rank, read, suit, view, winners, type Act, type Card, type Said, type State } from './rules';
+import { music } from './music';
 import { sound } from './sound';
 import { Party, type Deal, type Turns } from '../../../shared/online';
 import { online, type Opts, type Sight, type Table } from './online';
@@ -40,8 +41,6 @@ const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 // On the website every language has a page of its own, and <html data-hall> says where the list of games is.
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let level = SKILLS[last.level as number] ? (last.level as number) : 1;
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
 /** The cloth, the wood, and whether the table is seen at a slant. */
 const look = lookOf(last.look);
 const tuned = gameSettings('maximize', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
@@ -50,7 +49,6 @@ let T = WORDS[lang];
 let game: Game | null = null;
 let who: HeroId[] = [];
 /** Whether hands are played until somebody has paid HOUSE.goal, or only one. */
-let long = last.long !== false;
 let total = [0, 0, 0, 0];
 let round = 1;
 /** Who won the last hand and begins the next. */
@@ -68,8 +66,8 @@ const party = Party.here<HeroId, Opts>({ game: online, begin: together, back: le
 let turns: Turns<Table, Act, Sight> | null = null;
 /** Something was done and has not come back yet, so it must not be done again. */
 let sent = false;
-const save = () => keep('maximize', { lang, level, hero, look, long, match: left });
-const mark = () => { if (turns) return; left = game ? { who, total, round, lead, long, level, s: game.s } : null; save(); };
+const save = () => keep('maximize', { lang, level: level.value, hero: hero.value, look, long: long.value, match: left });
+const mark = () => { if (turns) return; left = game ? { who, total, round, lead, long: long.value, level: level.value, s: game.s } : null; save(); };
 
 // ---- drawing ---------------------------------------------------------------------------------------
 function el(tag: string, cls = '', text = ''): HTMLElement { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
@@ -129,7 +127,7 @@ function badge(p: number): HTMLElement {
   count.append(el('span', 'words', T.left(n)), el('span', 'num', String(n)));
   count.setAttribute('aria-label', T.left(n));
   line.append(count);
-  if (long) line.append(el('span', 'side', T.points(total[p])));
+  if (long.value) line.append(el('span', 'side', T.points(total[p])));
   e.append(el('b', name.length > 8 ? 'long' : '', name), line);
   return e;
 }
@@ -138,7 +136,7 @@ function draw(): void {
   const s = game!.s, all = did(), top = highest(all);
   for (const p of [1, 2, 3]) $(`s${p}`).replaceChildren(el('div', 'body'), badge(p), drawDid(all[p], all[p] === top));
   $('my').replaceChildren(badge(ME));
-  $('match').textContent = long ? T.match(round, HOUSE.goal, innerWidth > 800) : T.single;
+  $('match').textContent = long.value ? T.match(round, HOUSE.goal, innerWidth > 800) : T.single;
   drawHand();
   drawActs();
   const from = drawPile(top);
@@ -246,7 +244,7 @@ function heard(): boolean {
   who = d.v.who;
   if (d.seat < 0 || d.seat === ME) sent = false;
   if (d.seat === -1) {
-    ({ total, round, lead, long } = d.v);
+    ({ total, round, lead } = d.v); long.value = d.v.long;
     table(true);
   } else if (d.seat < 0) { resting = game.s.ask !== ME; wait = 0; draw(); }
   else { if (d.late && d.seat === ME) party!.tooLate(party!.table.me); after(); }
@@ -256,7 +254,7 @@ function step(): void {
   if (heard()) return;
   if (turns && game!.s.ask !== ME && !game!.s.end) return;
   const g = game!, p = g.s.ask;
-  if (p !== ME && !g.s.end) { g.act(p, decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
+  if (p !== ME && !g.s.end) { g.act(p, decide(view(g, p), SKILLS[level.value], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0)); after(); return; }
   resting = true;
   if (!g.s.end) sound.play('turn');
   draw();
@@ -315,7 +313,7 @@ function command(dt: number): void {
   if (hand.steer(nudges.read(dt), pad.pressed(pad.yes))) return;
   if (pad.pressed(pad.no)) pass();
 }
-const loop = new Loop((dt) => { command(dt); tick(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; }
@@ -345,19 +343,19 @@ function together(_: Deal<HeroId, Opts>): void {
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; talk(); show('title'); }
 function begin(): void {
-  if (party) { leave(); sound.wake(); save(); return party.ready(hero, { level, long }); }
+  if (party) { leave(); sound.wake(); save(); return party.ready(hero.value, { level: level.value, long: long.value }); }
   total = [0, 0, 0, 0];
   round = 1;
   lead = -1;
-  const others = CAST.filter((h) => h !== hero);
-  who = [hero];
+  const others = CAST.filter((h) => h !== hero.value);
+  who = [hero.value];
   while (who.length < 4) who.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
   deal();
 }
 function resume(): void {
   if (!left) return;
   sound.wake();
-  ({ who, total, round, lead, long, level } = left);
+  ({ who, total, round, lead } = left); long.value = left.long; level.value = left.level;
   game = new Game(left.s);
   table(false);
 }
@@ -367,22 +365,22 @@ function finish(): void {
   const { winner, points } = game!.s.end!;
   points.forEach((n, p) => (total[p] += n));
   lead = winner;
-  over = !long || Math.max(...total) >= HOUSE.goal;
-  const best = over && long ? winners(total) : [winner], won = best.includes(ME);
-  $('result').textContent = over && long ? (won ? T.wonMatch : T.lostMatch(best.map((p) => calledAt(p)))) : won ? T.won : T.lost(calledAt(winner));
-  $('why').textContent = over && long ? T.whyMatch(HOUSE.goal, round) : long ? T.why(HOUSE.goal) : T.whyOne;
-  pay.begin(EFFORTS[party?.deal?.opts.level ?? level]);
+  over = !long.value || Math.max(...total) >= HOUSE.goal;
+  const best = over && long.value ? winners(total) : [winner], won = best.includes(ME);
+  $('result').textContent = over && long.value ? (won ? T.wonMatch : T.lostMatch(best.map((p) => calledAt(p)))) : won ? T.won : T.lost(calledAt(winner));
+  $('why').textContent = over && long.value ? T.whyMatch(HOUSE.goal, round) : long.value ? T.why(HOUSE.goal) : T.whyOne;
+  pay.begin(EFFORTS[party?.deal?.opts.level ?? level.value]);
   pay.made(value.made(game!, ME));
   pay.prize(value.prize(game!, ME));
   // A match counts as one round, when it is over.
-  if (over) { const all = long ? total : points; scored({ g: 'maximize', r: won ? 'won' : 'lost', u: 'place', n: [1 + all.filter((n) => n < all[ME]).length, 4], m: long ? 'match' : 'hand', h: who[ME] }); }
+  if (over) { const all = long.value ? total : points; scored({ g: 'maximize', r: won ? 'won' : 'lost', u: 'place', n: [1 + all.filter((n) => n < all[ME]).length, 4], m: long.value ? 'match' : 'hand', h: who[ME] }); }
   pay.show($('why'), lang);
-  $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => (long ? total[a] - total[b] : points[a] - points[b]) || a - b).map((p) => {
+  $('ends').replaceChildren(...[0, 1, 2, 3].sort((a, b) => (long.value ? total[a] - total[b] : points[a] - points[b]) || a - b).map((p) => {
     const e = el('div', `end${best.includes(p) ? ' win' : ''}`), n = el('b', '', nameOfSeat(p)), rest = game!.s.hands[p], more = el('i', '', points[p] ? `+${points[p]}` : '0'), sum = el('i', '', String(total[p]));
     if (points[p] > rest.length) n.append(el('small', 'lost', T.dear(rest.length, points[p] / rest.length)));
     more.prepend(el('small', '', `${T.hand} `));
     sum.prepend(el('small', '', `${T.total} `));
-    e.append(pic(who[p]), n, rest.length ? fan(rest) : el('span', '', T.out), more, ...(long ? [sum] : [el('span')]));
+    e.append(pic(who[p]), n, rest.length ? fan(rest) : el('span', '', T.out), more, ...(long.value ? [sum] : [el('span')]));
     return e;
   }));
   $('again').textContent = over ? T.again : T.next;
@@ -398,6 +396,11 @@ function finish(): void {
   $('done').scrollTop = 0;
 }
 const parse = (t: string) => t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1) as (typeof RANKS)[number]) * 4 + SUITS.indexOf(x.slice(-1)));
+// ---- what there is to choose
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
+const long = new Choice($('goal'), { of: [true, false], was: last.long, draw(v, b) { b.className = 'plain'; return T.lengths(HOUSE.goal)[v ? 0 : 1]; }, change: () => save() });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
@@ -409,11 +412,11 @@ function talk(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('how').textContent = io.named(T.pad);
   $('levels').setAttribute('aria-label', T.level);
-  $('levels').replaceChildren(...T.levels.map((t, i) => { const b = button(t, () => { level = i; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(i === level)); return b; }));
+  level.show();
   $('goal').setAttribute('aria-label', T.length);
-  $('goal').replaceChildren(...[true, false].map((v, i) => { const b = button(T.lengths(HOUSE.goal)[i], () => { long = v; talk(); }, 'plain'); b.setAttribute('aria-pressed', String(v === long)); return b; }));
+  long.show();
   $('resume').hidden = !left;
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  hero.show();
   $('list').replaceChildren(...T.tableRules.map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
@@ -453,7 +456,7 @@ talk();
 dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'maximize', samples, mod, party, loop, sound: tuned, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize', 'maximize-keys', 'maximize-settings'], set: () => ({ maximize: { lang, level, hero, look, long } }) });
+mods({ id: 'maximize', samples, mod, party, loop, sound: tuned, pauses: false, put: (b) => { b.style.minHeight = '42px'; document.querySelector('#title .hall')!.before(b); }, keys: ['maximize', 'maximize-keys', 'maximize-settings'], set: () => ({ maximize: { lang, level: level.value, hero: hero.value, look, long: long.value } }) });
 settingButtons(tuned);
 guideButtons({ guide, caps: io.caps }, '#close');
 loop.start();

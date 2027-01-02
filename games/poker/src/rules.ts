@@ -6,11 +6,11 @@ import { score, type Card } from './hand';
 export const HOUSE = {
   seats: 6,
   /** What everybody starts with. */
-  stack: 2000,
+  stack: 200,
   /** Hands until the blinds go up. */
   every: 8,
   /** The big blind of each level. The small one is half of it. After the last it doubles every time. */
-  blinds: [20, 40, 60, 100, 160, 240, 400, 600, 1000, 1600],
+  blinds: [2, 4, 6, 10, 16, 24, 40, 60, 100, 160],
 };
 export const bigBlind = (hand: number): number => {
   const n = Math.floor((hand - 1) / HOUSE.every), b = HOUSE.blinds;

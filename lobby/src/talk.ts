@@ -3,7 +3,7 @@
 // beginning, and it is said wherever one is that it is open. This also opens over a game, which goes on meanwhile.
 import { CAST, GAMES } from 'virtual:cast';
 import { Chat, MicError, Voice } from 'syndroo/lan';
-import type { Company, Mate } from './company';
+import { canSee, type Company, type Mate } from './company';
 import { prefs, save } from './prefs';
 import { TINTS } from './hall/hall';
 import { WORDS, type Key } from './words';
@@ -22,6 +22,7 @@ interface Asks {
   /** Something shows on the page that has to be drawn anew: who is talking, what somebody said. */ shown(): void;
   /** Whether one is looking at the lines right now. */ open(): boolean;
   leave(): void;
+  /** Whether one may go from here to where a room chooses a game, see den.ts. */ gathers(): boolean;
 }
 const put = (text: string, what: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k) => String(what[k] ?? all));
 /** What is how, with the colon that the language has. */
@@ -164,7 +165,7 @@ export class Talk {
     for (const b of Array.from($('phrases').children) as HTMLElement[]) b.textContent = t[`q_${b.dataset.q as (typeof QUICK)[number]}`];
     const line = $<HTMLInputElement>('line'); line.placeholder = t.write; line.setAttribute('aria-label', t.write);
     $('say').hidden = this.tab !== 'chat' || !on; $('chatNo').hidden = this.tab !== 'chat' || on; $('tune').hidden = this.tab !== 'voice'; $('mates').hidden = this.tab !== 'room';
-    $('talkLeave').hidden = this.tab !== 'room';
+    $('talkLeave').hidden = this.tab !== 'room'; $('talkDen').hidden = this.tab !== 'room' || !this.asks.gathers();
     $('talkMic').lastElementChild!.textContent = is(t.mic, live ? t.on : t.off); $('talkMic').setAttribute('aria-pressed', String(live));
     $('talkLeaf').hidden = true;
     if (!this.asks.open()) return;
@@ -180,7 +181,7 @@ export class Talk {
   private people(): void {
     const t = WORDS[prefs.lang], c = this.company, at = (document.activeElement as HTMLElement | null)?.dataset.mate;
     if (!c) return;
-    $('mateCode').textContent = c.code; $('mateLine').textContent = t.sameNet;
+    $('mateCode').textContent = c.code; $('mateLine').textContent = c.served || !canSee ? t.sameNet : c.locked ? t.lockOn : t.lockOff;
     $('mateList').replaceChildren(...c.all.map((m) => {
       const own = m.id === c.me, e = document.createElement(own ? 'div' : 'button'), who = document.createElement('i'), text = document.createElement('span'), what = document.createElement('small'), g = GAMES.find((o) => o.id === m.in), v = own ? { mic: this.live } : this.voice?.speakers.find((s) => s.id === m.id), deaf = this.deaf.has(m.id);
       who.className = 'who'; this.asks.portrait(who, Object.hasOwn(CAST, m.hero) ? m.hero : 'badger');

@@ -1,10 +1,10 @@
 // Draws the court on one canvas, from behind the middle line at the basket or from the side. Every player is put together from
 // round shapes for each picture (body.ts) and set in pixels; the court is lines and areas. `spot` brings a place of the rules
-// to where it is seen: from the side the end line is on the left and what is closest to us is the line at x = -7.5.
+// to where it is seen: from the side the end line is on the left and what is closest to us is the line at the near sideline.
 import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
-import { ARC, BALL_R, HZ, BOARD, BEAT, COURTS, HEROES, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
+import { ARC, BALL_R, HZ, BOARD, BEAT, COURTS, HEROES, PAINT, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
 import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { backspin, FOOT, H, LEVEL, MID, Solid, W, spun, type Turn, type V3 } from './solid';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
@@ -50,6 +50,8 @@ interface Was { x: number; y: number; z: number }
 interface Figure { c: HTMLCanvasElement; g: CanvasRenderingContext2D; m?: Motion; t: number; drawn: number; /** How it looked a moment ago, for a move past somebody, and the way of the ball. */ past: Ghost[]; ball: [number, number] | null; trail: { x: number; y: number; t: number }[] }
 interface Ghost { c: HTMLCanvasElement; g: CanvasRenderingContext2D; x: number; y: number; z: number; t: number }
 
+/** The sideline, where somebody at the side stands. */
+const EDGE = COURTS.half.half;
 export class Stage {
   readonly view = new GroundView();
   private g: CanvasRenderingContext2D;
@@ -108,21 +110,21 @@ export class Stage {
       // The sidelines are further apart than the end line and the middle, so one stands further back and higher.
       const focal = Math.min(h * 1.62, (this.c.width / 2) * (this.tall ? 3.3 : 2.14));
       this.f = 2 * Math.atan(h / 2 / focal);
-      this.eye = { y: 27.6, z: 12.6, tilt: this.tall ? 0.47 : 0.5 };
+      this.eye = { y: 30.9, z: 14.1, tilt: this.tall ? 0.47 : 0.5 };
     } else {
       // As close as the width allows, but the whole height of the court is always there.
       const wide = (this.c.width / 2) * (13.5 / 8.1) * (this.tall ? 1.5 : 1), focal = Math.min(h * 1.36, wide);
       this.f = 2 * Math.atan(h / 2 / focal);
-      this.eye = { y: 20.4, z: 10.4, tilt: this.tall ? 0.53 : 0.575 };
+      this.eye = { y: 22.8, z: 11.6, tilt: this.tall ? 0.53 : 0.575 };
     }
     this.view.look({ x: this.cx, fov: this.f, ...this.eye });
   }
-  private eye = { y: 20.4, z: 10.4, tilt: 0.575 };
+  private eye = { y: 22.8, z: 11.6, tilt: 0.575 };
   /** Which court is played on, and from where it is looked at. A whole one only fits from the side. */
   set(full: boolean, look: Look): void { this.full = full; this.look = full ? 'side' : look; this.cx = 0; this.fit(); }
   /** Where a place of the rules is as one sees it: to the right, and towards us. */
-  private spot(x: number, y: number): [number, number] { return this.look === 'side' ? [y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x] : [x, y]; }
-  private at(x: number, y: number, z = 0) { return this.look === 'side' ? this.view.at(y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, 7.5 - x, z) : this.view.at(x, y, z); }
+  private spot(x: number, y: number): [number, number] { return this.look === 'side' ? [y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, EDGE - x] : [x, y]; }
+  private at(x: number, y: number, z = 0) { return this.look === 'side' ? this.view.at(y - (this.full ? COURTS.full.deep : COURTS.half.deep) / 2, EDGE - x, z) : this.view.at(x, y, z); }
   /** Turns what a thumb or a key wants on the screen into the directions of the rules. */
   steer(i: Input): Input { return this.look === 'side' ? { ...i, x: -i.y, y: i.x } : i; }
   /** How far the picture is moved to the side at most. */
@@ -161,6 +163,26 @@ export class Stage {
     this.dust(rim.x, rim.y, 2.7, dunk ? 22 : 14, TEAMS[team], dunk ? 3.4 : 2.4);
   }
 
+  /** The ball has to go out behind the arc before this team may throw: the arc glows, and marks on the floor lead there from the feet of the player who has it. */
+  private way(p: Player, at: Was, holds: boolean): void {
+    const g = this.g, t = Math.acos(ARC.side / ARC.r), m = this.at(0, 5).k, beat = this.still ? 0.5 : 0.5 + Math.sin(this.glow * 5) * 0.5;
+    this.arc ??= [[ARC.side, 0, 0], ...Array.from({ length: 41 }, (_, i): P3 => { const a = t + ((Math.PI - t * 2) * i) / 40; return [RIM.x + Math.cos(a) * ARC.r, RIM.y + Math.sin(a) * ARC.r, 0]; }), [-ARC.side, 0, 0]];
+    g.globalAlpha = 0.55 + beat * 0.4;
+    this.line(this.arc, null, '#ffb31f', m * 0.13);
+    if (holds) {
+      const a = Math.atan2(Math.max(at.y - RIM.y, 0.8), at.x - RIM.x), c = Math.cos(a), s = Math.sin(a), left = ARC.r - hyp(at.x - RIM.x, at.y - RIM.y);
+      for (let n = 0; n < 3; n++) {
+        const d = 0.95 + n * 0.5 + (this.still ? 0 : (this.glow * 0.9) % 0.5);
+        if (d > left + 0.3) break;
+        g.globalAlpha = 0.9 - n * 0.22;
+        const x = at.x + c * d, y = at.y + s * d;
+        this.line([[x - c * 0.2 - s * 0.24, y - s * 0.2 + c * 0.24, 0], [x, y, 0], [x - c * 0.2 + s * 0.24, y - s * 0.2 - c * 0.24, 0]], null, '#ffb31f', m * 0.1);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  private arc?: P3[];
+  private glow = 0;
   /** A small ball over the head of whoever has the ball, in front of everybody, beside the arrow of the player. */
   private mark(p: Player, at: Was, me: boolean, dt: number): void {
     if (this.got.id !== p.id) { this.got.id = p.id; this.got.t = 0; } else this.got.t += dt;
@@ -187,7 +209,7 @@ export class Stage {
   private line(a: P3[], fill: string | null, edge: string | null = null, width = 0): void {
     const g = this.g, side = this.look === 'side', mid = (this.full ? COURTS.full.deep : COURTS.half.deep) / 2;
     g.beginPath();
-    for (let i = 0; i < a.length; i++) { const p = a[i], q = side ? this.view.at(p[1] - mid, 7.5 - p[0], p[2]) : this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
+    for (let i = 0; i < a.length; i++) { const p = a[i], q = side ? this.view.at(p[1] - mid, EDGE - p[0], p[2]) : this.view.at(p[0], p[1], p[2]); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }
     this.inks(fill, edge, width);
   }
   /** The same, but placed as it is seen. */
@@ -218,20 +240,20 @@ export class Stage {
     this.floor(-half - 1.7, -1.7, half + 1.7, deep + 1.3, '#5d6660');
     this.floor(-half, 0, half, deep, '#e7d9bd');
     const m = this.at(0, deep / 2).k;
-    if (side) for (let x = -7; x < half; x++) this.line([[x, 0, 0], [x, deep, 0]], null, 'rgba(120,95,60,.14)', m * 0.025);
+    if (side) for (let x = -8; x < half; x++) this.line([[x, 0, 0], [x, deep, 0]], null, 'rgba(120,95,60,.14)', m * 0.025);
     else for (let y = 1; y < deep; y++) this.line([[-half, y, 0], [half, y, 0]], null, 'rgba(120,95,60,.14)', m * 0.025);
     const arc = (cx: number, cy: number, r: number, a: number, b: number): P3[] => Array.from({ length: 41 }, (_, i) => { const t = a + ((b - a) * i) / 40; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r, 0]; });
     for (const end of this.full ? [0, 1] : [0]) {
       const turn = (a: P3[]): P3[] => (end ? a.map(([x, y, z]) => [-x, deep - y, z]) : a), white = (a: P3[]) => this.line(turn(a), null, '#fffdf5', m * 0.075);
-      this.line(turn([[-2.45, 0, 0], [2.45, 0, 0], [2.45, 5.8, 0], [-2.45, 5.8, 0]]), '#7a5bc0');
-      white([[-2.45, 0, 0], [-2.45, 5.8, 0], [2.45, 5.8, 0], [2.45, 0, 0]]);
-      white(arc(0, 5.8, 1.8, 0, Math.PI));
+      this.line(turn([[-PAINT.half, 0, 0], [PAINT.half, 0, 0], [PAINT.half, PAINT.deep, 0], [-PAINT.half, PAINT.deep, 0]]), '#7a5bc0');
+      white([[-PAINT.half, 0, 0], [-PAINT.half, PAINT.deep, 0], [PAINT.half, PAINT.deep, 0], [PAINT.half, 0, 0]]);
+      white(arc(0, PAINT.deep, PAINT.r, 0, Math.PI));
       const t = Math.acos(ARC.side / ARC.r);
       white([[ARC.side, 0, 0], ...arc(RIM.x, RIM.y, ARC.r, t, Math.PI - t), [-ARC.side, 0, 0]]);
     }
     const white = (a: P3[]) => this.line(a, null, '#fffdf5', m * 0.075);
     white([[-half, 0, 0], [half, 0, 0], [half, deep, 0], [-half, deep, 0], [-half, 0, 0]]);
-    if (this.full) { white([[-half, deep / 2, 0], [half, deep / 2, 0]]); white(arc(0, deep / 2, 1.8, 0, TAU)); } else white(arc(0, deep, 1.8, Math.PI, TAU));
+    if (this.full) { white([[-half, deep / 2, 0], [half, deep / 2, 0]]); white(arc(0, deep / 2, PAINT.r, 0, TAU)); } else white(arc(0, deep, PAINT.r, Math.PI, TAU));
   }
   /** A place at one of the ends. */
   private turned(end: number, p: P3): P3 { return end ? [-p[0], COURTS.full.deep - p[1], p[2]] : p; }
@@ -446,12 +468,14 @@ export class Stage {
       if (this.land) { this.disc(this.land.x, this.land.y, 0.55, 'rgba(240,138,44,.28)', '#f08a2c', true); }
     } else this.land = null;
 
+    this.glow += dt;
+    if (!this.full && s.phase === 'live' && !s.clear && s.players[me] && s.side === s.players[me].team) this.way(s.players[me], spots[me], s.ball.held === me);
     const list: { y: number; draw: () => void }[] = s.players.map((p, n) => ({ y: this.spot(spots[n].x, spots[n].y)[1], draw: () => this.player(sim, p, spots[n], n === me, n === target, dt) }));
-    for (const end of this.full ? [0, 1] : [0]) list.push({ y: this.look === 'side' ? 7.5 : BOARD.y, draw: () => this.hoop(end) });
+    for (const end of this.full ? [0, 1] : [0]) list.push({ y: this.look === 'side' ? EDGE : BOARD.y, draw: () => this.hoop(end) });
     if (!h) {
       const sh = this.at(b.x, b.y), dark = Math.max(0.16, 0.42 - b.z * 0.06), end = b.y > 12 ? 1 : 0, rim = this.turned(end, [RIM.x, RIM.y, RIM.z]), near = hyp(b.x - rim[0], b.y - rim[1]);
       g.beginPath(); g.ellipse(sh.x, sh.y, sh.k * (0.17 + b.z * 0.02), sh.k * (0.17 + b.z * 0.02) * this.view.flat(sh), 0, 0, TAU); g.fillStyle = `rgba(20,15,30,${dark})`; g.fill();
-      const deep = this.spot(b.x, b.y)[1], y = this.look === 'side' ? (near < 1.2 && b.z > 2.2 ? Math.max(deep, 7.52) : deep) : b.z > 2.2 && b.y > BOARD.y ? Math.max(b.y, BOARD.y + 0.1) : b.y;
+      const deep = this.spot(b.x, b.y)[1], y = this.look === 'side' ? (near < 1.2 && b.z > 2.2 ? Math.max(deep, EDGE + 0.02) : deep) : b.z > 2.2 && b.y > BOARD.y ? Math.max(b.y, BOARD.y + 0.1) : b.y;
       list.push({ y, draw: () => { const q = this.at(b.x, b.y, b.z); this.round(q.x, q.y, q.k * (BALL_R / 0.155)); if (b.z < RIM.z + 0.12 && b.z > 2.2 && near < 0.4) this.rim(end, false); } });
     }
     list.sort(GroundView.order).forEach((q) => q.draw());

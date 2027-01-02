@@ -8,7 +8,7 @@
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
-[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
+:root{--mn-ground:#1b2568;--mn-plate:#2b3aa0e0;--mn-key:#3d4fc4;--mn-cell:#e9ecff;--mn-go:#e0316f;--mn-veil:.8;--mn-art:url(file:lobby/art/admin-en.webp)}
 /* ---- jokers, and cards that lie face down ---- */
 .card.joker>b{writing-mode:vertical-rl;text-orientation:upright;font-size:calc(var(--c,var(--w))*.185);letter-spacing:-.06em;line-height:1;left:6%;top:6%}
 .card.joker>img{width:80%;right:-4%}.card.joker.grey>img{filter:grayscale(1) brightness(.8)}
@@ -19,7 +19,6 @@
 #pause svg{display:block}#pause{display:grid;place-items:center;width:48px;height:44px;padding:0}
 #s1,#s2{--y:52;left:auto;top:auto}
 #felt{inset:3cqh 13cqw 2.5cqh}
-#paused{background:#101746e6}#paused h2{font-size:40px;margin:0}
 #s2 .did{left:calc(50% + var(--a)*.5 + 48px)}
 #kitty{position:absolute;left:50cqw;top:calc(3cqh + 46px);translate:-50% 0;display:grid;justify-items:center;gap:5px;--c:46px;z-index:1}
 #kitty>div{display:flex;gap:6px}#game.tilt #kitty>div{transform:perspective(900px) rotateX(24deg)}
@@ -32,7 +31,8 @@
 .shield{position:absolute;right:-13px;top:-14px;width:30px;height:33px}
 #hand .card+.card,#hand>div+div>.card:first-child,#hand .card+.card.same,#hand>div+div>.card.same:first-child{margin-left:calc(var(--w)*-.5)}
 #acts.bids .go:not(:last-child){background:#c4265f}
-#keys{font-size:15px;font-weight:600;color:#d5dcff}.gamepad #keys{display:none}@media(hover:none){#keys{display:none}}
+#list{width:100%}#done .mn-side{width:100%;justify-items:stretch}#done .end{grid-template-columns:52px minmax(6em,1fr) auto auto;}#done .end>.fan{grid-column:1/-1;grid-row:2}#done .end>span:empty{display:none}#done .end i small{display:block;margin:0}#why{text-align:left}
+[data-setting] i{display:inline-block;width:20px;height:20px;margin-right:7px;border-radius:50%;vertical-align:-5px;box-shadow:0 0 0 2px #fff8}#sample{width:min(420px,100%);height:110px;margin:auto}
 .end .fan .card+.card{margin-left:calc(var(--c)*-.62)}
 #list .fan{flex-wrap:nowrap;gap:0;margin:0}
 @media(max-width:1000px){#role{display:block}}
@@ -60,22 +60,31 @@
 @media(orientation:landscape) and (max-height:500px) and (max-width:640px){#s1 .did,#s2 .did{top:calc(100% + 2px);bottom:auto;left:26px;right:auto;justify-items:start}#s1 .did{left:auto;right:26px;justify-items:end}.did .fan{--c:30px}#pile .many{--c:min(var(--w)*1.12,15cqh,48cqw/(1 + (var(--n) - 1)*.36))}#ends .end{grid-template-columns:5.5em minmax(0,1fr) auto auto}#ends .end .fan{--c:22px}}
 </style>
 <style data-from="shared/content/settings.css"></style>
-<style>.settings{--set-back:var(--ink)}</style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
-<main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
-<div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-first data-t="start"></button></div>
-<p id="how" class="lead gp"></p><p id="keys" class="lead" data-t="keys"></p>
-<div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<body class="mn">
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="hero"><div class="mn-cast">
+    <div class="mn-me" id="who"><img alt=""><b></b><span data-t="lead"></span></div>
+    <div id="heroes" class="mn-cells" data-follow></div>
+    <div class="mn-lines"><div data-line><b data-t="level"></b><div id="levels"></div></div></div>
+  </div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden>
+  <div data-setting><b data-t="view"></b><div id="views"></div></div><div data-setting><b data-t="cloth"></b><div id="cloths"></div></div><div data-setting><b data-t="frame"></b><div id="woods"></div></div>
+  <canvas id="sample" data-setting="whole"></canvas>
+  <div data-setting><b data-t="tongue"></b><div id="lang"></div></div>
+</div>
 <section id="game" hidden>
 <div id="bar"><b data-t="title"></b><span id="role"></span><span id="times"></span><kbd class="gp" data-cap="menu"></kbd><button id="pause"><svg viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14"/></svg></button></div>
 <div id="table"><canvas id="under"></canvas><div id="felt"></div><div class="seat" id="s2"></div><div class="seat" id="s1"></div><div id="kitty"></div><div id="pile"></div><div id="me"><div id="my"></div><div id="hand"></div></div><canvas id="over"></canvas></div>
 <div id="line"><p id="say" role="status"></p><div id="acts"></div></div>
 </section>
-<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again2"></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
-<section id="paused" class="page" hidden><h2 data-t="paused"></h2><button id="back" class="big" data-t="back" data-first></button><div class="row"><button id="m-rules" class="plain" data-t="rules"></button><button id="m-look" class="plain" data-t="style"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
-<section id="look" class="page" hidden><h2 data-t="style"></h2><canvas id="sample"></canvas><div id="kinds"><h3 data-t="view"></h3><div id="views"></div><h3 data-t="cloth"></h3><div id="cloths"></div><h3 data-t="frame"></h3><div id="woods"></div></div><div class="row"><button id="l-close" class="big" data-t="close" data-first></button></div></section>
-<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close"></button></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again2"></button><button id="home" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p id="why"></p><div id="ends"></div></div></section>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="back" data-first data-do-hot="back" data-t="back"></button><button id="anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="m-quit" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div></section>
 <script src="admin.js"></script>
 </body>
 </html>

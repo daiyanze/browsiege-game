@@ -151,7 +151,7 @@ if (part('keys')) {
   await page.waitForSelector('#heroes button');
   check('twelve to choose from', (await page.locator('#heroes button').count()) === HEROES.length);
   check('all fits without scrolling', await page.evaluate(() => { const t = document.getElementById('title'); return t.scrollHeight <= t.clientHeight && t.scrollWidth <= t.clientWidth; }));
-  await page.click('[data-hero=frog]');
+  await page.click('#heroes [data-value=frog]');
   await page.click('#start');
   // Alone on the page, and the wait is over.
   await page.evaluate(() => { const s = brawl.sim.s; s.phase = 'play'; s.left = 9999; for (const f of s.fighters) { f.human = true; if (f.id) f.out = 1e9; } Object.assign(s.fighters[0], { x: 500, y: 850, on: 0 }); });
@@ -192,7 +192,7 @@ async function phone(browser, device, name) {
   const ok = (what, good, extra) => check(`${name}: ${what}`, good, extra);
   const inside = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].every((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), sel);
   ok('start and all heroes on one screen', (await inside('#start')) && (await inside('#heroes button')) && (await page.evaluate(() => document.getElementById('title').scrollWidth <= innerWidth)));
-  await page.tap('[data-hero=shark]');
+  await page.tap('#heroes [data-value=shark]');
   await page.tap('#start');
   await page.evaluate(() => { const s = brawl.sim.s; s.phase = 'play'; s.left = 9999; for (const f of s.fighters) { f.human = true; if (f.id) f.out = 1e9; } Object.assign(s.fighters[0], { x: 700, y: 850, on: 0 }); });
   ok('all buttons in reach, none on another', (await inside('#pad [data-b]')) && await page.evaluate(() => { const r = [...document.querySelectorAll('#pad [data-b]')].map((e) => e.getBoundingClientRect()); return r.every((a, i) => r.every((b, j) => i === j || Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2) > (a.width + b.width) / 2)); }));
@@ -277,12 +277,12 @@ async function language(browser, lang) {
     await look('title', '#title>.hall, #title h1, #heroes button, #start, #levels button', true);
     await look('title', '#title *', false);
     let tall = 0;
-    for (const h of HEROES) { await page.evaluate((id) => document.querySelector(`[data-hero=${id}]`).click(), h); tall = Math.max(tall, await page.evaluate(() => { const t = document.getElementById('title'); return t.scrollHeight - t.clientHeight; })); }
+    for (const h of HEROES) { await page.evaluate((id) => document.querySelector(`#heroes [data-value=${id}]`).click(), h); tall = Math.max(tall, await page.evaluate(() => { const t = document.getElementById('title'); return t.scrollHeight - t.clientHeight; })); }
     if (tall > 0 && name !== 'small') wrong.push(`title scrolls by ${tall}`);
     const shot = (what) => page.screenshot({ path: `dist/out/brawl-${lang}-${name}-${what}.jpg`, type: 'jpeg', quality: 80 });
     await shot('title');
     for (const h of HEROES) {
-      await page.evaluate((id) => { document.querySelector(`[data-hero=${id}]`).click(); document.getElementById('start').click(); }, h);
+      await page.evaluate((id) => { document.querySelector(`#heroes [data-value=${id}]`).click(); document.getElementById('start').click(); }, h);
       if (touch) { await page.waitForFunction(() => document.getElementById('b-jump').textContent); await look(h, '#pad [data-b]', true); }
       await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); });
       if (h === 'badger') { await look('pause', '#pause *', false); await shot('pause'); }

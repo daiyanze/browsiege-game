@@ -141,7 +141,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const page = await open(opts), shot = (what) => page.screenshot({ path: `dist/out/admin-${name.replace(' ', '-')}-${what}.png` }), bad = [];
     const look = async (what) => { await page.waitForFunction(() => !document.querySelector('#hand.dealt') || admin.game.s.end); const m = await mess(page); if (m) bad.push(`${what}: ${m}`); await shot(what); };
     await shot('title');
-    await page.click('#read'); await shot('rules'); await page.click('#close');
+    await page.evaluate(() => document.querySelector('#title [data-opens=rules]').click()); await shot('rules'); await page.click('.mn-foot button');
     await page.click('#start');
     check(`${name}: a hand is dealt, and the page says that a game is on`, await page.evaluate(() => document.body.classList.contains('playing') && admin.game.s.hands.every((h) => h.length === 17)));
     check(`${name}: the carpet of the hall lies under it`, await carpetSeen(page));
@@ -215,8 +215,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page); await page.keyboard.press('p'); check('keys: P passes', (await now(page)).act === 'no');
     await stage(page); await page.keyboard.press('Escape'); const held = (await now(page)).paused; await page.keyboard.press('h'); const still = (await now(page)).up === ''; await page.keyboard.press('Escape');
     check('keys: Escape pauses and goes on', held && still && !(await now(page)).paused);
-    await page.keyboard.press('Escape'); await page.focus('#m-look'); await page.keyboard.press('Enter'); await page.focus('#woods [data-v=maple]'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
-    check('keys: the look of the table, back to the pause', (await page.evaluate(() => admin.look.wood)) === 'maple' && (await now(page)).paused && !(await page.isVisible('#look')));
+    await page.keyboard.press('Escape'); await page.keyboard.press('u'); for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Escape');
+    check('keys: the look of the table, back to the pause', (await page.evaluate(() => admin.look.wood)) === 'maple' && (await now(page)).paused && !(await page.isVisible('#settings')));
     await page.click('#m-quit'); await page.reload();
     check('keys: and it is kept', (await page.evaluate(() => admin.look.wood)) === 'maple' && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -225,8 +225,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('pad')) {
     const page = await open(desk, url, (p) => plug(p, 'switch')), pad = page.more;
     await pad.press('up');
-    check('pad: the title names its buttons', /A.*Y.*X.*B/.test(await page.textContent('#how')) && (await page.isVisible('#how')), await page.textContent('#how'));
-    check('pad: and starts at the deal', (await pad.focus()) === 'start', await pad.focus());
+    check('pad: the title names its buttons', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')) === 'Y − X +', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')));
+    check('pad: and starts at who is chosen', await page.evaluate(() => document.activeElement.matches('#heroes [aria-pressed=true]')), await pad.focus());
     await pad.press('east'); check('pad: the right button deals', await page.isVisible('#game'));
     await stage(page, 'bid'); await pad.frames(3); await pad.press('right', 'right', 'right', 'right');
     await page.screenshot({ path: 'dist/out/admin-pad-bid.png' });
@@ -242,8 +242,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page); await ready(page); await pad.frames(3); await pad.press('south'); check('pad: the lower one passes', (await now(page)).act === 'no');
     await pad.press('menu'); await pad.frames(2); const held = (await now(page)).paused, on = await pad.focus(); await pad.press('south'); await pad.frames(2);
     check('pad: the menu button pauses, the lower one goes on', held && on === 'back' && !(await now(page)).paused, `${held} ${on}`);
-    await pad.press('menu'); await pad.frames(2); await page.focus('#m-rules'); await pad.press('east'); await pad.frames(2); const rules = await page.isVisible('#rules'); await pad.press('south'); await pad.frames(2);
-    check('pad: the rules from there, and back', rules && !(await page.isVisible('#rules')) && (await now(page)).paused);
+    await pad.press('menu'); await pad.frames(2); await page.focus('#paused [data-opens=rules]'); await pad.press('east'); await pad.frames(2); const rules = await page.isVisible('.mn-rules'); await pad.press('south'); await pad.frames(2);
+    check('pad: the rules from there, and back', rules && !(await page.isVisible('.mn-rules')) && (await now(page)).paused);
     await pad.press('menu'); await pad.frames(2); const on2 = (await now(page)).paused; await pad.unplug(); check('pad: unplugging pauses', !on2 && (await now(page)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }
@@ -270,7 +270,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check(`${name}: a finger drawn over three cards picks those three`, (await now(f)).up === [...row].sort((x, y) => x - y).join(), `${(await now(f)).up} for ${row}, from ${a} to ${b}`);
     await f.evaluate(() => admin.choose([40])); await tap(await spot('#acts .go'));
     check(`${name}: a touch plays`, await f.waitForFunction(() => admin.game.s.played.includes(40), null, { timeout: 4000 }).then(() => true, () => false));
-    await tap(await spot('#pause')); await f.waitForSelector('#paused:not([hidden])'); await tap(await spot('#m-look')); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#l-close')); await tap(await spot('#back'));
+    await tap(await spot('#pause')); await f.waitForSelector('#paused:not([hidden])'); await tap(await spot('#paused [data-opens=settings]')); await f.evaluate(() => document.querySelector('#cloths').scrollIntoView()); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#settings [data-do=close]')); await tap(await spot('#back'));
     check(`${name}: a finger pauses, changes the cloth and goes on`, await f.waitForFunction(() => admin.look.cloth === 'blue' && !admin.paused, null, { timeout: 3000 }).then(() => true, () => false) && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }));
@@ -280,9 +280,9 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const lying = name.endsWith('landscape'), file = `dist/admin/test-${lang}-${+lying}.html`;
     writeFileSync(file, readFileSync('dist/admin/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
     const page = await open({ ...devices[name], locale: 'ja-JP' }, pathToFileURL(file).href), bad = [], shot = (what) => page.screenshot({ path: `dist/out/admin-${lang}-${lying ? 'lying-' : ''}${what}.png` });
-    const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} too wide`); if (await page.evaluate(() => document.body.innerText.includes('undefined'))) bad.push(`${what} undefined`); };
-    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden].join());
-    await wide('title'); await page.click('#read'); await wide('rules'); await shot('rules'); await page.click('#close');
+    const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel:not([hidden]),.mn-sheet:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} too wide`); if (await page.evaluate(() => document.body.innerText.includes('undefined'))) bad.push(`${what} undefined`); };
+    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), !document.getElementById('lang').checkVisibility()].join());
+    await wide('title'); await page.evaluate(() => document.querySelector('#title [data-opens=rules]').click()); await wide('rules'); await shot('rules'); await page.click('.mn-foot button');
     await page.click('#start');
     for (const how of ['bid', 'answer', 'long']) { await stage(page, how); await page.waitForTimeout(250); await page.waitForFunction(() => !document.querySelector('#hand.dealt')); const m = [await mess(page), ...(await uprightWrong(page, 'admin'))].filter(Boolean).join(', '); if (m) bad.push(`${how}: ${m}`); await shot(how); }
     bad.push(...await steadyWrong(page, 'admin', lang));

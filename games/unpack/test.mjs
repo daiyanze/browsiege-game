@@ -236,9 +236,12 @@ for (const look of ['eyes', 'above']) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('file://' + resolve('dist/unpack/index.html'));
   const get = (f) => page.evaluate(f);
-  await page.click('[data-map=shop]');
-  await page.click(`#set-size [data-v="${look === 'eyes' ? 5 : 16}"]`);
-  await page.click(`[data-look=${look}]`);
+  const tab = (id) => page.click(`[data-tab=${id}]`);
+  await tab('map'); await page.click('#maps [data-value=shop]');
+  await tab('match');
+  await page.click(`#set-size [data-value="${look === 'eyes' ? 5 : 16}"]`);
+  await tab('view'); await page.click(`#set-view [data-value=${look}]`);
+  await page.click('#start');
   await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 5);
   check(`${look}: the button starts that view`, (await get(() => unpack.look)) === look);
   await get(() => { unpack.sim.s.people[0].money = 5000; });
@@ -310,20 +313,8 @@ if (!only || only === 'touch') {
   const spot = async (b) => { const r = await phone.locator(`[data-b=${b}]`).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
   const tap = async (b) => { await put(9, ...await spot(b)); await rest(60); await lift(9); await rest(150); };
   await shot('start');
-  // Upright and on its side: nobody has to scroll to a button, and what became a button opens, is large enough and says what was chosen.
-  const was = phone.viewportSize(), cut = [], room = async (what) => cut.push(...await ask((what) => { const s = document.querySelector('#start'), b = [...s.querySelectorAll('button')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return s.scrollHeight > s.clientHeight + 1 || b.some((r) => r.bottom > innerHeight || r.right > innerWidth || r.width < 42 || r.height < 42) ? [`${innerWidth}x${innerHeight} ${what}`] : []; }, what));
-  for (const [width, height] of [[390, 664], [375, 547], [844, 340], [667, 325]]) {
-    await phone.setViewportSize({ width, height }); await rest(120); await room('start');
-    for (const id of await phone.$$eval('[data-unfold]:not([data-away])', (all) => all.map((b) => b.dataset.unfold))) { await phone.tap(`[data-unfold=${id}]`); await rest(60); await room(id); await phone.tap('[data-fold-close]'); await rest(60); }
-  }
-  check('touch: the start and all of its parts fit, however the phone is held', !cut.length, cut.join(' | '));
-  // Upright the maps are behind a button; on its side they are not.
-  await phone.setViewportSize({ width: 375, height: 547 }); await rest(120);
-  await phone.tap('[data-unfold=maps]'); await phone.tap('[data-map=bistro]'); await rest(80);
-  check('touch: choosing a map leads back, and its button has the name', await ask(() => !document.querySelector('#start').hasAttribute('data-open') && document.querySelector('[data-unfold=maps] b').textContent === document.querySelector('[data-map=bistro] b').textContent));
-  await phone.setViewportSize(was); await rest(120);
-  if (await phone.isVisible('[data-unfold=maps]')) await phone.tap('[data-unfold=maps]');
-  await phone.tap('[data-map=shop]'); await phone.tap('[data-look=eyes]');
+  // What fits is checked for every game in test/menus.mjs.
+  await phone.tap('[data-tab=map]'); await phone.tap('#maps [data-value=shop]'); await phone.tap('#start');
   await wait(() => unpack.state === 'play' && unpack.sim.tick > 5);
   await ask(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
   check('touch: a tap starts, and the shop is open', await phone.isVisible('#goods') && !await phone.isVisible('#stick'));
@@ -385,8 +376,8 @@ if (!only || only === 'touch') {
   check('touch: what is thrown leaves when the thumb does', kept === 1 && await wait(() => !unpack.sim.s.people[0].bag.errorNade));
   await put(9, ...await spot('score')); await rest(300); const seen = await phone.isVisible('#board'); await shot('board'); await lift(9); await rest(250);
   check('touch: a finger on the score shows everybody until it lets go', seen && !await phone.isVisible('#board'));
-  await tap('pause'); check('touch: there is a button to stop', await phone.isVisible('#paused') && await phone.isVisible('#auto')); await shot('pause');
-  await phone.tap('#auto'); check('touch: shooting by itself can be turned off', await ask(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('unpack'))[1]).auto) === false);
+  await tap('pause'); check('touch: there is a button to stop', await phone.isVisible('#paused')); await shot('pause');
+  await phone.tap('#paused [data-opens=settings]'); await phone.tap('#auto [data-value=false]'); await phone.tap('#settings [data-do=close]'); check('touch: shooting by itself can be turned off', await ask(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('unpack'))[1]).auto) === false);
   await phone.tap('#resume'); await ask(() => { const s = unpack.sim.s; s.people[1].hp = 100; s.people[2].hp = 100; s.people[0].hp = 0; }); await rest(1600);
   const watched = await phone.textContent('#tip'); await tap('next'); await rest(200);
   check('touch: whoever is down watches the others', (await phone.textContent('#tip')) !== watched && await phone.isVisible('[data-b=fast]'), watched); await shot('down');
@@ -408,8 +399,8 @@ if (!only || only === 'words') {
     await page.waitForSelector('#cast button', { state: 'attached' });
     // Words that stick out of their box, words left out, and Chinese where it does not belong.
     const look = async (where) => bad.push(...await page.evaluate(([where, lang]) => {
-      const seen = [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null || e.closest('.panel:not([hidden])')), out = [];
-      for (const e of seen) if (e.matches('button,.box,#tip,.panel p,.panel h2,#shop,#belt div') && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)) out.push(`${where}: ${e.textContent.slice(0, 30)} sticks out`);
+      const seen = [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null || e.closest('.mn-panel:not([hidden])')), out = [];
+      for (const e of seen) if (e.matches('button,.box,#tip,.mn-side p,.mn-panel h2,#shop,#belt div') && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1)) out.push(`${where}: ${e.textContent.slice(0, 30)} sticks out`);
       for (const e of seen) if (e.dataset.t && !e.textContent) out.push(`${where}: ${e.dataset.t} is empty`);
       const text = document.body.innerText;
       if (/undefined|null|NaN/.test(text)) out.push(`${where}: a word is missing`);
@@ -417,9 +408,9 @@ if (!only || only === 'words') {
       return out;
     }, [where, lang]));
     const back = (id) => page.$eval(`${id} a.hall`, (a) => !a.hidden && a.getAttribute('href') === 'games.html' && a.offsetWidth > 0);
-    await look('start');
-    if (!await back('#start')) bad.push('no way back from the start');
-    await page.click('[data-look=eyes]');
+    for (const id of ['hero', 'map', 'match', 'view']) { await page.click(`[data-tab=${id}]`); await look(id); }
+    if (!await back('#title')) bad.push('no way back from the start');
+    await page.click('#start');
     await page.waitForFunction(() => unpack.state === 'play' && unpack.sim.tick > 2);
     await page.evaluate(() => { unpack.sim.s.people[0].money = 16000; });
     for (const n of ['1', '2', '3', '4', '5', '6', '7']) {

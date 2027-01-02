@@ -25,6 +25,8 @@ const fakePad = () => {
 };
 
 async function game(id) {
+  /** The games with the shared menus, shared/content/menu.ts. */
+  const mn = readFileSync(`games/${id}/page.html`, 'utf8').includes('<body class="mn"');
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
   const open = async (lang, width, height, touch, lobby) => {
@@ -41,7 +43,7 @@ async function game(id) {
     await ready(page);
     return { page, errors, context };
   };
-  const ready = (page) => page.waitForFunction(() => window.tuned && [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent), null, { timeout: 40000 });
+  const ready = (page) => page.waitForFunction(() => window.tuned && [...document.querySelectorAll('[data-guide-open],.mn-go')].some((b) => b.offsetParent), null, { timeout: 40000 });
   /** Which screen it is. Those without the engine's `Shell` show it by their pages. */
   const mode = (page) => page.evaluate(() => {
     const seen = (s) => [...document.querySelectorAll(s)].some((e) => e.checkVisibility());
@@ -64,7 +66,7 @@ async function game(id) {
   const seen = (page) => page.evaluate(() => { const s = document.querySelector('#settings'), { settings, sounds } = window.tuned; return { open: !s.hidden, muted: settings.muted, sound: settings.sound, level: +sounds[0].level.toFixed(4), title: s.querySelector('h2').textContent, text: s.innerText.replace(/\s+/g, ' '), says: s.querySelector('output').textContent }; });
   const press = async (page, i) => { for (const on of [true, false]) await page.evaluate(([i, on]) => new Promise((done) => { padSet(i, on); let n = 5; const next = () => (n-- ? requestAnimationFrame(next) : done()); next(); }), [i, on]); };
   const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${id}-${name}.png` }); };
-  const button = '[data-settings-open]:visible';
+  const button = mn ? '.mn-list [data-opens=settings]:visible' : '[data-settings-open]:visible';
 
   const mouse = async () => {
     const { page, errors, context } = await open('zh', 1280, 720, false);
@@ -97,13 +99,13 @@ async function game(id) {
     const { page, errors, context } = await open('en', 1280, 720, false);
     await press(page, 12); await pause(page); if (BAR.includes(id)) await press(page, 9);
     // Down and to the right until it is there, as somebody would.
-    const there = () => page.evaluate(() => document.activeElement?.hasAttribute('data-settings-open') ?? false);
+    const there = () => page.evaluate(() => document.activeElement?.matches('[data-settings-open],[data-opens=settings]') ?? false);
     for (const way of [15, 13, 15, 14, 12]) for (let i = 0; i < 9 && !await there(); i++) await press(page, way);
     check('the cross of a gamepad finds the button', await there(), await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
     await press(page, 0); let s = await seen(page);
     check('and it opens the page', s.open, JSON.stringify(s));
     await shot(page, 'pad');
-    for (const way of [12, 12, 12, 12, 13, 15]) if (await page.evaluate(() => document.activeElement?.dataset.set !== 'muted')) await press(page, way);
+    for (const way of mn ? [13, 13, 13, 13] : [12, 12, 12, 12, 13, 15]) if (await page.evaluate(() => { const e = document.activeElement; return e?.dataset.set !== 'muted' && !(e?.hasAttribute('data-line') && e.querySelector('[data-set=muted]')); })) await press(page, way);
     await press(page, 0); s = await seen(page);
     check('it mutes', s.muted && s.level === 0, JSON.stringify(s));
     await press(page, 1);

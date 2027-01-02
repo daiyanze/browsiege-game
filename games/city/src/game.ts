@@ -1,6 +1,6 @@
 // The simulation. One loop drives everything, in steps as long as the last frame took; only entities near
 // the viewport are simulated, so cost stays flat no matter how long the page is.
-import { earn } from '../../../shared/content/coins';
+import { TENTH, earn } from '../../../shared/content/coins';
 import { Drops } from '../../../shared/content/pay';
 import { CITY_COINS } from './coins';
 import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
@@ -9,6 +9,7 @@ import { NAME, World, blockLabel } from './world';
 import { HAND_Z, Renderer, View } from './render';
 import { DialogSpec, Hud } from './hud';
 import { makeSfx } from './audio';
+import { newMusic } from './music';
 import { MOST, makeFlecks } from './bits';
 import { Host, Missions, Narrative } from './missions';
 import { TideBest, saveProfile, saveTide, send } from './store';
@@ -101,6 +102,7 @@ export class Game implements Host, View, TideHost, HandHost {
   readonly binds: Binds;
   readonly hand: Hand;
   audio = makeSfx();
+  private music = newMusic(this.audio);
   private missions = new Missions(this);
   private mode: 'loading' | 'play' | 'dead' = 'loading';
   private dialogState: Dialog | null = null;
@@ -130,10 +132,14 @@ export class Game implements Host, View, TideHost, HandHost {
   private workMs = 0;
   private tmp: Block[] = [];
   private shelf: Shelf | null = null;
+  private lastSize = '';
   private onResize = () => {
     this.fitBar();
     this.renderer.resize();
-    if (this.layer) this.tideResized();
+    // Another sharpness says `resize` too. The window is as it was then, and nobody has to be interrupted.
+    const size = `${innerWidth} ${innerHeight}`, other = size !== this.lastSize;
+    this.lastSize = size;
+    if (this.layer && other) this.tideResized();
   };
   private onHide = () => {
     if (document.hidden && this.layer?.running && !this.dialogState) this.pauseTide();
@@ -252,9 +258,13 @@ export class Game implements Host, View, TideHost, HandHost {
   /** Of this visit, or of this run of the tide. */
   coinsMade = 0;
   private drops: Drops | null = null;
-  /** Coins for the purse, seen to fall at a place of the page. With a mod there are none: it could hand out any number. */
-  coin(n: number, x: number, y: number): void {
-    if (this.rules.modded || !(n > 0)) return;
+  private part = 0;
+  /** `tenths` of a coin for the purse, seen to fall at a place of the page. With a mod there are none: it could hand out any number. */
+  coin(tenths: number, x: number, y: number): void {
+    if (this.rules.modded || !(tenths > 0)) return;
+    const all = this.part + tenths * TENTH, n = Math.floor(all + 1e-6);
+    this.part = Math.max(0, all - n);
+    if (!n) return;
     this.coinsMade += n;
     earn(n);
     this.own?.earn?.(n);
@@ -276,6 +286,7 @@ export class Game implements Host, View, TideHost, HandHost {
     this.player.weapon = clamp(this.profile.weapon, 0, 2);
     this.camX = window.scrollX;
     this.camY = window.scrollY;
+    this.lastSize = `${innerWidth} ${innerHeight}`;
     window.addEventListener('resize', this.onResize);
     if (this.solo) document.addEventListener('visibilitychange', this.onHide);
     this.stopWatch = watchArt((art) => {
@@ -318,6 +329,7 @@ export class Game implements Host, View, TideHost, HandHost {
     this.drops?.remove();
     this.shutPurse?.();
     this.audio.close();
+    this.music.close();
     this.onExit();
   }
 
@@ -336,7 +348,8 @@ export class Game implements Host, View, TideHost, HandHost {
     this.bitTime = 0;
     this.hand.read(dt);
     // A browser lets sound begin only after a key or a click. Touches do it themselves.
-    if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) this.audio.wake();
+    if (!this.audio.muted && (this.input.pressed.size || this.input.clicked)) { this.audio.wake(); this.music.wake(); }
+    this.music.scene(this.mode === 'loading' ? null : this.layer ? 'tide' : 'streets', !!this.dialogState || (this.solo && document.hidden));
     try {
       if (this.mode === 'loading') {
         if (this.world.scanStep(8)) this.cityReady(true);

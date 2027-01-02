@@ -172,7 +172,7 @@ if (part('kit')) await Promise.all([['keys', { viewport: { width: 960, height: 6
 
 if (part('keys')) {
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
-  await page.keyboard.press('ArrowDown'); await page.click('#heroes [data-hero=fox]'); await page.click('#start'); await clear(page);
+  await page.keyboard.press('ArrowDown'); await page.click('#heroes [data-value=fox]'); await page.click('#levels [data-value=hard]'); check('the animal and the level are marked', await page.evaluate(() => Array.from(document.querySelectorAll('#title [aria-pressed=true]'), (b) => b.dataset.value).join()) === 'fox,hard'); await page.click('#levels [data-value=normal]'); await page.click('#start'); await clear(page);
   await page.keyboard.down('KeyD'); await page.waitForTimeout(350); await page.keyboard.up('KeyD');
   const a = await x(page); check('D goes right', a > 1, a.toFixed(1));
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(500); await page.keyboard.up('ArrowLeft');
@@ -184,11 +184,11 @@ if (part('keys')) {
   check('Escape stops the clock', await page.evaluate((k) => slide.mode === 'paused' && slide.sim.s.tick === k, t));
   await page.keyboard.press('Enter'); check('Enter goes on', (await phase(page)).startsWith('play'));
   await page.evaluate(() => { const s = slide.sim.s; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; });
-  const had = await page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n);
-  await page.waitForFunction(() => slide.sim.s.coins > 0, null, { timeout: 8000 }).catch(() => {});
+  const had = await page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n);
+  await page.waitForFunction(() => slide.sim.s.coins >= 10, null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(80);
-  const got = await page.evaluate(() => ({ made: slide.sim.s.coins, n: JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n, seen: !document.querySelector('.coin-drops').hidden, hud: +document.querySelector('#bytes').textContent }));
-  check('coins fall, are paid and are seen', got.made > 0 && got.n - had === got.made && got.seen && got.hud === got.made, JSON.stringify(got));
+  const got = await page.evaluate(() => ({ made: slide.sim.s.coins, n: JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n, seen: !document.querySelector('.coin-drops').hidden, hud: +document.querySelector('#bytes').textContent }));
+  check('coins fall, are paid and are seen', got.made > 0 && got.n - had === Math.floor(got.made / 10 + 1e-6) && got.seen && got.hud === got.n - had, JSON.stringify(got));
   await toPick(page); await page.keyboard.press('KeyR'); await page.waitForTimeout(120);
   check('R shows others, once', await page.isDisabled('#redraw')); await page.keyboard.press('Digit2'); await page.waitForTimeout(120);
   check('2 takes the second', (await phase(page)) === 'play run 1', await phase(page));

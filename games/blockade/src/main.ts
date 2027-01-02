@@ -4,7 +4,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
+import { Choice, Loop, Notice, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -18,6 +18,7 @@ import { glide, type Squad } from './air';
 import { DROP, DUELS, EDGE, FEWS, FULL, GUARD, HULL, HZ, KINDS, KM, KNOT, PLANES, SKILL, SMOKE, SQUAD, STOP, TEAM, WING, type Ammo, type Kind, type Mode, type Plane } from './data';
 import { Sim, half, idle, wrap, type Order, type Event, type Setup, type Ship } from './sim';
 import { PAINTS, coat, loadAnimals, portrait, wears, type Dress, type Paint } from './dress';
+import { music } from './music';
 import { across, sound, type Sound } from './sound';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { online, type Opts, type Pick } from './online';
@@ -549,8 +550,8 @@ function hints(): void {
 }
 const SHIP = (kind: Kind, c: string): string => `<svg width="${{ dd: 15, ca: 20, bb: 25, cv: 25 }[kind]}" height="13" viewBox="0 0 26 13" preserveAspectRatio="none"><path d="${kind === 'cv' ? 'M0 5H26V7L23 12H4L0 7Z M15 5V1H20V5Z' : 'M1 7H25L22 12H4Z M8 7V3H12V0H14V3H18V7Z'}" fill="${c}"/></svg>`;
 function fleet(): void { for (const [id, t] of [['r-us', 0], ['r-them', 1]] as const) $(id).innerHTML = sim.ships.filter((s) => +foe(s) === t).map((s) => `<span data-s="${s.id}">${SHIP(s.kind, t ? '#ff5a5a' : '#5aa0ff')}</span>`).join(''); }
-let newsIn = 0;
-function tell(text: string, secs = 3): void { put('news', text); newsIn = secs; }
+const notice = new Notice((text) => put('news', text ?? ''));
+function tell(text: string, secs = 3): void { notice.say(text, secs); }
 function line(box: string, html: string, cls: string, secs: number, most: number): HTMLElement { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $(box).append(d); while ($(box).children.length > most) $(box).firstChild!.remove(); setTimeout(() => d.remove(), secs * 1000); return d; }
 /** Hits of the last seconds, counted together. */
 const dealt: { how: string; n: number; damage: number; el: HTMLElement; until: number }[] = [];
@@ -657,7 +658,7 @@ const cd = (i: number, left: number, all: number, on: boolean, run: boolean, off
 const secs = (t: number): string => (t > 0 ? `${Math.ceil(t / HZ)}` : '');
 function hud(dt: number): void {
   const s = me(), h = HULL[s.kind];
-  if ((newsIn -= dt) <= 0) put('news', '');
+  notice.step(dt);
   put('n-us', `${sim.alive(us()).length}`); put('n-them', `${sim.alive(1 - us() as 0 | 1).length}`); put('clock', clock(sim.left));
   for (const q of sim.ships) if (!q.alive) { const el = document.querySelector<HTMLElement>(`[data-s="${q.id}"]`); if (el && !el.style.opacity) el.style.opacity = '.25'; }
   $('seen').hidden = !s.seen || !s.alive; put('seen', T.seen);
@@ -841,6 +842,7 @@ function plot(el: HTMLCanvasElement, big: boolean): void {
 // ---- the clock --------------------------------------------------------------------------------------------------
 let plotIn = 0, spin = 0.7, shownShip = -1;
 function frame(dt: number): void {
+  music.page('game');
   hands(dt);
   if (shell.now === 'paused' && !runs()) return;
   if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {
@@ -902,34 +904,40 @@ function wear(): void {
 function choices(): void { for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) press(b, b.dataset.eyes === set.eyes); }
 function settings(): void {
   choices();
-  [...$('kinds').children].forEach((b, i) => press(b as HTMLElement, KINDS[i] === set.kind));
-  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) press(b, b.dataset.mode === set.mode);
   const duel = set.mode === 'duel';
-  $('sizes').replaceChildren(...(duel ? DUELS.map((n) => [n, T.versus(n, n)] as const) : FEWS.map((f, i) => [i, T.versus(f.us, f.them.flat().length)] as const)).map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; press(b, v === (duel ? set.duel : set.few)); b.onclick = () => { if (duel) set.duel = v; else set.few = v; sound.wake(); sound.play('pick'); settings(); }; return b; }));
-  [...$('charts').querySelectorAll('button')].forEach((b, i) => press(b, CHARTS[i] === set.chart));
-  [...$('levels').querySelectorAll('button')].forEach((b, i) => press(b, i === set.level));
+  // How many there are is kept for each way to play by itself.
+  sizes.show();
+  sizes.value = duel ? set.duel : set.few;
   const stars = best[`${set.few}-${set.level}`] ?? 0;
   $('pick').textContent = T.about[set.kind];
   $('about').textContent = duel ? T.aboutDuel : `${T.aboutFew}${stars ? ` ${T.bestFew(score(stars))}` : ''}`;
 }
 for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) { const [k, i] = e.dataset.t!.split('.'), v = (T as unknown as Record<string, string | string[]>)[k]; e.textContent = i ? v[+i] : (v as string); }
-$('kinds').innerHTML = KINDS.map((k) => { const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`; return `<button><b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar(T.stats[0], h.hp / 62000)}${bar(T.stats[1], h.knots / 38)}${bar(T.stats[2], k === 'cv' ? 1 : h.guns.range / (19 * KM))}${bar(T.stats[3], 1.12 - h.seen / (17 * KM))}</div></button>`; }).join('');
-[...$('kinds').children].forEach((b, i) => b.addEventListener('click', () => { set.kind = KINDS[i]; sound.wake(); sound.play('pick'); settings(); wear(); }));
-for (const c of CHARTS) { const b = document.createElement('button'); b.textContent = T.charts[c]; b.onclick = () => { set.chart = c; sound.wake(); sound.play('pick'); settings(); demo(); wear(); }; $('charts').append(b); }
-[...$('levels').querySelectorAll('button')].forEach((b, i) => { b.onclick = () => { set.level = i; sound.wake(); sound.play('pick'); settings(); }; });
-for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.onclick = () => { set.mode = b.dataset.mode as Mode; sound.wake(); sound.play('pick'); settings(); };
+const click = (): void => { sound.wake(); sound.play('pick'); };
+new Choice<Kind>($('kinds'), {
+  of: KINDS, was: set.kind, press: click, change(k) { set.kind = k; settings(); wear(); save(); },
+  draw(k) {
+    const h = HULL[k], bar = (n: string, v: number): string => `<em style="font-style:normal">${n}</em><i style="--v:${Math.round(v * 100)}%"></i>`, t = document.createElement('template');
+    t.innerHTML = `<b>${T.kinds[k]}</b><span>${T.about[k]}</span><div class="stat">${bar(T.stats[0], h.hp / 62000)}${bar(T.stats[1], h.knots / 38)}${bar(T.stats[2], k === 'cv' ? 1 : h.guns.range / (19 * KM))}${bar(T.stats[3], 1.12 - h.seen / (17 * KM))}</div>`;
+    return [...t.content.childNodes];
+  },
+});
+new Choice<Mode>($('modes'), { of: ['duel', 'few'], was: set.mode, press: click, change(m) { set.mode = m; settings(); save(); } });
+const sizes = new Choice<number>($('sizes'), {
+  of: () => (set.mode === 'duel' ? DUELS : FEWS.map((_, i) => i)), was: set.mode === 'duel' ? set.duel : set.few, press: click,
+  draw: (n) => (set.mode === 'duel' ? T.versus(n, n) : T.versus(FEWS[n].us, FEWS[n].them.flat().length)),
+  change(n, hand) { if (!hand) return; if (set.mode === 'duel') set.duel = n; else set.few = n; settings(); save(); },
+});
+new Choice<ChartId>($('charts'), { of: CHARTS, was: set.chart, draw: (c) => T.charts[c], press: click, change(c) { set.chart = c; settings(); demo(); wear(); save(); } });
+new Choice<number>($('levels'), { of: [0, 1, 2], was: set.level, press: click, change(n) { set.level = n; settings(); save(); } });
 {
   // Each flag and coat is a button, so a mouse, a finger and the keyboard can all pick.
-  const pick = <V extends string>(box: string, all: readonly V[], name: (v: V) => string, art: (v: V) => HTMLElement, now: () => V, take: (v: V) => void): (() => void) => {
-    const mark = (): void => [...$(box).children].forEach((b, i) => press(b as HTMLElement, all[i] === now()));
-    $(box).replaceChildren(...all.map((v) => { const b = document.createElement('button'), t = document.createElement('span'); t.textContent = name(v); b.append(art(v), t); b.onclick = () => { take(v); sound.wake(); sound.play('pick'); mark(); wear(); save(); }; return b; }));
-    return mark;
-  };
-  const marks = [
-    pick<HeroId>('flags', CAST, (h) => heroName(h), (h) => { const i = new Image(); i.src = portrait(h); i.alt = ''; return i; }, () => set.flag, (h) => { set.flag = h; }),
-    pick<Paint>('paints', PAINTS, (p) => (p === 'plain' ? T.plain : heroName(p)), (p) => { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return c; }, () => set.paint, (p) => { set.paint = p; }),
-  ];
-  for (const m of marks) m();
+  const worn = (art: HTMLElement, name: string): HTMLElement[] => { const t = document.createElement('span'); t.textContent = name; return [art, t]; };
+  new Choice<HeroId>($('flags'), { of: CAST, was: set.flag, press: click, draw(h) { const i = new Image(); i.src = portrait(h); i.alt = ''; return worn(i, heroName(h)); }, change(h) { set.flag = h; wear(); save(); } });
+  new Choice<Paint>($('paints'), {
+    of: PAINTS, was: set.paint, press: click, change(p) { set.paint = p; wear(); save(); },
+    draw(p) { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return worn(c, p === 'plain' ? T.plain : heroName(p)); },
+  });
   $('dress').onclick = () => { wear(); shell.show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
   $('dressed').onclick = () => { shell.show('title'); wear(); settings(); $('dress').focus(); };
 }

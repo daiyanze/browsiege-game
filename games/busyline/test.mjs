@@ -325,14 +325,14 @@ if (only !== 'rules') {
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
   // Vehicles are there unless one says otherwise, and that is remembered.
-  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.v, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'about'].map((id) => document.getElementById(id).textContent).join() + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
+  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'about'].map((id) => document.getElementById(id).textContent).join() + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
-  await page.click('#set-vehicles [data-v=off]'); const none = await shown();
+  await page.click('#set-vehicles [data-value=false]'); const none = await shown();
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const again = await shown(); await get(() => window.busyline.begin('eyes', 5));
-  check('one can choose a match without vehicles', had.on === 'on' && had.list === 8 && had.cars && [none, again].every((s) => s.on === 'off' && s.list === 2 && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.every((c) => c.kind === 'base' || c.kind === 'truck')), JSON.stringify([had, none, again]));
+  check('one can choose a match without vehicles', had.on === 'true' && had.list === 8 && had.cars && [none, again].every((s) => s.on === 'false' && s.list === 2 && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.every((c) => c.kind === 'base' || c.kind === 'truck')), JSON.stringify([had, none, again]));
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
-  await page.click('#set-vehicles [data-v=on]');
+  await page.click('#set-vehicles [data-value=true]');
   await page.click('[data-look=eyes]');
   await until(() => !document.getElementById('enter').disabled);
   await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');

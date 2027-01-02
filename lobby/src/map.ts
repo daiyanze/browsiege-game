@@ -1,7 +1,7 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
-import { ATRIUM, CUT, D, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
-import { FONT, region, coin, cookie, cup, wheel } from './hall/art';
+import { ATRIUM, CUT, D, DECOR, LOOK, MID, MIDZ, PLACES, ROOM, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
+import { CARPETS, FONT, region, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
 export interface Mark { name: string; paint: string; ink: string; cover: CanvasImageSource | null }
@@ -27,6 +27,9 @@ export class HallMap {
     c.width = Math.round(kx * W * sharp); c.height = Math.round(kz * D * sharp);
     this.still.delete(c);
   }
+  /** Only the hall, for a small picture of one that is somewhere else. */
+  picture(c: HTMLCanvasElement, w: number, h: number): void { this.fit(c, w, h, 1); c.style.width = c.style.height = ''; const g = c.getContext('2d')!, [kx, kz] = [c.width / W, c.height / D]; this.paint(g, kx, kz, false, 1);
+    for (const p of DECOR) { g.fillStyle = ['lamp', 'statue'].includes(p.kind) ? '#ffd23f' : p.kind === 'rug' ? '#c2406f' : ['bench', 'ropes', 'stand', 'tank', 'divider'].includes(p.kind) ? '#6cc6e4' : '#5fc07a'; g.fillRect((p.x - p.w / 2) * kx, (p.z - p.d / 2) * kz, Math.max(2, p.w * kx), Math.max(2, p.d * kz)); } }
   /** `large` has pictures, names where they fit, and the chosen place. `t` is the time, for what blinks. */
   draw(c: HTMLCanvasElement, who: Who[], large: boolean, t: number): void {
     const g = c.getContext('2d')!, kx = c.width / W, kz = c.height / D, px = c.width / (parseFloat(c.style.width) || c.width);
@@ -55,15 +58,17 @@ export class HallMap {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     // The three parts as they are, with a line of gold along their edges. Around them is the night.
     g.save(); g.scale(kx, kz);
-    for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
+    const own = LOOK.carpet ? CARPETS[LOOK.carpet] : null;
+    if (ROOM) { g.beginPath(); region(g, 0); g.fillStyle = own?.east[0] ?? '#7b2134'; g.fill(); g.strokeStyle = GOLD; g.lineWidth = 0.5; g.stroke(); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.4, D - 4.6, 4.8, 4); }
+    else for (const [n, c] of [[2, own?.west[0] ?? '#352b5e'], [1, own?.middle[0] ?? '#5b2a53'], [0, own?.east[0] ?? '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
       // The small games and the sports have a colour of their own, as on the floor itself.
-      if (n === 1) { g.save(); g.clip('evenodd'); [['#1f4c7c', -1], ['#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
+      if (n === 1) { g.save(); g.clip('evenodd'); [[own?.puzzle[0] ?? '#1f4c7c', -1], [own?.sport[0] ?? '#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
       g.strokeStyle = GOLD; g.lineWidth = large ? 0.5 : 0.8; g.stroke(); }
-    g.fillStyle = '#ecdec5'; g.beginPath(); g.ellipse(ATRIUM.x, ATRIUM.z, 16, 11, 0, 0, 7); g.fill(); g.fillRect(MID - 4.7, MIDZ + 8, 9.4, D - MIDZ - 8.6); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.5, MIDZ + 10.5, 5, D - MIDZ - 11.1);
+    if (!ROOM) { g.fillStyle = '#ecdec5'; g.beginPath(); g.ellipse(ATRIUM.x, ATRIUM.z, 16, 11, 0, 0, 7); g.fill(); g.fillRect(MID - 4.7, MIDZ + 8, 9.4, D - MIDZ - 8.6); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.5, MIDZ + 10.5, 5, D - MIDZ - 11.1); }
     g.restore();
     for (const s of STAIRS) { box(GOLD, s.x - 0.4, s.z, s.w + 0.8, s.d); for (let i = 0; i < 5; i++) box(i % 2 ? '#b72c44' : '#ecdec5', s.x, s.z + (i * s.d) / 5, s.w, s.d / 5); }
     const round = (c: string, r: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ATRIUM.x * kx, ATRIUM.z * kz, r * kx, r * kz, 0, 0, 7); g.fill(); };
-    round(DARK, 5.4); round(GOLD, 4.4); round('#6cc6e4', 3.6);
+    if (!ROOM) { round(DARK, 5.4); round(GOLD, 4.4); round('#6cc6e4', 3.6); }
     for (const p of VACANT) { const [x, z, w, d] = this.tile(p); box('#0005', x, z, w, d); }
     for (const p of PLACES) {
       const [x, z, w, d] = this.tile(p), m = this.marks[p.of], e = large ? 0.35 : 0;
@@ -88,6 +93,8 @@ export class HallMap {
     const pic = (c: HTMLCanvasElement | null, k = 1, dx = 0) => { if (c) g.drawImage(c, x + dx - (r * k * c.width) / c.height, y - r * k, (2 * r * k * c.width) / c.height, 2 * r * k); };
     const bar = (c: string, a: number, b: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x + a * r, y + b * r, w * r, h * r); };
     if (id === 'bank') { pic(this.art.cookie, 0.75, -r * 0.6); pic(this.art.coin, 0.75, r * 0.6); }
+    else if (id === 'till') { bar('#5a2f24', -1, 0.1, 2, 0.7); bar(GOLD, -1.1, -0.05, 2.2, 0.2); bar('#2b2238', -0.3, -0.9, 1.1, 0.8); for (let i = 0; i < 3; i++) bar('#7fe0a0', -0.15 + i * 0.3, -0.35 - i * 0.15, 0.2, 0.2 + i * 0.15); }
+    else if (id === 'snack') { for (let i = 0; i < 4; i++) bar(i % 2 ? '#fff6e2' : '#e8483f', -0.8 + i * 0.4, -0.2, 0.4, 1); for (const [a, b] of [[-0.6, -0.5], [-0.2, -0.7], [0.2, -0.5], [-0.4, -0.3], [0, -0.35]]) bar('#fffbe8', a, b, 0.36, 0.34); }
     else if (id === 'bar') pic(this.art.cup);
     else if (id === 'wheel') pic(this.art.wheel);
     else if (id === 'mirror') { g.fillStyle = GOLD; g.beginPath(); g.ellipse(x, y, r * 0.7, r, 0, 0, 7); g.fill(); g.fillStyle = '#d3f1f6'; g.beginPath(); g.ellipse(x, y, r * 0.5, r * 0.8, 0, 0, 7); g.fill(); }

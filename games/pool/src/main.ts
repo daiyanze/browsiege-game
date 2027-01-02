@@ -5,7 +5,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
 import '../../../shared/content/saving';
-import { Loop, Menu, Rng, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Menu, Notice, Rng, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -19,6 +19,7 @@ import { Party, type Deal, type Did, type Turns } from '../../../shared/online';
 import { online, type Act, type Opts, type Sight, type Table } from './online';
 import { HZ, Physics, type Shot } from './physics';
 import { Match, YELLOW, groupOf, type Option } from './rules';
+import { music } from './music';
 import { sound, table as real, wake } from './sound';
 import { PAINT, RED, SNOOKER, View, type Guide } from './view';
 import { T, nameOf } from './words';
@@ -156,7 +157,7 @@ function sitDown([me, foe]: [HeroId, HeroId | null], seed: number, effort: (type
   view.jump();
   portraits();
   shell.show('play');
-  say('', 0);
+  notice.clear();
   ready();
 }
 /** The balls are still: whoever comes now may play. */
@@ -494,18 +495,14 @@ function swapView(): void { if (shell.now !== 'play') return; view.deep = set.de
 function togglePush(): void { if (mine() && match.s.canPush) { push = !push; hud(); } }
 
 const face = (h: HeroId) => { const i = document.createElement('img'); i.src = PICTURES[h][1]; i.alt = ''; return i; };
-const press = (box: HTMLElement, n: number) => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+let race: Choice<number>;
 function settings(): void {
-  press($('kinds'), KINDS.indexOf(set.kind));
-  press($('foe'), +set.two);
-  press($('levels'), set.level);
-  press($('guides'), set.guide);
-  press($('reds'), set.reds === 15 ? 0 : 1);
   $('foe').parentElement!.hidden = !!party;
   $('f-level').hidden = set.two && !party;
   $('f-reds').hidden = set.kind !== 'snooker';
-  $('race').replaceChildren(...RACES[set.kind].map((n) => { const b = document.createElement('button'); b.textContent = T.races(n); b.onclick = () => { set.race[set.kind] = n; settings(); }; b.setAttribute('aria-pressed', String(n === set.race[set.kind])); return b; }));
-  press($('heroes'), CAST.indexOf(set.hero));
+  // How long a match is goes with the rules.
+  race.show();
+  race.value = set.race[set.kind];
   $('who').querySelector('img')!.src = PICTURES[set.hero][1];
   $('who').querySelector('b')!.textContent = nameOf(set.hero);
 }
@@ -559,17 +556,16 @@ function hud(): void {
   $('push').hidden = !human || !s.canPush;
   $('push').setAttribute('aria-pressed', String(push));
   $('push').textContent = push ? T.pushOn : T.push;
-  press($('views'), +view.deep);
+  [...$('views').children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === +view.deep)));
   hudKey = '';
 }
-let sayFor = 0;
-function say(text: string, secs = 2.4, more = ''): void {
+const notice = new Notice<{ text: string; more: string }>((now) => {
   const n = $('news');
   n.replaceChildren();
-  if (text) { const b = document.createElement('b'); b.textContent = text; n.append(b); if (more) { const i = document.createElement('span'); i.textContent = more; n.append(i); } }
-  n.hidden = !text;
-  sayFor = secs;
-}
+  if (now) { const b = document.createElement('b'); b.textContent = now.text; n.append(b); if (now.more) { const i = document.createElement('span'); i.textContent = now.more; n.append(i); } }
+  n.hidden = !now;
+});
+function say(text: string, secs = 2.4, more = ''): void { notice.say({ text, more }, secs); }
 /** Null is the one who plays: "you". */
 const who = (n: number) => (!two() && n === 0 ? null : title(n));
 
@@ -613,7 +609,7 @@ function ask(): void {
   all[0].dataset.first = '';
   box.replaceChildren(h, ...all);
   box.hidden = false;
-  say('', 0);
+  notice.clear();
 }
 function take(o: Option): void {
   if (turns) { if (sent) return; sent = true; turns.act({ do: 'choose', o }); $('ask').hidden = true; return; }
@@ -649,6 +645,7 @@ function hear(): void {
 }
 const loop = new Loop(frame, HZ, 0.05);
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   asks.read(dt);
   if (turns && shell.now !== 'play' && shell.now !== 'paused') heard();
@@ -661,7 +658,7 @@ function frame(dt: number): void {
 }
 function tick(dt: number): void {
   const { s } = match;
-  if (sayFor > 0 && (sayFor -= dt) <= 0) say('', 0);
+  notice.step(dt);
   hands(dt);
   if (turns) {
     if (mine()) showAim(dt);
@@ -747,21 +744,21 @@ function fill(): void {
   io.caps();
   const hall = document.documentElement.dataset.hall;
   if (hall) for (const a of document.querySelectorAll<HTMLAnchorElement>('.hall')) { a.href = hall; a.hidden = false; }
-  const list = (id: string, words: string[], go: (n: number) => void) => $(id).replaceChildren(...words.map((t, n) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { go(n); settings(); }; return b; }));
-  $('kinds').replaceChildren(...KINDS.map((k) => {
-    const b = document.createElement('button');
-    b.dataset.kind = k;
-    const row = document.createElement('i');
-    row.append(...(k === 'snooker' ? [1, BLACK_ID, 1, 20, 1] : k === 'nine' ? [1, 2, 9, 3, 4] : [3, 11, 8, 14, 6]).map((id) => chip(id, k === 'snooker')));
-    b.append(row, Object.assign(document.createElement('b'), { textContent: T.kinds[k] }), Object.assign(document.createElement('span'), { textContent: T.about[k] }));
-    b.onclick = () => { set.kind = k; settings(); };
-    return b;
-  }));
-  list('foe', [T.bot, T.two], (n) => { set.two = !!n; });
-  list('levels', T.levels, (n) => { set.level = n; });
-  list('guides', T.guides, (n) => { set.guide = n; });
-  list('reds', [T.reds15, T.reds6], (n) => { set.reds = n ? 6 : 15; });
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = document.createElement('button'); b.append(face(h)); b.setAttribute('aria-label', nameOf(h)); b.onclick = () => { set.hero = h; document.body.classList.remove('choosing'); settings(); }; return b; }));
+  /** A row of buttons for one of the settings. */
+  const pick = <K extends 'kind' | 'two' | 'level' | 'guide' | 'reds' | 'hero'>(id: string, key: K, of: readonly (typeof set)[K][], more: Omit<ConstructorParameters<typeof Choice<(typeof set)[K]>>[1], 'of' | 'was' | 'change'>) => new Choice<(typeof set)[K]>($(id), { of, was: set[key], ...more, change(v) { set[key] = v; settings(); save(); } });
+  pick('kinds', 'kind', KINDS, {
+    draw(k) {
+      const row = document.createElement('i');
+      row.append(...(k === 'snooker' ? [1, BLACK_ID, 1, 20, 1] : k === 'nine' ? [1, 2, 9, 3, 4] : [3, 11, 8, 14, 6]).map((id) => chip(id, k === 'snooker')));
+      return [row, Object.assign(document.createElement('b'), { textContent: T.kinds[k] }), Object.assign(document.createElement('span'), { textContent: T.about[k] })];
+    },
+  });
+  pick('foe', 'two', [false, true], { draw: (two) => (two ? T.two : T.bot) });
+  pick('levels', 'level', [0, 1, 2], { draw: (n) => T.levels[n] });
+  pick('guides', 'guide', [0, 1, 2], { draw: (n) => T.guides[n] });
+  pick('reds', 'reds', [15, 6], { draw: (n) => (n === 15 ? T.reds15 : T.reds6) });
+  pick('heroes', 'hero', CAST, { draw: face, name: nameOf, press: () => document.body.classList.remove('choosing') });
+  race = new Choice<number>($('race'), { of: () => RACES[set.kind], was: set.race[set.kind], draw: (n) => T.races(n), change(n, hand) { if (hand) { set.race[set.kind] = n; save(); } } });
   $('who').onclick = () => document.body.classList.toggle('choosing');
   $('start').onclick = () => begin();
   $('again').onclick = () => begin();

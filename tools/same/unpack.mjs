@@ -11,9 +11,9 @@ const before = () => {
   Math.random = () => { luck = (luck + 0x6d2b79f5) | 0; let t = Math.imul(luck ^ (luck >>> 15), 1 | luck); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 };
 const begin = (look, map, size) => async (page) => {
-  await page.waitForFunction(() => window.unpack && document.querySelector('[data-map]'));
-  await page.click(`[data-map=${map}]`);
-  await page.click(`#set-size [data-v="${size}"]`);
+  await page.waitForFunction(() => window.unpack && document.querySelector('#maps [data-value]'));
+  await page.click(`#maps [data-value=${map}]`);
+  await page.click(`#set-size [data-value="${size}"]`);
   await page.click('#cast button:nth-child(12)');
   await page.evaluate(() => SAME.frame(0));
   await page.evaluate((look) => { luck = 5; document.querySelector(`[data-look=${look}]`).click(); }, look);

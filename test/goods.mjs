@@ -26,7 +26,7 @@ const rounds = (...secs) => JSON.stringify({ rounds: secs.map((s, i) => ({ g: 'p
 { // What one takes along into games (shared/content/kit.ts).
   const games = JSON.parse(readFileSync('lobby/games.json', 'utf8')), from = { slide: 'games/slide/src/boosts', escape: 'games/escape/src/boosts', tide: 'games/city/src/tide/boosts' };
   const names = Object.keys(from), code = (await build({ stdin: { contents: `${names.map((g) => `export { boosts as ${g} } from './${from[g]}';`).join('')}export * from './shared/content/kit'`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false })).outputFiles[0].text;
-  const box = { 'byte-coins': '{"n":1000}' }; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } };
+  const box = { 'byte-purse': '{"n":100}' }; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } };
   const a = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64')), list = (o) => (Array.isArray(o) ? o : o.games ?? Object.values(o).find(Array.isArray));
   const told = Object.fromEntries(list(games).filter((g) => g.boosts).map((g) => [g.id, [...g.boosts].sort().join()]));
   check('kit: the lobby says of every game what does something there', JSON.stringify(told, names.sort()) === JSON.stringify(Object.fromEntries(names.map((g) => [g, Object.keys(a[g].def.stats).sort().join()])), names), JSON.stringify(told));
@@ -91,17 +91,17 @@ const rounds = (...secs) => JSON.stringify({ rounds: secs.map((s, i) => ({ g: 'p
   }
   check('nothing is won twice, and with everything there are coins instead', !twice && all > 0, `${twice} ${all}`);
   const mean = worth.reduce((s, x) => s + x, 0) / worth.length;
-  check('a turn is worth about a minute of playing in coins', mean > 100 && mean < 260, mean);
+  check('a turn is worth about a minute of playing in coins', mean > 10 && mean < 26, mean);
   console.log(`      everything to wear after ${all} turns, ${mean.toFixed(0)} coins and cookies a turn, all of it bought: ${a.WEARS.reduce((s, w) => s + a.TIERS[w.tier], 0)} coins`);
 }
 { // Buying, wearing, using.
-  const a = await fresh({ 'byte-coins': '{"n":2000}' });
-  check('clothes: bought, paid and on', a.buyWear('cap') && a.coins() === 1400 && a.stuff().on.hat === 'cap');
-  check('clothes: not twice, not without the money, not what there is not', !a.buyWear('cap') && !a.buyWear('crown') && !a.buyWear('nothing') && a.coins() === 1400);
+  const a = await fresh({ 'byte-purse': '{"n":200}' });
+  check('clothes: bought, paid and on', a.buyWear('cap') && a.coins() === 140 && a.stuff().on.hat === 'cap');
+  check('clothes: not twice, not without the money, not what there is not', !a.buyWear('cap') && !a.buyWear('crown') && !a.buyWear('nothing') && a.coins() === 140);
   a.putOn('hat', 'crown'); check('clothes: one wears only what one has', a.stuff().on.hat === undefined);
   a.putOn('face', 'cap'); check('clothes: and where it belongs', a.stuff().on.face === undefined);
   a.putOn('hat', 'cap'); a.putOn('hat'); check('clothes: and can take it off', !a.stuff().on.hat && a.stuff().own.join() === 'cap');
-  check('bag: bought and used up', a.buyTool('soap') && a.coins() === 1370 && a.useUp('soap') && !a.useUp('soap') && !a.buyTool('drink1'));
+  check('bag: bought and used up', a.buyTool('soap') && a.coins() === 137 && a.useUp('soap') && !a.useUp('soap') && !a.buyTool('drink1'));
 }
 { // What may be in the storage.
   for (const bad of ['', '{', 'null', '5', '[]', '{"own":5,"on":7,"bag":[],"tickets":-2,"day":3}', '{"day":"x","own":["cap","cap","x",null],"on":{"hat":"crown","pal":"cap"},"bag":{"soap":-1,"x":9,"big":1e9},"tickets":1.5}']) {

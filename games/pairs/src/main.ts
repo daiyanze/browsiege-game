@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { beside, mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pairs';
 import '../../../shared/content/saving';
-import { Loop, Shell, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
@@ -17,6 +17,7 @@ import { HARDS, HZ, LEVELS, PAGE, ROW, keeps, type Hard } from './data';
 import { FACES, drawIcon } from './icons';
 import { far, online, type Opts } from './online';
 import { Sim, type Input } from './sim';
+import { music } from './music';
 import { heard, sound } from './sound';
 import { View, type Seen } from './view';
 import { T, lang, name, type Look } from './words';
@@ -138,7 +139,7 @@ function begin(seed: number): void {
   for (const k of Object.keys(shown)) delete shown[k];
   $('level').textContent = T.level(level);
   shell.show('play');
-  say('');
+  notice.clear();
   if (race) rivals();
   view.reset(sim);
   rule();
@@ -191,8 +192,8 @@ function hints(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
   controls.caps();
 }
-let saying = 0;
-function say(text: string, secs = 2.2): void { saying = text ? secs : 0; $('say').textContent = text; }
+const notice = new Notice((text) => { $('say').textContent = text; });
+function say(text: string, secs = 2.2): void { notice.say(text, secs); }
 const ARROWS: Record<Seen, string> = {
   none: '', down: 'M12 3v17M5 13l7 7 7-7', up: 'M12 21V4M5 11l7-7 7 7', left: 'M21 12H4M11 5l-7 7 7 7', right: 'M3 12h17M13 5l7 7-7 7',
   apartX: 'M10 12H2M6 8l-4 4 4 4M14 12h8M18 8l4 4-4 4', apartY: 'M12 10V2M8 6l4-4 4 4M12 14v8M8 18l4 4 4-4', inX: 'M1.500 12h8M6 8l4 4-4 4M22.500 12h-8M18 8l-4 4 4 4', inY: 'M12 1.500v8M8 6l4 4 4-4M12 22.500v-8M8 18l4-4 4 4',
@@ -206,20 +207,12 @@ function rule(): void {
   $('rule').title = $('rule').querySelector('span')!.textContent = turns ? T.turns : T.moves[now];
 }
 function levels(): void {
-  const most = party ? LEVELS.length : open();
-  for (const b of Array.from($('levels').children) as HTMLButtonElement[]) {
-    const n = +b.dataset.level!, i = b.querySelector('i')!, got = document.createElement('b');
-    b.disabled = n > most;
-    b.hidden = Math.floor((n - 1) / PAGE) !== page;
-    b.setAttribute('aria-pressed', String(n === level));
-    b.setAttribute('aria-label', `${T.level(n)}, ${b.disabled ? T.locked : T.stars(stars[n])}`);
-    got.textContent = '★'.repeat(stars[n]);
-    i.replaceChildren(...(b.disabled ? [] : [got, '☆'.repeat(3 - stars[n])]));
-  }
+  map.show();
+  map.value = level;
+  hards.value = hard;
   const from = page * PAGE + 1, to = Math.min(LEVELS.length, from + PAGE - 1);
   $('part').textContent = `${from}–${to}  ★ ${stars.slice(from, to + 1).reduce((a, b) => a + b, 0)}/${(to - from + 1) * 3}`;
   ($('before') as HTMLButtonElement).disabled = !page; ($('after') as HTMLButtonElement).disabled = to === LEVELS.length;
-  for (const b of Array.from($('hards').children) as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.hard === hard));
 }
 /** Turns to the page with the level that is chosen. */
 function turnTo(n = Math.floor((level - 1) / PAGE)): void { page = Math.max(0, Math.min(Math.ceil(LEVELS.length / PAGE) - 1, n)); levels(); }
@@ -266,7 +259,7 @@ function hud(dt: number): void {
   $('clock').classList.toggle('late', s.rest < 10 * HZ);
   put('score', String(s.score)); put('hints', String(s.hints)); put('shuffles', String(s.shuffles));
   ($('hint') as HTMLButtonElement).disabled = !s.hints; ($('shuffle') as HTMLButtonElement).disabled = !s.shuffles;
-  if (saying > 0 && (saying -= dt) <= 0) say('');
+  notice.step(dt);
 }
 function step(): void {
   sim.step(driver ? driver(sim) : todo);
@@ -284,6 +277,7 @@ function step(): void {
   pay.made(value.made(sim.s));
 }
 function turn(dt: number): void {
+  music.page('game');
   const idle = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   if (idle && controls.pad.pressed('menu')) (shell.now === 'done' && !$('next').hidden ? next : start)();
@@ -302,14 +296,21 @@ function next(): void { level = Math.min(LEVELS.length, level + 1); start(); }
 words();
 dress();
 for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) b.addEventListener('click', () => { sound.wake(); sound.play('pick'); look = LOOKS[(LOOKS.indexOf(look) + 1) % 3]; save(); dress(); });
-$('levels').append(...LEVELS.map((_, i) => {
-  const b = document.createElement('button'), n = document.createElement('span'), s = document.createElement('i');
-  b.dataset.level = String(i + 1); n.textContent = String(i + 1); b.append(n, s);
-  b.addEventListener('click', () => { sound.wake(); sound.play('pick'); level = i + 1; levels(); });
-  b.addEventListener('dblclick', start);
-  return b;
-}));
-$('hards').append(...HARDS.map((h) => { const b = document.createElement('button'); b.textContent = T.hards[h]; b.dataset.hard = h; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); hard = h; levels(); }); return b; }));
+const picked = () => { sound.wake(); sound.play('pick'); };
+/** The levels, a page at a time. With friends all of them are open. */
+const map = new Choice<number>($('levels'), {
+  of: LEVELS.map((_, i) => i + 1), was: level, may: (n) => n <= (party ? LEVELS.length : open()), press: picked, twice: start, change(n) { level = n; save(); },
+  draw(n, b) {
+    const s = document.createElement('span'), i = document.createElement('i'), got = document.createElement('b');
+    b.hidden = Math.floor((n - 1) / PAGE) !== page;
+    b.setAttribute('aria-label', `${T.level(n)}, ${b.disabled ? T.locked : T.stars(stars[n])}`);
+    s.textContent = String(n);
+    got.textContent = '★'.repeat(stars[n]);
+    if (!b.disabled) i.append(got, '☆'.repeat(3 - stars[n]));
+    return [s, i];
+  },
+});
+const hards = new Choice<Hard>($('hards'), { of: HARDS, was: hard, draw: (h) => T.hards[h], press: picked, change(h) { hard = h; save(); } });
 turnTo();
 for (const [id, by] of [['before', -1], ['after', 1]] as const) { $(id).setAttribute('aria-label', T[id]); $(id).addEventListener('click', () => { sound.wake(); sound.play('pick'); turnTo(page + by); }); }
 $('start').addEventListener('click', start);

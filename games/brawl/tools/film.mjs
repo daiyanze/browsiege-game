@@ -29,7 +29,7 @@ await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (la
   let n = 0;
   for (const [seed, hero, secs, close] of SHOTS) {
     await page.evaluate(([seed, hero, secs, close]) => {
-      document.querySelector(`[data-hero=${hero}]`).click();
+      document.querySelector(`#heroes [data-value=${hero}]`).click();
       document.getElementById('start').click();
       const Sim = brawl.sim.constructor;
       const sim = new Sim(seed, [], { 0: hero }, 0.7, 0.7);

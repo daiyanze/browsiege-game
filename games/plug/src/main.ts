@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
 import '../../../shared/content/saving';
-import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { Choice, Loop, Notice, Thumbs, keep, kept } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
@@ -18,6 +18,7 @@ import { CAST, CHANGE, CORES, HEROES, HZ, PERKS_AT, PLACES, PLUGINS, PLUGIN_IDS,
 import * as value from './coins';
 import { Renderer, TINT, portrait, type Aiming } from './render';
 import { Sim, idle, inFold, isMob, type Ev, type Input, type Player, type Unit } from './sim';
+import { music } from './music';
 import { sound } from './sound';
 import { T, clock } from './words';
 import { RULES } from './mods';
@@ -49,10 +50,13 @@ const pay = new Pay(), drops = new Drops($('stage'), () => { const u = me(); ret
 
 // ---- what is kept ------------------------------------------------------------------------------------
 const last = kept('plug');
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
-let level = [0, 1, 2].includes(last.level as number) ? (last.level as number) : 0;
+const settled = { press() { sound.wake(); sound.play('pick'); }, change() { choose(); save(); } };
+/** Who the player is. Its buttons are made when the pictures are there. */
+let hero: Choice<HeroId>;
+const level = new Choice($('levels'), { of: [0, 1, 2], was: last.level, draw: (n) => T.levels[n], ...settled });
 let played = Number.isInteger(last.played) ? (last.played as number) : 0;
-const save = () => keep('plug', { hero, level, played });
+const chosen = () => ({ hero: hero.value, level: level.value, played });
+const save = () => keep('plug', chosen());
 
 // ---- what the player does --------------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 's0' | 's1' | 's2' | 'm0' | 'm1' | 'm2' | 'home' | 'shop' | 'one' | 'two' | 'come' | 'back' | 'boss';
@@ -159,12 +163,12 @@ let wantShop = false;
 
 // ---- screens --------------------------------------------------------------------------------------------
 function toTitle(): void { away(); shell.show('title'); }
-function pickAgain(): void { away(); shell.show('cast'); choose(); ($('grid').children[CAST.indexOf(hero)] as HTMLElement).focus({ preventScroll: true }); }
+function pickAgain(): void { away(); shell.show('cast'); choose(); ($('grid').children[CAST.indexOf(hero.value)] as HTMLElement).focus({ preventScroll: true }); }
 function begin(demoed: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
   demo = demoed;
-  sim = new Sim(demoed ? { seed, hero, level: 1, bots: [1, 1] } : { seed, hero, level });
+  sim = new Sim(demoed ? { seed, hero: hero.value, level: 1, bots: [1, 1] } : { seed, hero: hero.value, level: level.value });
   ME = demoed ? sim.s.players[2].id : sim.s.players[0].id;
-  fresh(demoed, EFFORTS[level]);
+  fresh(demoed, EFFORTS[level.value]);
 }
 /** The match as it goes on every device at the table. */
 function together(deal: Deal<HeroId, Opts>): void {
@@ -183,24 +187,23 @@ function fresh(show: boolean, effort: (typeof EFFORTS)[number]): void {
   loop.reset(); art.reset(sim, ME);
   drops.clear();
   if (!show) pay.begin(effort);
-  endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); $('banner').className = ''; bigIn = 0; wantShop = goHome = false; seenPerk = -2; tipped = false;
+  endIn = beaten = 0; orders.length = 0; feed.length = 0; $('feed').replaceChildren(); notice.clear(); wantShop = goHome = false; seenPerk = -2; tipped = false;
   if (!show) hudStart();
 }
-function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero, { level, versus: false }); } begin(false, seed); shell.show('play'); }
+function start(seed?: number): void { sound.wake(); save(); if (party) { away(); return party.ready(hero.value, { level: level.value, versus: false }); } begin(false, seed); shell.show('play'); }
 const el = (tag: string, text = '', name = ''): HTMLElement => { const e = document.createElement(tag); if (text) e.textContent = text; if (name) e.className = name; return e; };
 const press = (id: string, n: number) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
 
 // ---- choosing ----
 function choose(): void {
-  press('grid', CAST.indexOf(hero)); press('levels', level);
-  const g = $<HTMLCanvasElement>('full').getContext('2d')!; g.clearRect(0, 0, 58, 68); g.drawImage(portrait(sheet, hero), 0, 0);
-  $('name').textContent = T.names[hero]; $('role').textContent = T.roles[HEROES[hero].role];
-  const [always, ...three] = T.skills[hero];
-  $('kit').replaceChildren(...[[T.always, always, ''], ...three.map(([n, about], i) => [n, about, `${hero}${i}`])].map(([n, about, id], i) => {
+  const who = hero.value, g = $<HTMLCanvasElement>('full').getContext('2d')!; g.clearRect(0, 0, 58, 68); g.drawImage(portrait(sheet, who), 0, 0);
+  $('name').textContent = T.names[who]; $('role').textContent = T.roles[HEROES[who].role];
+  const [always, ...three] = T.skills[who];
+  $('kit').replaceChildren(...[[T.always, always, ''], ...three.map(([n, about], i) => [n, about, `${who}${i}`])].map(([n, about, id], i) => {
     const li = el('li'), head = el('div'), b = el('b', n), caps = [null, ['Q', 's0', 'west'], ['E', 's1', 'north'], ['R', 's2', 'r1']][i];
-    if (id) li.append(signOf(id, 34)); else { const c = portrait(sheet, hero, true); li.append(c); }
+    if (id) li.append(signOf(id, 34)); else { const c = portrait(sheet, who, true); li.append(c); }
     head.append(b);
-    if (caps) { const s = el('small'), k = keyed(caps[0]!), q = padded(caps[2]!); s.append(k, q, ` ${Math.round(HEROES[hero].skills[i - 1].cd)} s${i === 3 ? ` · ${T.from}` : ''}`); head.append(s); }
+    if (caps) { const s = el('small'), k = keyed(caps[0]!), q = padded(caps[2]!); s.append(k, q, ` ${Math.round(HEROES[who].skills[i - 1].cd)} s${i === 3 ? ` · ${T.from}` : ''}`); head.append(s); }
     li.append(head, el('p', about));
     return li;
   }));
@@ -255,9 +258,12 @@ function trade(what: string): void {
 const shown: Record<string, string> = {};
 function put(id: string, text: string): void { if (shown[id] !== text) $(id).textContent = shown[id] = text; }
 function name(e: HTMLElement, now: string): void { if (e.className !== now) e.className = now; }
-let bigIn = 0;
 const feed: { li: HTMLElement; t: number }[] = [];
-function big(text: string, small = '', tone = '', secs = 2.4): void { put('big', text); put('small', small); $('banner').className = `on ${tone}`; bigIn = secs; }
+const notice = new Notice<{ text: string; small: string; tone: string }>((n) => {
+  if (n) { put('big', n.text); put('small', n.small); }
+  $('banner').className = n ? `on ${n.tone}` : '';
+});
+function big(text: string, small = '', tone = '', secs = 2.4): void { notice.say({ text, small, tone }, secs); }
 function faces(): void {
   for (const t of [us(), them()]) $(t !== us() ? 'theirs' : 'ours').replaceChildren(...sim.s.players.filter((p) => sim.teamOf(p) === t).map((p) => { const li = el('li', '', p.id === ME ? 'me' : ''); li.dataset.id = `${p.id}`; li.style.setProperty('--c', t !== us() ? 'var(--orange)' : 'var(--blue)'); li.append(portrait(sheet, p.who, true), el('b'), el('i')); li.title = names.get(p.id) ?? T.names[p.who]; return li; }));
 }
@@ -266,10 +272,10 @@ function hudStart(): void {
   for (const k in shown) delete shown[k];
   faces();
   const caps = [['Q', 'west'], ['E', 'north'], ['R', 'r1']];
-  $('keys').replaceChildren(...[0, 1, 2].map((n) => { const d = el('div', '', `act${n === 2 ? ' big' : ''}`), k = keyed(caps[n][0]), q = padded(caps[n][1]); d.append(signOf(`${hero}${n}`, 42), el('i', '', 'cool'), k, q); d.title = T.skills[hero][n + 1][0]; return d; }));
-  for (let n = 0; n < 3; n++) { const b = $(`b-s${n}`); b.querySelector('canvas')?.remove(); b.prepend(signOf(`${hero}${n}`, 42)); }
+  $('keys').replaceChildren(...[0, 1, 2].map((n) => { const d = el('div', '', `act${n === 2 ? ' big' : ''}`), k = keyed(caps[n][0]), q = padded(caps[n][1]); d.append(signOf(`${hero.value}${n}`, 42), el('i', '', 'cool'), k, q); d.title = T.skills[hero.value][n + 1][0]; return d; }));
+  for (let n = 0; n < 3; n++) { const b = $(`b-s${n}`); b.querySelector('canvas')?.remove(); b.prepend(signOf(`${hero.value}${n}`, 42)); }
   acts = [0, 1, 2].map((n) => [$('keys').children[n] as HTMLElement, $(`b-s${n}`)]);
-  document.documentElement.style.setProperty('--mine', TINT[hero]);
+  document.documentElement.style.setProperty('--mine', TINT[hero.value]);
 }
 /** What matters most just now, in one line. */
 let tipped = false;
@@ -303,7 +309,7 @@ function hud(dt: number): void {
   for (const t of [0, 1]) s.plugs[t ? them() : us()].forEach((on, l) => name($(`p${t}`).children[l] as HTMLElement, on ? '' : 'no'));
   for (const li of document.querySelectorAll<HTMLElement>('#strip li')) { const q = sim.unit(+li.dataset.id!)!, h = q.hero!; name(li, `${q.id === ME ? 'me' : ''}${q.dead ? ' out' : ''}`); const [, b, i] = [...li.children] as HTMLElement[], n = q.dead ? `${Math.ceil(h.gone)}` : ''; if (b.textContent !== n) b.textContent = n; const w = q.dead ? 0 : q.seen[us()] ? Math.ceil((q.hp / q.max) * 20) * 5 : 100; i.style.width = `${w}%`; }
   const [text, tone] = line(); put('line', text); name($('line'), tone);
-  if (bigIn > 0 && (bigIn -= dt) <= 0) $('banner').className = '';
+  notice.step(dt);
   for (const q of feed) if ((q.t -= dt) <= 0) q.li.remove();
   while (feed.length && feed[0].t <= 0) feed.shift();
   $('hp').style.transform = `scaleX(${Math.max(0, u.hp / u.max)})`; put('hp-n', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`); name($('life'), u.hp < u.max * 0.3 ? 'low' : '');
@@ -344,7 +350,7 @@ function tell(events: Ev[]): void {
       case 'boom': { const v = loud(e.x, e.y); if (v > 0.05) sound.play('boom', v * 0.8); break; }
       case 'heal': if (e.id === ME && e.n > 30) sound.play('heal'); break;
       case 'bytes': if (e.id === ME) sound.play('last', 0.7); break;
-      case 'level': if (e.id === ME) { sound.play('level'); if (u.hero!.level === ULT) big(T.big.ult, T.skills[hero][3][0], 'good'); } break;
+      case 'level': if (e.id === ME) { sound.play('level'); if (u.hero!.level === ULT) big(T.big.ult, T.skills[hero.value][3][0], 'good'); } break;
       case 'home': case 'back': if (e.id === ME) sound.play(e.e); break;
       case 'put': if (e.id === ME) sound.play('buy'); break;
       case 'kill': {
@@ -397,6 +403,7 @@ function finish(): void {
 }
 
 function frame(dt: number): void {
+  music.page('game');
   io.look(dt);
   if (shell.now === 'title' && demo) {
     // The match behind the title begins in the middle of things.
@@ -443,8 +450,7 @@ void image(TEAM).then((img) => {
   sheet = img;
   art = new Renderer($<HTMLCanvasElement>('stage'), img);
   const click = (e: Element, fn: () => void, note: 'pick' | '' = 'pick') => e.addEventListener('click', () => { sound.wake(); if (note) sound.play(note); fn(); });
-  $('grid').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(portrait(sheet, h), el('span', T.names[h]), el('small', T.roles[HEROES[h].role])); click(b, () => { hero = h; choose(); }); return b; }));
-  $('levels').replaceChildren(...T.levels.map((v, n) => { const b = el('button', v); click(b, () => { level = n; choose(); }); return b; }));
+  hero = new Choice<HeroId>($('grid'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => [portrait(sheet, h), el('span', T.names[h]), el('small', T.roles[HEROES[h].role])], ...settled });
   $('shelves').replaceChildren(...PLUGIN_IDS.map((id) => { const b = el('button'); b.append(el('em'), signOf(id, 46), el('span', T.plugins[id][0]), el('b')); click(b, () => { if (picked === id && (pad.active || document.body.classList.contains('keyed'))) return trade(`buy:${id}`); picked = id; stock(); }); b.addEventListener('focus', () => { if (picked !== id) { picked = id; stock(); } }); return b; }));
   $('calls').replaceChildren(...(['come', 'back', 'boss'] as const).map((k, n) => { const b = el('button', T.calls[k]); b.append(' '); b.append(keyed('ZXC'[n]), padded(['left', 'right', 'l1'][n])); click(b, () => say(k), ''); return b; }));
   $('home-b').prepend(signOf('home', 27)); $('shop-b').prepend(signOf('shop', 27)); $('call-b').append(signOf('call', 27)); $('b-hit').append(signOf('hit', 60));
@@ -462,7 +468,7 @@ void image(TEAM).then((img) => {
   // For the tests, which look at the state and cannot wait for a whole match.
   Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return shell.now; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
   ruled(mod, Sim, RULES);
-  mods({ id: 'plug', samples, mod, party, loop, sound: io.settings, keys: ['plug', 'plug-keys', 'plug-settings'], set: () => ({ plug: { hero, level, played } }) });
+  mods({ id: 'plug', samples, mod, party, loop, sound: io.settings, keys: ['plug', 'plug-keys', 'plug-settings'], set: () => ({ plug: chosen() }) });
   guideButtons(io, '#resume');
   loop.start();
 });

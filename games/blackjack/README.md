@@ -1,6 +1,6 @@
 # 21 点
 
-你和四个电脑一起对庄家，每人 1,000 块 Cookie。每 5 手末位离桌，第 20 手决胜；末位并列就加赛一手。三档难度，五种语言。
+你和四个电脑一起对庄家，每人 100 块 Cookie。每 5 手末位离桌，第 20 手决胜；末位并列就加赛一手。三档难度，五种语言。
 
 - `bun build.mjs --blackjack` 只生成 `dist/blackjack/`（`index.html` 和 `blackjack.js`），直接打开就能玩。
 - `games/blackjack/src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是文字，`main.ts` 是牌桌、操作和节奏，`purse.ts` 是和字节币钱包之间唯一的口子。人数、最少下注、几手淘汰一个在 `HOUSE`。
