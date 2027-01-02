@@ -30,12 +30,17 @@ async function first({ soft, ...options }, open) {
 async function plain(browser) {
   const slow = process.env.CI ? 3 : 1;
   if (!process.env.NO_PICTURES && slow === 1) return browser;
-  const page = await browser.newPage(), all = Object.getPrototypeOf(page), { screenshot, setDefaultTimeout } = all;
+  const page = await browser.newPage(), all = Object.getPrototypeOf(page), frame = Object.getPrototypeOf(page.mainFrame()), { screenshot, setDefaultTimeout } = all;
   await page.close();
   if (all.plain) return browser;
   all.plain = true;
   if (process.env.NO_PICTURES) all.screenshot = function (o) { return o?.path ? Promise.resolve(Buffer.alloc(0)) : screenshot.call(this, o); };
   all.setDefaultTimeout = function (ms) { return setDefaultTimeout.call(this, ms * slow); };
+  // The page asks its frame, so that both are in here.
+  if (slow > 1) for (const [name, at] of [['waitForFunction', 2], ['waitForSelector', 1]]) {
+    const wait = frame[name];
+    frame[name] = function (...a) { if (a[at]?.timeout) a[at] = { ...a[at], timeout: a[at].timeout * slow }; return wait.apply(this, a); };
+  }
   return browser;
 }
 
