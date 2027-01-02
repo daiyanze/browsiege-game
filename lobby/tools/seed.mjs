@@ -1,4 +1,4 @@
-// bun lobby/tools/seed.mjs BH1-…: makes the hall in a seed the one for all, in lobby/src/hall/layout.json. What is as plan.ts has it
+// bun lobby/tools/seed.mjs BH2-…: makes the hall in a seed the one for all, in lobby/src/hall/layout.json. What is as plan.ts has it
 // anyway is left out, so that what somebody adds to bays.json later still finds its place. `--show` only prints it.
 import { writeFileSync } from 'node:fs';
 import { ATRIUM, BASE, DECOR, PILLARS, PLACES, VACANT, arrange } from '../src/hall/plan.ts';

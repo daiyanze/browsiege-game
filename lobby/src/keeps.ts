@@ -4,7 +4,7 @@ import { GAMES } from 'virtual:cast';
 import { keep, kept } from '../../shared/engine';
 import OWN from './hall/layout.json';
 import type { Layout } from './hall/plan';
-import { readLayout, readSeed, type Got, type No } from './hall/seed';
+import { readLayout, readSeed, renew, type Got, type No } from './hall/seed';
 import { maker, type MakerKey } from './maker-words';
 import { prefs, tidyName } from './prefs';
 
@@ -41,8 +41,8 @@ export class Keeps {
   constructor(private asks: Asks) {
     const was = kept('halls'), slots = Array.isArray(was.slots) ? was.slots : [];
     this.have = {
-      slots: Array.from({ length: SLOTS }, (_, i) => { const s = slots[i] as Partial<Slot> | null | undefined; return s && typeof s.seed === 'string' && typeof readSeed(s.seed) !== 'string' ? { name: tidyName(s.name).trim() || maker('slot', { n: i + 1 }), seed: s.seed } : null; }),
-      mine: typeof was.mine === 'string' && typeof readSeed(was.mine) !== 'string' ? was.mine : '', of: index(was.of, -1), at: index(was.at, 0),
+      slots: Array.from({ length: SLOTS }, (_, i) => { const s = slots[i] as Partial<Slot> | null | undefined; return s && typeof s.seed === 'string' && typeof readSeed(s.seed) !== 'string' ? { name: tidyName(s.name).trim() || maker('slot', { n: i + 1 }), seed: renew(s.seed) } : null; }),
+      mine: typeof was.mine === 'string' && typeof readSeed(was.mine) !== 'string' ? renew(was.mine) : '', of: index(was.of, -1), at: index(was.at, 0),
     };
     for (const t of TABS) { const b = document.createElement('button'); b.onclick = () => this.open(t); $('keepTabs').append(b); }
     this.tiles = Array.from({ length: SLOTS + 1 }, (_, i) => {

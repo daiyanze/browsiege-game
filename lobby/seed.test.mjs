@@ -1,7 +1,7 @@
 // bun lobby/seed.test.mjs, nothing to build: a hall goes into a seed and comes out the same, old seeds can still be read, what is
 // wrong with others is said, and the words of the maker are there in five languages.
-import { DECOR, PILLARS, PLACES, VACANT, W, D, LOOK, arrange } from './src/hall/plan.ts';
-import { MOST, readLayout, readSeed, seedOf } from './src/hall/seed.ts';
+import { DECOR, DECOR_SIZES, PILLARS, PLACES, VACANT, W, D, LOOK, arrange } from './src/hall/plan.ts';
+import { MOST, readLayout, readSeed, renew, seedOf } from './src/hall/seed.ts';
 import OWN from './src/hall/layout.json';
 
 // The words ask which language there is, and what knows that needs a page.
@@ -16,24 +16,40 @@ const seed = (l) => { arrange(l); return seedOf(); };
 const trip = (name, l) => { const s = seed(l), was = all(), got = readSeed(s); if (typeof got === 'string') return check(name, false, got); arrange(got.layout); check(name, all() === was && seedOf() === s && !got.added.length && !got.lost, `${s.length} letters`); return s; };
 
 const usual = trip('the hall of the house comes out of its seed as it was', OWN);
-check('and is short enough for a message', usual.length < 600, usual.length);
+check('and is next to nothing, as nothing was changed', usual.length <= 14, usual.length);
 trip('the hall without a layout', {});
 trip('another carpet and light', { ...OWN, carpet: 5, light: 4 });
 trip('a larger house', { ...OWN, house: { w: 150, d: 110, near: 50 } });
 const decor = (n) => Array.from({ length: n }, (_, i) => [['palm', 'rug', 'tank', 'hedge'][i % 4], 30 + (i % 20) * 3, 40 + Math.floor(i / 20) * 2, i % 4, 0.5 + (i % 20) / 10]);
-const full = trip('as much decor as there may be', { decor: decor(MOST.decor), pillars: [] }); check('is still one message', full.length < 2200, full.length);
+const full = trip('as much decor as there may be', { decor: decor(MOST.decor), pillars: [] }); check('is still one message', full.length < 1400, full.length);
 trip('more sofas, bays and a second of a game, others gone', { ...OWN, more: [['hoops', 42, 66, 1], ['sofa', 40, 70, 3], ['free', 50, 75, 0]], gone: ['sofa2', 'free0'] });
 
-// A seed that is out there. Never change it: if this fails, halls that people have sent each other no longer open.
+// Halls by chance, the way the maker leaves them: nearly everything on a half step.
+{ let n = 7; const dice = () => (n = (n * 16807) % 2147483647) / 2147483647, spot = (a, b) => { const v = a + dice() * (b - a); return dice() < 0.1 ? Math.round(v * 10) / 10 : Math.round(v * 2) / 2; }, KINDS = Object.keys(DECOR_SIZES);
+  arrange({}); const ids = PLACES.map((p) => p.id), usually = DECOR.map((p) => [p.kind, p.x, p.z, p.turn, p.k]), columns = PILLARS.map((p) => [p.x, p.z]), wrong = [], long = {};
+  for (let i = 0; i < 300; i++) {
+    const [moves, adds] = [[0, 1], [2, 5], [5, 20], [12, 60], [20, 200]][i % 5], move = {}; for (let j = 0; j < moves; j++) move[ids[Math.floor(dice() * ids.length)]] = [spot(5, 120), spot(5, 76), Math.floor(dice() * 4)];
+    const kept = usually.filter(() => dice() > 0.05).map((p) => (dice() < 0.1 ? [p[0], spot(5, 120), spot(5, 76), p[3], p[4]] : p));
+    const l = { move, carpet: i % 6, light: i % 5, pillars: columns.slice(i % 3), decor: [...kept, ...Array.from({ length: adds }, () => [KINDS[Math.floor(dice() * KINDS.length)], spot(5, 120), spot(5, 76), Math.floor(dice() * 4), 0.5 + Math.floor(dice() * 21) / 10])] };
+    const s = seed(l), was = all(), got = readSeed(`${s} and more words`); if (typeof got === 'string') { wrong.push(`${i} ${got}`); continue; }
+    arrange(got.layout); if (all() !== was || seedOf() !== s) wrong.push(i); long[adds] = Math.max(long[adds] ?? 0, s.length);
+  }
+  check('300 halls by chance come out as they were, also with words right behind', !wrong.length, wrong.slice(0, 9).join()); check('and the less is changed, the shorter', long[1] < 90 && long[5] < 130 && long[20] < 220 && long[60] < 420 && long[200] < 1000, JSON.stringify(long)); }
+{ const s = seed({ carpet: 1, move: { bank: [66, 44, 1] } }), wrong = []; for (let i = 4; i < s.length; i++) for (const c of 'AZq7+') if (s[i] !== c) { const g = readSeed(s.slice(0, i) + c + s.slice(i + 1)); if (g !== 'broken') wrong.push(`${i}${c}`); } check('any wrong letter in a short one is said to be that', !wrong.length, wrong.join()); }
+
+// A seed of each kind that is out there. Never change it: if this fails, halls that people have sent each other no longer open.
 const OLD = 'BH1-AZxMHKUnE3pGxFGfLGCydmuBhnzeg0naCAcZ9C4PJ2mIINDLGEXTmuCTQzehN06CAo0NC4VPAMMLGBHMFyTkZDA3i0hkYp1w0wIYYbbCOYOO7IyHTSKUT0HTrh89QUxAYYOAhJSJcRDSGcIxGkTEgYCyiUIZzBMvgKYna4HAUO5EuKYIDOFUVSJiuQRZRZJ85gITiEEAn5LmAlwpXAZ-0loRcZywKu9aAGP6c0DnzWgCT9kuBK5yXAEyC0IAZ9OIAdOmIANDTiAUAliWB5ycVeKi0TLQDmK8WhZHPouTUASmqaAeg0lB';
 { const got = readSeed(OLD); check('a seed from the first version still opens', typeof got !== 'string' && got.layout.carpet === 2 && got.layout.light === 3 && got.layout.decor.length === 5 && got.layout.more.some((m) => m[0] === 'sofa') && got.layout.move.hoops[0] === 42 && !got.lost, JSON.stringify(got).slice(0, 300)); }
 
-check('there may be words around it, and broken lines', typeof readSeed(`看我的大厅！\n${usual.slice(0, 90)}\n ${usual.slice(90)}\n好看吗`) !== 'string');
+{ const got = readSeed('BH2-c0yqUYqbLsVxMkGzX+4fgW712Bw7shx9lAniwAF4lKD0qs-D7Jg'); arrange(readSeed(OLD).layout); const was = all(); check('one of the first kind that was kept becomes a short one', renew(OLD) === seedOf() && renew(renew(OLD)) === renew(OLD) && renew('BH1-x') === 'BH1-x'); check('so does one of the second kind, of the same hall', typeof got !== 'string' && (arrange(got.layout), all() === was)); }
+check('seeds that have more in them than this version knows, or another master copy', readSeed('BH2-CmkptPZzWOXtTg') === 'newer' && readSeed('BH2-JnXabT2c1jl7Vg') === 'newer' && readSeed('BH2-CmkptPZzWOX') === 'broken', [readSeed('BH2-CmkptPZzWOXtTg'), readSeed('BH2-JnXabT2c1jl7Vg')].join());
+check('there may be words around it, and broken lines', typeof readSeed(`看我的大厅！\n${usual.slice(0, 9)}\n ${usual.slice(9)}\n好看吗`) !== 'string');
 check('no seed', readSeed('hello') === 'none' && readSeed('') === 'none');
 const said = (s) => { const g = readSeed(s); return typeof g === 'string' ? g : 'read'; };
-check('a part is missing', [5, 20, 200, usual.length - 1].every((n) => said(usual.slice(0, n)) === 'broken'), [5, 20, 200, usual.length - 1].map((n) => said(usual.slice(0, n))).join());
-{ let read = 0; for (let i = 6; i < usual.length - 1; i++) { const other = usual[i] === 'A' ? 'B' : 'A', g = readSeed(usual.slice(0, i) + other + usual.slice(i + 1)); if (typeof g !== 'string') read++; } check('any letter that is another one is noticed', !read, read); }
-check('a newer seed', said('BH2-abcdef') === 'newer' && said(`BH1-C${usual.slice(5)}`) === 'newer');
+const sent = seed({ carpet: 5, decor: [['palm', 50, 50, 0, 1], ['rug', 60.3, 50, 1, 1.4]] });
+check('a part is missing', [5, 9, 20, sent.length - 1].every((n) => said(sent.slice(0, n)) === 'broken'), [5, 20, 200, usual.length - 1].map((n) => said(sent.slice(0, n))).join());
+{ let read = 0; for (let i = 6; i < OLD.length - 1; i++) { const other = OLD[i] === 'A' ? 'B' : 'A', g = readSeed(OLD.slice(0, i) + other + OLD.slice(i + 1)); if (typeof g !== 'string') read++; } check('and any in one of the first kind', !read, read); }
+check('a newer seed', said('BH3-abcdef') === 'newer' && said(`BH1-C${OLD.slice(5)}`) === 'newer');
 
 // Seeds that somebody has made by hand, with everything in order but what they say.
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-+';

@@ -1,5 +1,6 @@
-// A whole hall as a short line of letters, which one can send to somebody else. It has everything that stands there and not only
-// what differs from the hall of the house, so an old one still gives the same hall when that one has changed since.
+// A whole hall as a short line of letters, which one can send to somebody else. It says in what the hall differs from a master copy.
+// The master copies are in here for good and have a number, and none follows the hall of the house, so an old seed still gives the
+// same hall when that one has changed since. What is the same costs next to nothing, as how likely everything is decides how long it gets.
 // It comes from others, so nothing in it is believed: there are only numbers in it, and each is looked at before it is used.
 // Nothing in here draws or touches the page.
 import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, LOOK, LOOKS, MIDZ, PILLARS, PLACES, RULES, VACANT, W, type DecorKind, type Layout } from './plan';
@@ -13,7 +14,13 @@ const OF = ['free', 'sofa', 'sofa2', 'bar', 'gifts', 'mirror', 'bank', 'scores',
   'patch', 'pinball', 'pairs', 'cache', 'slide', 'bubbles', 'legion', 'pool', 'hoops', 'football',
   'escape', 'tide', 'combo', 'closeall', 'run', 'siege', 'history', 'fighter', 'brawl', 'climb', 'unpack', 'busyline', 'plug', 'blockade'];
 const KIND: DecorKind[] = ['palm', 'ball', 'cactus', 'fern', 'flowers', 'hedge', 'tree', 'bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug'];
-const HEAD = 'BH1-', VERSION = 1, LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-+';
+/**
+ * The master copies, as seeds of the first kind, which had all of a hall in them. Seeds name theirs by its place in this list, so
+ * here too: never change one. When the hall of the house has become quite another, add it at the end, and seeds of halls like it
+ * are short again. A seed is made from whichever gives the shortest.
+ */
+const MASTERS = ['BH1-AZxMHKUnE3oAwFGfLGCydmuBhnzeg0naCAcZ9C4PJ2mIINDLGEXTmuCTQzehN06CAo0NC4VPAMMLGBHMFyTkZDA3i0hkYp1w0wIYYbbCOYOO7IyHYCFpD0HTrh89QUxAYYOAhJSJcRDSGcIxGkTEgYCyiUIZzBMvgKYna4HAUO5EuKYIDOFUVSJiuQRZRZJ85gITiEEAn5LmAlwpXAZ-0loRcZywKu9aAGP6c0DnzWgCT9kuBK5yXAAz6cQA6dMQAaGnEEgCM1FkAFXqLIAIzXKQAVeuUgQjRW4whVytxgB00DjwGHoHHgHPMOPAYmYceMW1YwwZuqxhghJ1jDBHdrGGDDhVaMGgCq0YAJhGpACJSNSAomEMihYlIZFDIlGuLGV6NcWMiEFo0ZYILRoBsRWDQGYisGgFNGqNAcqNUaAPwjQ0B8xGhoBrQgjQGahBGgE+DSNAdGGkaAOEUY0CAIoxoAAmgvnU'];
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-+';
 /** The most that a hall can have: decor and pillars together, and places. The house is never longer than `HOUSE`. */
 export const MOST = { decor: 300, places: 90, house: 160 };
 /** Why a text is no hall: there is none in it, a part is missing or wrong, it comes from a newer game, something is where nothing can be, or there is too much. */
@@ -23,35 +30,158 @@ export interface Got { layout: Layout; /** Games that there were not yet when it
 /** Everything that can be told from the numbers alone. */
 const sum = (b: number[]): number => { let h = 0x811c9dc5; for (const v of b) h = Math.imul(h ^ v, 0x01000193); return (h ^ (h >>> 15)) >>> 0; };
 
+/** A hall in whole numbers: tenths of a step, and the numbers of OF and of KIND. A pillar is decor of kind 0, and the others come after it. */
+interface Raw { house: number[]; fountain: number[]; carpet: number; light: number; places: number[][]; decor: number[][] }
+
+/**
+ * Yes or no after yes or no, each of which makes the line longer by as little as it was likely (arithmetic coding). How likely is
+ * counted along the way, by what is asked (`of`), and the reader counts the same. `bit` takes what to write and gives what it is,
+ * so one and the same description of a hall both writes and reads.
+ */
+abstract class Coder {
+  protected low = 0; protected high = 0xffffffff;
+  /** How many bits there are so far that do not change any more. */
+  protected done = 0;
+  private seen = new Map<string, [no: number, yes: number]>();
+  abstract readonly reads: boolean;
+  /** Where the two parts meet: below is yes. Gives the answer. */
+  protected abstract side(yes: boolean, middle: number): boolean;
+  protected abstract shift(top: number): void;
+  bit(of: string, yes = false): boolean {
+    let c = this.seen.get(of); if (!c) this.seen.set(of, (c = [0, 0]));
+    const middle = this.low + Math.floor(((this.high - this.low) * (2 * c[1] + 1)) / (2 * (c[0] + c[1] + 1)));
+    yes = this.side(yes, middle); if (yes) this.high = middle; else this.low = middle + 1;
+    c[yes ? 1 : 0]++;
+    for (;;) {
+      const top = this.high < 2 ** 31 ? 0 : this.low >= 2 ** 31 ? 1 : this.low >= 2 ** 30 && this.high < 3 * 2 ** 30 ? 2 : 3; if (top === 3) return yes;
+      const less = [0, 2 ** 31, 2 ** 30][top]; this.shift(top); this.done++;
+      this.low = (this.low - less) * 2; this.high = (this.high - less) * 2 + 1;
+    }
+  }
+  /** A number in so many bits, each as likely as the other. */
+  flat(bits: number, v = 0): number { let got = 0; for (let i = bits - 1; i >= 0; i--) { got = got * 2 + (this.bit('', Math.floor(v / 2 ** i) % 2 === 1) ? 1 : 0); this.seen.delete(''); } return got; }
+  /** A number from 0 that is mostly small: how many digits it has, and then those. */
+  small(of: string, v = 0): number { let n = 0; while (n < 12 && this.bit(`${of}${n}`, v + 1 >= 2 ** (n + 1))) n++; return 2 ** n + this.flat(n, v + 1 - 2 ** n) - 1; }
+}
+class Writer extends Coder {
+  readonly reads = false; private bits: number[] = []; private held = 0;
+  protected side(yes: boolean): boolean { return yes; }
+  private put(b: number): void { this.bits.push(b); for (; this.held; this.held--) this.bits.push(1 - b); }
+  protected shift(top: number): void { if (top === 2) this.held++; else this.put(top); }
+  /** All of it as letters. Whatever comes after them does not matter to the reader. */
+  text(): string { this.held++; this.put(this.low < 2 ** 30 ? 0 : 1); while (this.bits.length % 6) this.bits.push(0); let t = ''; for (let i = 0; i < this.bits.length; i += 6) t += LETTERS[this.bits.slice(i, i + 6).reduce((v, b) => v * 2 + b, 0)]; return t; }
+}
+class Reader extends Coder {
+  readonly reads = true; private v = 0; private n = 0;
+  constructor(private bits: number[]) { super(); for (let i = 0; i < 32; i++) this.v = this.v * 2 + this.next(); }
+  private next(): number { return this.bits[this.n++] ?? 0; }
+  protected side(_: boolean, middle: number): boolean { return this.v <= middle; }
+  protected shift(top: number): void { this.v = (this.v - [0, 2 ** 31, 2 ** 30][top]) * 2 + this.next(); }
+  /** How many letters it was. */
+  get letters(): number { return Math.ceil((this.done + 2) / 6); }
+}
+
+const same = (a: number[], b: number[]): boolean => a.every((v, i) => v === b[i]);
+/** Pairs what is in the master copy with what is here: first what is just the same, then what is of the same kind and was moved. The rest is new. */
+function pair(old: number[][], now: number[][]): { was: (number[] | null)[]; rest: number[][] } {
+  const rest = [...now].sort((a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; });
+  const take = (is: (p: number[]) => boolean): number[] | null => { const i = rest.findIndex(is); return i < 0 ? null : rest.splice(i, 1)[0]; };
+  const was = old.map((o) => take((p) => same(p, o)));
+  return { was: was.map((p, i) => p ?? take((q) => q[0] === old[i][0])), rest };
+}
+/**
+ * Says to `c` in what `hall` differs from `old`, or hears it and gives the hall. Null if what it hears makes no sense, and 'newer'
+ * if there is more to come than this version knows. Seeds are out there for good, so nothing in here ever changes: what a hall has
+ * later on, like another shape or more floors, goes behind the 0 at the end. 1 there is the next thing, and so on, and old seeds have none.
+ */
+function tell(c: Coder, old: Raw, hall: Raw): Raw | 'newer' | null {
+  const out: Raw = { house: [], fountain: [], carpet: 0, light: 0, places: [], decor: [] };
+  // A place along one side. Nearly everything stands on a half step, which is where the maker puts it.
+  const fine = (of: string, v = 0): number => (c.bit(`${of}half`, v % 5 === 0) ? 0 : 1 + c.flat(2, (v % 5) - 1)), spot = (v = 0): number => c.flat(9, Math.floor(v / 5)) * 5 + fine('', v);
+  const moved = (of: string, a: number, v = a): number => (c.bit(`${of}still`, v === a) ? a : spot(v));
+  const turned = (of: string, a: number, v = a): number => (c.bit(`${of}turn`, v === a) ? a : c.flat(2, v));
+  const list = (of: string, a: number[][], b: number[][], more: (rest: number[][]) => number[][] | null): number[][] | null => {
+    const { was, rest } = pair(a, b), all: number[][] = [];
+    a.forEach((o, i) => {
+      const p = was[i]; if (c.bit(`${of}same`, !!p && same(p, o))) { all.push(o); return; }
+      if (c.bit(`${of}gone`, !p)) return;
+      all.push([o[0], moved(of, o[1], p?.[1]), moved(of, o[2], p?.[2]), turned(of, o[3], p?.[3]), ...(o.length > 4 ? [c.bit(`${of}size`, p?.[4] === o[4]) ? o[4] : c.flat(5, p?.[4])] : [])]);
+    });
+    const news = more(rest); return news && [...all, ...news];
+  };
+  const ask = (a: number[], b: number[]): number[] => (c.bit('house', same(a, b)) ? a : a.map((_, i) => c.flat(11, b[i])));
+  out.house = ask(old.house, hall.house); out.fountain = ask(old.fountain, hall.fountain);
+  out.carpet = c.flat(4, hall.carpet); out.light = c.flat(4, hall.light);
+  const places = list('p', old.places, hall.places, (rest) => { const n = c.small('pn', rest.length); return n > 999 ? null : Array.from({ length: n }, (_, i) => { const p = rest[i] ?? []; return [c.flat(7, p[0]), spot(p[1]), spot(p[2]), c.flat(2, p[3])]; }); });
+  // By kind, and then from left to right and from the back to the front: a row of the same needs little more than how far they are apart.
+  const decor = places && list('d', old.decor, hall.decor, (rest) => {
+    const n = c.small('dn', rest.length); if (n > 999) return null;
+    let last = [0, 0, 0, 0, 10]; const all: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      const p = rest[i] ?? [], kind = last[0] + c.small('kind', p[0] - last[0]), [x, z] = kind === last[0] ? [last[1], last[2]] : [0, 0];
+      const nx = (Math.floor(x / 5) + c.small('x', Math.floor(p[1] / 5) - Math.floor(x / 5))) * 5 + fine('x', p[1]);
+      const nz = nx === x ? (Math.floor(z / 5) + c.small('z', Math.floor(p[2] / 5) - Math.floor(z / 5))) * 5 + fine('z', p[2]) : c.bit('row', p[2] === last[2]) ? last[2] : spot(p[2]);
+      all.push((last = [kind, nx, nz, turned('n', last[3], p[3]), c.bit('k', p[4] === last[4]) ? last[4] : c.flat(5, p[4])]));
+    }
+    return all;
+  });
+  if (!places || !decor) return null;
+  if (c.small('more', 0)) return 'newer';
+  out.places = places; out.decor = decor; return out;
+}
+
+const numbers = (letters: string): number[] => { const bits: number[] = []; for (const l of letters) { const v = LETTERS.indexOf(l); if (v < 0) break; for (let i = 5; i >= 0; i--) bits.push((v >> i) & 1); } return bits; };
+/** What tells whether a letter is missing or another one: three letters in front of the others. */
+const guard = (letters: string): string => { const h = sum([...letters].map((l) => l.charCodeAt(0))); return [0, 6, 12].map((i) => LETTERS[(h >>> i) & 63]).join(''); };
+let masters: Raw[] | null = null;
+const copies = (): Raw[] => (masters ??= MASTERS.map((m) => first(m.slice(4)) as Raw));
+
 /** The hall that plan.ts has now. */
 export function seedOf(): string {
-  const out: number[] = []; let n = 0;
-  const put = (v: number, bits: number): void => { for (let i = bits - 1; i >= 0; i--) { if (n % 8 === 0) out.push(0); out[n >> 3] |= (Math.floor(v / 2 ** i) & 1) << (7 - (n % 8)); n++; } };
-  const at = (...all: number[]): void => { for (const v of all) put(Math.max(0, Math.min(2047, Math.round(v * 10))), 11); };
-  put(VERSION, 8); at(W, D, D - MIDZ, ATRIUM.x, ATRIUM.z); put(LOOK.carpet, 4); put(LOOK.light, 4);
-  const places = [...PLACES, ...VACANT].filter((p) => OF.includes(p.of));
-  put(places.length, 7); for (const p of places) { put(OF.indexOf(p.of), 7); at(p.x, p.z); put(p.turn, 2); }
-  put(DECOR.length, 9); for (const p of DECOR) { put(KIND.indexOf(p.kind), 6); at(p.x, p.z); put(p.turn, 2); put(Math.round(p.k * 10), 5); }
-  put(PILLARS.length, 9); for (const p of PILLARS) at(p.x, p.z);
-  // To whole bytes, and then what tells whether a letter is missing.
-  n = out.length * 8; const check = sum(out); put(check, 32);
-  let text = ''; for (let i = 0; i < out.length * 8; i += 6) { let v = 0; for (let j = 0; j < 6; j++) v = v * 2 + (i + j < out.length * 8 ? (out[(i + j) >> 3] >> (7 - ((i + j) % 8))) & 1 : 0); text += LETTERS[v]; }
-  return HEAD + text;
+  const tenth = (v: number): number => Math.max(0, Math.min(2047, Math.round(v * 10)));
+  return write({
+    house: [W, D, D - MIDZ].map(tenth), fountain: [ATRIUM.x, ATRIUM.z].map(tenth), carpet: LOOK.carpet, light: LOOK.light,
+    places: [...PLACES, ...VACANT].filter((p) => OF.includes(p.of)).map((p) => [OF.indexOf(p.of), tenth(p.x), tenth(p.z), p.turn]),
+    decor: [...PILLARS.map((p) => [0, tenth(p.x), tenth(p.z), 0, 10]), ...DECOR.map((p) => [KIND.indexOf(p.kind) + 1, tenth(p.x), tenth(p.z), p.turn, Math.round(p.k * 10)])],
+  });
+}
+function write(hall: Raw): string {
+  const all = copies().map((old, i) => { const c = new Writer(); c.small('master', i); tell(c, old, hall); return c.text(); }), best = all.reduce((a, b) => (b.length < a.length ? b : a));
+  return `BH2-${guard(best)}${best}`;
+}
+
+/** The same hall as a seed of today, for one that has been kept since the first kind. */
+export function renew(seed: string): string { const hall = seed.startsWith('BH1-') ? first(seed.slice(4)) : 'newer'; return typeof hall === 'string' ? seed : write(hall); }
+
+/** A seed of the second kind, without its head. */
+function second(letters: string): Raw | 'broken' | 'newer' {
+  const text = letters.slice(3), c = new Reader(numbers(text)), which = c.small('master'), old = copies()[which];
+  const hall = old ? tell(c, old, old) : 'newer', own = text.slice(0, c.letters);
+  // It has a master copy or something else that is not here. Where it ends cannot be told, but at its end the guard is right.
+  if (hall === 'newer') { for (let i = 1; i <= Math.min(text.length, 2500); i++) if (guard(text.slice(0, i)) === letters.slice(0, 3)) return 'newer'; return 'broken'; }
+  return hall && own.length === c.letters && guard(own) === letters.slice(0, 3) ? hall : 'broken';
+}
+
+/** A seed of the first kind, without its head: everything one after the other, each in as many bits as it can need. Nothing writes these any more. */
+function first(letters: string): Raw | 'broken' | 'newer' {
+  const bits = numbers(letters); let n = 0, short = false;
+  const get = (many: number): number => { if (n + many > bits.length) { short = true; return 0; } let v = 0; for (let i = 0; i < many; i++) v = v * 2 + bits[n++]; return v; };
+  const list = (many: number, one: () => number[]): number[][] => Array.from({ length: many }, () => (short ? [] : one())), at = (): number => get(11);
+  const version = get(8); if (short) return 'broken'; if (version > 1) return 'newer';
+  const house = [at(), at(), at()], fountain = [at(), at()], carpet = get(4), light = get(4);
+  const places = list(get(7), () => [get(7), at(), at(), get(2)]), decor = list(get(9), () => [get(6) + 1, at(), at(), get(2), get(5)]), pillars = list(get(9), () => [0, at(), at(), 0, 10]);
+  n = Math.ceil(n / 8) * 8; const bytes: number[] = []; for (let i = 0; i < n; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = v * 2 + bits[i + j]; bytes.push(v); }
+  const check = get(32); if (short || check !== sum(bytes)) return 'broken';
+  return { house, fountain, carpet, light, places, decor: [...pillars, ...decor] };
 }
 
 /** The hall in a text, in which there may be other words too, or why there is none. */
 export function readSeed(text: string): Got | No {
   // A letter or a page may have broken the line.
-  const tight = text.slice(0, 200000).replace(/\s+/g, ''), from = tight.indexOf(HEAD); if (from < 0) return /BH[2-9]-/.test(tight) ? 'newer' : 'none';
-  const bits: number[] = []; for (const c of tight.slice(from + HEAD.length, from + 12000)) { const v = LETTERS.indexOf(c); if (v < 0) break; for (let i = 5; i >= 0; i--) bits.push((v >> i) & 1); }
-  let n = 0, short = false;
-  const get = (many: number): number => { if (n + many > bits.length) { short = true; return 0; } let v = 0; for (let i = 0; i < many; i++) v = v * 2 + bits[n++]; return v; };
-  const at = (): number => get(11) / 10;
-  const version = get(8); if (short) return 'broken'; if (version > VERSION) return 'newer';
-  const w = at(), d = at(), near = at(), fountain = [at(), at()], carpet = get(4), light = get(4), list = (many: number, one: () => number[]): number[][] => Array.from({ length: many }, () => (short ? [] : one()));
-  const places = list(get(7), () => [get(7), at(), at(), get(2)]), decor = list(get(9), () => [get(6), at(), at(), get(2), get(5) / 10]), pillars = list(get(9), () => [at(), at()]);
-  n = Math.ceil(n / 8) * 8; const bytes: number[] = []; for (let i = 0; i < n; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = v * 2 + bits[i + j]; bytes.push(v); }
-  const check = get(32); if (short || check !== sum(bytes)) return 'broken';
+  const tight = text.slice(0, 200000).replace(/\s+/g, ''), from = tight.search(/BH[12]-/); if (from < 0) return /BH[3-9]-/.test(tight) ? 'newer' : 'none';
+  const letters = tight.slice(from + 4, from + 12000), raw = tight[from + 2] === '1' ? first(letters) : second(letters); if (typeof raw === 'string') return raw;
+  const [w, d, near] = raw.house.map((v) => v / 10), fountain = raw.fountain.map((v) => v / 10), { carpet, light } = raw, places = raw.places.map(([of, x, z, turn]) => [of, x / 10, z / 10, turn]);
+  const decor = raw.decor.filter((p) => p[0]).map(([kind, x, z, turn, k]) => [kind - 1, x / 10, z / 10, turn, k / 10]), pillars = raw.decor.filter((p) => !p[0]).map(([, x, z]) => [x / 10, z / 10]);
 
   if (decor.length + pillars.length > MOST.decor || places.length > MOST.places) return 'many';
   const inside = ([x, z]: number[]): boolean => x >= 0 && x <= w && z >= 0 && z <= d;
