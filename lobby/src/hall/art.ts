@@ -3,7 +3,7 @@ import { FIELDS } from '../goods';
 import { icon } from '../wear/dress';
 import { REPEAT, YARNS, carpet, type Yarn } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
-import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, VACANT, W, brink, upright, type Zone, LOOK } from './plan';
+import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, ROOM, VACANT, W, brink, upright, type Zone, LOOK } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
@@ -238,7 +238,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
     const yarns = CARPETS[LOOK.carpet];
     g.fillStyle = '#1d0f22'; g.fillRect(left, top, wide, deep);
     // Every part has its own carpet, with two lines of gold along its edges.
-    ([[2, yarns.west], [1, yarns.middle], [0, yarns.east]] as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
+    ((ROOM ? [[0, yarns.east]] : [[2, yarns.west], [1, yarns.middle], [0, yarns.east]]) as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
       const z = Math.max(0, Math.floor(top / REPEAT) * REPEAT), x = Math.max(0, Math.floor(left / REPEAT) * REPEAT);
       carpet(g, x, z, left + wide - x, top + deep - z, yarn);
       if (n === 1) for (const [s, other] of [[-1, yarns.puzzle], [1, yarns.sport]] as [number, Yarn][]) {
@@ -251,6 +251,11 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
       for (const [c, l] of [[DARK, 3.4], [GOLD, 2.3], [yarn[0], 2], [GOLD, 1.3], [DARK, 1.1]] as [string, number][]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); region(g, n); g.stroke(); }
     }));
     const { x: ax, z: az, r: ar } = ATRIUM, oval = (c: string, a: number, b: number) => { g.fillStyle = c; g.beginPath(); g.ellipse(ax, az, a, b, 0, 0, 7); g.fill(); };
+    if (ROOM) { // A mat of marble behind the door.
+      const w = 3.4, z = D - 4.6; g.fillStyle = DARK; g.fillRect(MID - w - 0.4, z - 0.4, w * 2 + 0.8, 5); g.fillStyle = GOLD; g.fillRect(MID - w - 0.2, z - 0.2, w * 2 + 0.4, 5);
+      g.save(); g.beginPath(); g.rect(MID - w, z, w * 2, 5); g.clip(); marble(MID - w, z, w * 2, 5, 1.7, LIGHT, '#cdb48a55'); g.restore();
+      g.fillStyle = WINE; g.fillRect(MID - 2.4, z, 4.8, 5); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.15, z, 4.3, 5);
+    } else {
     // The walk from the door, and the marble around the fountain.
     const walk = 4.7, from = az + 9, to = D;
     oval(DARK, 17.4, 12.3); oval(GOLD, 17, 11.9); oval(WINE, 16.6, 11.5); oval(GOLD, 16.2, 11.1);
@@ -267,6 +272,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
     { const [w, d] = [walk * 2 + 1.6, 3.7], x = MID - w / 2, z = az + 20.6;
       for (const [n, c] of [[0, DARK], [0.18, GOLD], [0.38, WINE], [0.54, GOLD], [0.62, WINE]] as [number, string][]) { g.fillStyle = c; g.beginPath(); g.roundRect(x + n, z + n, w - n * 2, d - n * 2, d / 2); g.fill(); }
       g.save(); g.translate(MID, z + d / 2 + 0.1); g.scale(1 / 40, 1 / 40); write(g, 'Browsiege', 0, 5, 92, '#5a2630', (w - 2) * 40); write(g, 'Browsiege', 0, 0, 92, '#ffe09a', (w - 2) * 40); g.restore(); }
+    }
     // A rug for every game, in its own colour.
     const seen = (p: { x: number; z: number; w: number; d: number }) => p.x + p.w > left && p.x - p.w < left + wide && p.z + p.d > top && p.z - p.d < top + deep;
     for (const p of PLACES) {
@@ -286,7 +292,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
     for (const { zone, x, z, w } of SAYS) { if (!seen({ x, z, w, d: 3 })) continue; g.save(); g.translate(x, z); g.scale(1 / 40, 1 / 40); write(g, zones[zone], 0, 3, 74, '#4a1524', w * 40); write(g, zones[zone], 0, 0, 74, '#ffe09a', w * 40); g.restore(); }
     // Pools of light, and dusk along the far wall.
     g.globalCompositeOperation = 'soft-light';
-    for (const p of [...PLACES, { x: ax, z: az, w: 20, d: 20 }]) { if (!seen({ ...p, d: p.w })) continue; const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
+    for (const p of [...PLACES, ...(ar ? [{ x: ax, z: az, w: 20, d: 20 }] : [])]) { if (!seen({ ...p, d: p.w })) continue; const l = g.createRadialGradient(p.x, p.z, 0.5, p.x, p.z, p.w * 0.8); l.addColorStop(0, '#fff8'); l.addColorStop(1, '#fff0'); g.fillStyle = l; g.fillRect(p.x - p.w, p.z - p.w, p.w * 2, p.w * 2); }
     g.globalCompositeOperation = 'source-over';
     inside(2, () => { g.strokeStyle = '#1b0d2226'; for (const l of [1.5, 3, 4.5]) { g.lineWidth = l; g.beginPath(); outline(g, 2); g.stroke(); } });
   });
@@ -301,10 +307,10 @@ export const CARPETS: Record<'west' | 'middle' | 'east' | 'puzzle' | 'sport', Ya
   { west: ['#8a6a48', '#a98a63', '#fff0cf'], middle: ['#9a7350', '#ba9470', '#fff0cf'], east: ['#b08a5c', '#cda97c', '#fff6df'], puzzle: ['#6f8a86', '#8faaa5', '#fff6df'], sport: ['#a5683f', '#c68a60', '#fff0cf'] },
 ];
 /** The edge of one of the parts, from its near end on the left around to the right. */
-function outline(g: Ctx, n: 0 | 1 | 2): void { const r = RINGS[n]; g.moveTo(MID - r.x, MIDZ + END); g.lineTo(MID - r.x, MIDZ); g.ellipse(MID, MIDZ, r.x, r.z, 0, Math.PI, Math.PI * 2); g.lineTo(MID + r.x, MIDZ + END); }
+function outline(g: Ctx, n: 0 | 1 | 2): void { if (ROOM) { g.rect(0, 0, W, D - 0.6); return; } const r = RINGS[n]; g.moveTo(MID - r.x, MIDZ + END); g.lineTo(MID - r.x, MIDZ); g.ellipse(MID, MIDZ, r.x, r.z, 0, Math.PI, Math.PI * 2); g.lineTo(MID + r.x, MIDZ + END); }
 /** A part by itself, for `evenodd`: a row without what is inside of it, or the floor of the hall. */
 export function region(g: Ctx, n: 0 | 1 | 2): void {
-  outline(g, n);
+  outline(g, n); if (ROOM) return;
   if (n) { g.closePath(); outline(g, (n - 1) as 0 | 1); g.closePath(); return; }
   const r = RINGS[2].x; g.lineTo(MID + r, MIDZ + END);
   for (let i = 1; i < 60; i++) { const c = Math.cos((i / 60) * Math.PI), u = Math.sign(c) * Math.sqrt(Math.abs(c)) * r; g.lineTo(MID + u, MIDZ + brink(u)); }
