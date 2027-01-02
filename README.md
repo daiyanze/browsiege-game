@@ -161,7 +161,7 @@ bun run test --failed       # 只重跑上次没过的
 - Mac 和 Windows 上用显卡画，云端没有显卡，只能用处理器画。两边结果不同时，加 `SOFT=1` 照云端的方式再跑一次。
 - 每项的输出在 `dist/out/tests/`。默认不存画面，要看就加 `--pictures`，存在 `dist/out/`。`--list` 只列出会跑什么，`--only=fit` 只跑名字里有这个的。
 - 要写 `bun run test`。少了 `run` 是 bun 自带的另一个命令，不认识这些测试。
-- 每个 PR 在 GitHub 上自动跑 `--changed`，分给几台机器（`.github/workflows/test.yml`），和发布无关。仓库转成私有后它会停，免得用光发布要用的额度。
+- 每个 PR 在 GitHub 上自动跑 `--changed`，分给最多 15 台机器（`.github/workflows/test.yml`），和发布无关。仓库转成私有后它会停，免得用光发布要用的额度。
 - 没放进来的：真手机（`app/test/app.mjs`）、装好的电脑程序（`test/desktop.mjs`）、真实网站（`games/city/test/real.mjs`）。
 - 写新测试：浏览器从 `shared/tools/browser.mjs` 引入，不写死路径；新游戏的 `test.mjs` 会自动加进来，新的跨游戏测试在 `tools/test.mjs` 里加一行。少写固定的等待，改成等到那件事发生。
 

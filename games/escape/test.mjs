@@ -538,7 +538,7 @@ try {
     const mine = () => page.evaluate(() => window.__escape.sim.s.people[0].bytes);
     check('old bytes are coins now', (await mine()) === 100 && (await kept()) === 100);
     await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n += 77; localStorage.setItem('byte-purse', JSON.stringify(p)); });
-    await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await sleep(80);
+    await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await page.waitForFunction(() => window.__escape.sim.s.people[0].bytes === 80, null, { timeout: 3000 }).catch(() => {});
     check('a purchase costs nothing before the door opens', (await mine()) === 80 && (await kept()) === 177);
     await page.click('#ready'); await sleep(120);
     check('then it does, and coins from elsewhere stay', (await kept()) === 157, await kept());
@@ -696,6 +696,7 @@ try {
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    await game.waitForFunction(() => window.said.join().includes('掉进缺口'), null, { timeout: 3000 }).catch(() => {});
     const said = await game.evaluate(() => window.said);
     check(`${name}: and says what falling in does`, said.includes('掉进缺口会直接变成丧尸'), said.join(' '));
     await jumped(440, 126 * 40 + 24);

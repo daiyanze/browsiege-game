@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
 import { padIn } from './gamepad.mjs';
-import { SEAT } from './seat.mjs';
+import { SEAT, goesOn } from './seat.mjs';
 
 let failures = 0;
 const args = process.argv.slice(2), touch = args.includes('--touch'), wide = args.includes('--wide'), served = args.includes('--served'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
@@ -127,10 +127,8 @@ try {
   check('one who says yes later comes in', await three(fc) && await three(fa) && await fa.evaluate(() => !!window.__party.deal), await fa.evaluate(() => `${window.__party.table.people.length} ${!!window.__party.deal}`));
   await sides[0].seat.evaluate(() => window.go());
   await page.waitForTimeout(1500);
-  const t = kit.time ?? kit.same, was = t && await fb.evaluate(t);
-  await page.waitForTimeout(1200);
   if (kit.ends) check('the one who deals goes, and the round ends, but not the mod', await fb.evaluate(() => !window.__party.deal && window.__party.table.leads) && await framed(b));
-  else check('the lead goes, and the round goes on with the mod', await fb.evaluate(() => !!window.__party.deal && window.__party.table.leads) && JSON.stringify(was) !== JSON.stringify(await fb.evaluate(t)));
+  else { const [was, now] = await goesOn(fb, kit.time ?? kit.same); check('the lead goes, and the round goes on with the mod', await fb.evaluate(() => !!window.__party.deal && window.__party.table.leads) && JSON.stringify(was) !== JSON.stringify(now)); }
   check('no result and no coins are kept', await purse() === had && await b.evaluate(() => !Object.keys(localStorage).some((k) => /mods_kept/.test(k))), `${had} ${await purse()}`);
   // The new first one ends it.
   await fb.evaluate(() => parent.postMessage({ syndroo: 'say', said: { do: 'leave' } }, '*'));

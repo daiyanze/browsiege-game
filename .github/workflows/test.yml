@@ -23,12 +23,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version-file: package.json }
       - run: bun install --frozen-lockfile
-      # About thirty for each computer, and never more than twelve of them, so that a release still finds one.
+      # About thirty for each computer, and never more than fifteen of them, so that a release still finds one.
       - id: plan
         env: { WHAT: "${{ github.event_name == 'pull_request' && format('--changed=origin/{0}', github.base_ref) || '' }}" }
         run: |
           bun tools/test.mjs --list $WHAT | tee list.txt
-          n=$(grep -cE ' bun ' list.txt || true); of=$(( (n + 29) / 30 )); [ $of -gt 12 ] && of=12
+          n=$(grep -cE ' bun ' list.txt || true); of=$(( (n + 29) / 30 )); [ $of -gt 15 ] && of=15
           echo "parts=[$(seq -s, -f "\"%g/$of\"" 1 $of)]" >> "$GITHUB_OUTPUT"
   test:
     needs: plan

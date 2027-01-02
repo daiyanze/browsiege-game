@@ -52,7 +52,7 @@ async function look(id, lang) {
     const { page, errors, close } = await open(id, lang, { viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
     for (const [width, height] of sizes) {
       if (height > width && SIDEWAYS.includes(id)) continue;
-      await page.setViewportSize({ width, height }); await page.waitForTimeout(160);
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(160); await page.evaluate(() => new Promise((f) => { let n = 4; const go = () => (n-- ? requestAnimationFrame(go) : f()); go(); }));
       const see = async (what) => {
         if (pics) await page.screenshot({ path: `${pics}/${id}-${lang}-${width}-${what}.png` });
         const w = await page.evaluate(wrong, touch); if (w) bad.push(`${width}x${height} ${what}: ${w}`);
@@ -92,9 +92,9 @@ async function hands(id) {
     await close();
   }
 }
-// One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
+// Four at once, or two on GitHub's slow computers. One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
 const jobs = [...LANGS.flatMap((l) => list.map((id) => [id, () => look(id, l)])), ...list.map((id) => [id, () => hands(id)])];
-await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
+await Promise.all((process.env.CI ? [0, 1] : [0, 1, 2, 3]).map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
 await browser.close();
 console.log(fails ? `${fails} failed` : `all passed (${list.length} games)`);
 process.exit(fails ? 1 : 0);

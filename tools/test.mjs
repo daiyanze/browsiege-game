@@ -46,12 +46,14 @@ for (const s of ['city', 'tide', 'tide-foes', 'tide-new', 'tide-full', 'heroes',
 for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) add('city', 'games/city/test/i18n.mjs', [lang], game('city'));
 for (const s of ['mods', 'kit', 'touch']) add('city', `games/city/test/${s}.mjs`, [], { ...game('city'), needs: ['web'] });
 
-const few = (n, size = 6) => Array.from({ length: Math.ceil(n / size) }, (_, i) => ['games', `${i * size}`, `${(i + 1) * size}`]);
+/** A few at a time of what a part goes through, so that not too many pages are drawn at once. The last one takes whatever more there is. */
+const few = (part, n, size = 6) => Array.from({ length: Math.ceil(n / size) }, (_, i) => [part, `${i * size}`, `${(i + 1) * size < n ? (i + 1) * size : 99}`]);
 const lobby = { heavy: true, needs: ['lobby'], own: ['lobby/'] }, maker = { ...lobby, needs: ['maker'] }, app = { heavy: true, needs: ['app'], own: ['app/'] };
-for (const part of [['look'], ['steady'], ['title'], ['power'], ['together', 'tabs'], ['together', 'wires'], ['server'], ['talk'], ['den'], ['near'], ['walk'], ['hands'], ...few(read('lobby/games.json')?.length ?? GAMES.length + 1)]) add('lobby', 'lobby/test.mjs', part, lobby);
+for (const part of [...few('look', 9, 3), ['steady'], ['title'], ['power'], ['together', 'tabs'], ['together', 'wires'], ['server'], ['talk'], ['den'], ['near'], ...few('walk', 38), ['hands'], ...few('games', read('lobby/games.json').length)]) add('lobby', 'lobby/test.mjs', part, lobby);
 for (const part of ['quick', 'drag', 'add', 'walls', 'turn', 'keys', 'pad', 'touch', 'saves', 'seeds', 'fits', 'room']) add('lobby', 'lobby/maker.test.mjs', [part], maker);
+for (const part of ['rules', 'keys', 'pad', 'touch', 'real', 'buy', 'fits']) add('lobby', 'lobby/own.test.mjs', [part], maker);
 for (const s of ['lobby/seed.test.mjs', 'test/goods.mjs']) add('lobby', s, [], { own: ['lobby/'] });
-for (const part of [['files'], ['title'], ['hands'], ...few(read('app/games.json').length)]) add('app', 'app/test/home.mjs', part, app);
+for (const part of [['files'], ['title'], ['hands'], ...few('games', read('app/games.json').length)]) add('app', 'app/test/home.mjs', part, app);
 
 for (const s of ['coins', 'scores', 'near', 'wires', 'teams']) add('shared', `test/${s}.mjs`, [], { heavy: s === 'teams', own: ['desktop/'] });
 add('shared', 'test/pay.mjs', ['rules']);

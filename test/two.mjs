@@ -8,7 +8,7 @@ import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
-import { SEAT } from './seat.mjs';
+import { SEAT, goesOn } from './seat.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); return ok; };
@@ -78,7 +78,7 @@ for (const id of ids) {
     await sides[0].seat.evaluate(() => window.go());
     await page.waitForTimeout(1500);
     if (kit.ends) check(`${id}: when the one who deals goes, the round ends for the other`, await b.evaluate(() => !window.__party.deal));
-    else { const t = kit.time ?? kit.same, x = await b.evaluate(t); await page.waitForTimeout(1200); const y = await b.evaluate(t); check(`${id}: the other one plays on alone`, await b.evaluate(() => !!window.__party.deal) && JSON.stringify(x) !== JSON.stringify(y), `${JSON.stringify(x)?.slice(0, 90)} | ${JSON.stringify(y)?.slice(0, 90)}`); }
+    else { const t = kit.time ?? kit.same, [x, y] = await goesOn(b, t); check(`${id}: the other one plays on alone`, await b.evaluate(() => !!window.__party.deal) && JSON.stringify(x) !== JSON.stringify(y), `${JSON.stringify(x)?.slice(0, 90)} | ${JSON.stringify(y)?.slice(0, 90)}`); }
     await shot('alone');
     if (kit.lastly) await kit.lastly(b, check, page);
   } catch (e) { ok = false; check(`${id}: goes all the way`, false, String(e).slice(0, 300)); await shot('broken').catch(() => {}); }

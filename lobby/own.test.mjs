@@ -1,7 +1,7 @@
 // bun lobby/own.test.mjs, after `bun build.mjs --lobby --edit`: the main line, an arcade of one's own, by mouse, keyboard, touch and
 // gamepad. `rules` (without a page), `keys`, `pad`, `touch`, `real`, `buy` or `fits` runs one part, so that several can run side by
 // side. SHOTS=folder also takes pictures. Whether its numbers are fair: `bun run auto lobby`.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
