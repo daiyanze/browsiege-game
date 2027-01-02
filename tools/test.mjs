@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { availableParallelism } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ready } from '../shared/tools/browser.mjs';
+import { CARD, ready } from '../shared/tools/browser.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const args = process.argv.slice(2), flags = args.filter((a) => a.startsWith('--')), names = args.filter((a) => !a.startsWith('--'));
@@ -24,11 +24,11 @@ const odd = [...names.filter((n) => !ALL.includes(n)), ...flags.filter((f) => !/
 if (odd.length) { console.log(`不认识：${odd.join(' ')}。可以写：${ALL.join(' ')}`); process.exit(2); }
 
 // ---- what there is ----------------------------------------------------------------------------
-/** A page that is drawn without a graphics card keeps about three cores busy. The others mostly wait, and can do that side by side. */
-const HEAVY = 3;
+/** How many cores one keeps busy. A page that is drawn without a graphics card takes about three. The others mostly wait, and can do that side by side. */
+const HEAVY = CARD ? 1.5 : 3, LIGHT = CARD ? 0.5 : 1;
 const jobs = [];
 /** `about` is the game or part, `needs` what has to be built, `own` the folders that belong to it. */
-const add = (about, script, more = [], { heavy = false, needs = [], own = [] } = {}) => jobs.push({ name: [script.replace(/^games\/|\.mjs$/g, '').replace(/\.test$/, '').replaceAll('/', '-'), ...more].join('-').replace(/[^\w.-]+/g, '_'), about, script, args: more, weight: heavy ? HEAVY : 1, needs, own });
+const add = (about, script, more = [], { heavy = false, needs = [], own = [] } = {}) => jobs.push({ name: [script.replace(/^games\/|\.mjs$/g, '').replace(/\.test$/, '').replaceAll('/', '-'), ...more].join('-').replace(/[^\w.-]+/g, '_'), about, script, args: more, weight: heavy ? HEAVY : LIGHT, needs, own });
 const game = (id) => (id === 'city' ? { needs: ['test'], own: ['games/city/', 'extension/'] } : { needs: [id], own: [`games/${id}/`] });
 for (const id of GAMES) add(id, `games/${id}/test.mjs`, [], { heavy: true, ...game(id) });
 
@@ -58,7 +58,7 @@ for (const part of [['files'], ['title'], ['hands'], ...few('games', read('app/g
 for (const s of ['coins', 'scores', 'near', 'wires', 'teams']) add('shared', `test/${s}.mjs`, [], { heavy: s === 'teams', own: ['desktop/'] });
 add('shared', 'test/pay.mjs', ['rules']);
 add('shared', 'test/engine.mjs', [], { own: ['games/', 'shared/', 'lobby/', 'extension/'] });
-jobs.push({ name: 'types', about: 'shared', script: 'node_modules/typescript/bin/tsc', args: ['--noEmit'], weight: 1, needs: ['code'], own: ['games/', 'shared/', 'lobby/', 'extension/'] });
+jobs.push({ name: 'types', about: 'shared', script: 'node_modules/typescript/bin/tsc', args: ['--noEmit'], weight: LIGHT, needs: ['code'], own: ['games/', 'shared/', 'lobby/', 'extension/'] });
 
 // ---- what has to run --------------------------------------------------------------------------
 /** Every file that a file brings along, by its imports, those of texts for esbuild too. */
@@ -123,7 +123,7 @@ const began = Date.now();
 each();
 const hit = flag('changed') !== undefined ? changed(flag('changed') || 'origin/main') : () => true, failed = new Set(last?.jobs?.filter((j) => j.state === 'bad').map((j) => j.name));
 let list = jobs.filter((j) => mine(j) && hit(j) && (flag('failed') === undefined || failed.has(j.name)) && (!flag('only') || j.name.includes(flag('only'))));
-const long = (j) => took[j.name] ?? (j.weight > 1 ? 40 : 15);
+const long = (j) => took[j.name] ?? (j.weight === HEAVY ? 40 : 15);
 list.sort((a, b) => b.weight - a.weight || long(b) - long(a) || (a.name < b.name ? -1 : 1));
 if (flag('part')) { const [at, of] = flag('part').split('/').map(Number); list = list.filter((_, i) => i % of === at - 1); }
 if (flag('list') !== undefined) { for (const j of list) console.log(`${j.name.padEnd(34)} bun ${[j.script, ...j.args].join(' ')}`); console.log(`${list.length} 项`); process.exit(); }
