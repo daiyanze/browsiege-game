@@ -30,7 +30,7 @@ const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { wi
 /** With a finger. Where a picture takes a second a button that is drawn anew with each of them never lies still for one. */
 const hit = (page, what) => (process.env.CI ? page.evaluate((q) => document.querySelector(q).click(), what) : page.locator(what).tap());
 /** All pages share one computer: on GitHub those that only wait draw twice a second, so that the one that builds its hall is not taken for gone. */
-const rests = (on, ...pages) => process.env.CI && Promise.all(pages.map((p) => p.evaluate((on) => { const w = window; w.usual ??= w.requestAnimationFrame; w.requestAnimationFrame = on ? (f) => setTimeout(() => w.usual.call(w, f), 500) : w.usual; }, on)));
+const rests = (on, ...pages) => process.env.CI && Promise.all(pages.map((p) => p.evaluate((on) => { const w = window; w.usual ??= w.requestAnimationFrame; w.requestAnimationFrame = on ? (f) => setTimeout(() => w.usual.call(w, f), 4000) : w.usual; }, on)));
 /** How many pages at once. Each builds the hall, and a slow computer answers none of them until all are done. */
 const LANES = process.env.CI ? [0, 1] : [0, 1, 2];
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
@@ -660,7 +660,8 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   const seat = await a.evaluate(() => { window.__hall.stand('bar'); return [window.__hall.me.x, window.__hall.me.z]; });
   await b.waitForTimeout(6000);
   check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Billiards)')) && await b.locator('#room').count() === 1, await names(a));
-  await rests(true, a, c); await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
+  // It builds the hall anew, and whoever says nothing for 15 seconds is taken for gone: so it gets the processor for itself.
+  await rests(true, a, c); await b.bringToFront(); if (process.env.CI) await b.setViewportSize({ width: 320, height: 240 }); await b.evaluate(() => document.getElementById('out').click());
   check(`${says}: and after it the others are where they are now`, await b.waitForFunction(([x, z]) => { const f = [...(window.__hall?.friends.values() ?? [])].find((o) => o.tint === 1); return f && window.__hall.friends.size === 2 && Math.hypot(f.x - x, f.z - z) < 0.3; }, seat, { timeout: 8000 }).then(() => true, () => false) && await until(a, three), await names(a));
   await rests(false, a, c); await b.close();
   check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
