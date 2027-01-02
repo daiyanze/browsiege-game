@@ -155,7 +155,7 @@ for (const b of all$('.back')) b.onclick = back;
 const ASIDE = '.does .aside, .no, .turns, .leaf button';
 /** What else the buttons below do: the key for each, what is printed on it, and the button of the gamepad. */
 const DEEDS: Record<string, [code: string, cap: string, button: PadButton]> = {
-  about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], ways: ['KeyR', 'R', 'north'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'],
+  about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], one: ['Digit1', '1', 'north'], two: ['Digit2', '2', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'],
 };
 /** Presses the button below that has this key. */
 function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
@@ -463,7 +463,7 @@ const near: Near = new Near((r, locked) => {
 });
 $('byList').onclick = () => byNear(true); $('byCode').onclick = () => byNear(false);
 $('multi').hidden = !canMeet;
-if (!canMeet) $('askWay').lastElementChild!.setAttribute('data-t', 'solo');
+if (!canMeet) { $('askWay').lastElementChild!.setAttribute('data-t', 'solo'); $('askWay').querySelector('[data-do=two]')!.remove(); }
 const say = (text: string): void => { $('partySay').textContent = text; };
 let typed = '';
 const code = (): void => all$('#code i').forEach((e, i) => { e.textContent = typed[i] ?? ''; e.classList.toggle('at', i === typed.length); });
