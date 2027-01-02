@@ -328,8 +328,8 @@ if (part('title')) {
     await page.locator('#list [data-hero=fox]').click(); check('before the hall one chooses an animal', (await kept(page)).hero === 'fox');
     await page.keyboard.press('e'); await shows(page, '#modes [data-id=cone]'); check('keyboard: and clothes, as at the mirror', await pressed('#slots') === '帽子' && await page.locator('#fitName').innerText() !== '');
     await page.keyboard.press('q'); await page.waitForTimeout(400); const one = await page.locator('#list > :not([hidden])').first().getAttribute('data-hero');
-    await page.keyboard.press('x'); const slides = await page.evaluate(() => [document.querySelectorAll('#list .going').length > 0, document.querySelectorAll('#list > :not([hidden])')[0].getAnimations().length > 0].join()); check('keyboard: X turns the page, which slides', slides === 'true,true' && await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') !== one, slides);
-    await page.waitForTimeout(400); check('and nothing is left of the old one', await page.locator('#list .going, .slides').count() === 0);
+    await page.keyboard.press('x'); const slides = await page.evaluate(async () => [(await new Promise(requestAnimationFrame), document.querySelectorAll('#list .going').length > 0), parseFloat(document.querySelectorAll('#list > :not([hidden])')[0].style.translate) > 0].join()); check('keyboard: X turns the page, which slides', slides === 'true,true' && await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') !== one, slides);
+    check('and nothing is left of the old one', await page.waitForFunction(() => !document.querySelector('#list .going, .slides')).then(() => true, () => false));
     await page.keyboard.press('z'); check('keyboard: Z turns it back', await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') === one);
     await page.keyboard.press('Escape'); await page.click('#scores'); await page.keyboard.press('e'); check('keyboard: E also on the scoreboard', await pressed('#board') === '历史'); await page.keyboard.press('Escape');
     await page.click('#mods'); await page.keyboard.press('i'); check('keyboard: I tells about a mod', await shows(page, '#facts')); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
@@ -1617,7 +1617,16 @@ if (part('hands')) {
     check('phone: a wipe turns the page', two !== one && !two.includes('go-bubbles') && !page.url().includes('#'), two);
     await wipe(80, 300);
     check('phone: and back', await shown() === one);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(600);
+    // Half way the page is under the finger, with the next one beside it. Let go there, it comes back.
+    const lefts = () => page.evaluate(() => [...document.querySelectorAll('#games > *')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().left))), still = await lefts();
+    await touch('touchStart', [300, box.y + 90]); for (const x of [280, 240, 200]) await touch('touchMove', [x, box.y + 90]); await page.waitForTimeout(150); const half = await lefts();
+    check('phone: the page follows the finger, and the next one comes with it', half[0] === still[0] - 100 && half.length > still.length && half.some((x) => x > 200 && x < 390), JSON.stringify([still, half]));
+    await touch('touchEnd'); await page.waitForFunction(() => !document.querySelector('#games .going')); check('phone: let go too early, it comes back', await shown() === one && (await lefts()).join() === still.join());
+    // As Safari sends them: every touch can be refused. Two wipes one after the other, each on one tile, once opened the game under them.
+    const safari = (from, to) => page.evaluate(async ([from, to, y]) => { const e = document.elementFromPoint(from, y), send = (type, x, on) => { const t = new Touch({ identifier: 1, target: e, clientX: x, clientY: y }); e.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: on ? [t] : [], changedTouches: [t] })); }; send('touchstart', from, true); for (let i = 1; i < 5; i++) { await new Promise(requestAnimationFrame); send('touchmove', from + ((to - from) * i) / 4, true); } send('touchend', to, false); }, [from, to, box.y + 90]);
+    for (const [from, to] of [[180, 60], [180, 60], [60, 180], [60, 180]]) { await safari(from, to); await page.waitForTimeout(600); }
+    check('phone: wipe after wipe on one and the same tile opens nothing', await page.evaluate(() => document.getElementById('facts').hidden) && await shown() === one);
     await page.tap('#kinds button:nth-child(4)');
     check('phone: a category shows its games only', (await page.locator('#games > *').evaluateAll((all) => all.filter((e) => !e.hidden).length)) === Math.min(await page.evaluate(() => window.__book.size), GAMES.filter((g) => g.kind === 'table').length));
     await leaf(page, 'poker'); await page.tap('#go-poker');

@@ -282,7 +282,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #boardNone{align-self:center}
 
 /* Pages slide. Those that go keep the place where they were. */
-.tiles{position:relative}.slides{overflow:clip}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute!important;pointer-events:none;margin:0}
+.tiles{position:relative}.slides{overflow:clip}@media(max-width:760px){.slides{overflow:visible}}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute!important;pointer-events:none;margin:0}
 
 /* The way into a game and back. */
 .opening>:not(#stage){visibility:visible!important}
