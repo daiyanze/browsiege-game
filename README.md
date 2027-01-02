@@ -1,5 +1,9 @@
 # Browsiege
 
+> 仓库公开，素材不免费。角色、头像、图标、物品、地图和声音保留所有权利，没有书面同意不能拿去用，见 [LICENSE](LICENSE)。
+>
+> The repository is public, the assets are not free: all rights reserved, see [LICENSE](LICENSE).
+
 一个 Chrome 插件游戏。点一下工具栏图标，当前网页就变成一座斜俯视角的像素城市：你操控主角在页面上走动、开车、接任务，页面上的元素就是城市里的东西，可以互动，也可以拆。
 
 ## 安装（开发版）

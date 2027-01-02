@@ -81,7 +81,7 @@ async function play(id) {
     if (PAGES[id].length > 1) { await hit('e', 'r1'); await is('and after the last the first', { page: PAGES[id][0] }); await hit('q', 'l1'); await is('and back', { page: PAGES[id].at(-1) }); await hit('e', 'r1'); }
     // The yes button goes on from page to page.
     for (const at of PAGES[id].slice(1)) { await page.evaluate(() => document.querySelector('[data-page]:not([hidden]) :is([data-follow] [aria-pressed=true],[data-line])').focus()); await hit('Enter', 'south'); await is(`yes leads to "${at}"`, { front: 'title', page: at }); }
-    const marks = await page.evaluate(() => [...document.querySelectorAll('#title [data-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.hint));
+    const marks = await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint));
     check(`${id}, ${kind}: each key is named once`, marks.length > 4 && new Set(marks).size === marks.length, marks.join(' '));
     // Settings, rules, controls.
     await hit('u', 'view'); await is('settings', { front: 'sheet settings' });
@@ -126,12 +126,12 @@ async function play(id) {
               if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name(e)} beside the screen`);
               else if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth && !e.matches('h1,h2')) out.push(`${name(e)} cut`);
               if (touch && e.matches('button,a') && !e.closest('.mn-side') && (r.height < 40 || r.width < 38)) out.push(`${name(e)} too small ${Math.round(r.width)}x${Math.round(r.height)}`);
-              if (touch && e.dataset.hint) out.push(`${name(e)} names a key`);
+              if (touch && e.dataset.mnHint) out.push(`${name(e)} names a key`);
             }
             for (const row of panel.querySelectorAll('.mn-tabs nav,.mn-deck,.mn-top')) { const all = [...row.children].filter((e) => e.checkVisibility()).map((e) => [box(e), e]).sort((a, b) => a[0].left - b[0].left); all.forEach(([r, e], n) => { const next = all[n + 1]; if (next && r.right > next[0].left + 2 && r.bottom > next[0].top + 2 && next[0].bottom > r.top + 2) out.push(`${name(e)} over ${name(next[1])}`); }); }
             // The first page needs no scrolling.
             if (whole) { const p = panel.querySelector('[data-page]:not([hidden])'); if (p.scrollHeight > p.clientHeight + 2) out.push(`scrolls by ${p.scrollHeight - p.clientHeight}`); }
-            const poster = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility() && /^"?Poster/.test(getComputedStyle(e).fontFamily)).map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('')).join('') + [...panel.querySelectorAll('[data-sure]')].map((e) => e.dataset.sure).join('');
+            const poster = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility() && /^"?Poster/.test(getComputedStyle(e).fontFamily)).map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('')).join('') + [...panel.querySelectorAll('[data-mn-sure]')].map((e) => e.dataset.mnSure).join('');
             return { out, poster };
           }, { whole: what.startsWith('title'), touch });
           bad.push(...r.out.map((x) => `${width}x${height} ${what}: ${x}`));
