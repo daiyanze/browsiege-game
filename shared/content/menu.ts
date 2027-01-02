@@ -43,13 +43,16 @@ export interface MenuOptions {
   /** Only for a game without the engine's `Shell`: its `Menu`, the panel that is open, and what pauses a round. */
   menu?: Menu;
   open?: () => HTMLElement | null;
-  stop?: () => void;
+  /** May answer with what goes on again, for when the rules are closed. */
+  stop?: () => unknown;
 }
 export interface GameMenu {
   /** Writes the hints and what is chosen anew. It happens by itself after a click and when the device changes; call it when the language or a choice does. */
   show(): void;
   /** Goes back from the title to the list of games. False where there is none. */
   back(): boolean;
+  /** Opens one of the pages, also in the middle of a round, which waits for it. */
+  open(which: 'settings' | 'rules' | 'guide'): void;
 }
 
 /** Only when it changes: who watches for it would never come to rest. */
@@ -58,6 +61,9 @@ const seen = (e: Element): boolean => e.getClientRects().length > 0 && !(e as HT
 const all = <E extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): E[] => [...root.querySelectorAll<E>(s)];
 const mark = (e: HTMLElement, hot: Hot): HTMLElement => { const [key, button] = HOT[hot]; e.dataset.hot = key; if (button) e.dataset.hotPad = button; else delete e.dataset.hotPad; return e; };
 const make = (tag: string, name: string, text = ''): HTMLElement => { const e = document.createElement(tag); if (name) e.className = name; if (tag === 'button') (e as HTMLButtonElement).type = 'button'; e.textContent = text; return e; };
+
+/** Whether the key writes something. Where only a number goes the letters still do what they do elsewhere, and up and down lead out. */
+const writes = (e: KeyboardEvent): boolean => { const t = e.target as HTMLElement; return !!t.matches?.('input:not([type=range],[type=button],[type=checkbox]),textarea,select') && !(t.inputMode === 'numeric' && (/^Key|^Escape$/.test(e.code) || e.code === 'ArrowUp' || e.code === 'ArrowDown')); };
 
 /** One further in a line of options, or back. With `round` it goes from the last to the first. */
 function step(line: HTMLElement, by: 1 | -1, round = false): void {
@@ -107,6 +113,8 @@ export function gameMenu(o: MenuOptions): GameMenu {
 
   // What a game adds to the settings. It stands in its page, in front of no one.
   const rows = document.querySelector<HTMLElement>('#settings .set-rows');
+  // In a hall its language counts.
+  if (document.documentElement.dataset.hall) document.querySelector('#lang')?.closest('[data-setting]')?.setAttribute('hidden', '');
   if (rows) for (const line of all('[data-setting]')) { if (!line.dataset.setting) line.classList.add('set-line'); rows.append(line); }
 
   // ---- the tabs, on the title and on the page of settings ----
@@ -136,7 +144,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const focus = (root: HTMLElement): void => { if (!touch()) (menu.first(root) as HTMLElement | undefined)?.focus({ preventScroll: true }); };
   const turned = (to: string): void => { at = to; for (const p of pages) p.hidden = p.dataset.page !== to; bar.show(); show(); focus(title); };
   const bar = tabs(top, () => pages.map((p) => [p.dataset.page!, inFive(o.pages[p.dataset.page!]!)]), () => at, turned);
-  for (const p of pages) { p.classList.add('mn-page'); p.hidden = p.dataset.page !== at; lines(p); }
+  for (const p of pages) { p.classList.add('mn-page'); p.hidden = p.dataset.page !== at; lines(p); for (const b of all('[data-do-hot]', p)) mark(b, b.dataset.doHot as Hot); }
   const onward = (): void => { const n = pages.findIndex((p) => p.dataset.page === at); if (n < pages.length - 1) turned(pages[n + 1]!.dataset.page!); else start.click(); };
 
   // ---- settings, rules, controls and mods: one page with tabs ----
@@ -145,8 +153,8 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const shut = mark(make('button', ''), 'back'), foot = make('div', 'mn-foot'); shut.onclick = () => book.close(); say(() => { shut.textContent = inFive(SAYS.back); });
   foot.append(shut);
   rules.append(h, told, foot);
-  let from: HTMLElement | null = null;
-  const book = { get front() { return rules.hidden ? null : rules; }, close() { rules.hidden = true; if (!touch() && from?.isConnected) from.focus({ preventScroll: true }); } };
+  let from: HTMLElement | null = null, on: unknown = null;
+  const book = { get front() { return rules.hidden ? null : rules; }, close() { rules.hidden = true; if (!touch() && from?.isConnected) from.focus({ preventScroll: true }); const was = on; on = null; if (typeof was === 'function') was(); } };
   if (o.rules) { document.body.append(rules); more.sheets.push(book); }
   type More = 'settings' | 'rules' | 'guide' | 'mods';
   const modgo = (): HTMLButtonElement | null => { const b = document.querySelector<HTMLButtonElement>('#modgo'); return b && !b.hidden ? b : null; };
@@ -161,7 +169,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const go = (to: string): void => {
     io.close();
     // Closed in the middle of a round it would go on.
-    if (shell?.now === 'play') shell.pause(); else if (!shell && !open()) o.stop?.();
+    if (shell?.now === 'play') shell.pause(); else if (!shell && !open()) { const goes = o.stop?.(); if (to === 'rules') on = goes; }
     opens(to as More);
   };
   const names = (): [More, string][] => [...(settings ? [['settings', SETTING_WORDS[lang()].title] as [More, string]] : []), ...(o.rules ? [['rules', inFive(SAYS.rules)] as [More, string]] : []), ['guide', guideTitle()], ...(!title.hidden && modgo() ? [['mods', modgo()!.textContent!] as [More, string]] : [])];
@@ -223,7 +231,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   addEventListener('pointerdown', () => { pointer = true; }, true);
   addEventListener('keydown', (e) => {
     pointer = false;
-    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || (e.target as HTMLElement).matches?.('input:not([type=range],[type=button],[type=checkbox]),textarea,select')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || writes(e)) return;
     const p = open();
     if (!p || busy()) return;
     if (!shell && !e.repeat && e.code === 'Escape') return;
@@ -232,7 +240,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
     if (e.repeat) return;
     if (e.code === 'Escape') { if (p === done && !more.had) p.querySelector<HTMLElement>('[data-hot=Escape]')?.click(); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement).hasAttribute?.('data-line')) { e.preventDefault(); if (title.contains(e.target as Node)) onward(); else step(e.target as HTMLElement, 1, true); return; }
-    if (HEARD.has(e.code)) return;
+    if (HEARD.has(e.code) && !(e.target as HTMLElement).matches?.('input')) return;
     const b = find((x) => x.dataset.hot === e.code);
     if (b) { e.preventDefault(); e.stopImmediatePropagation(); press(b); }
   }, true);
@@ -288,7 +296,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
     dress();
     bar.show();
     // Where the usual way is not open the last of the others takes its key.
-    const last = start.hidden ? also.findLast((b) => !b.hidden) : undefined;
+    const last = start.hidden ? also.filter((b) => !b.hidden).pop() : undefined;
     for (const b of also) mark(b, b === last ? 'start' : b.dataset.also as Hot);
     const device = hands;
     if (!shell) document.body.dataset.device = controls.device;
@@ -311,6 +319,6 @@ export function gameMenu(o: MenuOptions): GameMenu {
   h.textContent = inFive(SAYS.rules);
   new MutationObserver(show).observe(document.body, { subtree: true, attributeFilter: ['hidden'] });
   show();
-  return { show, back: () => more.back!() };
+  return { show, back: () => more.back!(), open: go };
 }
 const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };

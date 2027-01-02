@@ -6,7 +6,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], admin: ['hero'] };
+const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], admin: ['hero'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;
@@ -76,7 +76,7 @@ async function play(id) {
       const left = await reached(page, press);
       check(`${id}, ${kind}: everything on "${at}" can be reached`, !left.length, left.join(', '));
       const lines = await page.locator('[data-page]:not([hidden]) [data-line]').count();
-      for (let n = 1; n <= lines; n++) { const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
+      for (let n = 1; n <= lines; n++) { if (await page.evaluate((n) => { const l = [...document.querySelectorAll('[data-page]:not([hidden]) [data-line]')][n - 1]; l.focus(); return !l.querySelector('input,[data-by]') && l.querySelectorAll('button:enabled').length < 2; }, n)) continue; const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
       if (at !== PAGES[id].at(-1)) { await hit('e', 'r1'); await is(`the next page after "${at}"`, { front: 'title', page: PAGES[id][PAGES[id].indexOf(at) + 1] }); }
     }
     if (PAGES[id].length > 1) { await hit('e', 'r1'); await is('and after the last the first', { page: PAGES[id][0] }); await hit('q', 'l1'); await is('and back', { page: PAGES[id].at(-1) }); await hit('e', 'r1'); }

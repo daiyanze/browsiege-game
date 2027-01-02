@@ -1,11 +1,11 @@
 // The page around the patiences: the list, the table, how cards are moved, hints, the warning and what is kept.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods } from '../../../shared/mods';
 import samples from 'mods:patience';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, ahead, keep, kept, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
+import { hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { layCarpet } from '../../../shared/content/carpet';
@@ -663,7 +663,7 @@ const io = inputs({
   },
   // Escape first puts down what is carried, and goes back everywhere else.
   pause: (byPad, e) => {
-    if (page === 'game') { if (e?.code === 'Escape' && carry) drop(); else open('paused'); } else if (page === 'paused' || e?.code === 'Escape') leave();
+    if (page === 'game') { if (e?.code === 'Escape' && carry) drop(); else open('paused'); } else if (page === 'paused') leave(); else if (!byPad) own?.back(); else $(page === 'done' ? 'next' : 'start').click();
   },
   runs: {
     undo: { keys: ['KeyZ', 'Backspace'], run: () => { if (page === 'game') { sound.wake(); undo(); } } },
@@ -675,10 +675,10 @@ const io = inputs({
   stop: () => { if (page !== 'game') return; open('paused'); return () => { if (page === 'paused') leave(); }; },
 });
 const { pad } = io;
-const menu = new Menu(pad, () => io.front ?? (page === 'game' ? null : $(page)), () => { if (!io.close()) leave(); });
+const menu = new Menu(pad, () => io.front ?? (page === 'game' ? null : $(page)), () => { if (!io.close() && !own?.back() && page === 'paused') leave(); });
+let own: GameMenu | undefined;
 const nudges = new Nudges(pad);
 function caps(): void {
-  $('keys').textContent = pad.active ? io.named(T.padKeys) : io.hinted(T.keys);
   $('b-undo').querySelector('kbd')!.textContent = pad.active ? pad.cap('no') : io.key('Z');
   $('b-hint').querySelector('kbd')!.textContent = pad.active ? io.button('north') : io.key('H');
 }
@@ -694,34 +694,25 @@ function command(dt: number): void {
 }
 
 // ---- pages ------------------------------------------------------------------------------------------------
-type Page = 'list' | 'title' | 'game' | 'paused' | 'done' | 'rules';
-let page: Page = 'list';
-/** Where the rules were opened from. */
-let from: Page = 'title';
+type Page = 'title' | 'game' | 'paused' | 'done';
+let page: Page = 'title';
 function show(p: Page): void {
-  const was = page;
   page = p;
   // The phone app goes by this, by #pause, #paused and #done.
   document.body.classList.toggle('playing', p === 'game');
-  for (const x of ['list', 'title', 'paused', 'done', 'rules'] as Page[]) $(x).hidden = x !== p;
-  $('game').hidden = p === 'title' || p === 'list' || (p === 'rules' && from === 'title');
-  if (p === 'list') list();
+  for (const x of ['title', 'paused', 'done'] as Page[]) $(x).hidden = x !== p;
+  $('game').hidden = p === 'title';
   if (p === 'title') title();
-  if (p !== 'game') { $(p).scrollTop = 0; ([...$(p).querySelectorAll<HTMLElement>('[data-first],.main')].find((e) => !e.hidden))?.focus({ preventScroll: true }); }
-  // Back to the game that was open, which may be far down on a phone.
-  if (p === 'list' && was !== 'list') $('games').querySelector('[data-first]')?.scrollIntoView({ block: 'nearest' });
+  if (p === 'paused' || p === 'done') $(p).querySelector<HTMLElement>('[data-first]')!.focus({ preventScroll: true });
 }
-function open(p: 'paused' | 'rules'): void {
+function open(p: 'paused'): void {
   if (drag) { drag = null; place(); }
   drop();
-  if (p === 'rules') { from = page; text('list1', [...T.games[game.id].rules, ...T.rulesAll]); }
-  settings();
   show(p);
 }
-function leave(): void { if (party?.back()) return; if (page === 'paused') show('game'); else if (page === 'rules') show(from); else if (page === 'done') { away(); show('title'); } else if (page === 'title') show('list'); }
-function text(id: string, all: [string, string][]): void {
-  $(id).replaceChildren(...all.map(([head, t]) => { const a = document.createElement('article'), b = document.createElement('h3'), p = document.createElement('p'); b.textContent = head; p.textContent = t; a.append(b, p); return a; }));
-}
+function leave(): void { if (party?.back()) return; if (page === 'paused') show('game'); }
+/** How this one is played. */
+const rules = (): HTMLElement[] => [...T.games[game.id].rules, ...T.rulesAll].map(([head, t]) => { const a = document.createElement('article'), b = document.createElement('h3'), p = document.createElement('p'); b.textContent = head; p.textContent = t; a.append(b, p); return a; });
 /** A small picture of a table as it is dealt. */
 function mini(g: Rules): string {
   const { wide, spots, tall } = g.table(0, false), s = g.deal(1, 0), out: string[] = [];
@@ -735,53 +726,44 @@ function mini(g: Rules): string {
   void tall;
   return `<svg viewBox="0 0 ${wide * W} ${deep + 2}" aria-hidden="true">${out.join('')}</svg>`;
 }
+/** The eleven, once in every language. Whoever one goes to is chosen. */
 function list(): void {
   $('games').replaceChildren(...GAMES.map((g) => {
-    const b = document.createElement('button'), n = document.createElement('b'), p = document.createElement('span'), d = document.createElement('div');
+    const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('div');
     d.innerHTML = mini(g);
     n.textContent = T.games[g.id].name;
-    p.textContent = books[g.id].play ? T.going : T.games[g.id].line;
-    p.classList.toggle('going', !!books[g.id].play);
-    if (g === game) b.dataset.first = '';
-    b.append(d, n, p);
-    b.onclick = () => { if (g !== game || !no) choose(g); show('title'); };
+    b.append(d, n);
+    b.onclick = () => { if (g !== game || !no) { choose(g); save(); } title(); };
     return b;
   }));
 }
 function title(): void {
   const going = !!no && !over, b = book(), w1 = T.games[game.id];
+  GAMES.forEach((g, i) => { const e = $('games').children[i]!; e.setAttribute('aria-pressed', String(g === game)); e.classList.toggle('going', !!books[g.id].play); });
   $('t-name').textContent = w1.name;
   $('t-line').textContent = w1.line;
   $('t-pic').innerHTML = mini(game);
   $('resume').hidden = !going;
-  const s = $('start');
-  s.textContent = going ? T.fresh : T.start;
-  s.className = going ? 'plain' : 'main';
   const t = dayKey();
-  $('today').textContent = b.day === t ? T.todayDone(b.streak) : b.day === dayKey(-1) ? T.streak(b.streak) : T.today;
-  $('levels').hidden = game.modes < 2;
+  $('streak').textContent = b.day === t ? T.todayDone(b.streak) : b.day === dayKey(-1) ? T.streak(b.streak) : '';
+  $('levels').parentElement!.hidden = game.modes < 2;
   $('levels').replaceChildren(...w1.modes.map(([name, about], i) => {
     const l = document.createElement('button'), s = document.createElement('small');
     s.textContent = about;
-    l.className = 'plain';
+    l.tabIndex = -1;
     l.append(name, s);
     l.setAttribute('aria-pressed', String(i === b.mode));
     l.onclick = () => { b.mode = i; save(); [...$('levels').children].forEach((x, k) => x.setAttribute('aria-pressed', String(k === i))); limit(); };
     return l;
   }));
   limit();
+  own?.show();
 }
 const limit = () => { $<HTMLInputElement>('num').placeholder = T.numberHint(count(game, book().mode)); };
-function settings(): void {
-  for (const [id, on] of [['m-auto', auto], ['m-warn', warn]] as const) { $(id).setAttribute('aria-pressed', String(on)); $(id).querySelector('i')!.textContent = on ? T.on : T.off; }
-  $('m-auto').hidden = !game.safe;
-}
 const fresh = (m = book().mode) => begin(sure(game, 1 + Math.floor(Math.random() * count(game, m)), m), m);
 $('start').onclick = () => fresh();
 $('m-new').onclick = $('next').onclick = () => fresh(daily ? book().mode : mode);
 $('resume').onclick = () => { sound.wake(); show('game'); build(); place(); wonder(states.length - 1); };
-$('t-back').onclick = leave;
-$('m-list').onclick = () => { away(); save(); show('list'); };
 $('today').onclick = () => {
   const t = dayKey();
   // Begun already today: go on with it.
@@ -797,11 +779,8 @@ $('pick').onsubmit = (e) => {
   if (m !== n) say(T.swapped(n, m), [], 6);
 };
 $('d-again').onclick = () => begin(no, mode, daily);
-$('read').onclick = $('m-rules').onclick = () => open('rules');
-$('close').onclick = $('m-back').onclick = leave;
+$('back').onclick = leave;
 $('m-quit').onclick = $('d-quit').onclick = () => { away(); save(); show('title'); };
-$('m-auto').onclick = () => { auto = !auto; settings(); save(); };
-$('m-warn').onclick = () => { warn = !warn; settings(); save(); };
 for (const [id, go] of [['b-undo', undo], ['b-hint', hint], ['b-again', again], ['pause', () => open('paused')]] as [string, () => void][]) $(id).onclick = (e) => { if (e.detail) $(id).blur(); go(); };
 addEventListener('resize', () => { if (!$('game').hidden && states.length) { layout(); place(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && no) save(); });
@@ -811,20 +790,20 @@ function talk(): void {
   T = WORDS[lang];
   if (!html.dataset.hall) html.lang = lang === 'zh' ? 'zh-CN' : lang;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !html.dataset.hall; if (html.dataset.hall) a.href = html.dataset.hall; }
-  const after = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
-  $('lang').hidden = !!html.dataset.hall;
-  $('lang').textContent = TONGUES[after];
-  $('lang').lang = after;
+  const turns = <V,>(id: string, of: readonly V[], name: (v: V) => string, at: () => V, go: (v: V) => void) => $(id).replaceChildren(...of.map((v) => { const b = document.createElement('button'); b.textContent = name(v); b.tabIndex = -1; b.setAttribute('aria-pressed', String(v === at())); b.onclick = () => { go(v); save(); for (const x of $(id).children) x.setAttribute('aria-pressed', String(x === b)); }; return b; }));
+  turns('lang', LANGS, (l) => TONGUES[l], () => lang, (l) => { lang = l; talk(); caps(); });
+  turns('m-auto', [true, false], (v) => (v ? T.on : T.off), () => auto, (v) => { auto = v; });
+  turns('m-warn', [true, false], (v) => (v ? T.on : T.off), () => warn, (v) => { warn = v; });
+  list();
+  if (page === 'title') title();
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('pause').setAttribute('aria-label', T.menu);
-  $('levels').setAttribute('aria-label', T.level);
 }
+choose(game);
 talk();
-$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; talk(); caps(); save(); list(); };
 $('cheer').replaceChildren(...['raccoon', 'lion', 'flamingo'].map((id) => { const i = new Image(); i.src = FACES[id][0]; i.alt = ''; return i; }));
 caps();
-choose(game);
-show('list');
+show('title');
 
 /** The second that the clock shows. */
 let shown = 0;
@@ -843,9 +822,12 @@ const loop = new Loop((dt) => {
   if (hush > 0 && (hush -= dt) <= 0) say();
   think();
 });
-mods({ id: 'patience', samples, mod, party, loop, sound: tuned, keys: ['patience', 'patience-keys', 'patience-settings'], set: () => ({ patience: { lang, auto, warn } }), title: '#list' });
-guideButtons(io, '#m-back', '#list');
+mods({ id: 'patience', samples, mod, party, loop, sound: tuned, keys: ['patience', 'patience-keys', 'patience-settings'], set: () => ({ patience: { lang, auto, warn } }) });
+own = gameMenu({
+  io, paused: '#paused', done: '#done', menu, open: () => (page === 'game' ? null : $(page)), stop: () => open('paused'),
+  pages: { kind: ['玩法', 'Game', 'Jeu', 'Spiel', 'Jogo'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+  sum: () => [T.games[game.id].name, T.games[game.id].modes[book().mode]![0]], rules, shown: () => { $('m-auto').parentElement!.hidden = !game.safe; },
+});
 loop.start();
 // For the tests.
 Object.assign(window, { patience: { music, begin, move, party, get race() { return race; }, get over() { return over; }, tap, hint, get game() { return game; }, games: GAMES, choose(id: string) { choose(GAMES.find((g) => g.id === id)!); }, get s() { return now(); }, get can() { return can; }, get steps() { return steps; }, get mode() { return mode; }, get page() { return page; }, get next() { return next(); }, get busy() { return !!search || seek >= 0; }, get cur() { return cur; }, get carry() { return carry; }, set(s: State) { states = [s]; steps = []; can = [undefined]; reset(); build(); place(); wonder(0); } } });
-fitted('list');
