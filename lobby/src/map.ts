@@ -95,6 +95,7 @@ export class HallMap {
     if (id === 'bank') { pic(this.art.cookie, 0.75, -r * 0.6); pic(this.art.coin, 0.75, r * 0.6); }
     else if (id === 'till') { bar('#5a2f24', -1, 0.1, 2, 0.7); bar(GOLD, -1.1, -0.05, 2.2, 0.2); bar('#2b2238', -0.3, -0.9, 1.1, 0.8); for (let i = 0; i < 3; i++) bar('#7fe0a0', -0.15 + i * 0.3, -0.35 - i * 0.15, 0.2, 0.2 + i * 0.15); }
     else if (id === 'snack') { for (let i = 0; i < 4; i++) bar(i % 2 ? '#fff6e2' : '#e8483f', -0.8 + i * 0.4, -0.2, 0.4, 1); for (const [a, b] of [[-0.6, -0.5], [-0.2, -0.7], [0.2, -0.5], [-0.4, -0.3], [0, -0.35]]) bar('#fffbe8', a, b, 0.36, 0.34); }
+    else if (id === 'spring') { bar('#efe2cb', -1.1, 0.25, 2.2, 0.6); bar('#6cc6e4', -0.9, 0.05, 1.8, 0.35); bar('#efe2cb', -0.15, -0.5, 0.3, 0.6); bar('#a8e8f8', -0.5, -0.8, 1, 0.3); }
     else if (id === 'bar') pic(this.art.cup);
     else if (id === 'wheel') pic(this.art.wheel);
     else if (id === 'mirror') { g.fillStyle = GOLD; g.beginPath(); g.ellipse(x, y, r * 0.7, r, 0, 0, 7); g.fill(); g.fillStyle = '#d3f1f6'; g.beginPath(); g.ellipse(x, y, r * 0.5, r * 0.8, 0, 0, 7); g.fill(); }
