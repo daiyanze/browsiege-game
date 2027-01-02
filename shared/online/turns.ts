@@ -13,6 +13,8 @@ export interface TurnGame<G, A, V, P, O> extends Together<P, O> {
   act(g: G, seat: number, a: A): boolean;
   /** What the computer would do in this place. */
   bot(g: G, seat: number): A;
+  /** For a computer that thinks for long: goes on with it for a few milliseconds and says whether it knows what `bot` will give. */
+  ready?(g: G, seat: number): boolean;
   /** What this place may know, seen from there: oneself is always the first. */
   view(g: G, seat: number): V;
   /** The same turned round for a place: what `seat` is called by the one in place `me`. */
@@ -128,7 +130,7 @@ export class Turns<G, A, V> {
     }
     for (const seat of turn) {
       const who = [...this.seat].find(([, s]) => s === seat)?.[0], there = who === undefined ? undefined : this.table.people.find((p) => p.id === who && this.table.plays(who));
-      if (!there) { if (this.play(seat, this.rules.bot(g, seat))) return; continue; }
+      if (!there) { if (this.rules.ready && !this.rules.ready(g, seat)) return this.soon(4); if (this.play(seat, this.rules.bot(g, seat))) return; continue; }
       const since = this.since.get(seat) ?? now;
       this.since.set(seat, since);
       if (now - since > (there.away ? PATIENCE.away : this.rules.patience ?? PATIENCE.here) && this.play(seat, this.rules.bot(g, seat), true)) return;

@@ -3,7 +3,7 @@ import { Rng } from '../../../shared/engine';
 import { FOUR, company, from, seen, type TurnGame } from '../../../shared/online';
 import { one, whole } from '../../../shared/online/check';
 import { CAST, type HeroId } from '../../../shared/content/cast';
-import { SKILLS, decide } from './bots';
+import { Mind, SKILLS } from './bots';
 import { Game, RULES, isPublic, view, type Act, type Phase, type Rule, type Said, type State } from './rules';
 
 export interface Opts { level: number; rule: Rule }
@@ -13,6 +13,7 @@ export interface Sight { s: State; who: HeroId[] }
 /** What the others are told while somebody is asked something that is nobody else's business. */
 const COVER: Partial<Record<Phase, Phase>> = { fork: 'play', hook: 'play', yield: 'raise' };
 
+const mind = new Mind();
 export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
   seats: [1, 4],
   pick: (raw) => one(raw, CAST) ?? 'badger',
@@ -23,7 +24,8 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
   },
   turn: ({ g: { s } }) => (s.end ? [] : [s.ask]),
   act: ({ g }, seat, a) => g.act(seat, a),
-  bot: ({ g, level }, p) => decide(view(g, p), SKILLS[level], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0),
+  bot: ({ g, level }, p) => mind.ask(g, p, SKILLS[level])!,
+  ready: ({ g, level }, p) => mind.ask(g, p, SKILLS[level], 6) !== null,
   /** Who could have shown, doubled or cut in and did not. */
   quiet({ g: { s } }) { const e = s.log[s.log.length - 1], said = e?.act === 'lead' ? s.log[s.log.length - 2] : e; return !!said && !isPublic(said); },
   view({ g, who }, me) {
@@ -34,7 +36,7 @@ export const online: TurnGame<Table, Act, Sight, HeroId, Opts> = {
       s: {
         ...s, seed: 0, reds: [at(reds[0]), at(reds[1])], phase: secret ? COVER[s.phase] ?? s.phase : s.phase, ask: secret ? -1 : at(s.ask), queue: [], first: at(s.first),
         hands: from(me, s.hands).map((h, i) => (i && !s.end ? h.map(() => -1) : h)),
-        top: s.top && turned(s.top), called: s.called && turned(s.called), out: s.out.map(at), beat: from(me, s.beat).map((b) => from(me, b)),
+        top: s.top && turned(s.top), called: s.called && turned(s.called), out: s.out.map(at), beat: from(me, s.beat).map((b) => from(me, b)), met: from(me, s.met),
         log: s.log.filter((e: Said) => isPublic(e) || e.seat === me).map(turned), end: s.end && { ...s.end, won: s.end.won.map(at), caught: s.end.caught.map(at), points: from(me, s.end.points) },
       },
     };

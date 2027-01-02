@@ -336,10 +336,13 @@ export const GAMES = [
     jobs: (long) => [
       { key: 'classic', script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1] },
       ...['bounty', 'even'].map((rule) => ({ key: rule, script: 'games/partners/tools/balance', n: long ? 8000 : 2000, lot: 500, args: (n) => [n, 1, 1, 0, rule] })),
-      { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0] },
-      { key: 'hard', script: 'games/partners/tools/balance', n: long ? 2400 : 480, lot: 40, args: (n) => [n, 2, 1] },
+      { key: 'easy', script: 'games/partners/tools/balance', n: long ? 4000 : 1000, lot: 500, args: (n) => [n, 1, 0, 0, 'classic', 'teams'] },
+      { key: 'hard', script: 'games/partners/tools/balance', n: long ? 2400 : 480, lot: 40, args: (n) => [n, 2, 1, 0, 'classic', 'teams'] },
+      { key: 'expert', script: 'games/partners/tools/balance', n: long ? 1200 : 240, lot: 20, args: (n) => [n, 3, 2, 0, 'classic', 'teams'] },
+      // Somebody who plays like the normal computer, among three of each kind.
+      ...[0, 1, 2, 3].map((k) => ({ key: `lone${k}`, script: 'games/partners/tools/balance', n: (long ? 5 : 1) * [2000, 2000, 800, 240][k], lot: [500, 500, 80, 16][k], args: (n) => [n, 1, k, 0, 'classic', 'lone'] })),
     ],
-    judge({ easy, hard, ...rules }, c) {
+    judge({ easy, hard, expert, lone0, lone1, lone2, lone3, ...rules }, c) {
       const edge = (x) => [x.points / x.hands, 2 * Math.sqrt(x.sq) / x.hands], e = rules.classic;
       c.fact('一副牌', `${(e.steps / e.hands).toFixed(0)} 步，一个人拿两张红十的占 ${PCT(e.solo / e.hands)}，亮或揪过的占 ${PCT(e.open / e.hands)}`);
       for (const [rule, name] of [['classic', '原味'], ['bounty', '悬赏'], ['even', '公平']]) {
@@ -352,6 +355,8 @@ export const GAMES = [
       }
       c.better('普通电脑比简单的多赢', ...edge(easy), '每副平均得分');
       c.better('困难电脑比普通的多赢', ...edge(hard), '每副平均得分');
+      c.better('高手电脑比困难的多赢', ...edge(expert), '每副平均得分');
+      [lone0, lone1, lone2, lone3].forEach((x, k) => c.fact(`水平普通的人对三个“${['轻松', '普通', '难', '高手'][k]}”`, `赢 ${PCT(x.won1 / x.seats1)}，平 ${PCT(x.draw1 / x.seats1)}，每副平均 ${(x.points / x.hands).toFixed(2)} 分`));
     },
   },
   {
