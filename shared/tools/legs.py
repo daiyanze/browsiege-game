@@ -1,4 +1,4 @@
-"""The legs of the fighters of Busy Line, one pair for every animal, for games/busyline/tools/folk.py.
+"""The legs of the fighters of Busy Line and Zip Bomb, one pair for every animal, for shared/tools/folk.py.
 
 All reach from the same hip to the same ground and stay as narrow as the body, because how wide somebody is must not
 depend on the animal. x is to the right, y up and z ahead; `side` is -1 or 1, and `k` how far that leg is ahead, -1 to 1.

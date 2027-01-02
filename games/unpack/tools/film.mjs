@@ -11,10 +11,10 @@ const [to, only] = process.argv.slice(2);
 const FPS = 24, SECS = 4;
 // View, map, people in a team, seed, and the step of the match at which it begins.
 const SHOTS = [
-  ['eyes', 'bistro', 5, 13, 4790],
-  ['above', 'bistro', 10, 6, 13875],
+  ['eyes', 'beach', 5, 42, 6131],
+  ['above', 'shop', 10, 33, 1125],
 ];
-const STILL = 60;
+const STILL = 32;
 mkdirSync(to, { recursive: true });
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 await Promise.all((only ? [only] : ['zh', 'en', 'fr', 'de', 'pt']).map(async (lang) => {

@@ -6,12 +6,11 @@ import { Atlas, Blocks, Cards, Reliefs, Shapes, Sheet, Spot, Stage } from '../..
 import { clear, coverAt, COVER, H, MapId, SITES, W, WALL_H, cast, isWall, map, mapId } from './map';
 import { BODY, GUNS, RULES, SMOKE, isToss } from './data';
 import type { Event, Person, Sim } from './sim';
-import { FRAME, Panel, TEAM_COLOR, canvas, coverSide, figure, floor, furOf, letter, ownRing, panel, picture, teamMark, teamRing, zipFace } from './paint';
+import { DOT, FRAME, figure, furOf, sideOf } from '../../../shared/content/folk';
+import { Panel, TEAM_COLOR, canvas, coverSide, floor, letter, ownRing, panel, picture, teamMark, teamRing, zipFace } from './paint';
 import { hyp, hyp3 } from '../../../shared/content/hyp';
 
 export type Look = 'eyes' | 'above';
-/** Cells for one pixel of a figure. */
-const DOT = 0.0305;
 /** From above, walls are drawn lower, so that they hide less, and figures are stretched against the slant. */
 const LOW = 0.56, TALL = 1.5;
 /** Cubes of one cloud, and how many clouds can be drawn. */
@@ -36,7 +35,7 @@ export class View {
   /** Night mode: smoke is thin. */
   night = false;
   private place: Place | null = null;
-  private folk = new Atlas(4096, 1088, true, 1);
+  private folk = new Atlas(4096, 2600, true, 1);
   private signs = new Atlas(1024, 512, false, 32);
   private zips = new Atlas(1024, 512);
   private spot: Record<string, Spot> = {};
@@ -165,9 +164,8 @@ export class View {
     for (const p of sim.s.people) {
       const k = `${p.hero}/${this.side(p)}`;
       if (this.strips.has(k)) continue;
-      const c = figure(this.sheet, p.hero, TEAM_COLOR[this.side(p)]);
-      if (!this.furs.has(p.hero)) this.furs.set(p.hero, furOf(c));
-      this.strips.set(k, this.folk.add(c));
+      if (!this.furs.has(p.hero)) this.furs.set(p.hero, furOf(this.sheet, p.hero));
+      this.strips.set(k, this.folk.add(figure(this.sheet, p.hero, TEAM_COLOR[this.side(p)])));
       fresh = true;
     }
     if (fresh) { this.folk.changed(); this.stage.ready(this.folk); }
@@ -203,10 +201,9 @@ export class View {
     const speed = hyp(p.vx, p.vz);
     b.walk = speed > 0.4 && p.ground ? b.walk + dt * speed * 2.6 : 0;
     b.hit = Math.max(0, b.hit - dt);
-    const off = p.yaw - yaw, ahead = Math.cos(off), right = Math.sin(off);
-    const col = Math.abs(right) > Math.abs(ahead) * 1.1 ? 1 : ahead > 0 ? 2 : 0;
+    const off = p.yaw - yaw, col = sideOf(off);
     const step = b.hit > 0.06 ? 3 : speed > 0.4 ? [1, 0, 2, 0][Math.floor(b.walk) % 4] : 0;
-    return { n: col * 4 + step, flip: col === 1 && right < 0 };
+    return { n: col * FRAME.frames + step, flip: col > 0 && col < FRAME.views - 1 && Math.sin(off) < 0 };
   }
 
   /** What just happened, for the eye. */
@@ -304,13 +301,13 @@ export class View {
       const p = s.people[i], friend = p.team === who.team, up = p.hp > 0;
       if ((i === me && eyes) || (!up && b.fall >= 1) || !(eyes || friend || this.seen.has(i))) return;
       const dx = b.x - mine.x, dz = b.z - mine.z, far = hyp(dx, dz);
-      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${this.side(p)}`)!, one = (strip.r - strip.l) / 12, l = strip.l + one * n;
+      const { n, flip } = this.frameOf(b, p, eyes ? Math.atan2(dx, -dz) : 0, dt), strip = this.strips.get(`${p.hero}/${this.side(p)}`)!, one = (strip.r - strip.l) / (FRAME.views * FRAME.frames), l = strip.l + one * n;
       b.fall = up ? 0 : Math.min(1, b.fall + dt * 0.9);
       // The fallen tip over, around their feet, and sink away. Team-mates right in front would fill the picture, so one looks through them.
       const down = Math.min(1, b.fall * 4), tip = (down * Math.PI) / 2, squat = p.duck ? 0.72 : 1, sole = (FRAME.h - FRAME.foot) * DOT * squat * tall, out = Math.sin(tip) * sole;
       people.put({
         x: b.x + Math.cos(camYaw) * out, y: b.y + down * 0.35 - Math.max(0, b.fall - 0.6) * 2 - Math.cos(tip) * sole, z: b.z + Math.sin(camYaw) * out,
-        w: FRAME.w * DOT, h: FRAME.h * DOT * squat * tall, spot: { l, t: strip.t, r: l + one, b: strip.b }, flip, turn: -camYaw, tip,
+        w: FRAME.w * DOT * (eyes ? 1 : 1.2), h: FRAME.h * DOT * squat * tall, spot: { l, t: strip.t, r: l + one, b: strip.b }, flip, turn: -camYaw, tip,
         fade: eyes && friend ? Math.max(0.22, Math.min(1, (far - 0.8) / 1.8)) : 1,
       });
       if (!up) return;
