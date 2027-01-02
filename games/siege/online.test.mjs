@@ -5,7 +5,6 @@ export const opts = { level: 1 };
 export const press = (r) => ({ o: r() < 0.6 ? null : r() < 0.5 ? { do: 'place', kind: KINDS[Math.floor(r() * 6)], x: Math.floor(r() * 14), y: Math.floor(r() * 9) } : [{ do: 'call' }, { do: 'raise', id: 100 + Math.floor(r() * 9) }, { do: 'turn', id: 100 + Math.floor(r() * 9) }, { do: 'sell', id: 100 + Math.floor(r() * 9) }][Math.floor(r() * 4)] });
 export const steps = 2400;
 export const keys = [];
-export const start = async (g) => { await g.waitForSelector('button[data-first]:visible', { timeout: 60000 }); await g.evaluate(() => document.querySelector('button[data-first]').click()); };
 /** Each places an animal, and one of them calls the wave. */
 export async function play(a, b, check, page) {
   const put = (g, n) => g.evaluate((n) => { const l = __siege, { sim } = l; let k = 0; for (let y = 0; y < sim.map.rows; y++) for (let x = 0; x < sim.map.cols; x++) if (typeof sim.fits([[x, y]]) !== 'string' && k++ === n) return l.order({ do: 'place', kind: 'badger', x, y }); }, n);
