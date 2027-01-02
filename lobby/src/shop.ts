@@ -74,7 +74,7 @@ export class Shop {
   }
   show(): void {
     const s = stuff(), k = kit(), id = this.at[this.aisle], good = goodOf(id), many = (i: string): number => s.bag[i] ?? k.bag[i] ?? 0, along = (i: string): boolean => { const g = packed(i); return g ? k.take[g.sort] === i : s.held === i; }, t = toolOf(id), w = wearOf(id), stop = prefs.lang === 'zh' ? '，' : ', ', own = !!w && s.own.includes(id);
-    $('shop').setAttribute('aria-label', say('shop'));
+    $('shop').setAttribute('aria-label', say('shop')); $('shopName').textContent = say('shop');
     this.tabs.forEach((b, i) => { b.textContent = say(({ food: 'food', item: 'item', charm: 'charms', tool: 'gadgets', wear: 'outfits' } as const)[AISLES[i]]); b.setAttribute('aria-pressed', String(AISLES[i] === this.aisle)); });
     $('shopPurse').innerHTML = COIN_SVG; $('shopPurse').append(short(coins())); $('shopPurse').setAttribute('aria-label', say('coins', { n: short(coins()) }));
     for (const [i, b] of this.tiles) {

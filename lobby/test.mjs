@@ -405,16 +405,16 @@ if (part('keys')) await Promise.all([false, true].map(async (pads) => {
   const hit = async (key, button) => { if (pads) await pad.press(button); else await page.keyboard.press(key); await page.waitForTimeout(120); };
   const here = () => page.evaluate(() => [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1)?.id);
   const caps = () => page.evaluate(() => { const top = [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1); return [...top.querySelectorAll('[data-cap],button .cap')].filter((e) => e.checkVisibility() && !e.closest('#askWay')).map((e) => e.dataset.cap ?? e.textContent).filter(Boolean); });
-  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, all.length > 1 && !twice.length, JSON.stringify(all)); };
+  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, !twice.length, JSON.stringify(all)); };
   if (pads) await pad.press('down');
   await clean('on the title');
-  const bare = await page.$$eval('#title button', (all) => all.filter((b) => b.checkVisibility() && !b.dataset.cap).map((b) => b.id));
-  check(`${name}: all of the title have one`, !bare.length, bare.join());
+  const loud = await page.$$eval('#title button', (all) => all.filter((b) => b.dataset.cap).map((b) => b.id));
+  check(`${name}: what the arrows lead to has none`, !loud.length, loud.join());
   for (const [key, button, to] of [['KeyU', 'view', 'set'], ['KeyR', 'r1', 'board'], ['KeyB', 'r2', 'bank'], ['KeyO', 'l3', 'books'], ['KeyL', 'west', 'shelf'], ['KeyY', 'north', 'shelf'], ['KeyT', 'l2', 'party'], ['KeyF', 'menu', 'modes']]) {
     await hit(key, button); check(`${name}: ${key} or ${button} on the title leads to ${to}`, await here() === to, await here());
     await clean(`on ${to}`);
     if (to === 'modes') { const tint = () => page.$eval('#robe .tints [aria-pressed=true]', (b) => b.dataset.tint), was = await tint(); await hit('KeyB', 'r3'); check(`${name}: the next colour`, await tint() !== was); const n = () => page.$eval('#robe .name input', (i) => i.value), old = await n(); await hit('KeyV', 'l3'); check(`${name}: another name`, await n() !== old); }
-    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); }
+    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); await hit('KeyQ', 'l1'); const all = await page.$$eval('#rows .line', (r) => r.map((e) => [...e.querySelectorAll('.cap')].map((c) => c.textContent))); check(`${name}: a page of the settings lists them all`, all.length > 15 && all.every((c) => c.length && c.every(Boolean)), JSON.stringify(all)); }
     await hit('Escape', 'east'); check(`${name}: and back`, await here() === 'title', await here());
   }
   await hit('KeyT', 'l2'); await hit('Digit1', 'north'); await page.waitForSelector('#den:not([hidden])'); await page.waitForTimeout(150);

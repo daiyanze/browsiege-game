@@ -3,7 +3,7 @@
 // The look is menu.css. A page of the title is an element with `data-page`; a grid in which going there is choosing has `data-follow`;
 // a line of options has `data-line` and is one stop: left and right change it.
 import type { Controls, Menu, Pad, PadButton, Shell } from '../engine';
-import { guideTitle, lang } from './guide';
+import { guideAlso, guideTitle, lang, type GuideRow } from './guide';
 import { inFive, type Five, type Hands } from './inputs';
 import { SETTING_WORDS } from './settings';
 
@@ -22,6 +22,10 @@ const HEARD = new Set<string>(['KeyO', 'Enter', 'Escape', 'menu', 'north', 'sout
 const SAYS = {
   back: ['返回', 'Back', 'Retour', 'Zurück', 'Voltar'], rules: ['规则', 'Rules', 'Règles', 'Regeln', 'Regras'], next: ['下一页', 'Next', 'Suivant', 'Weiter', 'Próxima'], before: ['上一页', 'Previous', 'Précédent', 'Zurück', 'Anterior'],
   sure: ['再按一次', 'Press again', 'Encore une fois', 'Noch einmal', 'De novo'], menu: ['设置和规则', 'Settings and rules', 'Réglages et règles', 'Einstellungen und Regeln', 'Ajustes e regras'],
+  // What the page of the controls calls the keys of the menus.
+  in: ['菜单：', 'Menus: ', 'Menus : ', 'Menüs: ', 'Menus: '], begin: ['开始、再来一局', 'start, play again', 'commencer, rejouer', 'starten, noch einmal', 'começar, jogar de novo'],
+  tabs: ['换页签', 'switch tabs', 'changer d’onglet', 'Reiter wechseln', 'trocar de aba'], lines: ['第一、二、三行选项', 'first three lines of options', 'trois premières lignes', 'die ersten drei Zeilen', 'três primeiras linhas'],
+  anew: ['重新开始，按两次', 'start over, press twice', 'recommencer, deux fois', 'neu beginnen, zweimal', 'recomeçar, duas vezes'], other: ['换一场', 'another round', 'une autre partie', 'eine andere Runde', 'outra partida'],
 } as const satisfies Record<string, Five>;
 
 /** The languages, each in its own. */
@@ -62,6 +66,11 @@ export interface GameMenu {
 
 /** Only when it changes: who watches for it would never come to rest. */
 const hide = (e: HTMLElement, on: boolean): void => { if (e.hidden !== on) e.hidden = on; };
+/**
+ * Whether the key stands on it. Most keys work without being named, or there would be a cap on everything; they are listed on the page of
+ * the controls. Named are those that lead where the arrows do not (the tabs, turning a page), going back, beginning, and what is asked in a round.
+ */
+const named = (e: HTMLElement): boolean => e.dataset.mnHot === HOT.start[0] && !e.closest('.mn-list') || !e.matches('[data-line],.mn-list *,.mn-util,.mn-also,[data-page] [data-do-hot]:not([data-do-hot=prev],[data-do-hot=next])');
 const seen = (e: Element): boolean => e.getClientRects().length > 0 && !(e as HTMLButtonElement).disabled;
 const all = <E extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): E[] => [...root.querySelectorAll<E>(s)];
 const mark = (e: HTMLElement, hot: Hot): HTMLElement => { const [key, button] = HOT[hot]; e.dataset.mnHot = key; if (button) e.dataset.mnHotPad = button; else delete e.dataset.mnHotPad; return e; };
@@ -197,7 +206,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   };
 
   // ---- the bar below ----
-  const deck = make('footer', 'mn-deck'), hall = title.querySelector<HTMLElement>('.hall'), sum = make('span', 'mn-sum'), next = mark(make('button', 'mn-next'), 'on');
+  const deck = make('footer', 'mn-deck'), hall = title.querySelector<HTMLElement>('.hall'), sum = make('span', 'mn-sum');
   const does = (hot: 'settings' | 'rules' | 'guide', name: () => string): HTMLElement => { const b = mark(make('button', 'mn-util'), hot); b.dataset.opens = hot; say(() => { b.textContent = name(); }); b.onclick = () => opens(hot); return b; };
   const button = { settings: () => does('settings', () => SETTING_WORDS[lang()].title), rules: () => does('rules', () => inFive(SAYS.rules)), guide: () => does('guide', guideTitle) };
   if (hall) { hall.className = 'hall mn-back'; mark(hall, 'back'); deck.append(hall); }
@@ -210,9 +219,8 @@ export function gameMenu(o: MenuOptions): GameMenu {
   // Other ways to begin: what was left before its end, or a table that costs nothing.
   const also = all('[data-also]', title);
   for (const b of also) { b.classList.add('mn-go', 'mn-also'); mark(b, b.dataset.also as Hot); }
-  next.tabIndex = -1; next.onclick = onward; say(() => { next.textContent = inFive(SAYS.next); });
   start.classList.add('mn-go'); start.removeAttribute('style');
-  deck.append(dots, sum, next, ...also, mark(start, 'start'));
+  deck.append(dots, sum, ...also, mark(start, 'start'));
   title.append(deck);
 
   // ---- the pause and the end ----
@@ -288,7 +296,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
     return (list(root) as HTMLElement[]).filter((e) => {
       const line = e.closest('[data-line]');
       if (line) return e === line;
-      if (e.closest('.mn-tabs') || e.matches('.mn-next')) return false;
+      if (e.closest('.mn-tabs')) return false;
       const grid = e.closest('[data-follow]');
       // From outside one comes to who is chosen, or going past would choose somebody else.
       return !grid || grid.contains(now) || e.getAttribute('aria-pressed') === 'true' || !grid.querySelector('[aria-pressed=true]');
@@ -307,6 +315,18 @@ export function gameMenu(o: MenuOptions): GameMenu {
   menu.nudges.read = (dt: number) => { const way = nudge(dt); return changes(way) ? null : way; };
 
   // ---- the words and the names of the keys ----
+  guideAlso((device) => {
+    if (device === 'touch') return [];
+    const row = (what: string, ...of: Hot[]): GuideRow | null => { const says = of.map((h) => device === 'pad' ? HOT[h][1] && pad.cap(HOT[h][1] as PadButton) : controls.name(HOT[h][0])).filter((s) => s).join(' '); return says && what ? { what: inFive(SAYS.in) + what, says } : null; };
+    // What only some games have is called what its button is called.
+    const own = (h: Hot): string => document.querySelector(`[data-do-hot=${h}],[data-also=${h}]`)?.textContent?.trim() ?? '', has = (s: string): boolean => !!document.querySelector(s);
+    return [
+      row(inFive(SAYS.begin), 'start'), row(inFive(SAYS.tabs), 'prev', 'next'), has('[data-line]') ? row(inFive(SAYS.lines), 'line1', 'line2', 'line3') : null,
+      settings ? row(SETTING_WORDS[lang()].title, 'settings') : null, o.rules ? row(inFive(SAYS.rules), 'rules') : null, modgo() ? row(modgo()!.textContent!, 'mods') : null,
+      has('.mn-list [data-do-hot=anew]') ? row(inFive(SAYS.anew), 'anew') : null, has('.mn-list [data-do-hot=other]') ? row(inFive(SAYS.other), 'other') : null,
+      ...(['resume', 'free', 'flip', 'give'] as const).map((h) => row(own(h), h)),
+    ].filter((r) => r !== null);
+  });
   function show(): void {
     dress();
     bar.show();
@@ -322,11 +342,10 @@ export function gameMenu(o: MenuOptions): GameMenu {
     for (const e of all('[data-mn-hot]')) {
       const { mnHot: hot, mnHotPad: hotPad } = e.dataset, code = hot === HOT.guide[0] ? (controls.keys('guide')[0] ?? hot) : hot!;
       const name = device === 'touch' ? '' : device === 'pad' ? (hotPad ? pad.cap(hotPad as PadButton) : '') : code === 'Enter' ? '↵' : controls.name(code);
-      if (name) { if (e.dataset.mnHint !== name) e.dataset.mnHint = name; } else delete e.dataset.mnHint;
+      if (name && named(e)) { if (e.dataset.mnHint !== name) e.dataset.mnHint = name; } else delete e.dataset.mnHint;
     }
     const s = o.sum?.().join(' · ') ?? '';
     if (sum.textContent !== s) sum.textContent = s;
-    hide(next, pages.at(-1)?.dataset.page === at);
   }
   // The names of the keys need room. When a mouse is taken after a finger or a gamepad they wait until it is over no button, or that
   // one would move away from under it and the click would miss.

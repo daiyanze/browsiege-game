@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 /* The menus, see shared/content/menu.css. */
-:root{--mn-ground:#1b2438;--mn-plate:#2b3856e6;--mn-key:#43547e;--mn-cell:#2f3e60;--mn-go:#ffe14d;--mn-goink:#1b2438;--mn-veil:.8;--mn-art:url(file:lobby/art/busyline-en.webp)}
+:root{--mn-art:url(file:lobby/art/busyline-en.webp)}
 #garage{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;margin-top:22px;font-size:14px;font-weight:700}
 #garage div{display:grid;justify-items:center;gap:2px}
 #garage canvas{height:44px;width:auto;image-rendering:pixelated}
@@ -98,7 +98,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .plain:hover{background:#3b4c78}
 .go{padding:14px 28px;background:var(--byte);color:var(--ink);font-size:20px;font-weight:900}
 .go:hover:not([disabled]){background:#fff}.go[disabled]{background:#4a5676;color:#dfe5f3;cursor:default}
-[aria-pressed=true]{background:#fff!important;color:var(--ink)!important}
+:not(.mn :is(.mn-panel,.mn-sheet) *)[aria-pressed=true]{background:#fff!important;color:var(--ink)!important}
 
 #deploy{background:#1b2438d9;padding:84px 20px 16px;gap:12px}
 #deploy .two{display:grid;grid-template-columns:minmax(300px,560px) minmax(420px,620px);gap:20px;align-items:start}

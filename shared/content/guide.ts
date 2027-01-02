@@ -1,6 +1,6 @@
 // The page on which players look up the buttons and change them, in five languages: the engine's `Guide`. The game only
 // says what each action does.
-import { Guide, type Controls, type GuideRow, type GuideWords, type Shell } from '../engine';
+import { Guide, type Controls, type Device, type GuideRow, type GuideWords, type Shell } from '../engine';
 import { lobby } from './settings';
 
 type Lang = 'zh' | 'en' | 'fr' | 'de' | 'pt';
@@ -34,6 +34,10 @@ export function keyNames(): Record<string, string> {
   return new Proxy<Record<string, string>>({}, { get: (_, code) => (typeof code !== 'string' ? undefined : NAMES[lang()][code] ?? (lang() === 'fr' && !printed ? GUESS[code] : undefined) ?? /^Digit(\d)$/.exec(code)?.[1]) as string });
 }
 
+let also: (device: Device) => readonly GuideRow[] = () => [];
+/** More lines for the page, below those of the game: the menus have keys that stand on no button. */
+export const guideAlso = (rows: typeof also): void => { also = rows; };
+
 /** Every game writes `*` and `button` in its own way, and the page looks the same in all of them. `--guide-round` are its corners. */
 const LOOK = `[data-guide]{text-align:center;text-shadow:none;letter-spacing:0;font-weight:500}
 [data-guide] :is(kbd,button){min-width:40px;min-height:34px;width:auto;height:auto;margin:0;padding:2px 9px;border:0;border-radius:var(--guide-round,8px);font:inherit;font-weight:700;letter-spacing:0;text-transform:none;text-shadow:none;transform:none}
@@ -50,7 +54,7 @@ const LOOK = `[data-guide]{text-align:center;text-shadow:none;letter-spacing:0;f
  */
 export function gameGuide(on: Controls<any> | Shell<any, any>, how: { rows: ConstructorParameters<typeof Guide>[0]['rows']; when?: () => boolean; stop?: () => (() => void) | void; change?: () => void; first?: () => Record<string, string> }): Guide {
   const guide = new Guide({
-    ...how, words: () => WORDS[lang()],
+    ...how, rows: (device) => [...how.rows(device), ...also(device)], words: () => WORDS[lang()],
     // The list of mods lies over everything and has its own keys.
     when: () => !document.querySelector('#mods[role=dialog]:not([hidden])') && how.when?.() !== false,
   });
