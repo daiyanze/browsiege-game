@@ -61,9 +61,13 @@ h1{font-size:clamp(64px,10vw,140px);color:var(--cream);text-shadow:0 .055em 0 #9
 #code i.at{box-shadow:inset 0 -7px 0 var(--red)}
 #pads{display:grid;grid-template-columns:repeat(7,minmax(44px,56px));gap:4px}
 #pads button{background:var(--plum);font-size:19px}
+#wayTabs{display:flex;align-items:center;gap:4px;margin-bottom:12px}body:not(.pads) #wayTabs .cap{display:none}#wayTabs button{font:400 23px/1 Poster,system-ui,sans-serif;color:#fff9;padding:0 14px;min-height:46px;position:relative}#wayTabs [aria-pressed=true]{color:#fff}#wayTabs [aria-pressed=true]::after{content:"";position:absolute;left:14px;right:14px;bottom:3px;height:4px;background:var(--gold)}
+#near{height:min(300px,44vh);display:flex;flex-direction:column;gap:8px}#nearList{display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;scrollbar-width:none;padding:3px;margin:-3px}#nearList:empty{display:none}
+#nearList button{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;min-height:66px;padding:8px 16px;text-align:left;background:var(--plum)}#nearList button:hover,#nearList button:focus{background:#93424a}
+#nearList b{font:700 19px/1.3 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#nearList em{font:400 24px/1 Poster,system-ui,sans-serif;grid-row:1/3;grid-column:2;font-style:normal}#nearList small{font-size:14px;color:#e3c9b4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#nearList .shut{opacity:.6}#party #nearLine{margin:4px 0 0}
 #party .two{align-items:center;gap:clamp(18px,5vw,60px)}
 #party .two h2{font-size:28px;margin-bottom:12px}
-#party p{margin:0 0 16px;max-width:30em;color:#e3c9b4}#hosts{display:flex;flex-wrap:wrap;gap:10px}#party #serveLine{margin:14px 0 0}#serve{background:var(--plum)}#serve:hover,#serve:focus{background:#93424a}
+#party p{margin:0 0 16px;max-width:30em;color:#e3c9b4}#hosts{display:flex;flex-wrap:wrap;gap:10px}#party #serveLine{margin:14px 0 0}#serve,#serveLock{background:var(--plum)}#serve:hover,#serve:focus,#serveLock:hover,#serveLock:focus{background:#93424a}#nearList .locked em::before{content:"";display:inline-block;width:20px;height:22px;margin-right:10px;vertical-align:-3px;background:var(--gold);clip-path:path(evenodd,"M3 9V6a7 6 0 0 1 14 0V9H20V22H0V9ZM7 9H13V6a3 3 0 0 0-6 0Z")}
 .say{min-height:2.6em;color:var(--gold);margin:0}
 
 #hud{position:fixed;inset:0;pointer-events:none;padding:calc(12px + var(--t)) calc(var(--side) + var(--r)) calc(16px + var(--b)) calc(var(--side) + var(--l))}
@@ -189,7 +193,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .bar h2{font-size:30px}
 .two>button{padding:14px 14px 16px;min-height:200px}.two>button b{font-size:34px}
-#party .two{grid-template-columns:minmax(0,1fr);gap:22px}.tints{flex:1 0 100%;flex-wrap:nowrap;gap:2px}.tints button{flex:1;width:auto;min-width:0;padding:6px 4px}#pads{grid-template-columns:repeat(7,1fr)}#party .two h2{font-size:25px;margin-bottom:8px}
+#party .two{grid-template-columns:minmax(0,1fr);gap:22px}.tints{flex:1 0 100%;flex-wrap:nowrap;gap:2px}.tints button{flex:1;width:auto;min-width:0;padding:6px 4px}#pads{grid-template-columns:repeat(7,1fr)}#party .two h2{font-size:25px;margin-bottom:8px}#near{height:276px}
 #board .bar{flex-wrap:wrap}#board .tiles b{font-size:21px}#board strong{font-size:14px}#board .tiles span,#board em{font-size:13px}
 .pages{gap:0;flex-wrap:wrap;align-content:stretch}.pages>.tiles{order:-1;flex:0 0 100%;height:100%}
 .line{flex-wrap:wrap}#rows{gap:3px 40px;padding-top:4px}.line>span:first-child{font-size:16px;flex:1 1 5em}.pick>span{width:7.4em}
@@ -217,12 +221,12 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 @media(min-width:761px) and (max-width:1100px) and (min-height:481px){}
 @media(max-width:760px) and (max-height:620px) and (min-height:481px){.full{padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}#set{gap:8px}#rows{padding-top:4px;gap:2px}.line{min-height:46px}
 #drinks{gap:6px}#cups{gap:6px}#cups .sort{padding:6px 10px;gap:0 12px}#cups img{width:36px;height:48px}#cups b{font-size:22px}#cups span{font-size:13px}#cups button{min-height:44px}
-#party .two{gap:12px}#party .two>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}#party .two>div:first-child h2{margin:0}#party p:not(.say){display:none}#code i{height:48px;line-height:48px}.say{min-height:1.3em;font-size:13px}}
+#party .two{gap:12px}#party .two>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}#party .two>div:first-child h2{margin:0}#party p:not(.say){display:none}#code i{height:48px;line-height:48px}.say{min-height:1.3em;font-size:13px}#near{height:236px}#party #nearLine{display:block}#wayTabs{margin-bottom:6px}}
 @media(max-height:480px){
 .full{padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}
 #title{flex-direction:row;background:linear-gradient(90deg,#1d0f2200,#1d0f22d9 45%,#1d0f22f5)}#title>div:first-child{flex:1;flex-direction:row;align-items:center;justify-content:space-between;padding:0;gap:20px}h1{font-size:min(12vw,92px)}#menu{gap:2px}#menu button{font-size:24px;min-height:46px;min-width:min(330px,46vw);width:auto}
 .bar h2{font-size:27px}.two>button{min-height:120px;padding:12px 16px}.two>button b{font-size:32px}.mid{gap:8px}
-#party .two{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:20px}#party .two h2{font-size:22px;margin-bottom:4px}#party p{font-size:13px;margin-bottom:8px}#code i{width:40px;height:44px;font-size:30px;line-height:44px}#pads{grid-template-columns:repeat(9,1fr);gap:3px}.say{min-height:1.3em}
+#party .two{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:20px}#party .two h2{font-size:22px;margin-bottom:4px}#party p{font-size:13px;margin-bottom:8px}#code i{width:40px;height:44px;font-size:30px;line-height:44px}#pads{grid-template-columns:repeat(9,1fr);gap:3px}.say{min-height:1.3em}#near{height:190px}#wayTabs{margin-bottom:4px}#wayTabs button{font-size:20px;min-height:44px}#nearList button{min-height:54px;padding:4px 14px}#nearList b{font-size:17px}#nearList em{font-size:20px}#nearList small{font-size:13px}
 
 .pages{flex-wrap:nowrap;gap:8px}.pages>.tiles{order:0;flex:1;height:100%}
 
@@ -278,7 +282,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #boardNone{align-self:center}
 
 /* Pages slide. Those that go keep the place where they were. */
-.tiles{position:relative}.slides{overflow:clip}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute!important;pointer-events:none;margin:0}
+.tiles{position:relative}.slides{overflow:clip}@media(max-width:760px){.slides{overflow:visible}}.pages[hidden]~.deck .leaf{display:none}[hidden].going{display:var(--as)!important;position:absolute!important;pointer-events:none;margin:0}
 
 /* The way into a game and back. */
 .opening>:not(#stage){visibility:visible!important}
@@ -315,7 +319,8 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #denGame{display:flex;flex-direction:column;gap:14px;min-width:0}#denPic{width:100%;max-width:calc(38vh*1.657);aspect-ratio:640/386;box-shadow:0 12px 40px #000a}#denPic img{width:100%;height:100%;object-fit:cover}#denNone{height:100%;display:grid;place-items:center;background:var(--plum);font:400 110px/1 Poster,system-ui,sans-serif;color:#fff3}
 #denName{font-size:clamp(34px,4vw,54px)}#denLine{margin:6px 0 0;font-size:16px;color:#e3c9b4;text-wrap:pretty}#denLine.many{color:var(--gold)}#denDo{display:flex;gap:12px;flex-wrap:wrap}#denGo{min-width:180px;max-width:100%;overflow-wrap:anywhere;line-height:1.15}#denGo.off{background:var(--wine);box-shadow:0 5px 0 #0006}#denPick{min-height:54px}
 #den .count{position:static}body:has(#den:not([hidden])):not(.in) #feed{display:none}
-@media(max-width:760px){#den .does button:is(#denChat,#denMic)>span:not(.count){display:none}}
+@media(max-width:1000px){#den .does button:is(#denChat,#denMic,#denLock)>span:not(.count){display:none}}@media(max-width:560px){#den :is(.deck,.does){gap:5px}#den .does button{padding:0 8px;gap:5px}#den .no svg{display:block;width:20px;height:20px}#den .no span{display:none}}
+@media(min-width:761px) and (min-height:481px) and (max-height:640px){#den{gap:6px}#denCode{font-size:34px}#denPic{max-width:calc(27vh*1.657)}#denGame{gap:8px}#denList{gap:4px}#denList>*{height:min(58px,7.4vh)}#denName{font-size:30px}}
 @media(max-width:760px) and (min-height:481px){#denHead{flex-wrap:wrap}#denHead>span{font-size:22px}#denCode{font-size:38px}#denHead p{font-size:13px;flex:0 0 100%}#denMid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:space-evenly;gap:14px}#denGame{order:-1;display:grid;grid-template-columns:minmax(110px,38%) minmax(0,1fr);gap:12px}#denDo{grid-column:1/-1;flex-wrap:nowrap}#denGo{flex:1;min-width:0;padding:0 10px;font-size:18px}#denPick{padding:0 14px;font-size:15px}#denName{font-size:28px;overflow-wrap:anywhere}#denLine{font-size:13.5px}#denNone{font-size:64px}
 #denList{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#denList>*{height:56px;gap:6px}#denList .who{margin-left:7px}#denList img{display:none}#denList b{font-size:14px}#denList small{font-size:12px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}}
 @media(max-width:760px) and (min-height:481px) and (max-height:620px){#denCode{font-size:32px}#denHead p{font-size:12px}#denMid{gap:8px}#denName{font-size:23px}#denLine{font-size:12.5px;margin-top:3px}#denList>*{height:50px}#denList .who{height:45px}#denGo,#denPick{min-height:46px}#denDo{gap:8px}}
@@ -330,7 +335,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #askNone{margin:0;font-size:18px;text-align:center;min-height:140px}
 #comms{position:absolute;right:calc(var(--side) + var(--r));top:calc(68px + var(--t));display:flex;gap:8px;align-items:stretch}#comms>button{background:var(--plum);box-shadow:0 4px 0 var(--dark);min-height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:14px}
 #room b{font-size:22px;letter-spacing:.08em;color:var(--gold)}
-.mic .slash{stroke:var(--red);stroke-width:3}.mic[aria-pressed=true] .slash{display:none}#comms .mic[aria-pressed=true],.does .mic[aria-pressed=true]{background:var(--red);color:#fff}
+.does #denLock[aria-pressed=true]{background:var(--gold);color:var(--dark)}.mic .slash{stroke:var(--red);stroke-width:3}.mic[aria-pressed=true] .slash{display:none}#comms .mic[aria-pressed=true],.does .mic[aria-pressed=true]{background:var(--red);color:#fff}
 .count{font:400 18px/22px Poster,system-ui,sans-serif;background:var(--gold);color:var(--dark);min-width:22px;padding:0 5px;text-align:center}
 #heads .talks{box-shadow:0 0 0 3px var(--gold)}#heads em{position:absolute;left:50%;bottom:calc(100% + 7px);translate:-50% 0;background:#fff6e2;color:var(--dark);font-style:normal;font-size:15px;line-height:1.2;padding:7px 10px;width:max-content;max-width:230px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #feed{position:fixed;z-index:4;right:calc(var(--side) + var(--r));top:calc(124px + var(--t));display:grid;gap:4px;justify-items:end;pointer-events:none;width:min(300px,64vw)}#feed div{background:#1d0f22d9;padding:6px 10px;font-size:14px;line-height:1.25;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}#feed b{font:inherit;margin-right:7px}
@@ -376,12 +381,12 @@ body:has(#talk:not([hidden])) #feed{display:none}
   <div class="deck"><div class="does"><span class="key"><i class="cap" data-do="cross"></i><span data-t="pick"></span></span><span class="key"><i class="cap" data-do="yes"></i><span data-t="ok"></span></span></div></div></section>
 <section id="modes" class="screen full solid" hidden></section>
 <section id="party" class="screen full" hidden>
-  <div class="mid"><div class="two"><div><h2 id="hostName"></h2><p id="hostLine"></p><div id="hosts"><button id="host" class="go" data-first></button><button id="serve" hidden></button></div><p id="serveLine" hidden></p></div><div><h2 data-t="join"></h2><div id="code"><i></i><i></i><i></i><i></i><button data-label="wipe">⌫</button></div><div id="pads"></div></div></div><p class="say" id="partySay" role="status"></p></div>
+  <div class="mid"><div class="two"><div><h2 id="hostName"></h2><p id="hostLine"></p><div id="hosts"><button id="host" class="go" data-first></button><button id="serve" hidden></button><button id="serveLock" hidden></button></div><p id="serveLine" hidden></p></div><div id="joins"><h2 id="joinName" data-t="join"></h2><nav id="wayTabs" hidden><i class="cap" data-do="less"></i><button id="byList" data-t="near"></button><button id="byCode" data-t="byCode"></button><i class="cap" data-do="more"></i></nav><div id="near" hidden><div id="nearList"></div><p id="nearLine" role="status"></p></div><div id="typing"><div id="code"><i></i><i></i><i></i><i></i><button data-label="wipe">⌫</button></div><div id="pads"></div></div></div></div><p class="say" id="partySay" role="status"></p></div>
   <div class="deck"><div class="does"><button class="no back" tabindex="-1" data-label="back"><i class="cap" data-do="no"></i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg><span data-t="back"></span></button><span class="key"><i class="cap" data-do="yes"></i><span data-t="ok"></span></span></div></div></section>
 <section id="den" class="screen full solid" hidden><img class="haze" id="denHaze" alt="">
-  <div id="denHead"><span data-t="room"></span><b id="denCode"></b><p data-t="sameNet"></p></div>
+  <div id="denHead"><span data-t="room"></span><b id="denCode"></b><p id="denWho"></p></div>
   <div id="denMid"><div id="denList"></div><div id="denGame"><div id="denPic"><img id="denArt" alt=""><div id="denNone" hidden>?</div></div><div id="denTell" role="status"><h2 id="denName"></h2><p id="denLine"></p></div><div id="denDo"><button id="denGo" class="go" data-first></button><button id="denPick" class="plate" data-t="denPick"></button></div></div></div>
-  <div class="deck"><div class="does"><button class="no back" tabindex="-1" data-label="back"><i class="cap" data-do="no"></i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg><span data-t="leaveRoom"></span></button><button id="denHall"><i class="cap" data-do="next"></i><span data-t="denTo"></span></button><button id="denChat" data-label="chat"><i class="cap" data-do="title"></i><svg viewBox="0 0 24 24"><path d="M3 4h18v12H11l-5 5v-5H3z"/></svg><span data-t="chat"></span><span class="count" hidden></span></button><button id="denMic" class="mic" data-label="mic" aria-pressed="false"><i class="cap" data-do="act"></i><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/><path class="slash" d="M4 3l16 18"/></svg><span data-t="mic"></span></button></div></div></section>
+  <div class="deck"><div class="does"><button class="no back" tabindex="-1" data-label="back"><i class="cap" data-do="no"></i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg><span data-t="leaveRoom"></span></button><button id="denHall"><i class="cap" data-do="next"></i><span data-t="denTo"></span></button><button id="denLock" aria-pressed="false"><i class="cap" data-do="prev"></i><svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg><span></span></button><button id="denChat" data-label="chat"><i class="cap" data-do="title"></i><svg viewBox="0 0 24 24"><path d="M3 4h18v12H11l-5 5v-5H3z"/></svg><span data-t="chat"></span><span class="count" hidden></span></button><button id="denMic" class="mic" data-label="mic" aria-pressed="false"><i class="cap" data-do="act"></i><svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/><path class="slash" d="M4 3l16 18"/></svg><span data-t="mic"></span></button></div></div></section>
 <section id="shelf" class="screen full solid" hidden><img class="haze" alt="">
   <div class="sorts" id="cats"><button class="turns" tabindex="-1" data-by="-1" data-label="before"><i class="cap" data-do="less"></i></button><nav id="kinds"></nav><button class="turns" tabindex="-1" data-by="1" data-label="after"><i class="cap" data-do="more"></i></button></div>
   <div class="pages"><main id="games" class="tiles"></main></div>

@@ -84,6 +84,9 @@ public class Lan extends Plugin {
         return good;
     }
 
+    /** Whether this phone is in any network with others in it. */
+    static boolean here() { try { return !own().isEmpty(); } catch (IOException e) { return false; } }
+
     @PluginMethod
     public void addresses(PluginCall call) {
         work.execute(() -> {
