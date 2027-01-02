@@ -19,10 +19,10 @@ if (window.lobbyWires) sayAddress(window.lobbyWires);
 export const canMeet = !!way;
 
 /** How one looks to the others. `in` is the game one is playing. */
-export interface Self { name: string; hero: string; tint: number; in: string; /** When one sat down at that game: later than everybody who was there. */ sat: number; /** The drink in one's hand, 0 for none. */ cup: number; on: Outfit; /** What they have out of the bag. */ has: Tool[] }
+export interface Self { name: string; hero: string; tint: number; in: string; /** When one sat down at that game: later than everybody who was there. */ sat: number; /** The drink in one's hand, 0 for none. */ cup: number; on: Outfit; /** What they have out of the bag. */ has: Tool[]; /** In the room without the hall, see den.ts, or in a game that began there. */ den: boolean; /** The game one would like to play there, or ''. */ wish: string }
 export interface Mate extends Self { id: number; away: boolean }
 export interface Spot { x: number; z: number; /** How high the feet are. */ y: number; way: number; moves: boolean }
-export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; ended(): void }
+export interface Told { /** Something for those who have this game open. */ table(from: number, game: string, data: unknown): void; /** Somebody came, went or looks different. */ mates(): void; at(id: number, spot: Spot): void; /** Somebody let something off, or won something: what, and how much of it. */ did(id: number, what: string, n: number): void; /** Somebody takes everybody in the room without the hall into this game, '' for one that is not known here. */ starts(id: number, game: string): void; ended(): void }
 
 /** People see where somebody is so many times a second, and in between they walk on. */
 const OFTEN = 80;
@@ -53,13 +53,15 @@ export class Company {
   get code(): string { return this.line.code; }
   /** A server holds the room, and nobody in it is missed. */
   get served(): boolean { return this.line.served; }
+  /** Who has the room, or -1 for a server. */
+  get lead(): number { return this.line.lead; }
   /** Which player one is, from 0, in the order in which they came. */
   get me(): number { return this.line.me; }
   /** Everybody, oneself too, by their number. Each has a colour that no one before them has. */
   get all(): Mate[] {
     const used = new Set<number>();
     return [...this.line.seats].sort((a, b) => a.id - b.id).map((s) => {
-      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', sat: 0, cup: 0, on: {}, has: [] };
+      const k = s.id === this.me ? this.self : this.known.get(s.id) ?? { name: s.name, hero: 'badger', tint: s.id % TINTS.length, in: '', sat: 0, cup: 0, on: {}, has: [], den: false, wish: '' };
       let tint = k.tint;
       while (used.has(tint) && used.size < TINTS.length) tint = (tint + 1) % TINTS.length;
       used.add(tint);
@@ -75,6 +77,8 @@ export class Company {
   hand(game: string, d: unknown, to?: number, fast = false): void { this.line.say({ t: 'table', g: game, d }, { to, fast }); }
   /** For all to see: something out of the bag, or what the wheel gave. */
   show(what: string, n = 0): void { this.line.say({ t: 'did', what, n }); }
+  /** Everybody who waits comes along into this game. */
+  start(game: string): void { this.line.say({ t: 'go', g: game }); }
   walk(p: Spot): void {
     const now = performance.now(), text = `${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y.toFixed(2)} ${p.way} ${+p.moves}`;
     if (now - this.sent < OFTEN || (text === this.last && now - this.sent < 1000)) return;
@@ -97,6 +101,7 @@ export class Company {
     }
     if (d?.t === 'did' && (['confetti', 'rocket', 'coins', 'cookies', 'tool', 'drink', 'jackpot'].includes(d.what) || (typeof d.what === 'string' && wearOf(d.what)))) this.told.did(from, d.what, Number.isInteger(d.n) && d.n >= 0 && d.n <= 5000 ? d.n : 0);
     if (d?.t === 'table') this.told.table(from, String(d.g), d.d);
+    if (d?.t === 'go' && this.known.get(from)?.den) this.told.starts(from, GAMES.some((g) => g.id === d.g) ? d.g : '');
     if (d?.t !== 'me' || from === SERVER) return;
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),
@@ -106,6 +111,7 @@ export class Company {
       sat: Number.isSafeInteger(d.sat) && d.sat > 0 ? d.sat : 0,
       cup: [1, 2, 3].includes(d.cup) ? d.cup : 0,
       on: outfit(d.on), has: LASTING.filter((h) => Array.isArray(d.has) && d.has.includes(h)),
+      den: d.den === true, wish: GAMES.some((g) => g.id === d.wish) ? String(d.wish) : '',
     });
     this.told.mates();
   }
