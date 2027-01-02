@@ -4,7 +4,7 @@ export const LANGS = { zh: ['zh-CN', '中文'], en: ['en', 'English'], fr: ['fr'
 export type Lang = keyof typeof LANGS;
 
 const zh = {
-  pick: '选择', ok: '确定', points: '字节币和 Cookie', wipePoints: '重置点数', wipeSure: '再按一次，全部重置', wiped: '点数已重置：{n} 字节币，0 个 Cookie',
+  ways: '单人 / 多人', pick: '选择', ok: '确定', points: '字节币和 Cookie', wipePoints: '重置点数', wipeSure: '再按一次，全部重置', wiped: '点数已重置：{n} 字节币，0 个 Cookie',
   title: '游戏大厅', enter: '进入大厅', listSolo: '全部游戏（单人）', list: '所有游戏', settings: '设置', quit: '退出', back: '返回', done: '好了', toTitle: '回标题画面', before: '上一个', after: '下一个', on: '开', off: '关',
   solo: '单人', soloLine: '自己逛，想玩哪款走过去', multi: '多人', multiLine: '同一个 Wi-Fi 的朋友一起逛，最多 8 人',
   host: '开一个房间', hostLine: '开好以后会显示 4 位房间码，告诉朋友就行。', hostDo: '开房间', serve: '开服务器', serveLine: '这台电脑开着就行，不用玩，也不用留在房间里。关掉窗口也不断。', servedAt: '服务器开着：{code}', servedLine: '{n} 人在里面。关掉窗口它也在，要停就按“关掉服务器”。', goIn: '进去玩', serveStop: '关掉服务器', serving: '正在开服务器…', serveOn: '服务器开好了，把 {code} 告诉朋友。', serveOff: '服务器关了。', movedCode: '网络变了，新的房间码是 {code}', openHall: '打开大厅', join: '输入朋友的房间码', wipe: '删掉一位',
@@ -13,7 +13,7 @@ const zh = {
   hostLeft: '房间断了，现在只剩你自己。', noHall: '这台设备画不出大厅，从全部游戏里挑一款玩吧。', playing: '在玩 {game}', came: '{name} 来了', left: '{name} 走了',
   name: '名字', dice: '换一个名字', tint: '颜色', taken: '这个颜色有人用了，这一屋里先给你{n}色', beast: '动物', change: '换',
   tint_0: '红', tint_1: '蓝', tint_2: '黄', tint_3: '绿', tint_4: '紫', tint_5: '橙', tint_6: '粉', tint_7: '青',
-  tab_player: '玩家', tab_audio: '声音', tab_controls: '按键', tab_video: '画面', tab_power: '省电', most: '单机帧率', most_all: '不限', most_60: '最多 60', fine: '游戏清晰度', doze: '切走时大厅少画', lang: '语言',
+  tab_player: '玩家', tab_audio: '声音', tab_controls: '按键', tab_video: '画面', tab_power: '省电', most: '单机帧率', most_all: '不限', most_60: '最多 60', fine: '游戏清晰度', doze: '没人用时大厅少画', lang: '语言',
   music: '音乐', sound: '音效', gamesLoud: '游戏里的声音', buzz: '震动',
   do_up: '往上走', do_left: '往左走', do_down: '往下走', do_right: '往右走', facts: '详情', controls: '操作', goBack: '回到上一页', amount: '兑换多少', do_play: '开始游戏', do_who: '换装扮', do_list: '所有游戏', do_jump: '跳', do_map: '大厅地图', fps: '显示帧数', map: '显示小地图', exit: '出口', exitLine: '离开大厅，回到主菜单', toMenu: '退出', goThere: '走过去',
   pressKey: '按一下想用的键，Esc 取消', pressPad: '按一下手柄上想用的键', keyNot: '这个键有固定用处，换一个', noPad: '先接上手柄，再按一下它',
@@ -47,7 +47,7 @@ const zh = {
 export type Key = keyof typeof zh;
 type Words = Record<Key, string>;
 const en: Words = {
-  pick: 'Choose', ok: 'OK', points: 'Bytes and cookies', wipePoints: 'Reset points', wipeSure: 'Press again to reset', wiped: 'Reset: {n} bytes and no cookies',
+  ways: 'Solo / Together', pick: 'Choose', ok: 'OK', points: 'Bytes and cookies', wipePoints: 'Reset points', wipeSure: 'Press again to reset', wiped: 'Reset: {n} bytes and no cookies',
   title: 'Game lobby', enter: 'Enter the lobby', listSolo: 'All games (solo)', list: 'All games', settings: 'Settings', quit: 'Quit', back: 'Back', done: 'Done', toTitle: 'Title screen', before: 'previous', after: 'next', on: 'On', off: 'Off',
   solo: 'Solo', soloLine: 'Look around alone and walk up to a game', multi: 'Together', multiLine: 'With friends on the same Wi-Fi, up to 8',
   host: 'Open a room', hostLine: 'You get a 4-letter code. Tell your friends.', hostDo: 'Open', serve: 'Start a server', serveLine: 'This computer only has to stay on. Nobody needs to play here, and closing the window does not end it.', servedAt: 'Server on: {code}', servedLine: '{n} here. It stays when you close the window, until you stop it.', goIn: 'Go in', serveStop: 'Stop the server', serving: 'Starting the server…', serveOn: 'The server is on. Tell your friends {code}.', serveOff: 'The server is off.', movedCode: 'The network has changed. The new code is {code}', openHall: 'Open the lobby', join: 'Enter a friend’s code', wipe: 'Delete one',
@@ -56,7 +56,7 @@ const en: Words = {
   hostLeft: 'The room is gone. You are on your own now.', noHall: 'This device cannot draw the lobby. Pick from all games instead.', playing: 'playing {game}', came: '{name} is here', left: '{name} has left',
   name: 'Name', dice: 'Another name', tint: 'Colour', taken: 'Somebody has that colour. In this room you are {n}', beast: 'Animal', change: 'Change',
   tint_0: 'red', tint_1: 'blue', tint_2: 'yellow', tint_3: 'green', tint_4: 'purple', tint_5: 'orange', tint_6: 'pink', tint_7: 'teal',
-  tab_player: 'Player', tab_audio: 'Sound', tab_controls: 'Controls', tab_video: 'Video', tab_power: 'Power', most: 'Frame rate, solo', most_all: 'No limit', most_60: '60 at most', fine: 'Game sharpness', doze: 'Hall rests in background', lang: 'Language',
+  tab_player: 'Player', tab_audio: 'Sound', tab_controls: 'Controls', tab_video: 'Video', tab_power: 'Power', most: 'Frame rate, solo', most_all: 'No limit', most_60: '60 at most', fine: 'Game sharpness', doze: 'Hall rests when idle', lang: 'Language',
   music: 'Music', sound: 'Sound effects', gamesLoud: 'Volume in games', buzz: 'Vibration',
   do_up: 'Walk up', do_left: 'Walk left', do_down: 'Walk down', do_right: 'Walk right', facts: 'Details', controls: 'Controls', goBack: 'Go back', amount: 'How many', do_play: 'Play', do_who: 'Change looks', do_list: 'All games', do_jump: 'Jump', do_map: 'Map', fps: 'Show the frame rate', map: 'Show the map', exit: 'Exit', exitLine: 'Leave the hall for the main menu', toMenu: 'Leave', goThere: 'Walk there',
   pressKey: 'Press the key you want, Esc to cancel', pressPad: 'Press the button you want', keyNot: 'That key is taken for good. Try another', noPad: 'Plug in a gamepad and press a button first',
@@ -88,7 +88,7 @@ const en: Words = {
   denTo: 'To the lobby', denPick: 'Pick a game', denThis: 'Pick this', denLeads: 'host', denWants: 'wants {game}', denOpen: 'has not picked', denHall: 'in the lobby', denToo: 'Pick {game} too', denNone: 'What to play?', denHow: 'Everybody picks a game. The one most people want comes next.', denVotes: 'Wanted by {n}, for up to {m} players', denMany: 'Only {m} can play this together. The others wait for the next round.', denOn: '{n} playing now', denJoin: 'Join them', denWait: 'Waiting for {name}', denBegun: '{name} has started {game}', denBack: 'Pick a game together', leaveSure: 'Once more to leave the room',
 };
 const fr: Words = {
-  pick: 'Choisir', ok: 'OK', points: 'Octets et cookies', wipePoints: 'Réinitialiser', wipeSure: 'Encore pour confirmer', wiped: 'Remis à zéro : {n} octets, aucun cookie',
+  ways: 'Seul / À plusieurs', pick: 'Choisir', ok: 'OK', points: 'Octets et cookies', wipePoints: 'Réinitialiser', wipeSure: 'Encore pour confirmer', wiped: 'Remis à zéro : {n} octets, aucun cookie',
   title: 'Salle de jeux', enter: 'Entrer dans la salle', listSolo: 'Tous les jeux (solo)', list: 'Tous les jeux', settings: 'Réglages', quit: 'Quitter', back: 'Retour', done: 'OK', toTitle: 'Écran titre', before: 'précédent', after: 'suivant', on: 'Oui', off: 'Non',
   solo: 'Seul', soloLine: 'Se promener et aller vers un jeu', multi: 'À plusieurs', multiLine: 'Avec des amis sur le même Wi-Fi, jusqu’à 8',
   host: 'Ouvrir une salle', hostLine: 'Un code de 4 lettres s’affiche. Donnez-le à vos amis.', hostDo: 'Ouvrir', serve: 'Lancer un serveur', serveLine: 'Cet ordinateur doit seulement rester allumé. Inutile d’y jouer, et fermer la fenêtre ne l’arrête pas.', servedAt: 'Serveur actif : {code}', servedLine: '{n} ici. Il reste actif fenêtre fermée, jusqu’à ce que vous l’arrêtiez.', goIn: 'Entrer', serveStop: 'Arrêter le serveur', serving: 'Lancement du serveur…', serveOn: 'Le serveur est prêt. Donnez {code} à vos amis.', serveOff: 'Le serveur est arrêté.', movedCode: 'Le réseau a changé. Nouveau code : {code}', openHall: 'Ouvrir le hall', join: 'Entrer le code d’un ami', wipe: 'Effacer',
@@ -97,7 +97,7 @@ const fr: Words = {
   hostLeft: 'La salle n’existe plus. Vous continuez sans les autres.', noHall: 'Cet appareil ne peut pas afficher la salle. Choisissez dans tous les jeux.', playing: 'joue à {game}', came: '{name} est là', left: '{name} est parti',
   name: 'Nom', dice: 'Un autre nom', tint: 'Couleur', taken: 'Cette couleur est prise. Dans cette salle, la vôtre est : {n}', beast: 'Animal', change: 'Changer',
   tint_0: 'rouge', tint_1: 'bleu', tint_2: 'jaune', tint_3: 'vert', tint_4: 'violet', tint_5: 'orange', tint_6: 'rose', tint_7: 'turquoise',
-  tab_player: 'Joueur', tab_audio: 'Son', tab_controls: 'Touches', tab_video: 'Image', tab_power: 'Énergie', most: 'Images/s en solo', most_all: 'Illimité', most_60: '60 maximum', fine: 'Netteté des jeux', doze: 'Salle au repos en arrière-plan', lang: 'Langue',
+  tab_player: 'Joueur', tab_audio: 'Son', tab_controls: 'Touches', tab_video: 'Image', tab_power: 'Énergie', most: 'Images/s en solo', most_all: 'Illimité', most_60: '60 maximum', fine: 'Netteté des jeux', doze: 'Salle au repos si inactif', lang: 'Langue',
   music: 'Musique', sound: 'Bruitages', gamesLoud: 'Volume des jeux', buzz: 'Vibration',
   do_up: 'Monter', do_left: 'Aller à gauche', do_down: 'Descendre', do_right: 'Aller à droite', facts: 'Infos', controls: 'Commandes', goBack: 'Revenir', amount: 'Combien', do_play: 'Jouer', do_who: 'Changer de look', do_list: 'Tous les jeux', do_jump: 'Sauter', do_map: 'Plan', fps: 'Afficher les images par seconde', map: 'Afficher le plan', exit: 'Sortie', exitLine: 'Quitter la salle, retour au menu', toMenu: 'Quitter', goThere: 'Y aller',
   pressKey: 'Appuyez sur la touche voulue, Échap pour annuler', pressPad: 'Appuyez sur le bouton voulu', keyNot: 'Cette touche est réservée. Essayez-en une autre', noPad: 'Branchez une manette et appuyez sur un bouton',
@@ -129,7 +129,7 @@ const fr: Words = {
   denTo: 'Vers le hall', denPick: 'Choisir un jeu', denThis: 'Choisir', denLeads: 'hôte', denWants: 'veut {game}', denOpen: 'n’a pas choisi', denHall: 'dans le hall', denToo: 'Choisir aussi {game}', denNone: 'On joue à quoi ?', denHow: 'Chacun choisit un jeu. Le plus demandé passe en premier.', denVotes: 'Demandé par {n}, jusqu’à {m} joueurs', denMany: '{m} joueurs au plus. Les autres attendent la partie suivante.', denOn: '{n} en train de jouer', denJoin: 'Les rejoindre', denWait: 'En attente de {name}', denBegun: '{name} a lancé {game}', denBack: 'Choisir ensemble', leaveSure: 'Encore une fois pour quitter la salle',
 };
 const de: Words = {
-  pick: 'Wählen', ok: 'OK', points: 'Bytes und Cookies', wipePoints: 'Zurücksetzen', wipeSure: 'Nochmal zum Bestätigen', wiped: 'Zurückgesetzt: {n} Bytes, keine Cookies',
+  ways: 'Allein / Zusammen', pick: 'Wählen', ok: 'OK', points: 'Bytes und Cookies', wipePoints: 'Zurücksetzen', wipeSure: 'Nochmal zum Bestätigen', wiped: 'Zurückgesetzt: {n} Bytes, keine Cookies',
   title: 'Spielhalle', enter: 'In die Halle', listSolo: 'Alle Spiele (allein)', list: 'Alle Spiele', settings: 'Einstellungen', quit: 'Beenden', back: 'Zurück', done: 'Fertig', toTitle: 'Zum Titel', before: 'zurück', after: 'weiter', on: 'An', off: 'Aus',
   solo: 'Allein', soloLine: 'Umsehen und zu einem Spiel laufen', multi: 'Zusammen', multiLine: 'Mit Freunden im selben WLAN, bis zu 8',
   host: 'Raum öffnen', hostLine: 'Du bekommst einen Code aus 4 Zeichen. Sag ihn deinen Freunden.', hostDo: 'Öffnen', serve: 'Server starten', serveLine: 'Der Computer muss nur anbleiben. Hier muss niemand spielen, und er läuft auch ohne Fenster weiter.', servedAt: 'Server läuft: {code}', servedLine: '{n} da. Er läuft auch ohne Fenster, bis du ihn beendest.', goIn: 'Hineingehen', serveStop: 'Server beenden', serving: 'Der Server startet…', serveOn: 'Der Server läuft. Sag deinen Freunden {code}.', serveOff: 'Der Server ist aus.', movedCode: 'Das Netz hat sich geändert. Der neue Code ist {code}', openHall: 'Halle öffnen', join: 'Code eines Freundes eingeben', wipe: 'Zeichen löschen',
@@ -138,7 +138,7 @@ const de: Words = {
   hostLeft: 'Den Raum gibt es nicht mehr. Jetzt bist du allein.', noHall: 'Dieses Gerät kann die Halle nicht zeichnen. Nimm eins aus allen Spielen.', playing: 'spielt {game}', came: '{name} ist da', left: '{name} ist weg',
   name: 'Name', dice: 'Anderer Name', tint: 'Farbe', taken: 'Die Farbe hat schon jemand. In diesem Raum bekommst du {n}', beast: 'Tier', change: 'Wechseln',
   tint_0: 'Rot', tint_1: 'Blau', tint_2: 'Gelb', tint_3: 'Grün', tint_4: 'Lila', tint_5: 'Orange', tint_6: 'Rosa', tint_7: 'Türkis',
-  tab_player: 'Spieler', tab_audio: 'Ton', tab_controls: 'Tasten', tab_video: 'Bild', tab_power: 'Energie', most: 'Bildrate, allein', most_all: 'Voll', most_60: 'Max. 60', fine: 'Schärfe der Spiele', doze: 'Halle ruht im Hintergrund', lang: 'Sprache',
+  tab_player: 'Spieler', tab_audio: 'Ton', tab_controls: 'Tasten', tab_video: 'Bild', tab_power: 'Energie', most: 'Bildrate, allein', most_all: 'Voll', most_60: 'Max. 60', fine: 'Schärfe der Spiele', doze: 'Halle ruht bei Leerlauf', lang: 'Sprache',
   music: 'Musik', sound: 'Geräusche', gamesLoud: 'Lautstärke im Spiel', buzz: 'Vibration',
   do_up: 'Nach oben', do_left: 'Nach links', do_down: 'Nach unten', do_right: 'Nach rechts', facts: 'Infos', controls: 'Steuerung', goBack: 'Zurückgehen', amount: 'Wie viele', do_play: 'Spielen', do_who: 'Umziehen', do_list: 'Alle Spiele', do_jump: 'Springen', do_map: 'Karte', fps: 'Bildrate anzeigen', map: 'Karte zeigen', exit: 'Ausgang', exitLine: 'Zurück zum Hauptmenü', toMenu: 'Verlassen', goThere: 'Hingehen',
   pressKey: 'Drück die gewünschte Taste, Esc bricht ab', pressPad: 'Drück den gewünschten Knopf', keyNot: 'Diese Taste ist fest belegt. Nimm eine andere', noPad: 'Schließ erst ein Gamepad an und drück einen Knopf',
@@ -170,7 +170,7 @@ const de: Words = {
   denTo: 'In die Halle', denPick: 'Spiel wählen', denThis: 'Das hier', denLeads: 'Gastgeber', denWants: 'will {game}', denOpen: 'noch nichts gewählt', denHall: 'in der Halle', denToo: 'Auch {game} wählen', denNone: 'Was spielen wir?', denHow: 'Jeder wählt ein Spiel. Was die meisten wollen, kommt dran.', denVotes: 'Gewünscht von {n}, für bis zu {m} Spieler', denMany: 'Hier spielen höchstens {m} zusammen. Die anderen warten auf die nächste Runde.', denOn: '{n} spielen gerade', denJoin: 'Mitspielen', denWait: 'Warten auf {name}', denBegun: '{name} startet {game}', denBack: 'Zusammen wählen', leaveSure: 'Noch einmal, um den Raum zu verlassen',
 };
 const pt: Words = {
-  pick: 'Escolher', ok: 'OK', points: 'Bytes e cookies', wipePoints: 'Zerar', wipeSure: 'Aperte de novo para zerar', wiped: 'Zerado: {n} bytes e nenhum cookie',
+  ways: 'Sozinho / Com amigos', pick: 'Escolher', ok: 'OK', points: 'Bytes e cookies', wipePoints: 'Zerar', wipeSure: 'Aperte de novo para zerar', wiped: 'Zerado: {n} bytes e nenhum cookie',
   title: 'Salão de jogos', enter: 'Entrar no salão', listSolo: 'Todos os jogos (solo)', list: 'Todos os jogos', settings: 'Ajustes', quit: 'Sair', back: 'Voltar', done: 'Pronto', toTitle: 'Tela inicial', before: 'anterior', after: 'próximo', on: 'Sim', off: 'Não',
   solo: 'Sozinho', soloLine: 'Passeie e vá até um jogo', multi: 'Com amigos', multiLine: 'Com quem está no mesmo Wi-Fi, até 8',
   host: 'Abrir uma sala', hostLine: 'Aparece um código de 4 letras. Passe aos amigos.', hostDo: 'Abrir', serve: 'Iniciar um servidor', serveLine: 'Este computador só precisa ficar ligado. Ninguém precisa jogar nele, e fechar a janela não o encerra.', servedAt: 'Servidor ligado: {code}', servedLine: '{n} aqui. Continua com a janela fechada, até você parar.', goIn: 'Entrar', serveStop: 'Parar o servidor', serving: 'Iniciando o servidor…', serveOn: 'O servidor está pronto. Passe {code} aos amigos.', serveOff: 'O servidor parou.', movedCode: 'A rede mudou. O novo código é {code}', openHall: 'Abrir o salão', join: 'Digite o código de um amigo', wipe: 'Apagar',
@@ -179,7 +179,7 @@ const pt: Words = {
   hostLeft: 'A sala acabou. Agora é só você.', noHall: 'Este aparelho não desenha o salão. Escolha em todos os jogos.', playing: 'jogando {game}', came: '{name} chegou', left: '{name} saiu',
   name: 'Nome', dice: 'Outro nome', tint: 'Cor', taken: 'Essa cor já tem dono. Nesta sala a sua é {n}', beast: 'Bicho', change: 'Trocar',
   tint_0: 'vermelho', tint_1: 'azul', tint_2: 'amarelo', tint_3: 'verde', tint_4: 'roxo', tint_5: 'laranja', tint_6: 'rosa', tint_7: 'turquesa',
-  tab_player: 'Jogador', tab_audio: 'Som', tab_controls: 'Teclas', tab_video: 'Imagem', tab_power: 'Energia', most: 'Quadros/s, solo', most_all: 'Sem limite', most_60: 'Até 60', fine: 'Nitidez dos jogos', doze: 'Salão descansa em 2º plano', lang: 'Idioma',
+  tab_player: 'Jogador', tab_audio: 'Som', tab_controls: 'Teclas', tab_video: 'Imagem', tab_power: 'Energia', most: 'Quadros/s, solo', most_all: 'Sem limite', most_60: 'Até 60', fine: 'Nitidez dos jogos', doze: 'Salão descansa sem uso', lang: 'Idioma',
   music: 'Música', sound: 'Efeitos', gamesLoud: 'Volume dos jogos', buzz: 'Vibração',
   do_up: 'Subir', do_left: 'Ir à esquerda', do_down: 'Descer', do_right: 'Ir à direita', facts: 'Detalhes', controls: 'Controles', goBack: 'Voltar atrás', amount: 'Quantos', do_play: 'Jogar', do_who: 'Mudar o visual', do_list: 'Todos os jogos', do_jump: 'Pular', do_map: 'Mapa', fps: 'Mostrar quadros por segundo', map: 'Mostrar o mapa', exit: 'Saída', exitLine: 'Sair do salão para o menu', toMenu: 'Sair', goThere: 'Ir até lá',
   pressKey: 'Aperte a tecla desejada, Esc cancela', pressPad: 'Aperte o botão desejado', keyNot: 'Essa tecla é fixa. Escolha outra', noPad: 'Conecte um controle e aperte um botão',

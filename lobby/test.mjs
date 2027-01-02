@@ -182,12 +182,12 @@ if (part('title')) {
   const jobs = [];
   jobs.push(async () => { // Somebody who has never been here.
     const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title', kept: null });
-    check('the first thing is the title, with seven things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,多人模式,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
+    check('the first thing is the title, with eight things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,多人模式,自定义主页,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
     const k = await kept(page);
     check('there is a name already', k.name.length > 1 && k.name.length <= 12, k.name);
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
     check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
-    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
     { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden() && await web.locator('#together').isHidden()); await press(web, '#solo'); await web.evaluate(() => window.__hall.stand('bank')); await web.waitForSelector('#sign:not([hidden])'); await press(web, '#play'); check('and the help desk says where it goes with others', /computer or phone app/.test(await web.locator('#helpMeet').innerText()) && await web.locator('#meet').isHidden()); await web.context().close(); }
     check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
     await page.locator('#modes .name button').click();
@@ -327,6 +327,9 @@ if (part('title')) {
     await page.keyboard.press('Escape'); await page.click('#enter');
     await page.locator('#list [data-hero=fox]').click(); check('before the hall one chooses an animal', (await kept(page)).hero === 'fox');
     await page.keyboard.press('e'); await shows(page, '#modes [data-id=cone]'); check('keyboard: and clothes, as at the mirror', await pressed('#slots') === '帽子' && await page.locator('#fitName').innerText() !== '');
+    check('keyboard: alone and together have a key of their own, and the row below names both', await page.locator('#modes :is(#solo, #multi, #askWay) .cap').allInnerTexts().then((t) => t.join()) === '1,2,1,2'); await page.click('#askWay'); check('the button below leads back to them', await focus(page) === 'solo', await focus(page));
+    await page.keyboard.press('2'); check('keyboard: 2 is together', await shows(page, '#party')); await page.keyboard.press('Escape'); await page.keyboard.press('1'); check('keyboard: 1 is alone', await shows(page, '#hallway')); await page.keyboard.press('Escape'); await page.click('#setTitle'); await page.click('#enter'); await page.keyboard.press('e');
+    await page.locator('#list > :not([hidden])').first().focus(); await page.keyboard.press('ArrowLeft'); check('keyboard: so does going left from the first page', await focus(page) === 'solo', await focus(page));
     await page.keyboard.press('q'); await page.waitForTimeout(400); const one = await page.locator('#list > :not([hidden])').first().getAttribute('data-hero');
     await page.keyboard.press('x'); const slides = await page.evaluate(async () => [(await new Promise(requestAnimationFrame), document.querySelectorAll('#list .going').length > 0), parseFloat(document.querySelectorAll('#list > :not([hidden])')[0].style.translate) > 0].join()); check('keyboard: X turns the page, which slides', slides === 'true,true' && await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') !== one, slides);
     check('and nothing is left of the old one', await page.waitForFunction(() => !document.querySelector('#list .going, .slides')).then(() => true, () => false));
@@ -343,7 +346,7 @@ if (part('title')) {
   });
   for (const kind of ['xbox', 'switch']) jobs.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'title' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
-    await pad.press('down', 'down', 'down', 'down', 'down');
+    await pad.press('down', 'down', 'down', 'down', 'down', 'down');
     check(`${kind}: the cross goes down the menu`, await focus(page) === 'settings', await focus(page));
     await pad.press(yes, 'r1', 'r1');
     check(`${kind}: the shoulders turn the pages of the settings`, await page.locator('#tabs [aria-pressed=true]').innerText() === 'Controls');
@@ -358,9 +361,10 @@ if (part('title')) {
     check(`${kind}: one button goes back`, await page.locator('#set').isHidden() && await focus(page) === 'settings', await focus(page));
     await page.locator('#enter').focus();
     await pad.press(yes);
-    check(`${kind}: the keys below are its buttons`, await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()) === (kind === 'switch' ? 'L,R,ZL,ZR,B,A' : 'LB,RB,LT,RT,B,A'), await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()));
+    check(`${kind}: the keys below are its buttons`, await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()) === (kind === 'switch' ? 'X,−,L,R,ZL,ZR,B,X,−,A' : 'Y,⧉,LB,RB,LT,RT,B,Y,⧉,A'), await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()));
     const first = await page.locator('#list > :not([hidden])').first().getAttribute('data-hero'); await pad.press('r2'); check(`${kind}: the triggers turn the page of animals`, await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') !== first); await pad.press('l2', 'r1'); check(`${kind}: and the shoulders go on to the clothes`, await page.locator('#slots [aria-pressed=true]').innerText() === 'Head', await page.locator('#slots [aria-pressed=true]').innerText()); await pad.press('l1');
-    await page.locator('#multi').focus(); await pad.press(yes);
+    await page.locator('#list > :not([hidden])').last().focus(); await pad.press('view'); check(`${kind}: from the clothes one button is together`, await shows(page, '#party'));
+    await pad.press(no); await pad.press('north'); check(`${kind}: and another is alone`, await shows(page, '#hallway')); await press(page, '#cog', '#setTitle', '#enter', '#multi');
     await page.locator('#pads button').first().focus();
     await pad.press(yes, 'right', yes);
     check(`${kind}: a code can be put in with it`, await page.locator('#code').innerText().then((t) => t.replace(/\s/g, '').startsWith('BC')), await page.locator('#code').innerText());
@@ -368,11 +372,21 @@ if (part('title')) {
     check(`${kind}: and back to the title`, await page.locator('#title').isVisible());
     await page.context().close();
   });
+  for (const [device, locale] of [['iPhone SE', 'pt-BR'], ['iPhone SE', 'fr-FR'], [PHONE, 'fr-FR'], [WIDE, 'de-DE']]) jobs.push(async () => { // A phone with a gamepad has the most to show in the least room.
+    const { page, more: pad } = await open(device, locale, (p) => plug(p, 'xbox'), { to: 'title' });
+    await press(page, '#enter'); await pad.press('r1'); await page.waitForTimeout(400); await page.locator('#list > :not([hidden])').last().focus(); await page.waitForTimeout(200);
+    const bad = await page.evaluate(() => [...document.querySelectorAll('#robe .sorts button, #list > *, #robe .deck button, #robe .deck span')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')); }).map((e) => e.textContent || e.id));
+    const over = await page.evaluate(() => ['solo', 'multi'].filter((i) => { const b = document.getElementById(i), r = document.createRange(); r.selectNodeContents(b.querySelector('b')); const c = b.querySelector('.cap').getBoundingClientRect(), w = r.getBoundingClientRect(); return !c.width || w.right > c.left; }));
+    check(`${device} with a gamepad: the row below the clothes fits, and the keys beside the words above`, !bad.length && !over.length, [...bad, ...over].join(' | '));
+    await pad.press('view'); check(`${device} with a gamepad: and one button is together`, await shows(page, '#party'));
+    await page.context().close();
+  });
   jobs.push(async () => { // A finger.
     const { page } = await open(PHONE, 'zh-CN', undefined, { to: 'title' });
     await page.tap('#settings'); await page.tap('#tabs > :nth-child(4)'); await page.tap('[data-set=calm] button:last-child'); await page.tap('#done');
     check('phone: a setting', (await kept(page)).calm === true);
-    await page.tap('#enter'); await page.tap('#modes .tints button:nth-child(1)'); await page.tap('#modes .name button'); await page.tap('#solo');
+    await page.tap('#enter'); await page.tap('#modes .tints button:nth-child(1)'); await page.tap('#modes .name button');
+    await page.tap('#list > :not([hidden])'); await page.tap('#slots > :nth-child(2)'); check('phone: alone and together stay in reach of a finger', await page.locator('#solo').isVisible() && await page.locator('#multi').isVisible() && await page.locator('#askWay').isHidden()); await page.tap('#solo');
     await ready(page);
     await page.tap('#cog');
     check('phone: the cog opens the settings', await shows(page, '#set'));
@@ -437,7 +451,7 @@ if (part('power')) {
     const before = await play();
     check('power: nothing is held back until somebody asks for it', before.drawn > 90 && before.sharp === 2, JSON.stringify(before));
     await page.goto(URL); await press(page, '#settings', '#tabs > :nth-child(5)');
-    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests in background', (await page.locator('#rows').innerText()));
+    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests when idle', (await page.locator('#rows').innerText()));
     await row(page, 1).click();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     check('power: mouse and keyboard set them', await set(page) === '60,1.5,true', await set(page));
@@ -501,6 +515,15 @@ if (part('power')) {
     check('power: whoever holds a gamepad is still here', held > Math.min(front * 0.6, 60), `${front} then ${held}`);
     await page.evaluate(() => { navigator.getGamepads = () => []; window.front = true; });
     const back = await rate(); check('power: and in front again it is as before', back > front * 0.6, `${front} then ${back}`);
+    // Nobody touches anything, here for two seconds and not for 30. The gamepad of above counts for ten seconds more.
+    await page.evaluate(() => { window.__pace.doze = 2; }); await page.waitForTimeout(10500);
+    const alone = await rate(); check('power: in front too it draws few when nobody touches anything for long', alone <= 11 && alone >= 3, `${front} then ${alone}`);
+    await page.mouse.move(300, 200); await page.mouse.move(320, 210);
+    const woken = await page.evaluate(() => !window.__pace.dozing); check('power: and all again at a touch', woken && await rate() > front * 0.3, `${front}`);
+    // A key that is held here is told once, as with a thumb that lies still on its stick.
+    await page.evaluate(() => { window.__hall.me.x = 0; }); await page.keyboard.down('a'); await page.waitForTimeout(2600);
+    const walks = await page.evaluate(() => [window.__hall.me.moves, window.__pace.dozing].join()), walking = await rate(); await page.keyboard.up('a');
+    check('power: whoever walks is not slowed down', walks === 'true,true' && walking > 11, `${walks} ${front} then ${walking}`);
     await page.context().close();
   });
   jobs.push(async () => { // Back from a game the hall is in front, although the frame that had the focus is gone.
@@ -909,7 +932,7 @@ if (part('near')) {
   await to(a); await a.bringToFront(); await a.keyboard.press('Enter'); await shows(a, '#party'); check('a room that nobody is in is gone', await rooms(a, 0), await text(a, '#nearList'));
   await a.keyboard.press('b'); check('keys: a letter leads to the code', await shows(a, '#code') && /^B/.test((await text(a, '#code')).trim())); await a.keyboard.press('Backspace'); await a.click('#byList');
   // What others show, good and bad, on every screen and in every language.
-  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 8, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
+  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 9, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
   put(0, { p: 8 }); put(1, { l: 1 }); put(2, { v: 7 }); put(3, { n: '<b id=evil>x</b>WWWWWWW', b: 1, d: { in: '<i>' } }); put(4, { d: { in: 'pool' } }); put(5, { d: 7 });
   check('rooms one cannot go into are there too, with the reason', await rooms(a, 6) && await says(a, 'full · .*closed · .*other version · .*server · ') && await a.locator('#evil').count() === 0, await text(a, '#nearList'));
   for (const [n, want] of [[0, /8/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }

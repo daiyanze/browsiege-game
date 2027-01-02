@@ -89,7 +89,7 @@ export const spun = (p: { x: number; z: number; turn: Turn }, dx: number, dz: nu
 export const upright = (p: Place): Place => (p.turn & 1 ? { ...p, w: p.d, d: p.w, turn: 0 } : { ...p, turn: 0 });
 const place = (id: string, x: number, z: number, w = 7.4, d = 6.4, of = id, turn: Turn = 0): Place => ({ id, of, x, z, w: turn & 1 ? d : w, d: turn & 1 ? w : d, turn, at: spun({ x, z, turn }, 0, d / 2 - 0.5) });
 /** Where everything is by the rules, in a house of the usual size. */
-const RULES: Place[] = (() => {
+export const RULES: Place[] = (() => {
   const game = (['floor', 'front', 'back'] as const).flatMap((k) => BAYS[k].flatMap((side, s) => { const spots = spotsOf(k, side.length); return side.map((id, i): [string | null, Place] => {
     const court = id === 'hoops' || id === 'football';
     return [id, place(id ?? '', MID + (s ? 1 : -1) * spots[i][0], MIDZ + spots[i][1], court ? 9.4 : 7.4, court ? 6.8 : 6.4)];
@@ -147,7 +147,12 @@ export const PILLARS: { x: number; z: number }[] = [];
 export interface Layout {
   house?: House; move?: Record<string, number[]>; gone?: string[]; more?: [of: string, x: number, z: number, turn: number][];
   plants?: number[][]; decor?: [kind: string, x: number, z: number, turn: number, k: number][]; pillars?: number[][];
+  /** Which set of carpets and which light, by number, as in art.ts and hall.ts. */
+  carpet?: number; light?: number;
 }
+/** The carpets and the light there are now, and how many sets there are of each. Only add at the end: seeds have their numbers. */
+export const LOOK = { carpet: 0, light: 0 };
+export const LOOKS = { carpet: 6, light: 5 };
 /** What grows and shines where nobody has said otherwise, on the right and in a mirror on the left: from the middle of the fountain. */
 const GREEN: [kind: DecorKind, x: number, z: number, k: number][] = [
   ['palm', 6.2, 20.6, 1.6], ['palm', 6.2, 29.6, 1.6], ['lamp', 6.1, 25, 1.2], ['palm', 15.8, 7.4, 1.5], ['palm', 16.2, -5.4, 1.5], ['tree', 26, 26.5, 1.2], ['flowers', 33, 26.5, 1.2], ['tree', 40, 24, 1.2], ['palm', 47.3, 12, 1.6], ['hedge', 47.3, 9.2, 1],
@@ -156,6 +161,7 @@ const GREEN: [kind: DecorKind, x: number, z: number, k: number][] = [
 const quarter = (n = 0): Turn => (((Math.round(n) % 4) + 4) % 4) as Turn;
 export function arrange(l: Layout): void {
   house(l.house ?? BASE);
+  LOOK.carpet = l.carpet ?? 0; LOOK.light = l.light ?? 0;
   // In a larger house what is on the gallery goes outwards with them.
   const all: Place[] = [], [mx, mz] = [BASE.w / 2, BASE.d - BASE.near], usual = ([x, z]: number[]): [number, number] => { const up = part(MID + Math.max(0, Math.abs(x - mx) + more.x) * Math.sign(x - mx), MIDZ + z - mz - more.z) > 0; return [MID + x - mx + (up && Math.abs(x - mx) > 6 ? Math.sign(x - mx) * more.x : 0), MIDZ + z - mz - (up && z - mz < -6 ? more.z : 0)]; };
   for (const p of RULES) {
