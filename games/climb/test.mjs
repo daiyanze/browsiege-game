@@ -154,11 +154,13 @@ if (part('page')) {
   const wrong = [];
   const open = async (options) => { const c = await browser.newContext(options); const page = await c.newPage(); page.on('pageerror', (e) => wrong.push(String(e))); return [c, page]; };
   const me = (page) => page.evaluate(() => { const { x, y, on, rope, done } = climb.sim.s.racers[0]; return { x, y, on, rope, done, n: climb.sim.s.racers.length, floors: climb.sim.set.floors, level: climb.sim.set.level, limit: climb.sim.set.limit, hero: climb.sim.set.hero, mode: climb.mode }; });
+  /** As many racers as that, by pulling the bar. */
+  const pull = async (page, n) => { const r = await page.locator('#racers output').boundingBox(); await page.mouse.click(r.x + (r.width * (n - 2)) / 22, r.y + r.height / 2); };
   const ready = (page) => page.waitForFunction(() => climb.sim?.s.phase === 'race');
   {
     const [c, page] = await open({ viewport: { width: 1280, height: 760 } });
     await page.goto(url); await page.waitForSelector('#start');
-    await page.click('[aria-label="青蛙"]'); await page.click('#levels button:nth-child(3)'); await page.click('[data-tab=race]'); await page.fill('#racers', '9'); await page.click('#less'); await page.click('#floors button:nth-child(1)'); await page.click('#limit button:nth-child(2)');
+    await page.click('[aria-label="青蛙"]'); await page.click('#levels [role=radio]:nth-child(3)'); await page.click('#title [role=tab]:nth-child(2)'); await pull(page, 9); await page.click('#racers button:first-child'); await page.click('#floors [role=radio]:nth-child(1)'); await page.click('#limit [role=radio]:nth-child(2)');
     await page.screenshot({ path: 'dist/out/climb-title.png' });
     await page.click('#start');
     let s = await me(page);
@@ -174,8 +176,8 @@ if (part('page')) {
     await page.click('#skip'); await page.waitForFunction(() => climb.mode === 'done');
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'climb' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     check('up first, and the result says so', /第一个到顶/.test(await page.textContent('#result')) && (await page.locator('#list li').count()) === 8);
-    await page.click('#other');
-    check('settings and best time are kept', /你的最快/.test(await page.textContent('#n-best')) && (await page.evaluate(() => JSON.parse(localStorage.climb).racers)) === 8);
+    await page.click('#other'); await page.evaluate(() => { if (!document.querySelector('#floors')) document.querySelector('#title [role=tab]:nth-child(2)').click(); });
+    check('settings and best time are kept', /你的最快/.test(await page.textContent('#floors small')) && (await page.evaluate(() => JSON.parse(localStorage.climb).racers)) === 8);
     await c.close();
   }
   {
@@ -183,7 +185,7 @@ if (part('page')) {
     const pad = await plug(page, 'playstation');
     await page.goto(url); await page.waitForSelector('#start');
     await pad.press('up'); await page.evaluate(() => document.querySelector('#start').focus());
-    check('the names of the buttons are on the title', (await page.getAttribute('.mn-next', 'data-mn-hint')) === '✕' && (await page.getAttribute('#title .mn-util[data-opens=settings]', 'data-mn-hint')) !== null);
+    check('the names of the buttons are on the title', (await page.textContent('#title [data-kind=next] kbd')) === '✕' && (await page.textContent('#title [data-hot=settings] kbd')) !== '');
     await pad.press('south'); await ready(page);
     const at = await me(page); await pad.press('south'); const s = await me(page);
     check('a gamepad starts and jumps', s.mode === 'play' && s.y < at.y, `${Math.round(at.y - s.y)}`);
@@ -222,7 +224,7 @@ if (part('page')) {
     await page.addInitScript(() => { const add = HTMLBodyElement.prototype.addEventListener; window.heard = []; HTMLBodyElement.prototype.addEventListener = function (t, ...a) { if (this === document.body) window.heard.push(t); return add.call(this, t, ...a); }; });
     await page.goto(url); await page.waitForSelector('#start');
     check('the body listens for touches, without which an iPhone sends none into a frame', await page.evaluate(() => heard.includes('touchstart')));
-    await page.tap('[data-tab=race]'); await page.fill('#racers', '2'); await page.tap('#start'); await ready(page);
+    await page.tap('#title [role=tab]:nth-child(2)'); await pull(page, 2); await page.tap('#start'); await ready(page);
     const top = await page.evaluate(() => { const { sim } = climb; const r = sim.s.racers[0]; const rope = sim.tower.ropes.filter((l) => l.bottom - l.top > 120).at(-1); Object.assign(r, { x: rope.x, y: rope.bottom - 6, on: -1, vx: 0, vy: 0 }); return rope.top; });
     await page.tap('#pad', { position: await page.evaluate(() => { const p = document.querySelector('#pad').getBoundingClientRect(), b = document.querySelector('#b-up').getBoundingClientRect(); return { x: b.x + b.width / 2 - p.x, y: b.y + b.height / 2 - p.y }; }) });
     await page.waitForTimeout(60);
@@ -242,7 +244,7 @@ if (part('page')) {
     const [c, page] = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
     await page.goto(pathToFileURL(file).href); await page.waitForSelector('#start');
     const see = async (where, what) => cut.push(...await page.evaluate(([where, what]) => [...document.querySelectorAll(what)].filter((e) => e.offsetParent).flatMap((e) => { const r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.bottom - 3); return r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !(e.contains(top) || top?.contains(e) && where === 'race') ? [`${innerWidth} ${where}: ${e.id || e.getAttribute('aria-label') || e.textContent}`] : []; }), [where, what]));
-    await page.touchscreen.tap(width / 2, 4); await see('title', '#title button,#title a');
+    await page.touchscreen.tap(3, 3); await see('title', '#title button,#title a');
     await page.tap('#heroes button');
     await page.tap('#start'); await ready(page); await see('race', '#pad [data-b],#hold');
     const apart = await page.evaluate(() => { const [l, r, u, j] = ['left', 'right', 'up', 'jump'].map((b) => { const e = document.querySelector(`#b-${b}`).getBoundingClientRect(); return { x: e.x + e.width / 2, y: e.y + e.height / 2, w: e.width }; }); return Math.min(Math.hypot(r.x - j.x, r.y - j.y), Math.hypot(r.x - u.x, r.y - u.y), Math.hypot(u.x - j.x, u.y - j.y)); });

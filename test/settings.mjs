@@ -5,7 +5,9 @@ import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
-const GAMES = readdirSync('games').filter((id) => existsSync(`games/${id}/src/main.ts`) && /^(const io = inputs|.*settingButtons)[^]*/m.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')) && /gameSettings\(/.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')));
+/** Its menus are made of other parts, and games/climb/menu.test.mjs asks the same of them. */
+const OTHER = ['climb'];
+const GAMES = readdirSync('games').filter((id) => !OTHER.includes(id) && existsSync(`games/${id}/src/main.ts`) && /^(const io = inputs|.*settingButtons)[^]*/m.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')) && /gameSettings\(/.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')));
 const asked = process.argv.slice(2), ids = asked.length ? asked : GAMES;
 let failures = 0;
 const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts'], bundle: true, format: 'iife', write: false });

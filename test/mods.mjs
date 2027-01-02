@@ -139,8 +139,8 @@ for (const id of games) {
       await page.addInitScript(() => { Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }); if (parent !== self) { gamepad.buttons[0] = { pressed: true, value: 1 }; setTimeout(() => { gamepad.buttons[0] = { pressed: false, value: 0 }; }, 500); } });
     });
     const walk = async (p, at, id) => { const ways = ['down', 'down', 'down', 'right', 'down', 'right', 'right', 'up', 'left', 'up', 'left', 'up', 'left', 'down', 'left', 'up', 'up', 'right']; let r = 7; for (let i = 0; i < 260; i++) { if (await at.evaluate((id) => document.activeElement?.matches(id), id)) return true; r = (r * 1103515245 + 12345) % 2147483648; await p.press(i < 54 ? ways[i % ways.length] : ['up', 'down', 'left', 'right'][Math.floor(r / 65536) % 4]); } return false; };
-    // In the shared menus (shared/content/menu.ts) the mods have no button of a gamepad: they are the last tab of the settings.
-    const mn = await page.evaluate(() => document.body.classList.contains('mn')), find = async (p, at) => { if (!mn) return walk(p, at, '#modgo'); await p.press('view'); return at.evaluate(() => !document.querySelector('#settings').hidden && document.querySelector('#settings [role=tab]:last-child')?.dataset.tab === 'mods'); }, press = (p) => p.press(mn ? 'l1' : 'south');
+    // In the shared menus (shared/content/menu.ts), and in those of the climb, the mods have no button of a gamepad: they are the last tab of the settings.
+    const sheet = await page.evaluate(() => (document.body.classList.contains('mn') ? '#settings' : document.querySelector('#menus') ? '#sheet' : '')), mn = !!sheet, find = async (p, at) => { if (!mn) return walk(p, at, '#modgo'); await p.press('view'); return at.evaluate((s) => { const all = document.querySelectorAll(`${s} [role=tab]`), b = all[all.length - 1]; return !!b?.checkVisibility() && (b.dataset.tab === 'mods' || s === '#sheet' && all.length === 4); }, sheet); }, press = (p) => p.press(mn ? 'l1' : 'south');
     await pad.press('down');
     say('a gamepad finds the button', await find(pad, page));
     await press(pad); await page.waitForSelector('#mods:not([hidden])');
@@ -162,7 +162,7 @@ for (const id of games) {
     const page = await open({ ...o, defaultBrowserType: undefined }), as = name.replaceAll(' ', '-');
     const fits = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).every((e) => { const r = e.getBoundingClientRect(); return r.width >= 42 && r.height >= 38 && r.left >= 0 && r.right <= innerWidth + 1; }), sel);
     await page.screenshot({ path: `dist/out/mods-${id}-${as}.png` });
-    const mn = await page.evaluate(() => document.body.classList.contains('mn')), WAY = mn ? '#settings [data-tab=mods]' : '#modgo', more = (at) => mn && at.tap('.mn-more');
+    const [WAY, MORE] = await page.evaluate(() => (document.body.classList.contains('mn') ? ['#settings [data-tab=mods]', '.mn-more'] : document.querySelector('#menus') ? ['#sheet [role=tab]:nth-child(4)', '#title [data-kind=more]'] : ['#modgo'])), more = (at) => MORE && at.tap(MORE);
     await more(page);
     say(`${name}: the button is big enough and on the screen`, await fits(WAY), JSON.stringify(await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }, WAY)));
     await page.tap(WAY);

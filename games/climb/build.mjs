@@ -16,5 +16,5 @@ export default async function makeClimb() {
     b.onResolve({ filter: /^virtual:climbers$/ }, () => ({ path: 'climbers', namespace: 'climbers' }));
     b.onLoad({ filter: /.*/, namespace: 'climbers' }, () => ({ contents: `export default ${JSON.stringify(pictures)};` }));
   } };
-  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['games/climb/src/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers, samples('climb')], ...WHOLE });
+  await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, conditions: ['production'], legalComments: 'none', logLevel: 'warning', entryPoints: ['games/climb/src/main.ts'], outfile: `${out}/climb.js`, plugins: [climbers, samples('climb')], ...WHOLE });
 }

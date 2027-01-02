@@ -1,0 +1,13 @@
+/* The menus, from dicranum: their shapes, and the colours of this game over those of its poster theme. */
+@import "dicranum/shapes/base.css";
+@import "dicranum/shapes/game.css";
+@import "dicranum/themes/poster.css";
+:root{color-scheme:normal}
+#menus{--gm-ground:#f3f5f9;--gm-ink:#1b2440;--gm-plate:#fffffff0;--gm-key:#e1e6f1;--gm-cell:#fff;--gm-go:#e8441f;--gm-go-ink:#fff;--gm-go-cap:#ffd23f;--gm-go-cap-ink:#1d0f22;--gm-focus:#1b2440;--gm-rest:#fff;--gm-veil:.86;--gm-pad:36px;--gm-font:Poster,system-ui,sans-serif;--ui-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif}
+#menus>*{position:fixed;inset:0;z-index:1}#menus>#sheet{z-index:90}
+#lead:empty{display:none}#lead{flex:1;font-size:15px}
+.gm output{touch-action:pan-y;cursor:pointer}
+.climb-key{display:flex;align-items:center;gap:14px;min-height:46px;padding:4px 12px;border-radius:7px;background:var(--gm-plate);line-height:1.2}.climb-key>span:first-child{min-width:92px}
+.climb-keys{justify-items:start}.climb-keys .gm-cap{margin-right:4px}
+/* Twelve heroes side by side on the smallest phone that lies: the gaps of the part leave each of them 36px, too few for a finger. */
+@media(max-width:620px) and (orientation:landscape){#title .gm-pick{column-gap:4px}#title .gm-cells{column-gap:1px}}
