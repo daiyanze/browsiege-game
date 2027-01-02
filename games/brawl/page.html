@@ -56,11 +56,14 @@ th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange
 @media(orientation:portrait) and (max-width:620px){
 #table{gap:8px}th,td{padding:4px 12px}table{font-size:15px;width:100%}
 }
-@media(max-width:350px){:root:not(:lang(zh)) :is(th,td){padding:4px 7px}:root:not(:lang(zh)) table{font-size:14px}}
+@media(max-width:350px){:root:not(:lang(zh)) :is(th,td){padding:4px 4px}:root:not(:lang(zh)) table{font-size:13.5px}}
 /* A phone lying down: the animals on the left, everything else on the right. */
 @media(orientation:landscape) and (max-height:500px){
 #table{flex-wrap:nowrap;gap:8px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 9px}
 }
+@media(orientation:landscape) and (max-height:500px) and (max-width:860px){#table{gap:6px}table{font-size:12px}th{font-size:11px}th,td{padding:2px 4px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:860px){#table :is(th,td):nth-child(4){display:none}#done #score{font-size:14px}}@media(orientation:landscape) and (max-width:640px){#table :is(th,td){padding:2px 3px}#table{gap:4px}}
+#done .mn-side{overflow-x:hidden}
 /* Where the title does not fit, see shared/content/fit.ts. */
 </style>
 <style data-from="shared/content/settings.css"></style>

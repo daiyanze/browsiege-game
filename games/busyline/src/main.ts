@@ -1185,6 +1185,8 @@ function choices(sheet: HTMLImageElement): void {
   new Choice<Look>($('set-view'), { of: ['eyes', 'above'], was: chosen.look, change(v) { chosen.look = v; save(); } });
   for (const id of ['start', 'anew', 'again']) $(id).addEventListener('click', () => begin(id === 'start' ? chosen.look : view.look));
   $('enter').addEventListener('click', enter);
+  // For the app around the game, whose back button stops it.
+  $('pause').addEventListener('click', () => shell.pause());
   $('resume').addEventListener('click', () => shell.resume());
   $('deploy-flip').addEventListener('click', turnOver);
   $('deploy-list').addEventListener('click', list);

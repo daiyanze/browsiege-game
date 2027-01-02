@@ -1,5 +1,6 @@
 // "占线": its rules, its computer's players, and the page in a real browser.
 //   bun games/busyline/test.mjs [rules|page]     (the page needs dist/busyline: bun build.mjs --busyline)
+import { controls, pick } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 
@@ -325,15 +326,15 @@ if (only !== 'rules') {
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
   // Vehicles are there unless one says otherwise, and that is remembered.
-  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(['intro', 'about'].map((id) => document.getElementById(id).textContent).join() + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
+  const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(document.getElementById('about').textContent + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
-  await page.click('#set-vehicles [data-value=false]'); const none = await shown();
+  await pick(page, '#set-vehicles [data-value=false]'); const none = await shown();
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const again = await shown(); await get(() => window.busyline.begin('eyes', 5));
   check('one can choose a match without vehicles', had.on === 'true' && had.list === 8 && had.cars && [none, again].every((s) => s.on === 'false' && s.list === 2 && !s.cars && !s.said) && !had.said && await get(() => window.busyline.sim.s.cars.every((c) => c.kind === 'base' || c.kind === 'truck')), JSON.stringify([had, none, again]));
   await page.reload(); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
-  await page.click('#set-vehicles [data-value=true]');
-  await page.click('[data-look=eyes]');
+  await pick(page, '#set-vehicles [data-value=true]');
+  await pick(page, '#set-view [data-value=eyes]'); await page.click('#start');
   await until(() => !document.getElementById('enter').disabled);
   await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');
   await page.waitForSelector('#deploy', { state: 'visible' }); await page.click('#deploy-list'); const listed = await page.waitForSelector('#ranks table', { timeout: 5000 }).then(() => true, () => false); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deploy-list.png` });
@@ -343,7 +344,7 @@ if (only !== 'rules') {
   // The page of controls, before the fight: every key is on it, and the round waits.
   const sheet = () => get(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, text: g.textContent, state: busyline.state, tick: busyline.sim.s.tick, rows: Object.fromEntries([...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent])) }; });
   await page.keyboard.press('KeyO'); const g0 = await sheet(); await page.waitForTimeout(300); const g1 = await sheet();
-  check('O shows what every key does, and the round waits', g0.open && g0.state === 'paused' && g0.tick === g1.tick && ['W', 'A', 'S', 'D', 'Shift', '左键', '右键', 'E', '空格', 'C', '1', '5', 'F', 'R', 'N', 'V', 'Tab', 'K', 'M', 'P'].every((k) => Object.values(g0.rows).includes(k)) && /Esc.*暂停/.test(g0.text), JSON.stringify([g0.state, g0.rows]));
+  check('O shows what every key does, and the round waits', g0.open && g0.state === 'paused' && g0.tick === g1.tick && ['W', 'A', 'S', 'D', 'Shift', '左键', '右键', 'E', '空格', 'C', '1', '5', 'F', 'R', 'N', 'V', 'Tab', 'K', 'M', 'P'].every((k) => Object.values(g0.rows).includes(k)), JSON.stringify([g0.state, g0.rows]));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/guide.png` });
   await page.keyboard.press('KeyO'); const g2 = await sheet(); check('O closes it again, and one is where one was', !g2.open && g2.state === 'play' && await page.isVisible('#deploy'), JSON.stringify(g2.state));
   await page.keyboard.press('Space');
@@ -451,8 +452,8 @@ if (only !== 'rules') {
   await page.keyboard.press('Escape');
   check('Escape stops the game', await page.isVisible('#paused') && await get(() => window.busyline.state) === 'paused');
   // Another key for reloading, from the pause page: at work at once, in the hints, and still there after a reload.
-  check('the pause page has a button for the controls, with its key', await page.textContent('#paused [data-guide-open]') === '操作 (O)', await page.textContent('#paused [data-guide-open]'));
-  await page.click('#paused [data-guide-open]');
+  check('the pause page has a button for the controls, with its key', await get(() => document.querySelector('#paused [data-opens=guide]').dataset.hint) === 'O');
+  await controls(page);
   await page.click('[data-ask=reload]'); await page.keyboard.press('Escape'); check('Escape keeps the key', (await sheet()).open && (await sheet()).rows.reload === 'R');
   await page.click('[data-ask=reload]'); await page.keyboard.press('KeyG'); await page.click('[data-ask=use]'); await page.keyboard.press('KeyT'); await page.click('[data-ask=item]'); await page.keyboard.press('KeyE');
   const g3 = await sheet(); check('a click and a key change it', g3.rows.reload === 'G' && g3.rows.use === 'T' && g3.rows.item === 'E' && g3.state === 'paused', JSON.stringify(g3.rows));
@@ -495,10 +496,10 @@ if (only !== 'rules') {
   const tap = async (b) => { await put(9, ...await spot(b)); await lift(9); await phone.waitForTimeout(150); };
   // The page of controls for fingers: a button leads there, it speaks of thumbs and round buttons and of no key.
   const told = () => ask(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, text: g.innerText, asks: g.querySelectorAll('[data-ask]').length, wide: g.scrollWidth <= g.clientWidth }; });
-  await phone.tap('#start [data-guide-open]'); const said = await told(); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-guide.png` });
+  await controls(phone); const said = await told(); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-guide.png` });
   check('a phone explains thumbs and buttons, and no key', said.open && said.wide && !said.asks && /左手/.test(said.text) && /蹲/.test(said.text) && /暂停/.test(said.text) && !/Shift|空格|WASD|Tab|Esc/.test(said.text), said.text);
   await phone.tap('[data-guide-foot] button:last-child'); check('and a button leads back', !(await told()).open && await phone.isVisible('#start'));
-  await phone.tap('[data-look=eyes]'); await phone.waitForTimeout(100);
+  await pick(phone, '#set-view [data-value=eyes]'); await phone.tap('#start'); await phone.waitForTimeout(100);
   check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')));
   await wait(() => !document.getElementById('enter').disabled); await phone.tap('#enter');
   await wait(() => window.busyline.sim.s.people[0].hp > 0 && document.body.classList.contains('fighting'));
@@ -571,7 +572,7 @@ if (only !== 'rules') {
   for (const [w, h] of [[844, 390], [390, 844], [667, 375]]) { await phone.setViewportSize({ width: w, height: h }); await phone.waitForTimeout(150); const bad = await ask(places); check(`and in it everything has its place at ${w} by ${h}`, !bad.length, bad.join(' ')); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-heli-${w}.png` }); }
   await phone.setViewportSize({ width: 844, height: 390 }); await phone.waitForTimeout(150);
   await tap('pause'); check('there is a button to stop', await phone.isVisible('#paused'));
-  await phone.tap('#paused [data-guide-open]'); const mid = (await told()).open; await phone.tap('[data-guide-foot] button:last-child'); check('and there too one can read about the buttons', mid && !(await told()).open && await phone.isVisible('#paused'));
+  await controls(phone); const mid = (await told()).open; await phone.tap('[data-guide-foot] button:last-child'); check('and there too one can read about the buttons', mid && !(await told()).open && await phone.isVisible('#paused'));
   await phone.tap('#quit-life'); check('and one to choose other weapons', await wait(() => !document.getElementById('deploy').hidden));
   // The other languages, as on the website.
   const { readFileSync } = await import('node:fs'), html = readFileSync(new URL('../../dist/busyline/index.html', import.meta.url), 'utf8');

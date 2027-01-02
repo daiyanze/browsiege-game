@@ -7,9 +7,10 @@ const opens = (which) => (page) => page.evaluate((which) => {
   if (at) return at.click();
   seen('.mn-more').click(); seen(`.mn-sheet [data-tab=${which}]`).click();
 }, which);
-/** Opens the rules or the settings from the title or the pause. */
+/** Opens the rules, the settings or the list of controls from the title or the pause. */
 export const rules = opens('rules');
 export const settings = opens('settings');
+export const controls = opens('guide');
 /** Closes the page of rules, settings or controls that is open. */
 export const shut = (page) => press(page, '.mn-rules .mn-foot button,#settings [data-do=close],[data-guide] [data-guide-foot]>:last-child');
 /** Turns to the page of the title, or opens the settings, where this can be seen. */
