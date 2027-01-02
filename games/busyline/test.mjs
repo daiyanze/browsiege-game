@@ -402,7 +402,7 @@ if (only !== 'rules') {
   const quick = await get(async () => {
     const { sim } = window.busyline, [p] = sim.s.people, frame = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
     const seen = async (go, done) => { go(); for (let i = 0; i < 40; i++) { await frame(); if (done()) return true; } return false; };
-    p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
+    p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = p.cool = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
     const box = await seen(() => key('KeyF'), () => sim.s.boxes.some((b) => b.by === 0)), load = await seen(() => key('KeyR'), () => p.reload > 0);
     p.reload = 0; p.cd = 0; p.load = 0; a.mag = 5; const had = a.mag, shot = await seen(() => { for (const t of ['mousedown', 'mouseup']) document.querySelector('canvas').dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true })); }, () => a.mag < had);
     return { box, load, shot };

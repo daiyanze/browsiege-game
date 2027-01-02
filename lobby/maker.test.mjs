@@ -168,7 +168,7 @@ const parts = { quick: async () => {
   await page.context().close();
 }, keys: async () => {
   const page = await open(DESK), key = (...all) => all.reduce((p, k) => p.then(() => page.keyboard.press(k)).then(() => page.waitForTimeout(60)), Promise.resolve());
-  const c0 = await cam(page); await key('ArrowRight', 'ArrowRight'); await page.waitForTimeout(400); check('the arrows look around while one holds nothing', (await cam(page)).x > c0.x + 2 || (await cam(page)).x === 125, JSON.stringify([c0, await cam(page)]));
+  const c0 = await cam(page); await key('ArrowRight', 'ArrowRight'); await page.waitForFunction((x) => window.__hall.free.x > x + 2, c0.x, { timeout: 2000 }).catch(() => {}); check('the arrows look around while one holds nothing', (await cam(page)).x > c0.x + 2 || (await cam(page)).x === 125, JSON.stringify([c0, await cam(page)]));
   await key('Equal', 'Equal', 'Minus'); check('+ and - zoom', (await cam(page)).d < c0.d);
   await key('Tab'); const first = await held(page); await key('Tab'); check('Tab goes from one to the next', !!first && (await held(page)) !== first, first); await key('Shift+Tab'); check('and back', (await held(page)) === first);
   await key('Enter'); check('Enter puts it down', !(await held(page))); await key('Enter'); check('and takes hold of what is in the middle', (await held(page)) === first, `${first} ${await held(page)}`);

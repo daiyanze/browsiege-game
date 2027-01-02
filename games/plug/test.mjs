@@ -138,8 +138,8 @@ if (part('page')) {
       await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); const who = await page.textContent('#name');
       await page.keyboard.press('KeyF');
       check('keys alone: from the title to the match', cast && await mode(page) === 'play' && who === '鳄鱼' && await page.evaluate(() => plug.me.hero.who === 'croc'), who);
-      await calm(page); const x = await page.evaluate(() => plug.me.x); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
-      check('keys: walking', await page.evaluate(() => plug.me.x) > x + 40);
+      await calm(page); const x = await page.evaluate(() => plug.me.x); await page.keyboard.down('ArrowRight'); const went = await page.waitForFunction((x) => plug.me.x > x + 40, x, { timeout: 2000 }).then(() => true, () => false); await page.keyboard.up('ArrowRight');
+      check('keys: walking', went);
       await page.evaluate(() => { const f = plug.sim.heroes.find((u) => u.team === 1), m = plug.me; Object.assign(f, { x: m.x + 90, y: m.y, px: m.x + 90, py: m.y }); f.marks.stun = [1, 9]; globalThis.foe = f; foe.hp = foe.max; });
       await page.keyboard.down('KeyJ'); check('keys: J attacks', await until(page, () => foe.hp < foe.max)); await page.keyboard.up('KeyJ');
       await page.keyboard.press('KeyL'); check('keys: L uses a skill by itself', await until(page, () => plug.me.hero.cds[1] > 0)); await page.keyboard.press('KeyI'); check('keys: I uses the big one', await until(page, () => plug.me.hero.cds[2] > 0));

@@ -33,9 +33,9 @@ async function first({ soft, apart, ...options }, open) {
 }
 
 /** Pictures for a file take up to a quarter of the time of a test, so `bun run test` goes without, with NO_PICTURES=1. What a test looks at
- *  itself is still taken. And GitHub's computers are slow and have no graphics card, so there a page is waited for three times as long, and for its pictures. */
+ *  itself is still taken. And GitHub's computers are slow and have no graphics card, so there a page is waited for six times as long, and for its pictures. */
 async function plain(browser) {
-  const slow = process.env.CI ? 3 : 1;
+  const slow = process.env.CI ? 6 : 1;
   // A test that names no language means this one, and not that of whoever's computer it is.
   for (const open of ['newContext', 'newPage']) { const own = browser[open].bind(browser); browser[open] = async (o) => { const made = await own({ locale: 'en-US', ...o }); if (slow > 1) (made.context?.() ?? made).setDefaultTimeout(30000 * slow); return made; }; }
   if (!process.env.NO_PICTURES && slow === 1) return browser;

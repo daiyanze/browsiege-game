@@ -130,8 +130,9 @@ if (pages.length) {
     await p.keyboard.press('KeyF'); await ready(p);
     none('keys: nothing lies on anything during a level', await faults(p));
     // A move as one makes it: to the stone, take it, push it.
+    // Let go and pressed again before the next picture would be one press.
     const play = async () => {
-      const [a, b] = await p.evaluate(() => gems.swaps()), at = await p.evaluate(() => gems.at), tap = async (k, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(40); } };
+      const [a, b] = await p.evaluate(() => gems.swaps()), at = await p.evaluate(() => gems.at), tap = async (k, n) => { for (let i = 0; i < n; i++) { const was = await p.evaluate(() => gems.at); await p.keyboard.press(k, { delay: 40 }); await p.waitForFunction((w) => gems.at !== w, was, { timeout: 3000 }).catch(() => {}); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); } };
       const [dx, dy] = [(a % 7) - (at % 7), Math.floor(a / 7) - Math.floor(at / 7)];
       await tap(dx > 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(dx)); await tap(dy > 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(dy));
       const there = await p.evaluate(() => gems.at) === a; await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); const took = await p.evaluate(() => gems.held) === a;
