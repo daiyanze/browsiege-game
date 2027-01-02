@@ -199,6 +199,9 @@ export class Hall {
   private share = 1;
   private slow: number[] = [];
   private tried = 0;
+  /** What `pace` has found out, for the hall that is made anew after a game. Otherwise it would be slow again until it knows. It begins one step sharper, in case the phone was only hot. */
+  get eased(): readonly [share: number, tried: number] { return [this.share, this.tried]; }
+  set eased([share, tried]) { this.share = Math.min(1, share / 0.86); this.tried = tried; }
   /** Rather less sharp than slow. If that does not help, it is not the graphics card, such as when a phone saves its battery. */
   pace(ms: number): void {
     if (this.how.sharp || this.tried < 0 || ms > 200) return;
