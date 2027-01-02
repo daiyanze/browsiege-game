@@ -172,6 +172,8 @@ let using = false;
 let jumps = false;
 /** Whether this player has been warned of holes. */
 let warned = false;
+/** A hole was just ahead in a step since the last picture: where a picture takes long, one is past it by the next. */
+let gap = false;
 /** Seconds of walking against a step. */
 let against = 0;
 $('use').addEventListener('touchstart', (e) => { e.preventDefault(); sound.wake(); using = true; }, { passive: false });
@@ -384,7 +386,8 @@ function hud(): void {
   if (share >= 0) { $('fill').style.width = `${share * 100}%`; text('pct', s.phase === 'board' ? '' : `${Math.floor(share * 100)}%`); }
   $('gun').hidden = $('mine').hidden = !me.human;
   text('mine', `${T.heroes[me.hero][0]}  ${T.heroes[me.hero][1]}`);
-  const leg = me.human && !wait && !(jumps && warned) ? sim.ahead(me, input.mx, input.my) : '';
+  const leg = me.human && !wait && !(jumps && warned) ? gap ? 'gap' : sim.ahead(me, input.mx, input.my) : '';
+  gap = false;
   const press = io.named(pad.active ? T.padJump : T.jumpTip);
   if (leg === 'gap' && !warned) { warned = jumps = true; if (touch && !pad.active) banner(T.gapSub, '', 'bad', 3); else banner(press, T.gapSub, 'bad', 3); }
   else if (leg === 'up' && !jumps && !touch) { jumps = true; banner(press, T.jumpSub, 'good', 3); }
@@ -657,6 +660,7 @@ function tickFrame(dt: number): void {
       else sim.step(shell.now === 'play' ? { 0: read() } : {});
       keys.flush();
       pad.flush();
+      if (!warned && !live && shell.now === 'play' && sim.s.people[0].human) gap ||= sim.ahead(sim.s.people[0], input.mx, input.my) === 'gap';
       if (!live) happened();
     });
     between = live ? live.see(loop.between) : loop.between;
