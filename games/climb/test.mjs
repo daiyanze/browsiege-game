@@ -185,7 +185,7 @@ if (part('page')) {
     const pad = await plug(page, 'playstation');
     await page.goto(url); await page.waitForSelector('#start');
     await pad.press('up'); await page.evaluate(() => document.querySelector('#start').focus());
-    check('the names of the buttons are on the title', (await page.textContent('#title [data-kind=next] kbd')) === '✕' && (await page.textContent('#title [data-hot=settings] kbd')) !== '');
+    check('the names of the buttons are on the title', (await page.textContent('#title [data-kind=next] kbd')) === '✕' && (await page.textContent('#title [data-gm-hot=settings] kbd')) !== '');
     await pad.press('south'); await ready(page);
     const at = await me(page); await pad.press('south'); const s = await me(page);
     check('a gamepad starts and jumps', s.mode === 'play' && s.y < at.y, `${Math.round(at.y - s.y)}`);

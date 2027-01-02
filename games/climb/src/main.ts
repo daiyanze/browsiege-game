@@ -64,6 +64,8 @@ const save = () => keep('climb', { hero: hero.value, ...chosen(), best });
 // ---- what the player does --------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump';
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0);
+// The menus hear a key before the engine does. It would close its own pause with Escape as well, and open its controls.
+addEventListener('keydown', (e) => { if (menus?.menu.key(e) && (e.code === 'Escape' || io.controls.keys('guide').includes(e.code))) e.stopImmediatePropagation(); }, true);
 const io = inputs<Act, Act>({
   id: 'climb', lines: () => lines,
   keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'jump' },
@@ -189,8 +191,8 @@ function finish(): void {
   still = true;
   shell.show('done');
   // The list may be longer than a phone: the player's own line in the middle of it.
-  const own = list.querySelector<HTMLElement>('.mine')!;
-  list.scrollTop = own.offsetTop - list.offsetTop - list.clientHeight / 2 + own.offsetHeight / 2;
+  const own = list.querySelector('.mine')!.getBoundingClientRect(), all = side.getBoundingClientRect();
+  side.scrollTop += own.top + own.height / 2 - all.top - all.height / 2;
   setTimeout(() => { still = false; if (shell.now !== 'done') return; $('done').inert = false; menus!.menu.first(); }, 700);
 }
 

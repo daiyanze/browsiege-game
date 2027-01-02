@@ -57,7 +57,7 @@ async function missed(page, press) {
   return page.evaluate((seen) => [...document.querySelectorAll('#menus .gm')].filter((p) => p.checkVisibility()).slice(-1).flatMap((p) => [...p.querySelectorAll('button,a,[data-line]')]
     .filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !e.closest('.gm-tabs') && !(e.closest('[data-line]') && !e.hasAttribute('data-line')) && !e.matches('[data-kind=next]') && !seen.includes(e.dataset.stop)).map((e) => (e.textContent || e.ariaLabel).trim().slice(0, 20))), [...seen]);
 }
-const line = (page, n) => page.locator(`#sheet [data-hot=line${n}]`);
+const line = (page, n) => page.locator(`#sheet [data-gm-hot=line${n}]`);
 const tuned = (page) => page.evaluate(() => { const { settings, sounds } = tunedOf(); return { sound: settings.sound, music: settings.music, muted: settings.muted, level: +sounds[0].level.toFixed(4) }; function tunedOf() { return window.tuned; } });
 const pause = async (page) => { await page.click('#start'); await page.waitForFunction(() => climb.mode === 'play'); await page.keyboard.press('Escape'); await page.waitForSelector('#pause'); };
 
@@ -91,7 +91,7 @@ try {
     { const left = await missed(page, press); check(`${kind}: all settings can be reached`, !left.length, left.join(', ')); }
     await page.evaluate(() => document.querySelector('#sheet [role=switch]').focus());
     await hit('Enter', 'south'); const on = (await tuned(page)).muted; await hit('Enter', 'south'); check(`${kind}: yes mutes, and once more lets it be heard`, on && !(await tuned(page)).muted);
-    for (const [n, what] of [[1, 'sound'], [2, 'music']]) { await page.evaluate((n) => document.querySelector(`#sheet [data-hot=line${n}] output`).focus(), n); await press('left'); check(`${kind}: to the left the ${what} is softer`, (await tuned(page))[what] === 0.9, JSON.stringify(await tuned(page))); }
+    for (const [n, what] of [[1, 'sound'], [2, 'music']]) { await page.evaluate((n) => document.querySelector(`#sheet [data-gm-hot=line${n}] output`).focus(), n); await press('left'); check(`${kind}: to the left the ${what} is softer`, (await tuned(page))[what] === 0.9, JSON.stringify(await tuned(page))); }
     await hit('3', 'r2'); check(`${kind}: a key of its own mutes`, (await tuned(page)).muted); await hit('3', 'r2');
     await hit('e', 'r1'); await is('then the rules', { front: 'rules' });
     await hit('e', 'r1'); await is('then the controls', { front: 'guide' });
@@ -127,7 +127,7 @@ try {
   }
 
   // ---- a mouse right after a finger or a gamepad: the names of the keys must not push the button away from under it ----
-  for (const [kind, what, tab] of [['touch', '[data-kind=more]', 1], ['touch', '#floors [role=radio]:first-child', 2], ['pad', '[data-hot=guide]', 1]]) {
+  for (const [kind, what, tab] of [['touch', '[data-kind=more]', 1], ['touch', '#floors [role=radio]:first-child', 2], ['pad', '[data-gm-hot=guide]', 1]]) {
     const [page, pad] = await open({ hasTouch: kind === 'touch' }, { pad: kind === 'pad' });
     await page.click(`#title [role=tab]:nth-child(${tab})`);
     if (pad) await pad.press('down'); else await page.touchscreen.tap(500, 4);
@@ -144,7 +144,7 @@ try {
   // ---- what is set and chosen ----
   {
     const [page] = await open(), full = (await tuned(page)).level;
-    await pause(page); await page.click('#pause [data-hot=settings]');
+    await pause(page); await page.click('#pause [data-gm-hot=settings]');
     for (let i = 0; i < 5; i++) await line(page, 1).locator('button').first().click();
     let s = await tuned(page); check('half as loud', s.sound === 0.5 && s.level > 0 && s.level < full && /50%/.test(await line(page, 1).textContent()), JSON.stringify(s));
     const bar = await line(page, 2).locator('output').boundingBox(); await page.mouse.move(bar.x + bar.width - 2, bar.y + 9); await page.mouse.down(); await page.mouse.move(bar.x + bar.width * 0.3, bar.y + 9, { steps: 4 }); await page.mouse.up();
@@ -152,9 +152,9 @@ try {
     await line(page, 3).locator('button').click(); check('muted', (await tuned(page)).muted && (await tuned(page)).level === 0);
     await page.keyboard.press('KeyM'); await page.waitForTimeout(60); check('M is the same switch, also while it is open', !(await tuned(page)).muted && await line(page, 3).locator('button').getAttribute('aria-checked') === 'false'); await page.keyboard.press('KeyM');
     await page.reload(); await ready(page); s = await tuned(page); check('all is kept', s.muted && s.sound === 0.5 && s.music === 0.3, JSON.stringify(s));
-    await page.click('#title [data-hot=settings]'); await page.click('#sheet .gm-bar button:nth-child(2)'); s = await tuned(page);
+    await page.click('#title [data-gm-hot=settings]'); await page.click('#sheet .gm-bar button:nth-child(2)'); s = await tuned(page);
     check('one button brings back how it was', !s.muted && s.sound === 1 && s.music === 1 && s.level === full && /100%/.test(await line(page, 1).textContent()), JSON.stringify(s));
-    await page.click('#sheet [data-hot=back]');
+    await page.click('#sheet [data-gm-hot=back]');
     // Chosen with the mouse, and still chosen the next time.
     await page.click('#heroes button:nth-child(5)'); await page.click('#levels [role=radio]:nth-child(3)'); await page.click('#title [role=tab]:nth-child(2)'); await page.click('#floors [role=radio]:nth-child(2)'); await page.click('#limit [role=radio]:nth-child(2)'); await page.click('#racers button:first-child');
     const chosen = () => page.evaluate(() => { const t = (n) => document.querySelector(`#title [role=tab]:nth-child(${n})`).click(), on = (s) => [...document.querySelectorAll(`${s} [role=radio]`)].findIndex((e) => e.ariaChecked === 'true') + 1; t(1); const a = [on('#heroes'), on('#levels')]; t(2); return [...a, on('#floors'), on('#limit'), +document.querySelector('#racers output').ariaValueNow].join(); });
@@ -185,7 +185,7 @@ try {
     await page.click('#sheet .gm-keys button:nth-of-type(1)'); await page.keyboard.press('KeyE'); check('a key of the menus can be taken without turning the page', (await rows())[0] === 'E' && (await now(page)).front === 'guide', JSON.stringify([await rows(), await now(page)]));
     await page.click('#sheet .gm-keys button:nth-of-type(1)'); await page.keyboard.press('Escape'); check('Escape only leaves it as it is', (await now(page)).front === 'guide' && (await rows())[0] === 'E', JSON.stringify([await rows(), await now(page)]));
     await page.click('#sheet .gm-keys button:nth-of-type(8)'); await page.keyboard.press('KeyH'); await page.keyboard.press('Escape');
-    check('the key of the controls is named on the title when it is another one', await page.textContent('#title [data-hot=guide] kbd') === 'H', await page.textContent('#title [data-hot=guide] kbd'));
+    check('the key of the controls is named on the title when it is another one', await page.textContent('#title [data-gm-hot=guide] kbd') === 'H', await page.textContent('#title [data-gm-hot=guide] kbd'));
     await page.reload(); await ready(page); await page.keyboard.press('KeyH'); check('and it stays', (await rows())[4] === 'F9' && (await rows())[7] === 'H', (await rows()).join());
     await page.click('#sheet .gm-bar button:nth-child(2)'); check('one button brings the old ones back', (await rows()).join() === before.join(), (await rows()).join());
     await page.evaluate(() => plugIn()); await pad.press('down'); const names = await rows();
@@ -196,10 +196,10 @@ try {
   // ---- with a finger, held both ways ----
   for (const [width, height] of [[390, 844], [740, 360]]) {
     const [page] = await open({ viewport: { width, height }, hasTouch: true, isMobile: true }), as = `${width}x${height}`;
-    await page.tap('#title [data-kind=more]'); await page.tap('#sheet [data-hot=line1] button:first-child'); check(`${as}: a finger turns it down`, (await tuned(page)).sound === 0.9);
-    await page.tap('#sheet [role=tab]:nth-child(3)'); const s = await page.evaluate(() => { const b = document.querySelector('#sheet .gm-body'); return { asks: b.querySelectorAll('button').length, rows: b.querySelectorAll('.climb-key').length, wide: b.scrollWidth > b.clientWidth + 1 }; });
+    await page.tap('#title [data-kind=more]'); await page.tap('#sheet [data-gm-hot=line1] button:first-child'); check(`${as}: a finger turns it down`, (await tuned(page)).sound === 0.9);
+    await page.tap('#sheet [role=tab]:nth-child(3)'); const s = await page.evaluate(() => { const b = document.querySelector('#sheet .gm-body'); return { asks: b.querySelectorAll('button').length, rows: b.querySelectorAll('.gm-fixed').length, wide: b.scrollWidth > b.clientWidth + 1 }; });
     check(`${as}: the controls are those of a finger, and fit in width`, !s.asks && s.rows >= 2 && !s.wide, JSON.stringify(s));
-    await page.tap('#sheet [data-hot=back]'); check(`${as}: and closes`, (await now(page)).front === 'title');
+    await page.tap('#sheet [data-gm-hot=back]'); check(`${as}: and closes`, (await now(page)).front === 'title');
     await page.tap('#start'); await page.waitForFunction(() => climb.mode === 'play'); await page.tap('#hold'); await page.waitForSelector('#pause');
     await page.tap('#anew'); check(`${as}: one tap asks`, (await now(page)).armed); await page.tap('#anew'); check(`${as}: two begin anew`, (await now(page)).front === 'play');
     await page.context().close();
@@ -223,12 +223,12 @@ try {
               if (e.closest('.gm-body') && !what.startsWith('title')) e.scrollIntoView({ block: 'nearest' });
               const r = box(e);
               if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name(e)} beside the screen`);
-              else if ((r.top < -1 || r.bottom > innerHeight + 1) && !e.closest('#list')) out.push(`${name(e)} below the screen`);
+              else if ((r.top < -1 || r.bottom > innerHeight + 1) && !e.closest('.gm-side')) out.push(`${name(e)} below the screen`);
               else if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth && !e.matches('h2')) out.push(`${name(e)} cut`);
               if (touch && e.matches('button,a') && (r.height < 40 || r.width < 38)) out.push(`${name(e)} too small ${Math.round(r.width)}x${Math.round(r.height)}`);
               if (e.matches('button,a') && !e.disabled) { const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!e.contains(at)) out.push(`${name(e)} is covered by ${at?.className || at?.id}`); }
             }
-            if (touch && [...panel.querySelectorAll('kbd')].some((e) => e.checkVisibility() && !e.closest('.climb-key,.gm-told'))) out.push('names a key');
+            if (touch && [...panel.querySelectorAll('kbd')].some((e) => e.checkVisibility() && !e.closest('.gm-fixed,.gm-told'))) out.push('names a key');
             for (const row of panel.querySelectorAll('.gm-tabs,.gm-tabs [role=tablist],.gm-bar,.gm-top,.gm-opts')) { const all = [...row.children].filter((e) => e.checkVisibility() && e.clientWidth > 2).map((e) => [box(e), e]).sort((a, b) => a[0].left - b[0].left); all.forEach(([r, e], n) => { const next = all[n + 1]; if (next && r.right > next[0].left + 2 && r.bottom > next[0].top + 2 && next[0].bottom > r.top + 2) out.push(`${name(e)} over ${name(next[1])}`); }); }
             // The first page needs no scrolling.
             if (what.startsWith('title')) { const p = panel.querySelector('.gm-body'); if (p.scrollHeight > p.clientHeight + 2) out.push(`scrolls by ${p.scrollHeight - p.clientHeight}`); }
@@ -243,7 +243,7 @@ try {
       const click = (s) => page.evaluate((s) => document.querySelector(s).click(), s);
       await look('title hero'); await click('#title [role=tab]:nth-child(2)'); await look('title race');
       await click('#title [data-kind=more]'); await look('settings'); await click('#sheet [role=tab]:nth-child(2)'); await look('rules'); await click('#sheet [role=tab]:nth-child(3)'); await look('guide');
-      await click('#sheet [data-hot=back]'); await click('#start'); await page.waitForFunction(() => climb.mode === 'play'); if (touch) await click('#hold'); else await page.keyboard.press('Escape'); await page.waitForSelector('#pause'); await look('pause');
+      await click('#sheet [data-gm-hot=back]'); await click('#start'); await page.waitForFunction(() => climb.mode === 'play'); if (touch) await click('#hold'); else await page.keyboard.press('Escape'); await page.waitForSelector('#pause'); await look('pause');
       await click('#pause #anew'); await look('pause sure');
       await click('#on'); await page.evaluate(() => { const { sim } = climb; for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) sim.step(); }); await page.waitForFunction(() => climb.mode === 'done' && !document.querySelector('#done').inert); await look('done');
       await page.context().close();

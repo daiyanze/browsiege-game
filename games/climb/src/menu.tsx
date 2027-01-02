@@ -3,7 +3,7 @@
 // The menus of the climb, made of the parts of `dicranum/game`: the title in two pages, settings, rules and controls, the pause and the end.
 // This is the first game with them instead of shared/content/menu.ts, to see what they are like in a real one. The keys are the same as there.
 import { effect, render, signal, type Child, type Signal } from 'dicranum';
-import { BarButton, GameBar, GameItem, GameList, GameScreen, GameTabs, KeyHint, KeyRow, NumberRow, OptionRow, PickGrid, PickPreview, SwitchRow, createGameMenu, type GameInput } from 'dicranum/game';
+import { BarButton, BarGuest, GameBar, GameItem, GameList, GameScreen, GameTabs, KeyRow, NumberRow, OptionRow, PickGrid, PickPreview, SwitchRow, createGameMenu, type GameInput } from 'dicranum/game';
 import { Nudges, type PadButton } from '../../../shared/engine';
 import { guideTitle, lang } from '../../../shared/content/guide';
 import { SAY, inFive, type Five, type Shelled } from '../../../shared/content/inputs';
@@ -51,6 +51,8 @@ export function climbMenu(o: {
   // Friends and mods have panels of their own, and while one of them is in front nothing here hears the player. The sheet counts as one for the
   // engine, or P would go on with the game under it; an empty element stands for it, as there is nothing in it for the engine's own `Menu`.
   const stand = document.createElement('div'), foreign = (): boolean => { const f = io.front; return !!f && f !== stand; };
+  /** The list of mods, and a mod that is played, hear the player by themselves. */
+  const away = (): boolean => !!document.querySelector('#mods:not([hidden]),#modbox:not([hidden])');
   io.more.sheets.push({ get front() { return sheet.peek() ? stand : null; }, close: () => shut() });
   const nudges = new Nudges(pad), binds = {
     up: { key: ['ArrowUp', 'KeyW'] }, down: { key: ['ArrowDown', 'KeyS'] }, left: { key: ['ArrowLeft', 'KeyA'] }, right: { key: ['ArrowRight', 'KeyD'] }, press: { key: ['Enter', 'Space'], pad: 'south' },
@@ -60,14 +62,11 @@ export function climbMenu(o: {
   };
   const input: GameInput = {
     device: () => controls.device, keyName: (code) => (code === 'Enter' ? '↵' : controls.name(code)), padName: (b) => pad.cap(b as PadButton),
-    pressed: (b) => pad.active && pad.pressed(b as PadButton), step: (dt) => nudges.read(dt), asking: () => controls.asking || foreign() || o.end.waits(), onChange: (run) => controls.on('change', run),
+    pressed: (b) => pad.active && pad.pressed(b as PadButton), step: (dt) => nudges.read(dt), asking: () => controls.asking || foreign() || away() || o.end.waits(), scroll: () => (pad.active ? pad.right.y : 0), onChange: (run) => controls.on('change', run),
   };
-  const menu = createGameMenu({ binds, input });
+  const menu = createGameMenu({ binds, input, listen: false });
   const renamed = (): void => { binds.guide.key = controls.keys('guide')[0] ?? 'KeyO'; named.value++; };
   controls.on('change', renamed);
-  // The engine listens first. Where a screen of ours is open, going back is its business alone, or one press would go back twice.
-  const back = shell.back.bind(shell);
-  shell.back = () => { if (!menu.open.peek() || foreign()) back(); };
   io.more.view = () => menu.open.peek();
   // The engine's own page of controls stays shut. Its key and its button lead here, also in the middle of a race.
   guide.open = () => { if (!menu.open.peek()) open('guide'); else if (sheet.peek() === 'guide') setTimeout(shut); };
@@ -88,28 +87,23 @@ export function climbMenu(o: {
   effect(() => { if (sheet.value === 'mods') queueMicrotask(() => { shut(); o.mods!.click(); }); });
   if (o.mods) { const look = (): void => { modding.value = !o.mods!.hidden; }; look(); new MutationObserver(look).observe(o.mods, { attributeFilter: ['hidden'] }); }
 
-  /** The parts take no `id`, and the tests look for these. */
-  const id = (name: string, part: Child): Child => { (part as HTMLElement).id = name; return part; };
-  const cap = (words: () => string): Child => <kbd class="gm-cap">{words}</kbd>;
-  /** A key that cannot be changed, for which there is no part. */
-  const Fixed = (p: { name: () => string; what: string }) => <div class="climb-key"><span>{cap(p.name)}</span><span>{p.what}</span></div>;
   const changing = signal('');
   const change = async (act: string): Promise<void> => { changing.value = act; await controls.ask(act, menu.device.peek() === 'pad' ? 'pad' : 'keys'); if (!controls.asking) changing.value = ''; };
   const Key = (p: { act: string; what: string }) => <KeyRow label={p.what} name={() => { named.value; return controls.cap(p.act, menu.device.value) || '–'; }} wait={() => changing.value === p.act && say('press')} onClick={() => void change(p.act)} />;
   const keys = (): Child => {
     const on = menu.device.value, jump = inFive(['跳，能跳两次', 'jump, twice in a row', 'sauter, deux fois de suite', 'springen, auch zweimal', 'pular, até duas vezes']);
-    if (on === 'touch') return <div class="gm-keys"><Fixed name={() => '← →'} what={T.walk} /><Fixed name={() => T.jump} what={jump} /><Fixed name={() => T.up} what={say('rope')} /></div>;
+    if (on === 'touch') return <div class="gm-keys"><KeyRow name={() => '← →'} label={T.walk} /><KeyRow name={() => T.jump} label={jump} /><KeyRow name={() => T.up} label={say('rope')} /></div>;
     return <div class="gm-keys">
       <p class="gm-note">{say('change')}</p>
-      {on === 'pad' ? <Fixed name={() => pad.cap('lstick')} what={T.climbStick} /> : <><Key act="left" what={say('left')} /><Key act="right" what={say('right')} /><Key act="up" what={T.climb} /><Key act="down" what={T.drop} /></>}
+      {on === 'pad' ? <KeyRow name={() => pad.cap('lstick')} label={T.climbStick} /> : <><Key act="left" what={say('left')} /><Key act="right" what={say('right')} /><Key act="up" what={T.climb} /><Key act="down" what={T.drop} /></>}
       <Key act="jump" what={jump} /><Key act="pause" what={inFive(SAY.pause)} /><Key act="mute" what={inFive(SAY.mute)} />
-      {on === 'pad' ? <Fixed name={() => pad.cap('north')} what={say('open')} /> : <Key act="guide" what={say('open')} />}
+      {on === 'pad' ? <KeyRow name={() => pad.cap('north')} label={say('open')} /> : <Key act="guide" what={say('open')} />}
     </div>;
   };
   const rules = (): string[] => { named.value; menu.device.value; return [T.intro, ...T.tips.map((s) => s.replace('{up}', o.climbs())), T.limitOn]; };
   const NAMES: Record<Sheet, string> = { settings: t.title, rules: say('rules'), guide: guideTitle() };
   const shows: Record<Sheet, () => Child> = {
-    settings: () => <div class="gm-lines">{dragged(<NumberRow hot="line1" label={t.sound} value={sound} text={percent} />, sound, 0, 100, 10)}{dragged(<NumberRow hot="line2" label={t.music} value={music} text={percent} />, music, 0, 100, 10)}<SwitchRow hot="line3" label={t.muted} value={muted} /></div>,
+    settings: () => <div class="gm-lines"><NumberRow hot="line1" label={t.sound} value={sound} text={percent} /><NumberRow hot="line2" label={t.music} value={music} text={percent} /><SwitchRow hot="line3" label={t.muted} value={muted} /></div>,
     rules: () => <div class="gm-told">{() => rules().map((s) => <p>{s}</p>)}</div>,
     guide: () => keys as Child,
   };
@@ -123,6 +117,8 @@ export function climbMenu(o: {
   );
 
   // ---- the title ----
+  // The button belongs to the mods, which hide it and give it the focus back. It only gets the looks of this bar.
+  if (o.mods) { o.mods.dataset.name ??= o.mods.textContent!; o.mods.removeAttribute('style'); o.mods.className = ''; }
   const LEVEL = ['easy', 'normal', 'hard', 'mixed'] as const, on = (): void => { if (tab.peek() === 'hero') { tab.value = 'race'; queueMicrotask(menu.first); } else o.start(); };
   const extras = (['settings', 'rules', 'guide'] as const), home = !!hall.href && !hall.hidden;
   const Title = () => (
@@ -131,39 +127,31 @@ export function climbMenu(o: {
       bar={<GameBar sum={() => [T.names[chosen.hero.value], T[LEVEL[chosen.level.value]!], T.racers(chosen.racers.value), T.floor(chosen.floors.value)].join(' · ')}>
         {home && <BarButton hot="back" kind="back" onClick={() => hall.click()}>{T.hall}</BarButton>}
         {extras.map((x) => <BarButton hot={x} kind="extra" onClick={() => open(x)}>{NAMES[x]}</BarButton>)}
-        {o.mods && modButton(o.mods)}
+        {o.mods && <BarGuest hot="mods" kind="extra">{o.mods}</BarGuest>}
         <BarButton kind="more" onClick={() => open('settings')}>{say('more')}</BarButton>
         {() => tab.value === 'hero' && <BarButton hot="press" kind="next" onClick={on}>{say('next')}</BarButton>}
-        {id('start', <BarButton hot="start" kind="go" onClick={() => o.start()}>{T.start}</BarButton>)}
+        <BarButton id="start" hot="start" kind="go" onClick={() => o.start()}>{T.start}</BarButton>
       </GameBar>}>
       {() => (tab.value === 'hero' ? <div class="gm-pick">
         {() => <PickPreview art={o.portrait(chosen.hero.value)} name={T.names[chosen.hero.value]} note={T.alike} />}
-        {id('heroes', <PickGrid label={T.hero} value={chosen.hero as Signal<string>} columns={12} items={CAST.map((h) => ({ value: h, label: T.names[h], art: o.portrait(h) }))} />)}
-        <div class="gm-lines">{id('levels', <OptionRow hot="line1" label={T.level} value={chosen.level} options={LEVELS.map((_, value) => ({ value, label: T[LEVEL[value]!] }))} />)}</div>
+        <PickGrid id="heroes" label={T.hero} value={chosen.hero as Signal<string>} columns={12} items={CAST.map((h) => ({ value: h, label: T.names[h], art: o.portrait(h) }))} />
+        <div class="gm-lines"><OptionRow id="levels" hot="line1" label={T.level} value={chosen.level} options={LEVELS.map((_, value) => ({ value, label: T[LEVEL[value]!] }))} /></div>
       </div> : <div class="gm-lines">
-        {id('racers', dragged(<NumberRow hot="line1" label={T.many} value={chosen.racers} min={RACERS.least} max={RACERS.most} step={1} text={T.racers} />, chosen.racers, RACERS.least, RACERS.most, 1))}
-        {id('floors', <OptionRow hot="line2" label={T.height} value={chosen.floors} options={HEIGHTS.map((value) => ({ value, label: `${value}` }))} note={o.about} />)}
-        {id('limit', <OptionRow hot="line3" label={T.time} value={chosen.limit} options={[{ value: true, label: T.on }, { value: false, label: T.off }]} note={() => (chosen.limit.value ? T.limitOn : T.limitOff)} />)}
+        <NumberRow id="racers" hot="line1" label={T.many} value={chosen.racers} min={RACERS.least} max={RACERS.most} step={1} text={T.racers} />
+        <OptionRow id="floors" hot="line2" label={T.height} value={chosen.floors} options={HEIGHTS.map((value) => ({ value, label: `${value}` }))} note={o.about} />
+        <OptionRow id="limit" hot="line3" label={T.time} value={chosen.limit} options={[{ value: true, label: T.on }, { value: false, label: T.off }]} note={() => (chosen.limit.value ? T.limitOn : T.limitOff)} />
       </div>)}
     </GameScreen>
   );
-  /** The button belongs to the mods, which hide it and give it the focus back. It only gets a hint here. */
-  function modButton(b: HTMLButtonElement): Child {
-    const name = (b.dataset.name ??= b.textContent!);
-    b.removeAttribute('style'); b.className = ''; b.dataset.hot = 'mods'; b.dataset.kind = 'extra';
-    b.replaceChildren((<KeyHint hot="mods" menu={menu} />) as unknown as Node, name);
-    return b;
-  }
-
   // ---- the pause and the end ----
   const out = (): Child => home && <GameItem onClick={() => hall.click()}>{T.hall}</GameItem>;
   const Said = ({ names, what }: { names: () => string[]; what: string }) => <p>{() => { named.value; return names().map((n) => <kbd class="gm-cap">{n}</kbd>); }} {what}</p>;
   const Paused = () => (
     <GameScreen menu={menu} title={T.pause} ground="over"><div class="gm-split">
       <GameList label={T.pause}>
-        {id('on', <GameItem hot="back" go onClick={o.resume}>{T.resume}</GameItem>)}
-        {id('anew', <GameItem hot="anew" sure={say('sure')} onClick={() => o.start()}>{T.anew}</GameItem>)}
-        {id('leave', <GameItem hot="other" onClick={o.leave}>{T.settings}</GameItem>)}
+        <GameItem id="on" hot="back" go onClick={o.resume}>{T.resume}</GameItem>
+        <GameItem id="anew" hot="anew" sure={say('sure')} onClick={() => o.start()}>{T.anew}</GameItem>
+        <GameItem id="leave" hot="other" onClick={o.leave}>{T.settings}</GameItem>
         {extras.map((x) => <GameItem hot={x} onClick={() => open(x)}>{NAMES[x]}</GameItem>)}
         {out()}
       </GameList>
@@ -173,11 +161,11 @@ export function climbMenu(o: {
     </div></GameScreen>
   );
   const Done = () => (
-    <GameScreen menu={menu} title={id('result', <span>{o.end.result}</span>)} ground="over"><div class="gm-split">
+    <GameScreen menu={menu} title={<span id="result">{o.end.result}</span>} ground="over"><div class="gm-split">
       <GameList label={T.again}>
-        {id('again', <GameItem hot="start" go onClick={() => o.start()}>{T.again}</GameItem>)}
-        {id('same', <GameItem hot="anew" onClick={o.same}>{T.same}</GameItem>)}
-        {id('other', <GameItem hot="other" onClick={o.leave}>{T.settings}</GameItem>)}
+        <GameItem id="again" hot="start" go onClick={() => o.start()}>{T.again}</GameItem>
+        <GameItem id="same" hot="anew" onClick={o.same}>{T.same}</GameItem>
+        <GameItem id="other" hot="other" onClick={o.leave}>{T.settings}</GameItem>
         {out()}
       </GameList>
       {o.end.side}
@@ -186,10 +174,6 @@ export function climbMenu(o: {
   const PAGES: Record<Page, () => Child> = { title: () => <main id="title"><Title /></main>, paused: () => <section id="pause"><Paused /></section>, done: () => <section id="done" inert={o.end.waits()}><Done /></section>, play: () => null };
   const root = document.getElementById('menus')!;
   render(root, () => <>{() => PAGES[now.value]()}{() => (sheet.value in shows ? <section id="sheet"><Sheets at={sheet.value as Sheet} /></section> : null)}</>);
-
-  // ---- what there is to read beside the buttons: the right stick moves it, and so do these keys ----
-  const scrolls = (by: number): void => { if (by) [...root.querySelectorAll('.gm-body,.gm-side,#list')].filter((e) => e.checkVisibility() && e.scrollHeight > e.clientHeight + 1).at(-1)?.scrollBy(0, by); };
-  addEventListener('keydown', (e) => { const way = { PageUp: -300, PageDown: 300 }[e.code]; if (way && menu.hears()) { e.preventDefault(); scrolls(way); } });
 
   return {
     menu,
@@ -204,17 +188,7 @@ export function climbMenu(o: {
       if (was) see();
       // The button that opened the settings closes them too.
       if (was && !controls.asking && pad.active && pad.pressed('view')) return shut();
-      if (pad.active && menu.hears()) scrolls(pad.right.y * 900 * dt);
       menu.read(dt);
     },
   };
-}
-
-/** A bar that says how much is there to be pulled, which the part does not do: from 24 racers to 4 would be twenty presses. */
-function dragged(part: Child, value: Signal<number>, min: number, max: number, step: number): Child {
-  const bar = (part as HTMLElement).querySelector('output')!;
-  const to = (e: PointerEvent): void => { const r = bar.getBoundingClientRect(); value.value = Math.max(min, Math.min(max, min + Math.round(((e.clientX - r.left) / r.width) * (max - min) / step) * step)); };
-  bar.addEventListener('pointerdown', (e) => { bar.setPointerCapture(e.pointerId); to(e); });
-  bar.addEventListener('pointermove', (e) => { if (bar.hasPointerCapture(e.pointerId)) to(e); });
-  return part;
 }

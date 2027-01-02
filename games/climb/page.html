@@ -53,9 +53,8 @@ h1,h2,p{margin:0}
 .touch #tip{bottom:auto;top:calc(60px + var(--t));font-size:14px;padding:3px 12px}
 /* ---- after it ---- */
 #story{font-size:19px;font-weight:600}#story:empty{display:none}
-/* Beside the buttons is a list that may be longer than the screen: it scrolls, and the buttons keep their place. */
-#done .gm-split{grid-template:minmax(0,1fr)/minmax(0,430px) minmax(0,1fr)}#done .gm-side{align-self:stretch;place-self:stretch;grid-template-rows:auto minmax(0,1fr);min-height:0}#story .coins-got{justify-content:flex-start}
-#list{list-style:none;margin:0;padding:0;columns:2;column-gap:20px;overflow:auto;touch-action:pan-y}
+#done .gm-side{justify-self:stretch}#story .coins-got{justify-content:flex-start}
+#list{list-style:none;margin:0;padding:0;columns:2;column-gap:20px}
 #list li{break-inside:avoid;display:grid;grid-template-columns:2em 36px 1fr auto;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:8px;font-variant-numeric:tabular-nums}
 #list img{width:34px;height:40px;image-rendering:pixelated;margin-top:-6px}
 #list .mine{background:var(--sun);font-weight:900}
@@ -63,12 +62,12 @@ h1,h2,p{margin:0}
 #list .out{color:var(--soft)}
 @media(max-width:1100px){#list{columns:auto}}
 @media(max-width:860px){#hud{min-height:calc(44px + var(--t));font-size:16px;padding-right:calc(48px + var(--r));padding-left:calc(12px + var(--l));gap:6px}#hold{top:var(--t)}#news{font-size:15px;padding:3px 11px}}
-@media(max-width:620px){#done .gm-split{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}#done .gm-side{order:0;width:100%}#story{font-size:16px}#list li{height:32px}}
+@media(max-width:620px){#done .gm-side{width:100%}#story{font-size:16px}#list li{height:32px}}
 @media(max-width:350px){#b-right{left:calc(88px + var(--l))}#pad #b-left,#pad #b-right{width:106px}#b-left::before,#b-right::before{width:82px;height:82px}#b-jump{width:94px;height:94px}}
 /* A phone lying down. */
 @media(orientation:landscape) and (max-height:500px){
 #hud{min-height:calc(38px + var(--t));font-size:16px}#hold{top:calc(-3px + var(--t))}#news{font-size:15px;padding:1px 14px}
-#done .gm-split{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.touch #tip{top:calc(44px + var(--t))}.touch #skip{bottom:16px}#story{font-size:14px}#list li{height:30px;font-size:14px}}
+.touch #tip{top:calc(44px + var(--t))}.touch #skip{bottom:16px}#story{font-size:14px}#list li{height:30px;font-size:14px}}
 /* A tablet: larger, and where the thumbs are when it is held by its sides. */
 @media(min-width:700px) and (min-height:600px){.touch.playing #pad{height:calc(320px + var(--b))}#pad div{transform:scale(1.25);transform-origin:0 100%}#pad #b-jump,#pad #b-up{transform-origin:100% 100%}#b-right{left:calc(125px + var(--l))}#b-up{right:calc(116px + var(--r))}#pad #b-left,#pad #b-right{bottom:calc(40px + var(--b))}#b-jump{bottom:calc(46px + var(--b))}#b-up{bottom:calc(164px + var(--b))}}
 html:not([lang^=zh]) #b-jump{font-size:23px}html:not([lang^=zh]) #b-up{font-size:17px}
