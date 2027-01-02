@@ -283,6 +283,7 @@ const notice = new Notice<{ big: string; small: string; tone: string }>((n) => {
   if (n) { text('big', n.big); text('small', n.small); }
   $('banner').className = n ? `on ${n.tone}` : '';
 });
+/** A word about what has just happened, in one small line. What to do is said by the goal above it, so it is not said again here. */
 function banner(big: string, small: string, tone = '', secs = 3): void { notice.say({ big, small, tone }, secs); }
 /** A line such as "{a} infected {b}", with the names in their colours. */
 function feed(line: string, a: [string, string], b?: [string, string]): void {
@@ -330,7 +331,7 @@ function hear(events: GameEvent[]): void {
       done = false;
       letGo();
     }
-    else if (e.t === 'go') { save(); shop(false); sound.play('open'); const n = sim.firsts; banner(e.stage ? lines(e.stage)[0] : T.go, n > 1 ? T.maps.goSubs(n, FUSE) : T.goSub(FUSE), '', 4.5); }
+    else if (e.t === 'go') { save(); shop(false); sound.play('open'); const n = sim.firsts; banner('', n > 1 ? T.maps.goSubs(n, FUSE) : T.goSub(FUSE), '', 4); }
     else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
@@ -343,10 +344,10 @@ function hear(events: GameEvent[]): void {
         banner(T.youTurned, touch && !pad.active ? T.youTurnedTouch : io.named(pad.active ? T.padTurned : T.youTurnedKeys), 'bad', 4);
         navigator.vibrate?.(200);
       }
-    } else if (e.t === 'hold') { sound.play('hold'); const [, big, small] = lines(e.stage); banner(big, small); }
+    } else if (e.t === 'hold') { sound.play('hold'); banner('', lines(e.stage)[2]); }
     else if (e.t === 'barred') sound.play('broken');
     else if (e.t === 'open') { sound.play('open'); banner(lines(e.stage)[3], T.hurry, 'good'); }
-    else if (e.t === 'board') { sound.play('open'); banner(T.board, T.boardSub(BOARDING), 'good', 4); }
+    else if (e.t === 'board') { sound.play('open'); banner('', T.boardSub(BOARDING), 'good'); }
     else if (e.t === 'pick' && e.id === who && e.what) {
       feed(T.fed.got, [isItem(e.what) ? T.items[e.what as 'wall'] : T.guns[e.what as 'smg'], 'y']);
     } else if (e.t === 'over') { sound.play('click'); endIn = 1.4; }
@@ -372,7 +373,7 @@ function hud(): void {
   let share = -1;
   if (!me.human && s.phase !== 'over') goal = T.hunt(humans);
   else if (wait) goal = T.shop.wait(wait);
-  else if (!s.first) goal = sim.firsts > 1 ? T.maps.fuses(sim.firsts, left) : T.fuse(left);
+  else if (!s.first && !holding) goal = sim.firsts > 1 ? T.maps.fuses(sim.firsts, left) : T.fuse(left);
   else if (holding) goal = lines(s.stage)[1];
   else if (s.phase === 'board') goal = T.boardLeft(Math.max(0, Math.ceil(s.board)));
   else goal = lines(s.stage)[0];
