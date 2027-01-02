@@ -215,7 +215,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const press = (e: HTMLElement): void => { if (e.hasAttribute('data-line')) { if (!touch()) e.focus({ preventScroll: true }); step(e, 1, true); } else e.click(); };
   const busy = (): boolean => controls.asking || !!document.querySelector('#mods:not([hidden]),#modbox:not([hidden])');
   const find = (is: (e: HTMLElement) => boolean): HTMLElement | undefined => { const p = open(); return p && !busy() ? all('[data-hot]', p).find((e) => is(e) && seen(e)) : undefined; };
-  let pointer = false, follows = false;
+  let pointer = false, follows = false, typed = false, hands = controls.device;
   addEventListener('pointerdown', () => { pointer = true; }, true);
   addEventListener('keydown', (e) => {
     pointer = false;
@@ -283,8 +283,9 @@ export function gameMenu(o: MenuOptions): GameMenu {
   function show(): void {
     dress();
     bar.show();
-    const { device } = controls;
-    if (!shell) document.body.dataset.device = device;
+    const device = hands;
+    if (!shell) document.body.dataset.device = controls.device;
+    document.body.dataset.hands = device;
     for (const e of all('[data-hot]')) {
       const { hot, hotPad } = e.dataset, code = hot === HOT.guide[0] ? (controls.keys('guide')[0] ?? hot) : hot!;
       const name = device === 'touch' ? '' : device === 'pad' ? (hotPad ? pad.cap(hotPad as PadButton) : '') : code === 'Enter' ? '↵' : controls.name(code);
@@ -294,7 +295,11 @@ export function gameMenu(o: MenuOptions): GameMenu {
     if (sum.textContent !== s) sum.textContent = s;
     hide(next, pages.at(-1)?.dataset.page === at);
   }
-  controls.on('change', show);
+  // The names of the keys need room. When a mouse is taken after a finger or a gamepad they wait until it is over no button, or that
+  // one would move away from under it and the click would miss.
+  controls.on('change', () => { if (controls.device !== 'keys') typed = false; if (controls.device !== 'keys' || typed) hands = controls.device; show(); });
+  addEventListener('keydown', () => { typed = true; if (hands !== controls.device && controls.device === 'keys') { hands = 'keys'; show(); } }, true);
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && hands !== controls.device && controls.device === 'keys' && !(e.target as Element).closest?.('button,a,input,[data-line]')) { hands = 'keys'; show(); } });
   new MutationObserver(() => { for (const write of said) write(); h.textContent = inFive(SAYS.rules); show(); }).observe(document.documentElement, { attributeFilter: ['lang'] });
   h.textContent = inFive(SAYS.rules);
   new MutationObserver(show).observe(document.body, { subtree: true, attributeFilter: ['hidden'] });

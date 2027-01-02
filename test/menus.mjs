@@ -54,6 +54,18 @@ async function play(id) {
     await page.waitForFunction(() => document.querySelector('#title .mn-deck')?.checkVisibility());
     return [page, p];
   };
+  // A mouse right after a finger or a gamepad: the names of the keys must not push the button away from under it.
+  for (const [kind, what] of [['touch', '.mn-more'], ['touch', '[data-line] button'], ['pad', '[data-opens=guide]']]) {
+    const [page, pad] = await open({ viewport: { width: 1000, height: 640 }, hasTouch: kind === 'touch' }, kind === 'pad');
+    if (pad) await pad.press('down'); else await page.touchscreen.tap(500, 110);
+    await page.waitForTimeout(80);
+    const [x, y] = await page.evaluate((s) => { const e = [...document.querySelectorAll(`#title ${s}`)].find((b) => b.checkVisibility()), r = e.getBoundingClientRect(); e.addEventListener('click', () => { window.hit = true; }, true); return [r.left + 5, r.top + r.height / 2]; }, what);
+    await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up();
+    const hit = await page.evaluate(() => !!window.hit);
+    await page.mouse.move(500, 75); await page.waitForTimeout(40);
+    check(`${id}, mouse after ${kind}: ${what} is hit, and the keys are named afterwards`, hit && await page.evaluate(() => document.body.dataset.hands === 'keys'), String(hit));
+    await page.context().close();
+  }
   for (const kind of ['keys', 'pad']) {
     const [page, pad] = await open({ viewport: { width: 1000, height: 640 } }, kind === 'pad'), KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
     const press = async (b) => { if (pad) await pad.press(b); else { await page.keyboard.press(KEYS[b] ?? b); } }, hit = async (key, button) => { await press(pad ? button : key); await page.waitForTimeout(pad ? 0 : 30); };
