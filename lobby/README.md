@@ -3,7 +3,7 @@
 一个一直开着的页面。先是标题画面（进入大厅、全部游戏、Mod、设置、退出）；进大厅前选单人或多人；大厅是室内的游乐场，玩家当一个动物走来走去，走到哪款游戏的地盘就能玩哪款。游戏在里面的框里打开，玩完回到原来站的地方。多人时房间由这个页面拿着，换游戏不用重新进房间；进大厅前后都能开房间或进房间，房间里能写字、能说话，进了游戏也不断。还没有取代官网的选游戏页和 App 首页。
 
 - 构建：在仓库根目录跑 `bun build.mjs --lobby`，生成 `dist/lobby/`，里面是完整的网站文件夹。
-- 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动、跳、看地图）、`hands`（列表和详情页：触屏、键盘、手柄）、`together`（多人；`together app` 是电脑和手机 App 一起，先 `bun build.mjs --app`）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
+- 测试：`bun lobby/test.mjs`，加 `look`（五种语言、九种屏幕放得下）、`steady`（一百种手机尺寸下，每个分类排好就不再动）、`title`（标题、设置、名字、Mod）、`walk`（在场地里走动、跳、看地图）、`hands`（列表和详情页：触屏、键盘、手柄）、`together`（多人；`together app` 是电脑和手机 App 一起，先 `bun build.mjs --app`）或 `games`（每款进出）只跑一部分。`look 0 3`、`games 0 7` 只跑其中几种，可以同时开几个。`together` 前面写 `MEET=http://127.0.0.1:8799` 会再用真的配对服务跑一遍（引擎仓库 `services/meet` 里 `bun run dev`）。
 - 加游戏：在 `games.json` 加一条，把五种语言的封面（640×386 的 webp，横屏对局截图）放进 `art/`。名字、颜色、介绍写在 `app/games.json`；`games.json` 里也写了的话，大厅用这里的。游戏里有大厅的角色的话，再加进 `src/heroes.ts` 和 `build.mjs` 的 `WHO`。最后在场地里给它一块地：`src/hall/bays.json` 里换掉一个 `null`（见下面的“扩建”），`build.ts` 的 `PROPS` 摆东西，要动的写在 `hall.ts` 的 `moving`。
 - 详情页：玩法和各种操作写在 `src/facts.ts`，加游戏时补一条，按键要和游戏里一样。录像是 `film/<代号>-zh.mp4` 和 `-en.mp4`（法、德、葡用英文的），8 秒、720×434、没有声音。官网有录像的，用 ffmpeg 把那段缩成这个大小；没有的在 `tools/film.mjs` 的 `GAMES` 加一条，`bun build.mjs` 后跑 `bun lobby/tools/film.mjs <代号>`；前面加 `COVER=1`、后面写 `zh,en,fr,de,pt` 就是做封面，截的是录像开头那一刻。
 - 加角色：重写 `cast.json`（和“弹窗潮”的名单同序），再跑 `python3 lobby/sheet.py` 重做 `art/cast.webp`。
