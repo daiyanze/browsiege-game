@@ -1,5 +1,6 @@
 // Mahjong: what hands are worth, the rules and the computer players on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --mahjong` first. `hands`, `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { pick, rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -151,7 +152,7 @@ if (pages.length) {
   const jobs = {
     async page() {
       const page = await open();
-      await page.click('#kind button >> nth=1'); check('the swap is only asked about in Sichuan', await page.isVisible('#swaps')); await page.click('#start'); await turn(page);
+      await pick(page, '#kind button:nth-child(2)'); check('the swap is only asked about in Sichuan', await page.isVisible('#swaps')); await page.click('#start'); await turn(page);
       check('the carpet of the hall lies under it', await carpetSeen(page));
       await page.click('#acts [data-id=hint]'); check('a hint picks three to give away', (await page.locator('#hand .up').count()) === 3); await page.click('#acts [data-id=go]');
       await page.waitForFunction(() => mahjong.game.s.phase === 'void'); check('three new ones are bright', (await page.locator('#hand .got').count()) === 3 && await acts(page) === 'void0,void1,void2');
@@ -200,21 +201,21 @@ if (pages.length) {
       await key('ArrowRight', 'ArrowRight', 'Enter'); check('keys: a tile is taken', await page.evaluate(() => mahjong.game.s.melds[0].length) === 1);
       await turn(page); await key('h'); check('keys: H gives a hint', (await picked(page)) !== '' && /建议/.test(await page.textContent('#say')));
       await set(page, '1111m23456789p12z'); await turn(page); await key('ArrowRight', 'ArrowDown', 'ArrowRight'); check('keys: down goes to the buttons', /kong/.test(await page.evaluate(() => document.activeElement.dataset.id))); await key('ArrowUp'); check('keys: and up back to the tiles', await page.evaluate(() => !!document.activeElement.closest('#hand')));
-      await page.focus('#b-rules'); await key('Enter'); check('keys: the rules open', await page.isVisible('#rules')); await key('Escape'); check('keys: and close', await page.isHidden('#rules'));
+      await key('Escape'); check('keys: Escape pauses', await page.isVisible('#paused')); await key('i'); check('keys: the rules open', await page.isVisible('.mn-rules')); await key('Escape'); check('keys: and close', await page.isHidden('.mn-rules')); await key('Escape'); check('keys: and it goes on', await page.isHidden('#paused'));
       check('keys: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async pad() {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message));
       const pad = await plug(page, 'xbox'); await page.goto(url);
-      await pad.press('up'); check('pad: its own names are shown', /A/.test(await page.textContent('#how')) && await page.isVisible('#how'), await page.textContent('#how'));
+      await pad.press('up'); check('pad: its own names are shown', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
       await pad.press('menu'); check('pad: the menu button begins', await page.isVisible('#game'));
       await set(page, WIN.slice(0, -2) + '5z'); await turn(page); await pad.frames(3);
       await pad.press('south'); check('pad: a tile is picked', (await picked(page)) !== ''); await page.screenshot({ path: 'dist/out/mahjong-pad.png' });
       await pad.press('east'); check('pad: and put back', (await picked(page)) === ''); await pad.press('west'); check('pad: the left one gives a hint', (await picked(page)) !== ''); await pad.press('north'); check('pad: the upper one throws', (await river(page)) !== '');
       await set(page, CLAIM, { claim: '5p' }); await turn(page); await pad.frames(4); await pad.press('right'); await pad.press('right'); await pad.press('south'); check('pad: a tile is taken', await page.evaluate(() => mahjong.game.s.melds[0][0]?.t === 'pung'));
       await set(page, CLAIM, { claim: '5p' }); await turn(page); await pad.frames(4); await pad.press('east'); check('pad: the right one lets it go by', await page.evaluate(() => !mahjong.game.s.melds[0].length && mahjong.game.s.phase !== 'claim'));
-      await pad.press('menu'); await pad.frames(3); await pad.press('south'); check('pad: the bar can be reached', await page.isVisible('#rules')); await pad.press('east'); await pad.frames(3); await pad.press('east');
+      await pad.press('menu'); await pad.frames(3); await page.focus('#paused [data-opens=rules]'); await pad.press('south'); check('pad: the rules from the pause', await page.isVisible('.mn-rules')); await pad.press('east'); await pad.frames(3); await pad.press('east'); check('pad: and on', await page.isHidden('#paused'));
       await set(page, WIN); await turn(page); await pad.frames(3); await pad.press('down'); await pad.press('right'); await page.evaluate(() => document.querySelector('[data-id=win]').focus()); await pad.press('south');
       await page.waitForSelector('#done:not([hidden])'); await pad.frames(3); await pad.press('south'); check('pad: the next hand begins', await page.isHidden('#done') && await page.evaluate(() => mahjong.game.s.hand === 1));
       check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
@@ -241,14 +242,14 @@ if (pages.length) {
         const file = `dist/mahjong/test-${lang}.html`, bad = [];
         writeFileSync(file, readFileSync('dist/mahjong/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
         const page = await open({ locale: 'ja-JP', reducedMotion: 'reduce' }, pathToFileURL(file).href);
-        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && document.getElementById('lang').hidden && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
+        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && !document.getElementById('lang').checkVisibility() && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
         for (const [name, [width, height]] of Object.entries(screens)) {
           await page.setViewportSize({ width, height });
           const look = async (what) => {
             await page.waitForTimeout(60);
             bad.push(...(await page.evaluate(() => {
               const out = [], box = (e) => e.getBoundingClientRect(), seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = box(e); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), say = (e) => `${e.id || e.className} ${e.closest('.spot')?.id ?? ''} "${(e.textContent || e.getAttribute('aria-label') || '').slice(0, 24)}"`;
-              const page = document.querySelector('.page:not([hidden])');
+              const page = [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).at(-1);
               if (page) { if (page.scrollWidth > page.clientWidth + 1) out.push('scrolls sideways'); for (const e of page.querySelectorAll('button:not([data-unfold]), h1, h2, h3, p, :not([data-unfold])>b, i, li, .tiles')) if (e.textContent && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline') out.push(`cut: ${say(e)}`); return out; }
               for (const e of seen('#bar > *, #info > *, .who, #core, #hand .card, #laid .card, #acts button, #say')) { const r = box(e); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${say(e)}`); }
               for (const e of seen('#acts button, .who, #info > span')) if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${say(e)}`);
@@ -269,8 +270,9 @@ if (pages.length) {
             if (name === 'tiny' && what === 'play') bad.push(...await steadyWrong(page, 'mahjong', lang));
             if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `dist/out/mahjong-${lang}-${name}-${what}.png` });
           };
-          await page.reload(); await look('title');
-          await page.click('#read'); await look('rules'); await page.click('#close');
+          await page.reload();
+          // The title, the rules and the pause on phones: test/menus.mjs, with a finger.
+          if (width > 800) { await look('title'); await rules(page); await look('rules'); await shut(page); }
           await page.evaluate(() => { mahjong.film(); mahjong.options({ rule: 'sc', swaps: true }); mahjong.begin(5); });
           const show = async (me, o) => { await set(page, me, { who: NAMES, ...o }); await page.evaluate(() => { document.querySelector('#hand').classList.remove('dealt'); mahjong.scene.tick(0.1); }); };
           await page.evaluate(() => document.querySelector('#hand').classList.remove('dealt')); await look('swap');

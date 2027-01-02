@@ -1,5 +1,6 @@
 // The bubbles: the rules on their own, then the page with keys, a gamepad and thumbs.
 // Needs `bun build.mjs --bubbles` first. `rules`, `page` or `sizes` runs one part.
+import { pick, to } from '../../test/menu-way.mjs';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -180,10 +181,11 @@ if (part('page')) await Promise.all([
     // Keys, and nothing else.
     const [c, page] = await open({ viewport: { width: 1280, height: 760 } });
     await page.goto(url); await page.waitForSelector('#start');
-    await page.focus('[aria-label="狐狸"]'); await page.keyboard.press('Enter');
-    await page.focus('#skills button:nth-child(4)'); await page.keyboard.press('Enter'); await page.focus('#sides button:nth-child(2)'); await page.keyboard.press('Enter'); await page.focus('#levels button:nth-child(3)'); await page.keyboard.press('Enter'); await page.focus('#maps button:nth-child(2)'); await page.keyboard.press('Enter');
+    const on = (sel) => page.evaluate((sel) => document.querySelector(sel).getAttribute('aria-pressed') === 'true', sel), push = async (key, sel) => { for (let i = 0; i < 40 && !await on(sel); i++) { await page.keyboard.press(key); await page.waitForTimeout(20); } };
+    await push('ArrowRight', '[aria-label="狐狸"]'); await push('Digit1', '#levels button:nth-child(3)'); await page.keyboard.press('KeyE'); await push('ArrowRight', '#skills button:nth-child(4)');
+    await page.keyboard.press('Enter'); await push('Digit2', '#sides button:nth-child(2)'); await push('Digit3', '#maps button:nth-child(2)');
     await page.screenshot({ path: 'dist/out/bubbles-title.png' });
-    await page.focus('#start'); await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
     let s = await look(page);
     check('keys: the settings are what is played', s.n === 4 && s.level === 2 && s.map === 0 && s.hero === 'fox' && s.skill === 'fast' && s.game === 'clear', JSON.stringify(s));
     await ready(page); await calm(page); const at = await look(page);
@@ -193,7 +195,7 @@ if (part('page')) await Promise.all([
     check('keys: walk and drop', s.x > at.x + 0.7 && sent === 1 && (await look(page)).x < s.x, `${(s.x - at.x).toFixed(2)}`);
     await page.evaluate(() => { bubbles.sim.s.people[0].tool = 'mute'; }); await page.waitForTimeout(50); await page.screenshot({ path: 'dist/out/bubbles-play.png' });
     await page.keyboard.press('e'); await page.waitForTimeout(60); check('keys: use the tool', (await look(page)).tool === '');
-    await page.keyboard.press('Escape'); check('Escape pauses', (await look(page)).mode === 'paused' && await page.locator('#items li').count() === 7);
+    await page.keyboard.press('Escape'); check('Escape pauses', (await look(page)).mode === 'paused' && await page.isVisible('#paused')); await page.keyboard.press('KeyI'); check('the rules show what lies about', await page.locator('#items li').count() === 7 && await page.isVisible('#items')); await page.keyboard.press('Escape');
     await page.screenshot({ path: 'dist/out/bubbles-paused.png' });
     await page.keyboard.press('Escape'); check('and goes on', (await look(page)).mode === 'play');
     await lose(page); await page.waitForSelector('#skip:visible'); await page.screenshot({ path: 'dist/out/bubbles-out.png' }); await page.keyboard.press('Enter');
@@ -211,10 +213,9 @@ if (part('page')) await Promise.all([
     const [c, page] = await open({ viewport: { width: 1280, height: 760 } });
     const pad = await plug(page, 'playstation');
     await page.goto(url); await page.waitForSelector('#start');
-    await pad.press('left'); const first = await pad.focus(); for (const d of ['up', 'up', 'up']) await pad.press(d);
-    check('gamepad: its names are on the title, and it moves the choice', /✕/.test(await page.locator('#title .keys').innerText()) && first !== await pad.focus(), `${first} ${await pad.focus()}`);
-    for (let i = 0; i < 12 && await pad.focus() !== 'start'; i++) await pad.press('down');
-    await pad.press('south'); await ready(page); await calm(page);
+    await pad.press('right'); const first = await page.evaluate(() => document.activeElement.ariaLabel); await pad.press('right');
+    check('gamepad: its names are on the title, and it moves the choice', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].some((e) => /L1|△|○/.test(e.dataset.mnHint))) && first !== await page.evaluate(() => document.activeElement.ariaLabel), first);
+    await pad.press('menu'); await ready(page); await calm(page);
     const at = await look(page); await pad.stick(1, 0, false, 14); await pad.stick(0, 0); const s = await look(page);
     await pad.press('south'); const sent = (await look(page)).sent;
     await pad.hold('left', true, 8); await pad.hold('left', false);
@@ -231,7 +232,7 @@ if (part('page')) await Promise.all([
     const [c, page] = await open({ ...devices[device], defaultBrowserType: undefined });
     await page.goto(url); await page.waitForSelector('#start');
     await page.screenshot({ path: `dist/out/bubbles-${name}-title.png` });
-    await page.tap('#who'); await page.screenshot({ path: `dist/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await page.tap('#kit'); await page.screenshot({ path: `dist/out/bubbles-${name}-skills.png` }); await page.tap('#skills button:nth-child(2)'); await page.tap('#modes button:nth-child(2)'); await page.tap('#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
+    await page.screenshot({ path: `dist/out/bubbles-${name}-choose.png` }); await page.tap('[aria-label="小猪"]'); await pick(page, '#skills button:nth-child(2)'); await page.screenshot({ path: `dist/out/bubbles-${name}-skills.png` }); await pick(page, '#modes button:nth-child(2)'); await pick(page, '#maps button:nth-child(5)'); await page.tap('#start'); await ready(page); await calm(page);
     const cdp = await c.newCDPSession(page);
     const spot = async (b) => { const r = await page.locator(b).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -244,7 +245,7 @@ if (part('page')) await Promise.all([
     await page.evaluate(() => { bubbles.sim.s.people[0].tool = 'mute'; }); await page.waitForTimeout(40);
     await send('touchStart', { ...(await spot('#b-use')), id: 3 }); await page.waitForTimeout(80); await send('touchEnd');
     check(`${name}: and uses the tool`, (await look(page)).tool === '');
-    await page.tap('#pause'); const held = (await look(page)).mode; await page.tap('#leave'); await page.tap('#modes button:nth-child(1)'); await page.tap('#start'); await ready(page); await calm(page);
+    await page.tap('#pause'); const held = (await look(page)).mode; await page.tap('#leave'); await pick(page, '#modes button:nth-child(1)'); await page.tap('#start'); await ready(page); await calm(page);
     await lose(page); await page.waitForSelector('#skip:visible'); await page.waitForTimeout(80); await page.screenshot({ path: `dist/out/bubbles-${name}-out.png` }); await page.tap('#skip'); const fast = await rest(page);
     await page.screenshot({ path: `dist/out/bubbles-${name}-done.png` }); await page.tap('#again');
     check(`${name}: pause, settings, skip and once more by touch`, held === 'paused' && fast && (await look(page)).mode === 'play');
@@ -284,13 +285,13 @@ if (part('sizes')) {
         return out;
       }, [where, what]));
       await page.touchscreen.tap(width / 2, 4); await see('title', '#title button,#title a');
-      if (await page.locator('#who').isVisible()) { await page.tap('#who'); await see('choosing', '#heroes button'); await page.tap('#heroes button'); await page.tap('#kit'); await see('skills', '#skills button'); if (width === 320 || width === 568 || width === 390) await page.screenshot({ path: `dist/out/bubbles-${lang}-${width}-skills.png` }); await page.tap('#skills button:nth-child(12)'); await see('title', '#title button,#title a'); await page.screenshot({ path: `dist/out/bubbles-${lang}-${width}-title.png` }); }
+      for (const [at, e] of [['skills', '#skills button:nth-child(12)'], ['match', '#modes button']]) { await to(page, e); await see(at, '#title button,#title a,#title [data-line]'); if ([320, 390, 568].includes(width)) await page.screenshot({ path: `dist/out/bubbles-${lang}-${width}-${at}.png` }); await page.tap(e); }
       await page.tap('#start'); await ready(page);
       await page.evaluate(() => { bubbles.film(); const p = bubbles.sim.s.people[0]; p.hang = 9; p.tool = ''; p.push = true; bubbles.hud(3); });
       await see('play', '#b-drop,#b-use,#stick,#pause,#line,#strip,#stats');
       await page.evaluate(() => { document.querySelector('#skip').hidden = false; bubbles.hud(0.1); }); await see('out', '#skip,#pause,#line,#strip,#stats');
       if (width === 390 || width === 568) await page.screenshot({ path: `dist/out/bubbles-${lang}-${width}.png` });
-      await page.evaluate(() => { document.querySelector('#pause').click(); }); await see('paused', '#paused button,#paused a,#items');
+      await page.evaluate(() => { document.querySelector('#pause').click(); }); await see('paused', '#paused button,#paused a');
       if (width === 320 || width === 568) await page.screenshot({ path: `dist/out/bubbles-${lang}-${width}-paused.png` });
       await page.evaluate(() => { const { sim } = bubbles; document.querySelector('#on').click(); for (let i = 0; i < 1e5 && sim.s.phase !== 'over'; i++) { sim.step(); } });
       await page.evaluate(() => { bubbles.sim.events = [{ e: 'over', team: 0 }]; bubbles.end(); }); await see('done', '#done button,#done a,#list .mine');

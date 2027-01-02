@@ -6,7 +6,7 @@ import { later } from './words-more';
 const NAME = { zh: '结束任务', en: 'End Task', fr: 'Fin de tâche', de: 'Task beenden', pt: 'Finalizar tarefa' };
 export interface Hero { name: string; about: string; f: string; u: string; d: string; super: string }
 export interface Words {
-  title: string; intro: string;
+  level_: string; anew: string; kind_: string; title: string; intro: string;
   /** Against the computer, two at one computer, practice. */
   kinds: [string, string, string]; levels: [string, string, string];
   /** What to choose now: for a team, for two players in turn, for practice. */
@@ -33,7 +33,7 @@ export interface Words {
 }
 
 const zh: Words = {
-  title: NAME.zh, intro: '选三只动物组队，一只接一只上场，把对面三只都打到“未响应”。',
+  level_: '难度', anew: '重新开始', kind_: '玩法', title: NAME.zh, intro: '选三只动物组队，一只接一只上场，把对面三只都打到“未响应”。',
   kinds: ['打电脑', '两人对打', '练习'], levels: ['轻松', '普通', '难'],
   pick: (n) => `按出场次序选，还差 ${n} 只`, pickTwo: (p, n) => `玩家 ${p} 选第 ${n} 只`, pickOne: ['选你要练的', '选对手'], ready: '选好了，点已选的可以换',
   random: '随机', start: '开打', loading: '正在请它们过来', failed: '没加载出来，再按一次开打', one: '玩家 1', two: '玩家 2', cpu: '电脑',
@@ -60,7 +60,7 @@ const zh: Words = {
   again: '再打一场', other: '换人', hall: '所有游戏', paused: '暂停', resume: '继续', battery: '电量',
 };
 const en: Words = {
-  title: NAME.en, intro: 'Pick a team of three. They fight one after another until all three on the other side stop responding.',
+  level_: 'Difficulty', anew: 'Start over', kind_: 'Mode', title: NAME.en, intro: 'Pick a team of three. They fight one after another until all three on the other side stop responding.',
   kinds: ['Versus computer', 'Two players', 'Practice'], levels: ['Easy', 'Normal', 'Hard'],
   pick: (n) => `Pick in the order they fight, ${n} to go`, pickTwo: (p, n) => `Player ${p}, pick number ${n}`, pickOne: ['Pick who to practise', 'Pick an opponent'], ready: 'Ready. Press a picked one to swap it',
   random: 'Random', start: 'Fight', loading: 'Calling them in', failed: 'That did not load. Press Fight again', one: 'Player 1', two: 'Player 2', cpu: 'Computer',
@@ -87,7 +87,7 @@ const en: Words = {
   again: 'Fight again', other: 'Change team', hall: 'All games', paused: 'Paused', resume: 'Go on', battery: 'Battery',
 };
 const fr: Words = {
-  title: NAME.fr, intro: 'Formez une équipe de trois. Ils se battent l’un après l’autre, jusqu’à ce que les trois d’en face ne répondent plus.',
+  level_: 'Difficulté', anew: 'Recommencer', kind_: 'Mode', title: NAME.fr, intro: 'Formez une équipe de trois. Ils se battent l’un après l’autre, jusqu’à ce que les trois d’en face ne répondent plus.',
   kinds: ['Contre l’ordinateur', 'Deux joueurs', 'Entraînement'], levels: ['Facile', 'Normal', 'Difficile'],
   pick: (n) => `Choisissez dans l’ordre d’entrée, encore ${n}`, pickTwo: (p, n) => `Joueur ${p}, choix numéro ${n}`, pickOne: ['Choisissez votre animal', 'Choisissez l’adversaire'], ready: 'C’est prêt. Touchez un animal choisi pour en changer',
   random: 'Au hasard', start: 'Combattre', loading: 'Ils arrivent', failed: 'Chargement échoué. Appuyez encore sur Combattre', one: 'Joueur 1', two: 'Joueur 2', cpu: 'Ordinateur',
@@ -114,7 +114,7 @@ const fr: Words = {
   again: 'Rejouer', other: 'Changer d’équipe', hall: 'Tous les jeux', paused: 'Pause', resume: 'Reprendre', battery: 'Batterie',
 };
 const de: Words = {
-  title: NAME.de, intro: 'Stell ein Dreierteam auf. Sie kämpfen nacheinander, bis drüben alle drei nicht mehr reagieren.',
+  level_: 'Stufe', anew: 'Neu beginnen', kind_: 'Modus', title: NAME.de, intro: 'Stell ein Dreierteam auf. Sie kämpfen nacheinander, bis drüben alle drei nicht mehr reagieren.',
   kinds: ['Gegen Computer', 'Zu zweit', 'Training'], levels: ['Leicht', 'Normal', 'Schwer'],
   pick: (n) => `Wähle in Kampfreihenfolge, noch ${n}`, pickTwo: (p, n) => `Spieler ${p}, Wahl Nummer ${n}`, pickOne: ['Wähle dein Tier', 'Wähle den Gegner'], ready: 'Bereit. Tippe ein gewähltes Tier an, um zu tauschen',
   random: 'Zufall', start: 'Kämpfen', loading: 'Sie kommen gleich', failed: 'Laden fehlgeschlagen. Drück noch einmal Kämpfen', one: 'Spieler 1', two: 'Spieler 2', cpu: 'Computer',
@@ -141,7 +141,7 @@ const de: Words = {
   again: 'Noch ein Kampf', other: 'Team wechseln', hall: 'Alle Spiele', paused: 'Pause', resume: 'Weiter', battery: 'Akku',
 };
 const pt: Words = {
-  title: NAME.pt, intro: 'Monte um time de três. Eles lutam um depois do outro até os três do outro lado pararem de responder.',
+  level_: 'Dificuldade', anew: 'Recomeçar', kind_: 'Modo', title: NAME.pt, intro: 'Monte um time de três. Eles lutam um depois do outro até os três do outro lado pararem de responder.',
   kinds: ['Contra o computador', 'Dois jogadores', 'Treino'], levels: ['Fácil', 'Normal', 'Difícil'],
   pick: (n) => `Escolha na ordem de entrada, ${n === 1 ? 'falta 1' : `faltam ${n}`}`, pickTwo: (p, n) => `Jogador ${p}, escolha número ${n}`, pickOne: ['Escolha seu animal', 'Escolha o adversário'], ready: 'Tudo pronto. Toque em um escolhido para trocar',
   random: 'Sortear', start: 'Lutar', loading: 'Eles já vêm', failed: 'Não carregou. Aperte Lutar de novo', one: 'Jogador 1', two: 'Jogador 2', cpu: 'Computador',

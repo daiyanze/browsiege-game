@@ -6,6 +6,15 @@
 <meta name="claude:search" content="全部关闭是一款横版过关清兵小游戏。选一个像素动物，带两个电脑队友，在网页上一路打倒弹窗、饼干提示、倒计时和自动播放的视频，最后关掉首领“强制重启”。电脑用键盘，手机横屏用触屏。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#141445;--mn-plate:#0d0f35ec;--mn-key:#2f3478;--mn-cell:#2a2d6e;--mn-go:#ff4d5e;--mn-mark:#ffd43b;--mn-veil:.72;--mn-art:url(file:lobby/art/closeall-en.webp)}
+.keys{display:grid;gap:8px;margin:0;font-size:16px;font-weight:600}
+.mn #heroes{--mn-n:4}.mn #heroes button{justify-items:center;text-align:center}.mn #heroes img{width:116px;height:136px;image-rendering:pixelated}
+@media(max-width:620px) and (orientation:portrait){.mn #heroes button{text-align:left;justify-items:start;grid-template-columns:72px 1fr}.mn #heroes img{width:58px;height:68px;justify-self:center}}
+@media(max-height:500px) and (orientation:landscape){.mn #heroes img{width:58px;height:68px}}
+#card{display:grid;gap:8px;padding:10px 16px;border-radius:10px;background:var(--mn-plate);font-weight:600}#card b{color:var(--mn-mark)}#card #meters{font-size:14px}
+@media(max-height:500px) and (orientation:landscape){#card{padding:4px 12px;font-size:14px}#card #meters{display:none}.mn #heroes small{font-size:11px;line-height:1.2}}@media(max-height:345px) and (orientation:landscape){#card{display:none}.mn #heroes img{width:44px;height:52px}}@media(max-width:620px) and (max-height:620px){#card{display:none}}@media(max-width:620px) and (orientation:portrait){#card{font-size:14px}#card #meters{font-size:12px;gap:8px}}
+
 [data-guide]{--guide-back:var(--night);--guide-on:var(--sun)}
 :root{--set-back:#0b0c2b;--ink:#141b4d;--teal:#10113a;--deep:#2a2d6e;--hot:#ff4d5e;--sun:#ffd43b;--paper:#fffaf0;--night:#0d0f35;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
@@ -16,31 +25,13 @@ button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;c
 button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 img{image-rendering:pixelated}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
-.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
-.panel{position:fixed;inset:0;z-index:5;display:grid;align-content:safe center;justify-items:center;gap:20px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
-#title{background:radial-gradient(90% 60% at 65% 100%,#38c8ff47,#0000),radial-gradient(80% 60% at 15% 105%,#ff5fa238,#0000),linear-gradient(#080a22,#141445 60%,#33246b)}#pause,#done{background:#0b0c2bea}#done[data-end=lost]{background:#5c2230f0}
-h1,h2,p{margin:0;text-wrap:balance}
-h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
-h1{font-size:clamp(44px,11vmin,92px);text-shadow:0 0 .35em #38c8ff,0 0 .12em #38c8ff}h2{font-size:clamp(38px,9vmin,72px)}
-.lead{font-size:18px;font-weight:600}
-#heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(720px,100%)}
-#heroes button{display:grid;justify-items:center;padding:4px 0 10px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:18px}
-#heroes button:hover{background:#ffeeb0}
-#heroes img{width:116px;height:136px;margin-top:-8px}
-#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 4px var(--ink)}
-#card{display:grid;gap:8px;width:min(720px,100%);font-weight:600}
-#card b{color:var(--sun)}
+.touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}
+p{margin:0;text-wrap:balance}
 #meters{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;font-size:14px;text-align:left}
 #meters i{display:block;height:9px;border-radius:5px;background:linear-gradient(var(--sun) 0 0) 0/var(--v) 100% no-repeat,#0a0b2a}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
-#levels{display:flex;gap:10px}
-#levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
-.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--sun);color:var(--ink);font-size:23px;font-weight:900;box-shadow:0 6px 0 var(--ink)}
-.big:active{translate:0 4px;box-shadow:0 2px 0 var(--ink)}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
-.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;max-width:900px;font-size:15px;font-weight:600}
 #grade{width:112px;height:112px;border-radius:24px;background:var(--sun);color:var(--ink);font-size:80px;font-weight:900;line-height:112px;rotate:-6deg}
-#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 34px;font-size:15px}
+#grade{text-align:center}#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 34px;font-size:15px}
 #stats div{display:grid}#stats b{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
 /* ---- while playing ---- */
 #hud,#pad,#hold{display:none}
@@ -104,41 +95,30 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;backg
 #turn{display:none}
 @media(orientation:portrait){.touch #turn{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:26px;background:var(--teal);font-size:22px;font-weight:900;text-align:center}
 #turn i{width:64px;height:112px;border:6px solid #fff;border-radius:14px;animation:turn 2s infinite ease-in-out}@keyframes turn{35%,100%{rotate:-90deg}}}
-@media(max-height:760px){.panel{gap:14px}#heroes img{width:87px;height:102px}}
 /* A phone lying down: the animals on the left, everything else on the right. */
 @media(orientation:landscape) and (max-height:500px){
-#title{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px 20px;align-items:center;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b))}
-#title h1{grid-column:1;justify-self:start;font-size:38px}#title>.lead{display:none}
-#heroes{grid-column:1;grid-row:2;gap:8px}#heroes img{width:87px;height:102px;margin-top:-6px}#heroes button{font-size:15px;padding-bottom:6px}
-#side{grid-column:2;grid-row:1/3;display:grid;gap:12px;width:100%}#card{font-size:15px;min-height:104px;align-content:start}#meters{gap:10px;font-size:13px}#levels{gap:8px;width:100%}#levels button{flex:1;padding:0}#start{width:100%;min-height:50px}
-#done{gap:8px}#grade{width:58px;height:58px;font-size:42px;line-height:58px;border-radius:14px}#stats{grid-template-columns:repeat(6,auto);gap:22px;font-size:13px}#stats b{font-size:22px}.big{min-height:48px;font-size:19px}
+#meters{gap:10px;font-size:13px}
+#grade{width:58px;height:58px;font-size:42px;line-height:58px;border-radius:14px}#stats{gap:6px 18px;font-size:13px}#stats b{font-size:22px}
 }
-#side{display:contents}
-@media(orientation:landscape) and (max-height:500px){#side{display:grid}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}#turn i{rotate:-90deg}}
 a.plain{display:inline-grid;place-items:center;color:inherit;text-decoration:none}a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .nobr{white-space:nowrap}
 html:not(:lang(zh)) #b-hit{font-size:23px}html:not(:lang(zh)) #b-jump{font-size:17px}html:not(:lang(zh)) #b-trick{font-size:16px}
 #turn span{max-width:80vw}
 html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-size:14.5px}
-@media(orientation:landscape) and (max-height:500px){.specials{display:none}#meters{grid-template-columns:1fr 1fr}#pause{gap:9px}#pause h2{font-size:30px}#pause .keys.ph{display:grid;grid-template-columns:1fr 1fr;gap:5px 22px;max-width:none;font-size:13px;line-height:1.35;text-align:left}#pause .big{min-height:46px;font-size:18px}#pause .row{gap:10px}.plain{padding:0 14px}}
+@media(orientation:landscape) and (max-height:500px){.specials{display:none}#meters{grid-template-columns:1fr 1fr}}
 /* The smallest phones. */
 @media(orientation:landscape) and (max-height:340px),(orientation:landscape) and (max-width:700px) and (max-height:500px){
-.panel{padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
-#title{gap:4px 12px}#title h1{font-size:30px}#heroes{gap:6px}#heroes img{width:58px;height:68px;margin-top:0}#heroes button{font-size:13px;line-height:1.2}
-#side{gap:8px}#card{font-size:13px;gap:5px}#side .row{gap:7px}#levels button{font-size:13px}#start{min-height:44px}#meters{gap:4px 10px}#meters i{height:7px}
-#pause h2,#done h2{font-size:28px}#pause{gap:6px}#pause h2{font-size:22px!important}#pause .keys.ph{font-size:11.5px;line-height:1.28;gap:3px 14px}#pause .big,#done .big{padding:0 20px;font-size:16px;min-height:44px}#pause .plain,#done .plain{padding:0 10px;font-size:13px}#pause .row,#done .row{gap:7px}
-#stats{gap:10px;font-size:13px}#stats b{font-size:19px}
+#meters{gap:4px 10px}#meters i{height:7px}
+#stats{gap:4px 10px;font-size:12px}#stats b{font-size:19px}
 }
-#pause .row{flex-wrap:wrap}
 /* Where it is low, the page of controls has the list, and the buttons need the room. */
-@media(max-height:500px){#pause .keys{display:none!important}}
 /* The words about the animal are in the right corner. */
-@media(orientation:landscape) and (max-height:500px){#title>[data-guide-open]{right:auto!important;left:calc(8px + var(--l))}}
 </style>
 <style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="stage"></canvas>
 <div id="hud">
   <div id="mine"><div id="face"></div><p><span id="who"></span><span id="tries"></span></p><div class="bar"><i id="hp"></i></div><div class="thin"><div class="bar"><i id="energy0"></i></div><div class="bar"><i id="energy1"></i></div><div class="bar"><i id="energy2"></i></div></div></div>
@@ -151,28 +131,19 @@ html:is(:lang(de),:lang(pt)) #b-jump,html:is(:lang(de),:lang(pt)) #b-trick{font-
 </div>
 <div id="pad"><div id="stick"><i></i></div><canvas data-b="item" id="b-item" width="128" height="128"></canvas><div data-b="swap" id="b-swap" data-label="swap"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h15l-4-4M20 16H5l4 4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div data-b="trick" id="b-trick" data-t="trick"></div><div data-b="jump" id="b-jump" data-t="jump"></div><div data-b="over" id="b-over" data-t="over"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
 <button id="hold" data-label="paused"></button>
-<main id="title" class="panel" hidden>
-  <h1 data-t="title"></h1>
-  <p class="lead" data-t="intro"></p>
-  <div id="heroes"></div>
-  <div id="side">
-    <div id="card"><p><span id="about"></span> <span class="specials"><span data-t="special"></span> <b id="trick"></b></span></p><div id="meters"></div></div>
-    <div class="row"><div id="levels"></div><button id="start" class="big" data-first data-t="start"></button><a class="plain hall" data-t="hall" hidden></a></div>
-  </div>
-  <p class="keys pc" data-lines="keys"></p>
-  <p class="keys gp" data-lines="keys"></p>
-</main>
-<section id="pause" class="panel" hidden>
-  <h2 data-t="paused"></h2>
-  <p class="keys pc" data-lines="more"></p>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="hero"><div class="mn-lines"><div id="heroes" class="mn-picks" data-follow></div>
+    <div id="card"><p><span data-t="special"></span> <b id="trick"></b></p><div id="meters"></div></div>
+    <div data-line><b data-t="level_"></b><div id="levels"></div></div></div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<section id="pause" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="resume"></button><button id="anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="leave" data-do-hot="other" data-t="other"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p class="keys pc" data-lines="more"></p>
   <p class="keys gp" data-lines="more"></p>
-  <p class="keys ph" data-lines="thumbs"></p>
-  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="leave" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
-</section>
-<section id="done" class="panel" hidden>
-  <h2 id="result"></h2><div id="grade"></div><div id="stats"></div>
-  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="other"></button><a class="plain hall" data-t="hall" hidden></a></div>
-</section>
+  <p class="keys ph" data-lines="thumbs"></p></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="other" data-do-hot="other" data-t="other"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><div id="grade"></div><div id="stats"></div></div></section>
 <div id="turn"><i></i><span data-t="turn"></span></div>
 <script src="closeall.js"></script>
 </body>

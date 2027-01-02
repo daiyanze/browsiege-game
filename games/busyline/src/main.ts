@@ -1,7 +1,7 @@
 // The page of "占线": keyboard, mouse, panels, and the clock that drives the rules.
-import { fitted, unfolded } from '../../../shared/content/fit';
-import { gameGuide, keyNames } from '../../../shared/content/guide';
-import { settingButtons } from '../../../shared/content/inputs';
+import { keyNames } from '../../../shared/content/guide';
+import { shellHands, type Line } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
@@ -45,6 +45,7 @@ const old = kept('busyline'), oneOf = <T>(v: unknown, all: readonly T[], or: T):
 const chosen = {
   level: oneOf(old.level, Object.keys(SKILLS) as Level[], 'normal'), length: oneOf(old.length, Object.keys(TRAFFIC) as Length[], 'middle'), size: oneOf(old.size, SIZES, matchMedia('(hover: none) and (pointer: coarse)').matches ? 16 : 32),
   hero: oneOf(old.hero, CAST.map((_, i) => i), 0), sens: Math.max(1, Math.min(20, Number(old.sens) || 5)),
+  look: oneOf(old.look, ['eyes', 'above'] as Look[], 'eyes'),
   auto: oneOf(old.auto, [true, false], true), vehicles: oneOf(old.vehicles, [true, false], true),
   job: oneOf(old.job, JOBS, KIT.job), main: oneOf(old.main, MAINS, KIT.main), pistol: oneOf(old.pistol, PISTOLS, KIT.pistol), toss: oneOf(old.toss, TOSSES, KIT.toss), gear: oneOf(old.gear, GEAR, KIT.gear),
 };
@@ -80,7 +81,7 @@ let caps = 0;
 const turnOver = (): void => setLook(view.look === 'eyes' ? 'above' : 'eyes');
 /** Everything a key, a button of the mouse or one of the gamepad does. The thumbs have buttons and ways of their own, see `readThumbs`. */
 const tuned = gameSettings('busyline', [sound], () => { sound.wake(); sound.play('got'); });
-const shell = new Shell({ title: $('start'), paused: $('paused'), done: $('done') }, {
+const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done') }, {
   fire: { keys: ['Mouse0'], pad: ['r2'] }, zoom: { keys: ['Mouse2'], pad: ['l2'] },
   use: { keys: ['KeyE'], pad: ['north'] }, item: { keys: ['KeyF'], pad: ['down'] }, reload: { keys: ['KeyR'], pad: ['west'] },
   jump: { keys: ['Space'], pad: ['south'] }, duck: { keys: ['KeyC'], pad: ['east'] }, run: { keys: ['ShiftLeft', 'ShiftRight'], pad: ['l3'] },
@@ -91,12 +92,12 @@ const shell = new Shell({ title: $('start'), paused: $('paused'), done: $('done'
   flip: { keys: ['KeyV'], pad: ['right'], run: () => { if (shell.now === 'play' && !(asks && deploying)) turnOver(); } },
   night: { keys: ['KeyN'], pad: ['left'], run: () => { if (fights() && me().gear === 'night') night = !night; } },
   leave: { keys: ['KeyK'], run: () => { if (fights()) leave = true; } },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => { if (!shell.front) tuned.muted = !tuned.muted; } },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
 }, {
   save: 'busyline-keys', names: keyNames(),
   alone: () => !live || party!.alone,
-  front: () => guide.front ?? tuned.front ?? party?.sheet ?? null,
-  back: () => { if (guide.close()) return; if (tuned.front) tuned.close(); else if (!party?.back()) unfolded(); },
+  front: () => io?.front ?? null,
+  back: () => { if (!io.close()) io.more.back?.(); },
   hints: () => {
     if (pad.active) { sound.wake(); if (touch) setTouch(false); }
     hints();
@@ -104,7 +105,7 @@ const shell = new Shell({ title: $('start'), paused: $('paused'), done: $('done'
   change(now, was) {
     if (now !== 'play') { letGo(); body.classList.remove('fighting'); document.exitPointerLock?.(); }
     if (now === 'title' && was !== 'title') { away(); body.classList.remove('on', 'choosing'); $('deploy').hidden = true; }
-    if (now === 'paused') { $('quit-life').hidden = deploying; showRates(); text('sens', String(chosen.sens)); }
+    if (now === 'paused') { $('quit-life').hidden = deploying; showRates(); }
     if (now === 'play' && was === 'paused') { loop.rest(); if (view.look === 'eyes' && !deploying) lock(); }
   },
 });
@@ -164,7 +165,8 @@ function setLook(look: Look): void {
   body.classList.toggle('above', look === 'above');
   if (bots) bots.sight = SIGHT[look];
   recent = [];
-  $('flip').textContent = $('deploy-flip').textContent = T.turnTo[look === 'eyes' ? 'above' : 'eyes'];
+  $('flip').textContent = T.turnTo[look === 'eyes' ? 'above' : 'eyes'];
+  menu?.show();
   if (shell.now !== 'play' || deploying) return;
   if (look === 'eyes') lock(); else document.exitPointerLock?.();
 }
@@ -319,6 +321,7 @@ const list = (): void => { listing = !listing; };
 function showList(): void {
   const on = listing || (!pad.active && controls.down('score'));
   if ($('ranks').hidden === on) { $('ranks').hidden = !on; document.querySelector<HTMLElement>('#deploy .two')!.hidden = on; listed = ''; }
+  text('deploy-flip', T.turnTo[view.look === 'eyes' ? 'above' : 'eyes'] + (touch ? '' : ` (${pad.active ? pad.cap('l1') : cap('flip')})`));
   text('deploy-list', (on ? T.back : T.ranking) + (touch ? '' : ` (${pad.active ? pad.cap('west') : cap('score')})`));
   if (on && (!listed || sim.s.tick % 15 === 0)) { const now = table(12); if (now !== listed) $('ranks').innerHTML = listed = now; }
 }
@@ -334,20 +337,19 @@ function enter(): void {
 /** A line with the keys in [brackets], for what the player holds and has chosen. */
 const told = (line: string): string => { const said = withCars(line, chosen.vehicles); return named(said, cap); };
 /** The list of what every button does, and the place to choose others. A round stops for it, or with friends only the own person does. */
-const guide = gameGuide(shell, {
-  rows: (device) => (device === 'touch' ? [...T.hands, ...T.pad.filter(([on]) => ['zoom', 'jump', 'duck', 'flip', 'pause'].includes(on))] : device === 'pad' ? T.pad : T.keys).map(([on, what]) => { const [acts, says] = on.split('='); return { what: withCars(what, chosen.vehicles), acts: acts ? acts.split(' ') : [], says }; }),
-  when: () => !tuned.front && !party?.sheet,
-});
+const io = shellHands(shell, () => (['keys', 'pad', 'touch'] as const).flatMap((on) => (on === 'touch' ? [...T.hands, ...T.pad.filter(([act]) => ['zoom', 'jump', 'duck', 'flip', 'pause'].includes(act))] : T[on]).flatMap(([act, what]): Line[] => {
+  const [acts, says] = act.split('=');
+  return (acts === 'pause' && on !== 'touch') || acts === 'mute' ? [] : [[acts, withCars(what, chosen.vehicles), { keys: null, pad: null, touch: null, [on]: says }]];
+})), { settings: tuned, party }), { guide } = io;
+let menu: GameMenu | undefined;
 /** The panel to choose from belongs to the round, which goes on. */
 const kits = new Menu(pad, () => (shell.playing && deploying ? $('deploy') : null), () => {});
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
-  const was = shell.now, waits = (was === 'title' || was === 'done') && !shell.front;
+  const was = shell.now;
   asks = true;
   shell.read(dt);
   asks = false;
-  // The button for the menu often begins as well.
-  if (waits && shell.now === was && pad.pressed('menu')) { if (was === 'done') restart(); else if (view) begin(view.look); }
   // A button that led to another panel must not press something there too.
   if (shell.now !== was) return;
   if (fights()) {
@@ -355,7 +357,7 @@ function command(dt: number): void {
     if (down !== using) { using = down; useKey(down); }
   }
   if (shell.now === 'play' && pad.active) {
-    if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); } else if (me().hp > 0) {
+    if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); else if (pad.pressed('l1')) turnOver(); } else if (me().hp > 0) {
       if (pad.hit('run')) runs = true;
       if (view.look === 'eyes') { turnView(dt); follow(dt); } else point();
     }
@@ -1145,7 +1147,7 @@ const loop = new Loop((dt) => {
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
   $('garage').replaceChildren(...[...(chosen.vehicles ? CARS : []), 'base' as const, 'truck' as const].map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
-  $('intro').innerHTML = withCars(T.intro, chosen.vehicles);
+  menu?.show();
   caps++;
   text('about', told(T.jobs[chosen.job].join(T.colon)));
 }
@@ -1154,7 +1156,8 @@ function words(): void {
   type Plain = 'title';
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as Plain];
   hints();
-  for (const b of $('looks').querySelectorAll('button')) b.textContent = T.looks[b.dataset.look as Look];
+  for (const b of $('set-view').querySelectorAll('button')) b.querySelector('b')!.textContent = T.looks[b.dataset.value as Look];
+  for (const [n, b] of [...$('sens').children].entries()) b.setAttribute('aria-label', [T.slower, T.turning, T.faster][n]);
   for (const b of $('set-size').querySelectorAll('button')) b.textContent = T.versus(Number(b.dataset.value));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
@@ -1167,45 +1170,53 @@ function restart(): void { guide.close(); away(); shell.show('title'); }
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(sheet: HTMLImageElement): void {
-  const pick = <K extends 'level' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); } }); };
+  const pick = <K extends 'level' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); menu?.show(); } }); };
   pick('level', Object.keys(SKILLS) as Level[]);
   pick('length', Object.keys(TRAFFIC) as Length[]);
   pick('size', SIZES);
   new Choice($('set-vehicles'), { of: [true, false], was: chosen.vehicles, change(v) { chosen.vehicles = v; save(); hints(); } });
-  const named = (i: number): string => HERO_WORDS[LANG][CAST[i]][0], who = (): void => text('who', T.hero(named(chosen.hero)));
+  const animal = (i: number): HTMLCanvasElement => canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58));
+  const named = (i: number): string => HERO_WORDS[LANG][CAST[i]][0], who = (): void => { $('who').querySelector('canvas')!.replaceWith(animal(chosen.hero)); $('who').querySelector('b')!.textContent = named(chosen.hero); };
   new Choice<number>($('cast'), {
     of: [...CAST.keys()], was: chosen.hero, name: named, change(i) { chosen.hero = i; save(); who(); },
-    draw: (i) => canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58)),
+    draw: animal,
   });
   who();
-  for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
+  new Choice<Look>($('set-view'), { of: ['eyes', 'above'], was: chosen.look, change(v) { chosen.look = v; save(); } });
+  for (const id of ['start', 'anew', 'again']) $(id).addEventListener('click', () => begin(id === 'start' ? chosen.look : view.look));
   $('enter').addEventListener('click', enter);
+  // For the app around the game, whose back button stops it.
+  $('pause').addEventListener('click', () => shell.pause());
   $('resume').addEventListener('click', () => shell.resume());
   $('deploy-flip').addEventListener('click', turnOver);
   $('deploy-list').addEventListener('click', list);
   $('flip').addEventListener('click', () => { turnOver(); shell.resume(); });
   $('quit-life').addEventListener('click', () => { leave = true; shell.resume(); });
-  const switches = (): void => { text('auto', chosen.auto ? T.on : T.off); };
-  $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
-  switches();
-  $('quit').addEventListener('click', restart);
-  $('again').addEventListener('click', restart);
-  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(20, chosen.sens + Number(b.dataset.sens))); text('sens', String(chosen.sens)); save(); });
+  new Choice<boolean>($('auto'), { of: [true, false], was: chosen.auto, change(v) { chosen.auto = v; save(); } });
+  for (const id of ['quit', 'change']) $(id).addEventListener('click', restart);
+  const turns = $('sens').querySelector('input')!, turn = (n: number): void => { chosen.sens = Math.max(1, Math.min(20, n)); save(); turns.value = String(chosen.sens); };
+  turn(chosen.sens);
+  turns.addEventListener('input', () => turn(+turns.value));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => turn(chosen.sens + Number(b.dataset.sens)));
 }
 
 words();
 const sheet = new Image();
 sheet.onload = () => {
-  try { view = new View(stage, sheet, touch); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
+  try { view = new View(stage, sheet, touch); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('title').hidden = true; $('broken').hidden = false; return; }
   choices(sheet);
-  tuned.page(controls, {});
-  settingButtons(tuned);
   resize();
   addEventListener('resize', resize);
   setLook('eyes');
   ruled(mod, Sim, ON);
-  mods({ id: 'busyline', samples, mod, party, loop, sound: tuned, keys: ['busyline', 'busyline-keys', 'busyline-settings'], set: () => ({ busyline: chosen }), title: '#start', intro: '#intro', put: (b) => { b.style.cssText = 'padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
-  fitted('start', { match: 'match', animal: 'hero', cars: 'cars', intro: 'rules' });
+  mods({ id: 'busyline', samples, mod, party, loop, sound: tuned, keys: ['busyline', 'busyline-keys', 'busyline-settings'], set: () => ({ busyline: chosen }) });
+  tuned.page(controls, {});
+  menu = gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'], view: ['视角', 'View', 'Vue', 'Ansicht', 'Visão'] },
+    sum: () => [T.versus(chosen.size), T[chosen.length], ...(chosen.vehicles ? [T.vehicles] : [])],
+    rules: () => [withCars(T.intro, chosen.vehicles)],
+  });
   loop.start();
 };
 setTouch(touch);

@@ -1,13 +1,13 @@
 // The menus that are the same in every game (shared/content/menu.ts), in the games that have them: each option with keys and with a
 // gamepad, a key of its own for what is used often, what fits on which screen, and the letters of the headings.
-// Needs the builds: `bun build.mjs --climb --unpack --admin --flight`. `bun test/menus.mjs climb` tries one game.
+// Needs the builds: `bun build.mjs --climb --unpack --admin`. `bun test/menus.mjs climb` tries one game.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], admin: ['hero'], flight: ['hero', 'match'] };
-const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
+const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'], brawl: ['hero'], run: ['hero'], history: ['mode'], closeall: ['hero'], combo: ['hero'], fighter: ['team'], escape: ['hero', 'map'], blockade: ['ship', 'match', 'flag', 'coat'], plug: ['hero'], busyline: ['hero', 'match', 'view'], football: ['match'], hoops: ['hero', 'skill', 'match', 'cup', 'drill'], pool: ['kind', 'hero'], siege: ['road', 'team'], legion: ['squad', 'match'], flight: ['hero', 'match'] };
+const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325], [568, 320]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
@@ -16,12 +16,12 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 /** What the page shows: the screen in front, where one is, and what is chosen. */
 const now = (page) => page.evaluate(() => {
   const seen = (e) => e.checkVisibility({ visibilityProperty: true }), sheet = [...document.querySelectorAll('.mn-sheet')].find(seen), panel = sheet ?? [...document.querySelectorAll('.mn-panel')].reverse().find(seen);
-  const at = document.activeElement, id = (e) => (e.dataset.stop ??= String(document.querySelectorAll('[data-stop]').length + 1));
+  const at = document.activeElement, id = (e) => (e.dataset.stop ??= String(globalThis.stops = (globalThis.stops ?? 0) + 1));
   return {
     front: !panel ? 'play' : sheet ? `sheet ${panel.querySelector('[role=tab][aria-selected=true]')?.dataset.tab}` : panel.querySelector('.mn-deck') ? 'title' : panel.querySelector('[data-do-hot=back]') ? 'paused' : 'done',
     page: panel?.querySelector('[role=tab][aria-selected=true]')?.dataset.tab, at: panel?.contains(at) ? id(at) : null,
     picked: panel ? [...panel.querySelectorAll('[aria-pressed=true],input,output')].filter(seen).map((e) => e.value || e.textContent || e.getAttribute('aria-label')).join() : '',
-    armed: !!document.querySelector('[data-armed]'),
+    armed: !!document.querySelector('[data-mn-armed]'),
   };
 });
 /** What on the screen that is open nobody comes to with the arrows or the cross, from where one is at first. */
@@ -51,18 +51,22 @@ async function play(id) {
     await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
     const p = pad ? await plug(page, 'xbox') : null;
     await page.goto(where);
+    // What lies behind a title in depth takes this machine most of its time, and is not looked at here.
+    await page.evaluate(() => { if (globalThis.blockade) blockade.view.draw = () => {}; });
     await page.waitForFunction(() => document.querySelector('#title .mn-deck')?.checkVisibility());
     return [page, p];
   };
   // A mouse right after a finger or a gamepad: the names of the keys must not push the button away from under it.
   for (const [kind, what] of [['touch', '.mn-more'], ['touch', '[data-line] button'], ['pad', '[data-opens=guide]']]) {
+    if (what[0] === '[' && id === 'siege' && kind === 'touch') continue; // no lines of options there
     const [page, pad] = await open({ viewport: { width: 1000, height: 640 }, hasTouch: kind === 'touch' }, kind === 'pad');
     if (pad) await pad.press('down'); else await page.touchscreen.tap(500, 110);
     await page.waitForTimeout(80);
+    await page.evaluate((s) => { const p = document.querySelector(`#title [data-page] ${s}`)?.closest('[hidden][data-page]'); if (p) document.querySelector(`#title [data-tab=${p.dataset.page}]`).click(); }, what);
     const [x, y] = await page.evaluate((s) => { const e = [...document.querySelectorAll(`#title ${s}`)].find((b) => b.checkVisibility()), r = e.getBoundingClientRect(); e.addEventListener('click', () => { window.hit = true; }, true); return [r.left + 5, r.top + r.height / 2]; }, what);
     await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up();
     const hit = await page.evaluate(() => !!window.hit);
-    await page.mouse.move(500, 75); await page.waitForTimeout(40);
+    await page.mouse.move(500, 3); await page.waitForTimeout(40);
     check(`${id}, mouse after ${kind}: ${what} is hit, and the keys are named afterwards`, hit && await page.evaluate(() => document.body.dataset.hands === 'keys'), String(hit));
     await page.context().close();
   }
@@ -75,7 +79,7 @@ async function play(id) {
       const left = await reached(page, press);
       check(`${id}, ${kind}: everything on "${at}" can be reached`, !left.length, left.join(', '));
       const lines = await page.locator('[data-page]:not([hidden]) [data-line]').count();
-      for (let n = 1; n <= lines; n++) { const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
+      for (let n = 1; n <= lines; n++) { if (await page.evaluate((n) => { const l = [...document.querySelectorAll('[data-page]:not([hidden]) [data-line]')][n - 1]; l.focus(); return !l.checkVisibility() || !l.querySelector('input,[data-by]') && l.querySelectorAll('button:enabled').length < 2; }, n)) continue; const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
       if (at !== PAGES[id].at(-1)) { await hit('e', 'r1'); await is(`the next page after "${at}"`, { front: 'title', page: PAGES[id][PAGES[id].indexOf(at) + 1] }); }
     }
     if (PAGES[id].length > 1) { await hit('e', 'r1'); await is('and after the last the first', { page: PAGES[id][0] }); await hit('q', 'l1'); await is('and back', { page: PAGES[id].at(-1) }); await hit('e', 'r1'); }
@@ -96,10 +100,15 @@ async function play(id) {
     await hit('Escape', 'east'); await is('and back to the title', { front: 'title' });
     if (!pad) { await press('i'); await is('the rules have a key', { front: 'sheet rules' }); await press('Escape'); await press('o'); await is('the controls too', { front: 'sheet guide' }); await press('Escape'); }
     else { await press('north'); await is('the controls have a button', { front: 'sheet guide' }); await press('east'); }
-    // A round.
+    // A round. Where two at one computer were chosen nobody is picked yet.
+    await page.evaluate(() => { if (document.querySelector('#start').disabled) document.querySelector('#title [data-page]:not([hidden]) [data-line] button').click(); });
     await hit('f', 'menu'); await page.waitForTimeout(700); await is('one key begins', { front: 'play' });
     await hit('Escape', 'menu'); await is('and pauses', { front: 'paused' });
     { const left = await reached(page, press); check(`${id}, ${kind}: everything on the pause can be reached`, !left.length, left.join(', ')); }
+    if (await page.evaluate(() => { const e = document.querySelector('.mn-over:not([hidden]) .mn-side'); return !!e?.checkVisibility() && e.scrollHeight > e.clientHeight + 9; })) {
+      if (pad) { await pad.stick(0, 1, true, 15); await pad.stick(0, 0, true); } else await press('PageDown');
+      check(`${id}, ${kind}: what there is to read beside it scrolls`, await page.evaluate(() => document.querySelector('.mn-over:not([hidden]) .mn-side').scrollTop > 4));
+    }
     await hit('r', 'west'); await is('once asks', { front: 'paused', armed: true });
     await hit('r', 'west'); await page.waitForTimeout(400); await is('twice begins anew', { front: 'play' });
     await hit('Escape', 'menu'); await hit('u', 'view'); await is('settings from the pause', { front: 'sheet settings' });
@@ -143,7 +152,7 @@ async function play(id) {
       await page.evaluate(() => document.querySelector('#title .mn-util').click()); await look('settings'); await tab('rules'); await look('rules'); await tab('guide'); await look('guide');
       await page.evaluate(() => document.querySelector('[data-guide-foot]>:last-child').click());
       await page.evaluate(() => document.querySelector('#start').click()); await page.waitForTimeout(500);
-      await page.evaluate(() => (document.querySelector('#hold,#pause')).click()); await page.waitForTimeout(100); await look('pause');
+      if (await page.evaluate(() => { const b = document.querySelector('#hold,#pause'); b?.click(); return !b; })) await page.keyboard.press('Escape'); await page.waitForTimeout(100); await look('pause');
       await page.context().close();
     }
     rmSync(own);

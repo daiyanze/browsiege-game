@@ -1,11 +1,11 @@
 // The page: my machine with its lever, the three others, the buttons, and what is kept.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:slots';
 import '../../../shared/content/saving';
 import { Choice, Loop, Menu, Nudges, keep, kept, type PadCap } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
+import { hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -159,7 +159,7 @@ const tag = (p: number, text = '', cls = '') => { const e = $(`t${p}`); e.textCo
 
 // ---- playing --------------------------------------------------------------------------------------
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const live = () => !!game && !paused && !$('game').hidden && $('done').hidden && $('rules').hidden;
+const live = () => !!game && !paused && !$('game').hidden && $('done').hidden;
 function pull(force = false): void {
   if (!live()) return;
   const g = game!, me = machines[ME];
@@ -245,6 +245,8 @@ function tick(dt: number): void {
   $('lever').style.setProperty('--drop', drop.toFixed(3));
   if (g.over && machines.every((m) => !m.busy)) { if ((ending += dt) > LAST) finish(); } else ending = 0;
 }
+/** Those with something to choose, the one in front first. */
+const front = (): HTMLElement | undefined => ['paused', 'done', 'title'].map($).find((p) => !p.hidden);
 /** The forced refresh, held long enough. `on` is whether it is held now. */
 function holding(on: boolean, dt: number): void {
   const b = $('b-force');
@@ -261,23 +263,23 @@ const io = inputs({
   change: (lost) => {
     if (pad.active) sound.wake();
     document.body.classList.toggle('gamepad', pad.active);
-    tell();
     if (game) { drawTabs(); drawActs(); if (lost && live()) pause(true); }
   },
-  pause: (byPad) => { if (byPad && party?.sheet) return; if (!close() && (!byPad || (game && !$('game').hidden && $('done').hidden))) pause(!paused); },
+  pause: (byPad) => { if (byPad && party?.sheet) return; if (!byPad && own?.back()) return; if (byPad && !$('title').hidden) $('start').click(); else if (byPad && !$('done').hidden) $('again').click(); else pause(!paused); },
   runs: {
     one: { keys: ['Digit1', 'Numpad1'], run: () => { if (live()) pin(0); } },
     two: { keys: ['Digit2', 'Numpad2'], run: () => { if (live()) pin(1); } },
     three: { keys: ['Digit3', 'Numpad3'], run: () => { if (live()) pin(2); } },
     pin: { pad: ['west'], run: () => { if (live()) pin(column); } },
-    rules: { keys: ['KeyT'], pad: ['up'], run: () => { if (live()) rules(); } },
+    rules: { keys: ['KeyT'], pad: ['up'], run: () => { if (live()) own?.open('rules'); } },
     mute: { keys: ['KeyM'], run: () => { tuned.muted = !tuned.muted; } },
   },
   settings: tuned, party,
   stop: () => { if (!game || paused || $('game').hidden || !$('done').hidden) return; pause(true); return () => { if (paused) pause(false); }; },
 });
 const { controls, keys, pad, guide } = io;
-const menu = new Menu(pad, () => io.front ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!io.close() && !folds.close() && !close() && paused) pause(false); });
+const menu = new Menu(pad, () => io.front ?? front() ?? null, () => { if (!io.close() && !own?.back() && paused) pause(false); });
+let own: GameMenu | undefined;
 const nudges = new Nudges(pad);
 /** The right stick has to come back up before it pulls again. */
 let up = true;
@@ -299,23 +301,23 @@ const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 // ---- pages -----------------------------------------------------------------------------------------
 function show(id: 'title' | 'game'): void {
   paused = false;
-  for (const p of ['title', 'game', 'done', 'rules', 'paused']) $(p).hidden = p !== id;
+  for (const p of ['title', 'game', 'done', 'paused']) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === 'game');
   if (id === 'title') { $('resume').hidden = !(match = left(match)); drawTable(); }
 }
 const coin = (text: string) => { const e = el('span', 'coin'); e.innerHTML = COIN_SVG; e.append(text); return e; };
 /** Where the cookies come from: the player's own or the practice table. */
 function drawTable(): void {
-  $('table').hidden = !!party;
+  $('table').parentElement!.hidden = !!party;
   if (party) { $('purse').textContent = C.practiceHow; return; }
   // What is still on the table from a match left behind comes back first, and counts.
   const more = topUp('slots', HOUSE.stack), left = seatAt('slots')?.left ?? 0, own = cookies() + left, poor = more === null, free = practice || poor;
   const buttons = [C.stake(HOUSE.stack), C.practice].map((text, i) => {
-    const b = el('button', 'plain', '') as HTMLButtonElement;
+    const b = el('button') as HTMLButtonElement;
     b.append(text);
     b.disabled = !i && poor;
     b.setAttribute('aria-pressed', String(!!i === free));
-    b.onclick = () => { practice = !!i; save(); drawTable(); ($('table').children[i] as HTMLElement).focus({ preventScroll: true }); };
+    b.onclick = () => { practice = !!i; save(); drawTable(); };
     return b;
   });
   $('table').replaceChildren(...buttons);
@@ -327,7 +329,7 @@ function pause(on: boolean): void {
   paused = on;
   letGo();
   $('paused').hidden = !on;
-  if (on) { const s = game.s.seats[ME]; $('sofar').textContent = s.paid ? `${T.so}: ${account()}` : ''; $('paused').scrollTop = 0; $('m-back').focus({ preventScroll: true }); } else (document.activeElement as HTMLElement | null)?.blur();
+  if (on) { const s = game.s.seats[ME]; $('sofar').textContent = s.paid ? `${T.so}: ${account()}` : ''; $('back').focus({ preventScroll: true }); } else (document.activeElement as HTMLElement | null)?.blur();
 }
 const account = () => { const s = game!.s.seats[ME]; return T.about(num(s.paid), num(s.back), num(Math.round(s.back / s.paid * 100))); };
 function sit(g: Game, names: HeroId[], l: number, at = 0): void {
@@ -381,54 +383,52 @@ function finish(): void {
   $('done').scrollTop = 0;
   $('again').focus({ preventScroll: true });
 }
-function tell(): void { $('keys').textContent = pad.active ? io.named(T.pad) : io.hinted(T.keys); io.caps(); }
-function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
 function drawScene(): void {
   page.dataset.scene = SCENES[scene];
-  $('scene').replaceChildren(el('i', 'tint'), `${T.scene}: ${T.scenes[scene]}`);
-  $('m-scene').replaceChildren(el('span', '', T.scene), el('i', '', T.scenes[scene]));
-  $('m-scene').lastElementChild!.prepend(el('b', 'tint'));
+  for (const [i, b] of [...$('scenes').children].entries()) b.setAttribute('aria-pressed', String(i === scene));
 }
 function press(box: HTMLElement, b: Element): void { for (const x of box.children) x.setAttribute('aria-pressed', String(x === b)); }
 // ---- what there is to choose
-const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
-const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => (art ? pic(h) : ''), name: (h) => T.name(h), change: () => save() });
+const level = new Choice($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw: (v) => T.levels[v], change: () => { save(); own?.show(); } });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => (art ? pic(h) : ''), name: (h) => T.name(h), change: () => { save(); chosen(); } });
+const helps = new Choice<boolean>($('helps'), { of: [true, false], was: hints, draw: (v) => (v ? T.on : T.off), change(v) { hints = v; save(); if (game) draw(); } });
+
+const list = el('div');
+list.id = 'list';
+/** Who is chosen, large. */
+function chosen(): void { $('who').querySelector('img')!.src = (pic(hero.value) as HTMLImageElement).src; $('who').querySelector('b')!.textContent = T.name(hero.value); own?.show(); }
 
 function talk(): void {
   T = WORDS[lang]; C = COIN_WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
-  const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
-  $('lang').hidden = !!page.dataset.hall;
-  $('lang').textContent = TONGUES[next];
-  $('lang').lang = next;
+  $('lang').replaceChildren(...LANGS.map((l) => { const b = el('button', '', TONGUES[l]) as HTMLButtonElement; b.onclick = () => { lang = l; save(); talk(); }; b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); return b; }));
+  $('scenes').replaceChildren(...T.scenes.map((name, i) => { const b = el('button', '', name); b.dataset.scene = SCENES[i]; b.prepend(el('i', 'tint')); b.onclick = () => { scene = i; save(); drawScene(); }; return b; }));
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('pause').setAttribute('aria-label', T.menu);
   $('b-odds').setAttribute('aria-label', T.rules);
   $('lever').setAttribute('aria-label', T.lever);
-  $('levels').setAttribute('aria-label', T.level);
-  tell();
-  set('m-hints', T.hints, hints);
+  io.caps();
+  helps.show();
   drawScene();
   level.show();
   hero.show();
+  chosen();
   drawTable();
   $('prices').replaceChildren(...ORDER.map((s) => { const e = el('span'); e.append(img(art.symbols[s]), el('b', '', T.x(PAY[s]))); e.title = T.syms[s]; return e; }));
 }
 let sums: ReturnType<typeof returns> | null = null;
 /** The rules, and the odds of every picture. */
-function rules(): void {
+function rules(): Node[] {
   letGo();
   sums ??= returns();
-  $('list').replaceChildren(...T.book(Math.round(sums.plain * 100), Math.round(sums.best * 100)).map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
+  list.replaceChildren(...T.book(Math.round(sums.plain * 100), Math.round(sums.best * 100)).map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
   const row = (cells: (string | Node)[], tag = 'td') => { const tr = el('tr'); tr.append(...cells.map((c) => { const td = el(tag); td.append(c); return td; })); return tr; };
-  $('odds').replaceChildren(row(['', ...T.reel, T.pay], 'th'), ...([...ORDER, 'R'] as Sym[]).map((s) => { const n = el('span', 'sym'); n.append(img(art.symbols[s]), T.syms[s]); return row([n, ...STRIPS.map((x) => String([...x].filter((c) => c === s).length)), s === 'R' ? T.freeShort : T.x(PAY[s])]); }));
-  $('rules').hidden = false;
-  $('rules').scrollTop = 0;
-  $('close').focus({ preventScroll: true });
+  const odds = el('table');
+  odds.id = 'odds';
+  odds.replaceChildren(row(['', ...T.reel, T.pay], 'th'), ...([...ORDER, 'R'] as Sym[]).map((s) => { const n = el('span', 'sym'); n.append(img(art.symbols[s]), T.syms[s]); return row([n, ...STRIPS.map((x) => String([...x].filter((c) => c === s).length)), s === 'R' ? T.freeShort : T.x(PAY[s])]); }));
+  return [list, el('h3', '', T.chances), odds];
 }
-/** Shuts what lies on top. False if there is nothing. */
-function close(): boolean { if ($('rules').hidden) return false; $('close').click(); return true; }
 
 // ---- fingers and the mouse ------------------------------------------------------------------------
 function letGo(): void { pulling = null; keys.clear(); if (machines[ME]) { machines[ME].drag = 0; if (!machines[ME].busy) machines[ME].draw(); } }
@@ -468,16 +468,13 @@ for (const box of [$('acts'), $('tabs')]) box.addEventListener('touchend', (e) =
 $('b-pull').onclick = () => pull();
 $('b-force').onclick = () => pull(true);
 [...$('tabs').children].forEach((b, i) => { (b as HTMLElement).onclick = () => pin(i); });
-$('b-odds').onclick = $('read').onclick = $('m-rules').onclick = rules;
+$('b-odds').onclick = () => own?.open('rules');
 $('start').onclick = $('again').onclick = () => begin();
 $('resume').onclick = () => { if ((match = left(match))) { sit(new Game(match.s), match.who, match.level, match.seat); } else show('title'); };
 $('home').onclick = $('m-quit').onclick = away;
 $('pause').onclick = () => pause(true);
-$('m-back').onclick = () => pause(false);
-$('close').onclick = () => { $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); };
-$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('scene').onclick = $('m-scene').onclick = () => { scene = (scene + 1) % SCENES.length; save(); drawScene(); };
-$('m-hints').onclick = () => { hints = !hints; save(); set('m-hints', T.hints, hints); draw(); };
+$('back').onclick = () => pause(false);
+$('anew').onclick = () => begin();
 addEventListener('blur', letGo);
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -503,10 +500,12 @@ void paint().then((a) => {
   watchCoins(() => { if (!$('title').hidden) show('title'); });
   ruled(mod, Game, RULES);
   mods({ id: 'slots', samples, mod, party, loop, sound: tuned, keys: ['slots', 'slots-keys', 'slots-settings'], set: () => ({ slots: { lang, level: level.value, hero: hero.value, scene: SCENES[scene], hints, practice } }) });
-  guideButtons(io, '#m-back');
+  own = gameMenu({
+    io, paused: '#paused', done: '#done', menu, open: () => front() ?? null, stop: () => { pause(true); return () => pause(false); },
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+    sum: () => [T.name(hero.value), T.levels[level.value]!], rules,
+  });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { slots: { guide, begin, get party() { return party; }, get turns() { return turns; }, get mine() { return live() && ready(); }, get game() { return game; }, get machines() { return machines; }, get paused() { return paused; }, get pins() { return pins; }, Game, HOUSE, chance, pull, sit, hurry() { for (const m of machines) m.finish(); draw(); }, film: () => loop.stop(), frame: tick } });
 });
-/** The animals become a button where the title has no room for them. */
-const folds = fitted('title', { heroes: 'hero' });

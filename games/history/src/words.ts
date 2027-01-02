@@ -3,7 +3,7 @@ import type { BuildKind, GearKind } from './data';
 
 type Thing = BuildKind | GearKind;
 export interface Words {
-  title: string; intro: string; hall: string; mode: string; rescue: string; endless: string; rescueAbout: string; endlessAbout: string;
+  level_: string; title: string; intro: string; hall: string; mode: string; rescue: string; endless: string; rescueAbout: string; endlessAbout: string;
   level: string; easy: string; normal: string; hard: string; start: string;
   health: string; food: string; day(n: number, t: string): string; night(n: number, t: string): string; parts(n: number): string; bring: string; call(t: string): string; mast: string;
   walk: string; hit: string; /** What a tip calls the big red button of a phone. */ chop: string; shoot: string; eat: string; build: string; put: string; stop: string; mute: string; pause: string; space: string; phone: string;
@@ -19,7 +19,7 @@ export interface Words {
 const NAME = 'Clear History';
 
 const zh: Words = {
-  title: '清除历史记录', intro: '你的标签页沉了，漂到一座岛上。岛上的恐龙，都是没清掉的旧网页。', hall: '返回列表', mode: '玩法', rescue: '等救援', endless: '无尽', rescueAbout: '找齐三个零件修好信号塔，再守 90 秒', endlessAbout: '没有救援，看你能撑过几夜',
+  level_: '难度', title: '清除历史记录', intro: '你的标签页沉了，漂到一座岛上。岛上的恐龙，都是没清掉的旧网页。', hall: '返回列表', mode: '玩法', rescue: '等救援', endless: '无尽', rescueAbout: '找齐三个零件修好信号塔，再守 90 秒', endlessAbout: '没有救援，看你能撑过几夜',
   level: '难度', easy: '简单', normal: '普通', hard: '困难', start: '上岛',
   health: '生命', food: '饱腹', day: (n, t) => `第 ${n} 天，${t} 后天黑`, night: (n, t) => `第 ${n} 夜，${t} 后天亮`, parts: (n) => `信号塔零件 ${n} / 3`, bring: '把零件送回信号塔', call: (t) => `守住信号塔，救援还有 ${t}`, mast: '信号塔',
   walk: '走', hit: '砍、采、修', chop: '斧头', shoot: '射箭', eat: '吃', build: '建造', put: '放下', stop: '收起', mute: '静音', pause: '暂停', space: '空格', phone: '左手拇指走路，右手按钮砍、吃和建造。横着、竖着都能玩。',
@@ -32,7 +32,7 @@ const zh: Words = {
   tips: ['走近树、石头和果丛，按 {hit} 采集', '只有吃肉的恐龙会追你，头上出现 ! 就快离开', '跟着绿色箭头找零件', '天黑前按 {build} 盖篝火和弩塔', '围墙留一扇门：你能进出，恐龙不能。墙也能直接换成门', '饿了按 {eat} 吃东西', '走近坏掉的建筑按 {hit}，用一根木头修', '走近建筑按 {raise} 升级，最高 3 级'],
 };
 const en: Words = {
-  title: NAME, intro: 'Your tab went down and washed ashore. The dinosaurs here are old pages nobody ever cleared.', hall: 'All games', mode: 'Game', rescue: 'Rescue', endless: 'Endless', rescueAbout: 'Find three parts, mend the mast, then hold out for 90 seconds', endlessAbout: 'Nobody is coming. How many nights can you last?',
+  level_: 'Difficulty', title: NAME, intro: 'Your tab went down and washed ashore. The dinosaurs here are old pages nobody ever cleared.', hall: 'All games', mode: 'Game', rescue: 'Rescue', endless: 'Endless', rescueAbout: 'Find three parts, mend the mast, then hold out for 90 seconds', endlessAbout: 'Nobody is coming. How many nights can you last?',
   level: 'Difficulty', easy: 'Easy', normal: 'Normal', hard: 'Hard', start: 'Go ashore',
   health: 'Health', food: 'Food', day: (n, t) => `Day ${n}, dark in ${t}`, night: (n, t) => `Night ${n}, light in ${t}`, parts: (n) => `Mast parts ${n} / 3`, bring: 'Bring the part to the mast', call: (t) => `Hold the mast, help in ${t}`, mast: 'Mast',
   walk: 'walk', hit: 'hit, gather, mend', chop: 'axe', shoot: 'shoot', eat: 'Eat', build: 'Build', put: 'put down', stop: 'put away', mute: 'mute', pause: 'Pause', space: 'Space', phone: 'Left thumb walks, right thumb hits, eats and builds. Upright or sideways.',
@@ -45,7 +45,7 @@ const en: Words = {
   tips: ['Go up to trees, rocks and bushes and press {hit}', 'Only meat eaters chase you. When one shows a !, get away', 'The green arrow leads to a part', 'Before dark, press {build} for a fire and a crossbow', 'Put a door in your wall: it lets you through and no dinosaur', 'Press {eat} when you are hungry', 'Press {hit} at a damaged building to mend it with one wood', 'Press {raise} at a building to upgrade it, up to level 3'],
 };
 const fr: Words = {
-  title: NAME, intro: 'Votre onglet a coulé et s’est échoué sur une île. Ses dinosaures sont de vieilles pages jamais effacées.', hall: 'Tous les jeux', mode: 'Jeu', rescue: 'Sauvetage', endless: 'Sans fin', rescueAbout: 'Trouvez trois pièces, réparez l’antenne, puis tenez 90 secondes', endlessAbout: 'Personne ne viendra. Combien de nuits tiendrez-vous ?',
+  level_: 'Difficulté', title: NAME, intro: 'Votre onglet a coulé et s’est échoué sur une île. Ses dinosaures sont de vieilles pages jamais effacées.', hall: 'Tous les jeux', mode: 'Jeu', rescue: 'Sauvetage', endless: 'Sans fin', rescueAbout: 'Trouvez trois pièces, réparez l’antenne, puis tenez 90 secondes', endlessAbout: 'Personne ne viendra. Combien de nuits tiendrez-vous ?',
   level: 'Difficulté', easy: 'Facile', normal: 'Normal', hard: 'Difficile', start: 'Débarquer',
   health: 'Santé', food: 'Faim', day: (n, t) => `Jour ${n}, nuit dans ${t}`, night: (n, t) => `Nuit ${n}, jour dans ${t}`, parts: (n) => `Pièces d’antenne ${n} / 3`, bring: 'Portez la pièce à l’antenne', call: (t) => `Tenez l’antenne, secours dans ${t}`, mast: 'Antenne',
   walk: 'marcher', hit: 'frapper, récolter, réparer', chop: 'hache', shoot: 'tirer', eat: 'Manger', build: 'Bâtir', put: 'poser', stop: 'ranger', mute: 'muet', pause: 'Pause', space: 'Espace', phone: 'Le pouce gauche marche, le droit frappe, mange et bâtit. Debout ou couché.',
@@ -58,7 +58,7 @@ const fr: Words = {
   tips: ['Près d’un arbre, d’un rocher ou d’un buisson, {hit} pour récolter', 'Seuls les carnivores vous poursuivent. Un ! apparaît ? Fuyez', 'La flèche verte mène à une pièce', 'Avant la nuit, {build} pour un feu et une arbalète', 'Mettez une porte dans le mur : vous passez, pas les dinosaures', '{eat} quand vous avez faim', 'Près d’un bâtiment abîmé, {hit} le répare avec un bois', 'Près d’un bâtiment, {raise} l’améliore, jusqu’au niveau 3'],
 };
 const de: Words = {
-  title: NAME, intro: 'Dein Tab ist gesunken und an eine Insel gespült worden. Die Dinos hier sind alte Seiten, die nie gelöscht wurden.', hall: 'Alle Spiele', mode: 'Spiel', rescue: 'Rettung', endless: 'Endlos', rescueAbout: 'Finde drei Teile, repariere den Mast und halte 90 Sekunden durch', endlessAbout: 'Niemand kommt. Wie viele Nächte schaffst du?',
+  level_: 'Stufe', title: NAME, intro: 'Dein Tab ist gesunken und an eine Insel gespült worden. Die Dinos hier sind alte Seiten, die nie gelöscht wurden.', hall: 'Alle Spiele', mode: 'Spiel', rescue: 'Rettung', endless: 'Endlos', rescueAbout: 'Finde drei Teile, repariere den Mast und halte 90 Sekunden durch', endlessAbout: 'Niemand kommt. Wie viele Nächte schaffst du?',
   level: 'Schwierigkeit', easy: 'Leicht', normal: 'Normal', hard: 'Schwer', start: 'An Land',
   health: 'Leben', food: 'Hunger', day: (n, t) => `Tag ${n}, dunkel in ${t}`, night: (n, t) => `Nacht ${n}, hell in ${t}`, parts: (n) => `Mastteile ${n} / 3`, bring: 'Bring das Teil zum Mast', call: (t) => `Halte den Mast, Hilfe in ${t}`, mast: 'Mast',
   walk: 'gehen', hit: 'schlagen, sammeln, flicken', chop: 'Axt', shoot: 'schießen', eat: 'Essen', build: 'Bauen', put: 'hinstellen', stop: 'weglegen', mute: 'stumm', pause: 'Pause', space: 'Leertaste', phone: 'Links gehen, rechts schlagen, essen und bauen. Hoch oder quer.',
@@ -71,7 +71,7 @@ const de: Words = {
   tips: ['Geh zu Bäumen, Steinen und Büschen und drück {hit}', 'Nur Fleischfresser jagen dich. Zeigt einer ein !, lauf weg', 'Der grüne Pfeil führt zu einem Teil', 'Vor der Nacht mit {build} Feuer und Armbrust bauen', 'Setz eine Tür in die Wand: Du kommst durch, kein Dino', 'Bei Hunger {eat} drücken', 'Am beschädigten Bau {hit} drücken, das flickt ihn für ein Holz', 'An einem Bau {raise} drücken, um ihn auszubauen, bis Stufe 3'],
 };
 const pt: Words = {
-  title: NAME, intro: 'Sua aba afundou e foi parar numa ilha. Os dinossauros daqui são páginas antigas que ninguém apagou.', hall: 'Todos os jogos', mode: 'Jogo', rescue: 'Resgate', endless: 'Sem fim', rescueAbout: 'Ache três peças, conserte a antena e resista 90 segundos', endlessAbout: 'Ninguém virá. Quantas noites você aguenta?',
+  level_: 'Dificuldade', title: NAME, intro: 'Sua aba afundou e foi parar numa ilha. Os dinossauros daqui são páginas antigas que ninguém apagou.', hall: 'Todos os jogos', mode: 'Jogo', rescue: 'Resgate', endless: 'Sem fim', rescueAbout: 'Ache três peças, conserte a antena e resista 90 segundos', endlessAbout: 'Ninguém virá. Quantas noites você aguenta?',
   level: 'Dificuldade', easy: 'Fácil', normal: 'Normal', hard: 'Difícil', start: 'Desembarcar',
   health: 'Vida', food: 'Fome', day: (n, t) => `Dia ${n}, escurece em ${t}`, night: (n, t) => `Noite ${n}, clareia em ${t}`, parts: (n) => `Peças da antena ${n} / 3`, bring: 'Leve a peça até a antena', call: (t) => `Defenda a antena, resgate em ${t}`, mast: 'Antena',
   walk: 'andar', hit: 'bater, coletar, consertar', chop: 'machado', shoot: 'atirar', eat: 'Comer', build: 'Construir', put: 'colocar', stop: 'guardar', mute: 'mudo', pause: 'Pausa', space: 'Espaço', phone: 'O polegar esquerdo anda, o direito bate, come e constrói. Em pé ou deitado.',

@@ -154,6 +154,16 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
       }
     }
     check(`${lang}: everything fits on nine screens`, !bad.length, bad.slice(0, 4).join(' | '));
+    // The title with a match that was left: one button more at the bottom.
+    const out = [];
+    await p.evaluate(() => { flight.begin(); document.getElementById('quit').click(); });
+    for (const [w, h] of [[1280, 720], [960, 600], [390, 664], [320, 568], [667, 325]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(60);
+      const wrong = await p.evaluate(() => { const all = [...document.querySelectorAll('#title .mn-deck > :is(button,a)')].filter((e) => e.checkVisibility()); return [...(document.getElementById('resume').checkVisibility() ? [] : ['no way to go on']), ...all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1; }).map((e) => `“${e.textContent}” does not fit`)]; });
+      if (wrong.length) out.push(`${w}x${h}: ${wrong.join(', ')}`);
+      if (w < 700) await p.screenshot({ path: `dist/out/flight-left-${lang}-${w}.png` });
+    }
+    check(`${lang}: a match that was left can be taken up on five screens`, !out.length, out.join(' | '));
     await p.context().close();
   }
   check('nothing went wrong in the page', !errors.length, errors.slice(0, 3).join(' | '));

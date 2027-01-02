@@ -346,7 +346,7 @@ if (part('words')) {
     for (const e of seen) {
       const r = e.getBoundingClientRect();
       const name = `${e.id || e.className || e.tagName} "${e.textContent.trim().slice(0, 24)}"`;
-      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push(`${name} sticks out`);
+      if (r.left < -1 || r.right > innerWidth + 1 || (!e.closest('.mn-side') && (r.top < -1 || r.bottom > innerHeight + 1))) out.push(`${name} sticks out`);
       if (!e.matches('#heroes button') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`${name} is cut`);
     }
     // The letters on a thumb button have to stay inside of its circle.
@@ -379,7 +379,7 @@ if (part('words')) {
       }
       await page.evaluate(() => { while (closeall.mode === 'play') closeall.tick(); });
       await look('done');
-      await page.click('#again'); await page.keyboard.press('Escape'); await page.waitForTimeout(50);
+      await page.click('#again'); await (size === 'wide' ? page.keyboard.press('Escape') : page.tap('#hold')); await page.waitForTimeout(50);
       await look('pause');
       if (size === 'phone') { await page.setViewportSize({ width: 390, height: 664 }); await page.waitForTimeout(100); if (!await page.isVisible('#turn')) found.push('no word on turning'); await page.screenshot({ path: `dist/out/closeall-${lang}-turn.png` }); }
       check(`${lang} ${size}: every word fits`, !found.length && !errors.length, [...new Set([...found, ...errors])].join('; '));

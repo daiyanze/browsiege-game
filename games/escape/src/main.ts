@@ -8,7 +8,8 @@ import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
 import { short } from '../../../shared/content/coin-words';
 import { Loop, Menu, Notice, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines as controlLines } from './guide';
 import { Deep } from './deep';
@@ -82,27 +83,15 @@ const inside = () => view !== 'above' && !!deep;
 type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'use' | 'reload';
 /** How far each key moves a choice in a grid this wide. */
 const ARROWS = (cols: number): Record<string, number> => ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols, KeyA: -1, KeyD: 1, KeyW: -cols, KeyS: cols });
-/** Where one chooses an animal or a map the arrows move the choice, wherever the focus is. Before the `Shell` moves that. */
-addEventListener('keydown', (e) => {
-  const on = shell.now, of = on === 'pick' ? $('grid') : on === 'maps' ? $('plans') : null, way = of && ARROWS(getComputedStyle(of).gridTemplateColumns.split(' ').length)[e.code];
-  if (!of || !way || io.front || e.ctrlKey || e.metaKey || e.altKey) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  const n = (on === 'pick' ? CAST.indexOf(hero) : MAP_IDS.indexOf(map)) + way, to = of.children[n] as HTMLElement | undefined;
-  if (!to) return;
-  if (on === 'pick') choose(CAST[n]); else chart(MAP_IDS[n]);
-  to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'nearest' });
-}, true);
 const tuned = gameSettings('escape', [sound], () => { sound.wake(); sound.play('reload'); });
 // Made before anything else listens, so that it always hears of the keyboard and the mouse.
-const io = inputs<Action, 'jump' | 'use' | 'reload' | 'fire', 'pick' | 'maps'>({
+const io = inputs<Action, 'jump' | 'use' | 'reload' | 'fire'>({
   id: 'escape', lines: () => controlLines,
   keys: {
     KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right',
     Space: 'jump', KeyE: 'use', KeyR: 'reload',
   },
   pad: { south: 'jump', east: 'use', l2: 'use', west: 'reload', r2: 'fire' },
-  // Where one chooses an animal the upper button leads to the maps.
-  round: (): boolean => shell.now !== 'title' && shell.now !== 'paused',
   change: () => {
     if (pad.active) { sound.wake(); touch = false; mouse.left = mouse.right = false; thumbs.clear(); }
     labels();
@@ -114,7 +103,7 @@ const io = inputs<Action, 'jump' | 'use' | 'reload' | 'fire', 'pick' | 'maps'>({
   },
   settings: tuned, party,
   around: {
-    screens: { title: $('title'), pick: $('cast'), maps: $('maps'), paused: $('paused'), done: $('done') },
+    screens: { title: $('title'), paused: $('paused'), done: $('done') },
     alone: () => !live,
     change(now) {
       document.body.classList.toggle('playing', now === 'play' || now === 'paused');
@@ -123,8 +112,7 @@ const io = inputs<Action, 'jump' | 'use' | 'reload' | 'fire', 'pick' | 'maps'>({
       letGo();
       if (now !== 'play') document.exitPointerLock?.(); else if (!shopping) lock();
     },
-    back: () => { if (shell.now === 'pick') shell.show(back); else if (shell.now === 'maps') toPick(); },
-    begin: () => { if (shell.now === 'pick') start(); },
+    begin: () => start(),
   },
 });
 const { keys, pad, guide, shell } = io;
@@ -139,19 +127,6 @@ onPress((e) => {
       if (e.code === 'Space' || e.code === 'KeyE') { e.preventDefault(); want = shelf; }
     }
   }
-  if (shell.now === 'maps') {
-    if (/^(Digit|Numpad)[123]$/.test(e.code)) grade((+e.code.slice(-1) - 1) as Level);
-    if (e.code === 'Enter') { e.preventDefault(); toPick(); }
-    return;
-  }
-  if (shell.now === 'pick') {
-    if (e.code === 'Tab' && !e.shiftKey && (document.activeElement === document.body || $('grid').contains(document.activeElement))) { e.preventDefault(); $('map').focus(); return; }
-    if ((e.code === 'Enter' || e.code === 'Space') && document.activeElement === $('map')) { e.preventDefault(); maps(); return; }
-    if (e.code === 'KeyN') { maps(); return; }
-    if (e.code === 'Enter') { e.preventDefault(); start(); }
-    return;
-  }
-  if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { if (shell.now === 'paused') shell.resume(); else if (shell.now === 'title') pick(); else if (shell.now === 'done') start(); }
 });
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('pointermove', (e) => {
@@ -225,7 +200,6 @@ function help(me: Sim['s']['people'][0], aim: number, within: number): number {
 function command(dt: number): void {
   io.look(dt);
   if (!pad.active || io.front) return;
-  if (shell.now === 'pick' && pad.pressed('north')) return maps();
   if (shell.now !== 'play') return;
   if (shopping) return counter.read(dt);
   if (inside()) deep!.turn(bend(pad.right.x) * 3.4 * dt, bend(pad.right.y) * 1.9 * dt);
@@ -327,11 +301,9 @@ function feed(line: string, a: [string, string], b?: [string, string]): void {
 function labels(): void {
   document.body.classList.toggle('touch', touch);
   document.body.classList.toggle('gamepad', pad.active);
-  Array.from(document.querySelectorAll('#how .pc b')).forEach((b, n) => (b.textContent = io.spelled(T.keys[n][0])));
   if (!pad.active) return;
   // Which button of the gamepad does the same as these.
-  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes'], ['leave', 'menu'], ['map', 'north']] as const) $(id).dataset.with = b === 'yes' ? pad.cap(b) : io.button(b);
-  Array.from(document.querySelectorAll('#how .gp b')).forEach((b, n) => (b.textContent = io.named(T.padKeys[n][0])));
+  for (const [id, b] of [['walk', 'north'], ['reopen', 'north'], ['ready', 'view'], ['set', 'view'], ['buy', 'yes']] as const) $(id).dataset.with = b === 'yes' ? pad.cap(b) : io.button(b);
 }
 
 function hear(events: GameEvent[]): void {
@@ -519,69 +491,47 @@ function choose(h: HeroId): void {
   g.clearRect(0, 0, 232, 272);
   art.face(g, h, 0, 0, 232, 272);
 }
-function pick(): void {
-  sound.wake();
-  if (!$('grid').children.length) for (const h of CAST) {
+/** Puts the pages of the title together: those to choose from, and the maps, each with a picture of its way. All of them have the same scale, so a long one looks long. */
+function choices(): void {
+  for (const h of CAST) {
     const b = document.createElement('button');
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
     art.face(c.getContext('2d')!, h, 4, 2, 120, 124);
-    const name = document.createElement('span');
-    name.textContent = T.heroes[h][0];
     b.setAttribute('aria-label', T.heroes[h][0]);
-    b.append(c, name);
-    // With a gamepad the one in focus is chosen already, so a press is the way out.
-    b.addEventListener('click', () => { if (pad.active && hero === h) start(); else choose(h); });
-    b.addEventListener('focus', () => { if (pad.active) choose(h); });
+    b.append(c);
+    b.addEventListener('click', () => choose(h));
     $('grid').append(b);
   }
-  setView(view);
-  chart(map);
-  choose(hero);
-  shell.show('pick');
-}
-/** The maps to choose from, each with a picture of its way. All of them have the same scale, so a long one looks long. */
-function maps(): void {
-  if (!$('plans').children.length) for (const id of MAP_IDS) {
+  for (const id of MAP_IDS) {
     const b = document.createElement('button');
     b.append(drawMap(mapOf(id), id === 'jump'));
     for (const [tag, s] of [['b', T.maps.maps[id][0]], ['i', far(id)], ['span', T.maps.maps[id][1]]]) { const el = document.createElement(tag); el.textContent = s; b.append(el); }
     b.className = LENGTH[id].long ? 'long' : '';
-    b.addEventListener('click', () => { if (map === id) toPick(); else chart(id); });
-    b.addEventListener('focus', () => { if (pad.active) chart(id); });
+    b.addEventListener('click', () => chart(id));
     $('plans').append(b);
   }
-  if (!$('levels').children.length) T.maps.levels.forEach((name, n) => {
+  T.maps.levels.forEach((name, n) => {
     const b = document.createElement('button');
     b.textContent = name;
-    b.dataset.with = String(n + 1);
     b.addEventListener('click', () => grade(n as Level));
     $('levels').append(b);
   });
+  setView(view);
+  choose(hero);
   chart(map);
   grade(level);
-  shell.show('maps');
 }
 const far = (id: MapId) => T.maps[LENGTH[id].long ? 'long' : 'short'](String(LENGTH[id].mins));
 function grade(l: Level): void {
   level = l;
   Array.from($('levels').children).forEach((b, n) => b.setAttribute('aria-pressed', String(n === l)));
-  text('map-level', T.maps.levels[l]);
 }
 /** Marks the map that is chosen. */
 function chart(id: MapId): void {
   map = id;
   Array.from($('plans').children).forEach((b, n) => { b.setAttribute('aria-pressed', String(MAP_IDS[n] === id)); b.toggleAttribute('data-first', MAP_IDS[n] === id); });
-  text('map-name', T.maps.maps[id][0]);
-  text('map-long', far(id));
-  text('map-level', T.maps.levels[level]);
-}
-function toPick(): void {
-  keepText('exit404-map', map);
-  keepText('exit404-level', String(level));
-  shell.show('pick');
-  if (pad.active) $('map').focus();
 }
 function setView(v: View): void {
   view = v;
@@ -604,7 +554,6 @@ function enter(): void {
   // In depth the right half looks around, from above all of the window steers.
   thumbs.side = inside() ? 0.5 : 1;
 }
-let back: 'title' | 'done' = 'title';
 /** What one has brought along from the lobby into this round. */
 let along: Along;
 function start(): void {
@@ -715,7 +664,7 @@ function tickFrame(dt: number): void {
     // Faster towards the end of a hold.
     if (shell.now === 'play' && sim.s.phase === 'hold' && pulse <= 0 && !sound.muted) { pulse = 0.62 - 0.26 * sim.s.done; sound.play('beat'); }
     // Behind the title the bots play by themselves, round after round.
-    if ((shell.now === 'title' || shell.now === 'pick' || shell.now === 'maps') && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
+    if (shell.now === 'title' && sim.s.phase === 'over') { over(); sim = demo(); art.reset(sim); }
     notice.step(dt);
   }
   if (!loop.due(!still())) return;
@@ -725,7 +674,7 @@ function tickFrame(dt: number): void {
     return;
   }
   let focus: { x: number; y: number } | null = null;
-  if (shell.now === 'title' || shell.now === 'pick' || shell.now === 'maps') {
+  if (shell.now === 'title') {
     const h = sim.humans().sort((a, b) => a.y - b.y);
     const p = h[h.length >> 1];
     if (p) { drift.x = p.x; drift.y = p.y; }
@@ -741,17 +690,8 @@ function tickFrame(dt: number): void {
 /** Puts the words of this language into the page. */
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
-  for (const [list, device] of [[T.keys, 'pc'], [T.fingers, 'ph'], [T.padKeys, 'gp']] as const) for (const [key, does] of list) {
-    const li = document.createElement('li');
-    const b = document.createElement('b');
-    li.className = device;
-    b.textContent = key;
-    li.append(b, does);
-    $('how').append(li);
-  }
-  $('views').setAttribute('aria-label', T.view);
   VIEWS.forEach((v, n) => { document.querySelector(`#views [data-view=${v}]`)!.textContent = T.views[n]; });
-  for (const [id, s] of [['map-label', T.maps.map], ['choose', T.maps.choose], ['chosen', T.maps.done], ['level', T.maps.level]]) text(id, s);
+  text('level', T.maps.level);
   $('use').setAttribute('aria-label', T.useIt);
   for (const [id, s] of [['shop-title', T.shop.shop], ['ready', T.shop.ready], ['walk', T.shop.walk], ['tip', T.shop.tip], ['reopen', T.shop.tap], ['set', T.shop.ready]]) text(id, s);
   for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('.byte'))) byteIcon(c.getContext('2d')!, 16, 16, 31);
@@ -774,8 +714,10 @@ img.onload = () => {
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   art.reset(sim);
+  choices();
   labels();
-  for (const [id, fn] of [['start', () => { back = 'title'; pick(); }], ['change', () => { back = 'done'; pick(); }], ['leave', start], ['map', maps], ['chosen', toPick], ['again', start], ['resume', () => shell.resume()], ['restart', start], ['pause', () => shell.pause()], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
+  const home = () => { over(); shell.show('title'); sim = demo(); art.reset(sim); };
+  for (const [id, fn] of [['start', start], ['change', home], ['quit', home], ['again', start], ['resume', () => shell.resume()], ['restart', start], ['pause', () => shell.pause()], ['ready', ready], ['set', ready], ['walk', () => shop(false)], ['reopen', () => shop(true)], ['buy', () => { want = shelf; settle(); }]] as const) $(id).addEventListener('click', fn);
   for (const b of Array.from(document.querySelectorAll<HTMLElement>('#views button'))) b.addEventListener('click', () => setView(b.dataset.view as View));
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__escape = {
@@ -784,7 +726,12 @@ img.onload = () => {
   };
   ruled(mod, Sim, RULES);
   mods({ id: 'escape', samples, mod, party, loop, sound: tuned, keys: ['escape-keys', 'escape-settings', 'exit404', 'exit404-hero', 'exit404-view', 'exit404-map', 'exit404-level'], set: () => ({ 'exit404-hero': hero, 'exit404-view': view, 'exit404-map': map, 'exit404-level': String(level) }) });
-  guideButtons(io, '#restart');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], map: ['地图', 'Map', 'Carte', 'Karte', 'Mapa'] },
+    sum: () => [T.heroes[hero][0], T.maps.maps[map][0], T.maps.levels[level]!],
+    rules: () => [T.intro, T.pickSub],
+  });
   shell.show('title');
   loop.start();
 };

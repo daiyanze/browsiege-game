@@ -350,8 +350,6 @@ function talk(): void {
   document.title = T.title;
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
-  // There every language has a page of its own.
-  $('tongue').hidden = !!page.dataset.hall;
   $('lang').replaceChildren(...LANGS.map((l) => { const b = el('button', '', TONGUES[l]) as HTMLButtonElement; b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); b.onclick = () => { lang = l; save(); talk(); }; return b; }));
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
   $('pause').setAttribute('aria-label', T.paused);

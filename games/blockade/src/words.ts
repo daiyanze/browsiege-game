@@ -10,7 +10,7 @@ const NAME = { zh: '封锁端口', other: 'Port Blocked' };
 /** One line for each way to play: keys and mouse, a gamepad with its buttons as `Pad.fill` wants them, and thumbs. */
 export type Said = [keys: string, pad: string, touch: string];
 export interface Words {
-  title: string;
+  many_: string; anew: string; title: string;
   kinds: Record<Kind, string>; about: Record<Kind, string>; stats: [hp: string, speed: string, range: string, hiding: string];
   charts: Record<ChartId, string>; skills: Record<Skill, string>; bells: string[];
   he: string; ap: string; torp: string; control: string; planes: Record<Plane, string>;
@@ -36,7 +36,7 @@ export interface Words {
 }
 
 const zh: Words = {
-  title: NAME.zh,
+  many_: '船数', anew: '重新开始', title: NAME.zh,
   kinds: { dd: '驱逐舰', ca: '巡洋舰', bb: '战列舰', cv: '航母' },
   about: { dd: '小而快，难被发现。摸近了放鱼雷，隐身溜走，还能查出躲着的船。', ca: '射得快，什么都能打，会加速，也会自己修补。', bb: '血最厚，炮最重，射得最远，还能拦飞机。转身和装弹都慢。', cv: '不靠炮，靠三种纸飞机中队。飞机你亲自开，船躲在后面。' },
   stats: ['血量', '航速', '射程', '隐蔽'],
@@ -69,7 +69,7 @@ const zh: Words = {
   table: ['舰长', '舰种', '伤害', '击沉', '命中', '起火', '漏水'], no3d: '这个浏览器不支持 3D（WebGL），换一个浏览器再试。',
 };
 const en: Words = {
-  title: NAME.other,
+  many_: 'Ships', anew: 'Start over', title: NAME.other,
   kinds: { dd: 'Destroyer', ca: 'Cruiser', bb: 'Battleship', cv: 'Carrier' },
   about: { dd: 'Small, fast and hard to spot. Sneak in with torpedoes, go incognito, find ships that hide.', ca: 'Fires fast and handles anything. Has a boost and patches itself up.', bb: 'Most health, biggest guns, longest range, and it blocks planes. Slow to turn and reload.', cv: 'No big guns, but three paper plane squadrons that you fly yourself.' },
   stats: ['Health', 'Speed', 'Range', 'Stealth'],
@@ -102,7 +102,7 @@ const en: Words = {
   table: ['Captain', 'Ship', 'Damage', 'Sunk', 'Hits', 'Fires', 'Leaks'], no3d: 'This browser has no 3D (WebGL). Please try another one.',
 };
 const fr: Words = {
-  title: NAME.other,
+  many_: 'Navires', anew: 'Recommencer', title: NAME.other,
   kinds: { dd: 'Destroyer', ca: 'Croiseur', bb: 'Cuirassé', cv: 'Porte-avions' },
   about: { dd: 'Petit, rapide, discret. Approche-toi avec tes torpilles, passe incognito, cherche ceux qui se cachent.', ca: 'Tire vite et sait tout faire. Il a un turbo et se corrige tout seul.', bb: 'Le plus solide, les plus gros canons, la plus longue portée, et il bloque les avions. Lent à virer et à recharger.', cv: 'Pas de gros canons, mais trois escadrilles en papier que tu pilotes.' },
   stats: ['Santé', 'Vitesse', 'Portée', 'Discrétion'],
@@ -135,7 +135,7 @@ const fr: Words = {
   table: ['Capitaine', 'Navire', 'Dégâts', 'Coulés', 'Touchés', 'Feux', 'Voies d’eau'], no3d: 'Ce navigateur n’a pas la 3D (WebGL). Essaie avec un autre.',
 };
 const de: Words = {
-  title: NAME.other,
+  many_: 'Schiffe', anew: 'Neu beginnen', title: NAME.other,
   kinds: { dd: 'Zerstörer', ca: 'Kreuzer', bb: 'Schlachtschiff', cv: 'Flugzeugträger' },
   about: { dd: 'Klein, schnell, schwer zu entdecken. Schleich dich mit Torpedos an, geh auf Inkognito, such versteckte Schiffe.', ca: 'Schießt schnell und kann alles. Hat einen Schub und flickt sich selbst.', bb: 'Am zähsten, größte Kanonen, größte Reichweite, und blockt Flugzeuge. Dreht und lädt langsam.', cv: 'Keine großen Kanonen, aber drei Papierflieger-Staffeln, die du selbst fliegst.' },
   stats: ['Leben', 'Tempo', 'Reichweite', 'Tarnung'],
@@ -168,7 +168,7 @@ const de: Words = {
   table: ['Kapitän', 'Schiff', 'Schaden', 'Versenkt', 'Treffer', 'Brände', 'Lecks'], no3d: 'Dieser Browser hat kein 3D (WebGL). Bitte nimm einen anderen.',
 };
 const pt: Words = {
-  title: NAME.other,
+  many_: 'Navios', anew: 'Recomeçar', title: NAME.other,
   kinds: { dd: 'Contratorpedeiro', ca: 'Cruzador', bb: 'Encouraçado', cv: 'Porta-aviões' },
   about: { dd: 'Pequeno, rápido e difícil de ver. Chegue perto com torpedos, fique anônimo e busque quem se esconde.', ca: 'Atira rápido e serve para tudo. Tem turbo e se corrige sozinho.', bb: 'O mais resistente, maiores canhões, maior alcance, e bloqueia aviões. Vira e recarrega devagar.', cv: 'Sem canhões grandes, mas com três esquadrões de papel que você pilota.' },
   stats: ['Vida', 'Velocidade', 'Alcance', 'Discrição'],

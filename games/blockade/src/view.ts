@@ -362,6 +362,8 @@ export class View {
     }
     for (const q of this.smokes) {
       q.t += dt;
+      // Past its end the power below has no answer, and a graphics card then shows the whole puff for one picture.
+      if (q.t >= HANGS) continue;
       const s = sim.ships[q.id];
       if (!this.shown(sim, s)) continue;
       const k = q.t / HANGS, up = (1 - Math.exp(-q.t * 0.55)) * (4.6 - q.pace * 2.4);

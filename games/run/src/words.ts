@@ -7,7 +7,7 @@ export const NAME = { zh: '滚到底', other: 'Scroll to End' };
 type Friend = 'panda' | 'frog' | 'rabbit' | 'owl';
 /** In all of these, [A] is the key where a US keyboard has its A. What is printed on it, or what the player has chosen instead, is put in later. */
 export interface Words {
-  intro: string; heroes: Record<HeroId, [name: string, about: string]>; guns: Record<GunId, string>; friends: Record<Friend, string>;
+  level_: string; intro: string; heroes: Record<HeroId, [name: string, about: string]>; guns: Record<GunId, string>; friends: Record<Friend, string>;
   easy: string; normal: string; start: string; colon: string; comma: string;
   /** Keys and what they do. The first list is for the title, the other for the pause. */
   keys: [string, string][]; more: [string, string][]; thumbs: string; moreThumbs: string[]; turn: string;
@@ -25,7 +25,7 @@ export interface Words {
 export const TIPS_AT = [0, 900, 1380, 2300, 3400];
 
 const zh: Words = {
-  intro: '在巨大的键盘上边跑边开火，救出锁在文件夹里的动物，打到最后那台卡纸的打印机。',
+  level_: '难度', intro: '在巨大的键盘上边跑边开火，救出锁在文件夹里的动物，打到最后那台卡纸的打印机。',
   heroes: { badger: ['蜜獾', '锤子能一下砸到身边所有怪。'], kangaroo: ['袋鼠', '跳得最高，近身出拳最快。'], gorilla: ['大猩猩', '刷新弹炸得更宽，近身最疼。'], fox: ['狐狸', '绳子够得最远，近身不用贴脸。'] },
   guns: { pistol: 'Ping 手枪', rapid: '连点机枪', spread: '粘贴霰弹', beam: '加载条光束', rocket: 'DDoS 火箭筒' },
   friends: { panda: '熊猫', frog: '青蛙', rabbit: '兔子', owl: '猫头鹰' },
@@ -50,7 +50,7 @@ const zh: Words = {
 };
 
 const en: Words = {
-  intro: 'Run and shoot across a giant keyboard, free the animals locked in folders, and take on the jammed printer at the end.',
+  level_: 'Difficulty', intro: 'Run and shoot across a giant keyboard, free the animals locked in folders, and take on the jammed printer at the end.',
   heroes: { badger: ['Honey badger', 'One swing of the hammer hits everyone close by.'], kangaroo: ['Kangaroo', 'Jumps highest and punches fastest.'], gorilla: ['Gorilla', 'Wider F5 bombs, and the hardest punch.'], fox: ['Fox', 'A long rope, so no need to get close.'] },
   guns: { pistol: 'Ping Pistol', rapid: 'Autoclicker', spread: 'Paste Shotgun', beam: 'Loading Beam', rocket: 'DDoS Rockets' },
   friends: { panda: 'panda', frog: 'frog', rabbit: 'rabbit', owl: 'owl' },
@@ -75,7 +75,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  intro: 'Courez et tirez sur un clavier géant, libérez les animaux enfermés dans des dossiers et affrontez l’imprimante en plein bourrage.',
+  level_: 'Difficulté', intro: 'Courez et tirez sur un clavier géant, libérez les animaux enfermés dans des dossiers et affrontez l’imprimante en plein bourrage.',
   heroes: { badger: ['Ratel', 'Un coup de marteau touche tous ceux qui l’entourent.'], kangaroo: ['Kangourou', 'Saute le plus haut et frappe le plus vite.'], gorilla: ['Gorille', 'Des bombes F5 plus larges et les poings les plus durs.'], fox: ['Renard', 'Sa corde porte loin\u00a0: inutile de s’approcher.'] },
   guns: { pistol: 'Pistolet Ping', rapid: 'Autoclic', spread: 'Fusil Coller', beam: 'Rayon de charge', rocket: 'Roquettes DDoS' },
   friends: { panda: 'panda', frog: 'grenouille', rabbit: 'lapin', owl: 'hibou' },
@@ -100,7 +100,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  intro: 'Lauf und schieß dich über eine riesige Tastatur, befrei die Tiere aus verschlossenen Ordnern und leg dich am Ende mit dem Drucker im Papierstau an.',
+  level_: 'Stufe', intro: 'Lauf und schieß dich über eine riesige Tastatur, befrei die Tiere aus verschlossenen Ordnern und leg dich am Ende mit dem Drucker im Papierstau an.',
   heroes: { badger: ['Honigdachs', 'Ein Hammerschlag trifft alle ringsum.'], kangaroo: ['Känguru', 'Springt am höchsten und boxt am schnellsten.'], gorilla: ['Gorilla', 'Breitere F5-Bomben und die härteste Faust.'], fox: ['Fuchs', 'Sein Seil reicht weit, er muss nicht nah ran.'] },
   guns: { pistol: 'Ping-Pistole', rapid: 'Autoklicker', spread: 'Paste-Flinte', beam: 'Ladebalkenstrahl', rocket: 'DDoS-Raketen' },
   friends: { panda: 'Panda', frog: 'Frosch', rabbit: 'Hase', owl: 'Eule' },
@@ -125,7 +125,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  intro: 'Corra e atire por um teclado gigante, solte os bichos presos em pastas e enfrente no final a impressora com papel atolado.',
+  level_: 'Dificuldade', intro: 'Corra e atire por um teclado gigante, solte os bichos presos em pastas e enfrente no final a impressora com papel atolado.',
   heroes: { badger: ['Ratel', 'Uma martelada acerta todos em volta.'], kangaroo: ['Canguru', 'Pula mais alto e soca mais rápido.'], gorilla: ['Gorila', 'Bombas F5 mais largas e o soco mais forte.'], fox: ['Raposa', 'A corda alcança longe, sem precisar chegar perto.'] },
   guns: { pistol: 'Pistola Ping', rapid: 'Autoclique', spread: 'Escopeta Colar', beam: 'Raio de carga', rocket: 'Foguetes DDoS' },
   friends: { panda: 'panda', frog: 'sapo', rabbit: 'coelho', owl: 'coruja' },
