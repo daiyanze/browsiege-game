@@ -28,6 +28,8 @@ const put = (text: string, what: Record<string, string | number>): string => tex
 /** What is how, with the colon that the language has. */
 const is = (what: string, how: string): string => `${what}${{ zh: '：', fr: ' : ' }[prefs.lang as string] ?? ': '}${how}`;
 
+/** As many people on one page. */
+const MATES = 8;
 export class Talk {
   tab: Tab = 'chat';
   /** How many lines one has not seen. */
@@ -150,6 +152,7 @@ export class Talk {
     $('talkLeaf').hidden = this.tab !== 'chat' || (i <= 0 && to >= all.length);
   }
   private leaf(by: number): void {
+    if (this.tab === 'room') { this.page += by; this.asks.sing('move'); this.people(); return; }
     const n = this.chat?.lines.length ?? 0, now = this.end < 0 ? n : this.end;
     if (by < 0) { if (!this.first) return; this.end = this.first; } else { const to = now + Math.max(1, now - this.first); this.end = to >= n ? -1 : to; }
     this.asks.sing('move'); this.lines();
@@ -178,11 +181,16 @@ export class Talk {
     if (this.tab === 'room') this.people();
   }
   /** Everybody, and a press for each of the others to hear nothing of them any more. */
+  private page = 0;
   private people(): void {
     const t = WORDS[prefs.lang], c = this.company, at = (document.activeElement as HTMLElement | null)?.dataset.mate;
     if (!c) return;
     $('mateCode').textContent = c.code; $('mateLine').textContent = c.served || !canSee ? t.sameNet : c.locked ? t.lockOn : t.lockOff;
-    $('mateList').replaceChildren(...c.all.map((m) => {
+    const pages = Math.max(1, Math.ceil(c.all.length / MATES)), old = $<HTMLButtonElement>('talkOld'), next = $<HTMLButtonElement>('talkNew');
+    this.page = Math.max(0, Math.min(this.page, pages - 1));
+    $('matePage').textContent = pages > 1 ? `${this.page + 1} / ${pages}` : '';
+    $('talkLeaf').hidden = pages < 2; old.disabled = !this.page; next.disabled = this.page >= pages - 1;
+    $('mateList').replaceChildren(...c.all.slice(this.page * MATES, (this.page + 1) * MATES).map((m) => {
       const own = m.id === c.me, e = document.createElement(own ? 'div' : 'button'), who = document.createElement('i'), text = document.createElement('span'), what = document.createElement('small'), g = GAMES.find((o) => o.id === m.in), v = own ? { mic: this.live } : this.voice?.speakers.find((s) => s.id === m.id), deaf = this.deaf.has(m.id);
       who.className = 'who'; this.asks.portrait(who, Object.hasOwn(CAST, m.hero) ? m.hero : 'badger');
       what.textContent = [own ? t.you : '', deaf ? t.hushed : '', v?.mic && !deaf ? is(t.mic, t.on) : '', g ? put(t.playing, { game: g.name[prefs.lang] }) : ''].filter(Boolean).join(' · ');
