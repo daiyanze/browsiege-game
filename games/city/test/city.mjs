@@ -483,10 +483,9 @@ async function tilt() {
   await sleep(100);
   await aimAt(480, 740 - 26);
   await page.mouse.down();
-  await sleep(120);
+  const faced = await page.waitForFunction(() => { const n = window.__face; return n.dead || n.hp < n.maxHp; }, null, { timeout: 2000 }).then(() => true, () => false);
   await page.mouse.up();
-  await sleep(300);
-  check('a shot at a face hits the person', await page.evaluate(() => { const n = window.__face; return n.dead || n.hp < n.maxHp; }));
+  check('a shot at a face hits the person', faced);
 
   // Nothing standing on the page may be painted over a sticky header.
   await page.evaluate(() => window.__browsiege.cheat('tp', 700, 1300));
@@ -494,6 +493,8 @@ async function tilt() {
   const strip = await page.evaluate(() => { const b = window.__browsiege.world.blocks.find((b) => b.el.id === 'low'); const g = window.__browsiege; g.npcs.length = 0; return { x: b.x, y: b.y + b.h, w: b.wall }; });
   await page.evaluate((y) => { const g = window.__browsiege; g.player.x = 900; g.player.y = y + 370; g.camY = y - 20; }, strip.y);
   await sleep(700);
+  // The canvas shows it in the picture after the next, however long one takes.
+  await page.evaluate(() => new Promise((done) => { let n = 3; const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); }));
   const over = await page.evaluate(() => {
     const c = document.querySelector('canvas[data-browsiege]');
     const d = c.getContext('2d').getImageData(320, 0, 500, 56).data;
