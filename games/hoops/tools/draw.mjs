@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/hoops.png', who = ''] = process.argv.slice(2);
 const code = await build({ stdin: { contents: `
-import { Solid, W, H, LEVEL, spun } from './games/hoops/src/solid'; import { cut, paint, aim } from './games/hoops/src/body'; import { HEROES, TRICKS } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
+import { Solid, W, H, LEVEL, spun } from './games/hoops/src/solid'; import { cut, paint, posed } from './games/hoops/src/body'; import { HEROES, TRICKS } from './games/hoops/src/data'; import { Sim, lineup } from './games/hoops/src/sim'; import { Rng } from './shared/engine';
 globalThis.sheet = async (src, who) => {
   const i = new Image(); i.src = src; await i.decode();
   const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
@@ -12,7 +12,7 @@ globalThis.sheet = async (src, who) => {
   const sim = new Sim(1, lineup('badger', new Rng(1))), base = sim.s.players[0];
   const small = document.createElement('canvas'); small.width = W; small.height = H; const q = small.getContext('2d');
   const shots = [];
-  const put = (h, turn, act, more = {}, held = false, team = 0) => { const p = { ...base, id: 0, hero: h, role: ({ rabbit: 'PG' })[h] ?? base.role, ...more, act: { ...base.act, ...act } }; Object.assign(sim.s, { phase: 'live', side: 0 }); sim.s.ball.held = held ? 0 : -1; const o = aim(p, sim.s, 20, more.gait ?? 0.9); paint(s, h, heads.get(h), team, HEROES.indexOf(h) + 1, o, turn + o.turn, o.has ? 0.4 : null); q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0); shots.push(createImageBitmap(small)); };
+  const put = (h, turn, act, more = {}, held = false, team = 0) => { const p = { ...base, id: 0, hero: h, role: ({ rabbit: 'PG' })[h] ?? base.role, ...more, act: { ...base.act, ...act } }; Object.assign(sim.s, { phase: 'live', side: 0 }); sim.s.ball.held = held ? 0 : -1; const o = posed(p, sim.s, 20, more.gait ?? 0.9); paint(s, h, heads.get(h), team, HEROES.indexOf(h) + 1, o, turn + o.turn, o.has ? 0.4 : null); q.putImageData(new ImageData(s.px.slice(), W, H), 0, 0); shots.push(createImageBitmap(small)); };
   if (!who) for (const h of HEROES) { const n = HEROES.indexOf(h); put(h, Q * 0.6, { do: 'free' }, {}, false, n % 2); put(h, Q * 2, { do: 'free' }, { vx: 5, face: 0, dribble: 1, gait: 1.2 }, true, n % 2); put(h, Q * 3.4, { do: 'shot', t: 20, go: 23, long: 46 }, { z: 0.5 }, true, n % 2); }
   else {
     const all = [['stand', {}], ['run', {}, { vx: 5, face: 0 }], ['stance', {}, { pose: 'stance' }], ['hands', {}, { pose: 'hands' }], ['screen', {}, { pose: 'screen' }], ['box', {}, { pose: 'box' }], ['dribble', {}, { dribble: 1 }, 1], ['post', {}, { pose: 'post', dribble: 1 }, 1],

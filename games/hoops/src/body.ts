@@ -33,7 +33,7 @@ const stand = (): Aim => ({ hip: 1, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0.08,
 
 /** Legs, back and breadth: the first two by how tall somebody is, the last by position, since those under the hoop are the big ones. */
 const WIDE: Record<Role, number> = { PG: 3.4, SG: 3.8, SF: 4.6, PF: 5.6, C: 6.6 };
-const build = (h: HeroId): [leg: number, back: number, wide: number] => { const all = TALL[h] / 100 / PX - 33 - (NECK[h] ?? 0); return [all * 0.6, all * 0.4, WIDE[HERO_OF[h].role]]; };
+export const build = (h: HeroId): [leg: number, back: number, wide: number] => { const all = TALL[h] / 100 / PX - 33 - (NECK[h] ?? 0); return [all * 0.66, all * 0.34, WIDE[HERO_OF[h].role]]; };
 /** How long the arms are, 1 for somebody of about two metres: as the back and the legs are. */
 export const armsOf = (h: HeroId): number => { const [leg, back] = build(h); return (leg + back) / 62; };
 export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
@@ -62,7 +62,7 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
   const set = (more: Partial<Aim>) => Object.assign(o, more);
   o.has = has;
   o.hip = 0.985 + Math.sin(beat) * 0.012; o.hx = Math.sin(beat * 0.31) * 1.8;
-  o.h0 = [-15, -30 + Math.sin(beat), 4]; o.h1 = [15, -30 + Math.sin(beat + 0.4), 4];
+  o.h0 = [-14, -37 + Math.sin(beat), 4]; o.h1 = [14, -37 + Math.sin(beat + 0.4), 4];
 
   // Legs: they step the way it goes, which need not be the way it looks.
   if (speed > 0.5 && !air) {
@@ -330,9 +330,10 @@ export function aim(p: Player, s: State, tick: number, gait: number): Aim {
 /** Everything a little further than somebody real would go: the players are small, and a move has to be seen from the far end of the court. */
 function big(o: Aim, p: Player): void {
   if (p.act.do === 'fall' || p.act.do === 'dive') return;
-  const hip = Math.max(0.62, 1 - (1 - o.hip) * 1.12), down = build(p.hero)[0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && hyp(p.vx, p.vy) > 0.5;
+  // Whoever only stands, walks, dribbles or guards does so upright; the knees are for what is done.
+  const free = p.act.do === 'free' || p.act.do === 'land', hip = Math.max(0.62, 1 - (1 - o.hip) * (free ? 0.42 : 0.85)), down = build(p.hero)[0] * (o.hip - hip), runs = (p.act.do === 'free' || p.act.do === 'drive') && hyp(p.vx, p.vy) > 0.5;
   o.hip = hip; o.pitch *= 1.05; o.roll *= 1.1; o.twist *= 1.15; o.hx *= 1.1; o.hz *= 1.1;
-  o.bend = Math.min(0.56, 0.08 + (o.bend - 0.08) * 1.08);
+  o.bend = Math.min(0.56, 0.08 + (o.bend - 0.08) * (free ? 0.7 : 1.08));
   if (!runs) for (const f of [o.f0, o.f1]) { f[0] *= 1.05; f[1] *= 1.05; f[2] *= 1.08; }
   for (const h of [o.h0, o.h1]) { h[0] *= 1.06; h[2] *= 1.06; }
   o.ball[0] *= 1.06; o.ball[2] = Math.min(50, o.ball[2] * 1.06);
@@ -340,6 +341,9 @@ function big(o: Aim, p: Player): void {
   const low = Math.max(0, Math.min(1, (-o.ball[1] - 12) / 15)) * down;
   if (o.has && low) { o.ball[1] += low; if (Math.abs(o.h0[0] - o.ball[0]) < 9) o.h0[1] += low; if (Math.abs(o.h1[0] - o.ball[0]) < 9) o.h1[1] += low; }
 }
+
+/** The pose somebody ends up in, without a moment before it. */
+export function posed(p: Player, s: State, tick: number, gait: number): Aim { const o = aim(p, s, tick, gait); big(o, p); return o; }
 
 /** What is remembered of a body from one picture to the next. */
 export interface Motion {
@@ -353,15 +357,16 @@ const still = (): Pose => ({ hip: 0, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0, t
 
 /**
  * A body on its way to the pose it should be in, `dt` seconds later. Everything hangs on springs: it takes a moment to
- * get going, and swings a little past where it stops. It leans into a start, a stop and a bend, and the knees give at a landing.
+ * get going, and swings a little past where it stops. It leans into a start, a stop and a bend, and the knees give at a landing. `more` may change where it goes to.
  */
-export function animate(m: Motion | undefined, p: Player, s: State, tick: number, dt: number): { m: Motion; o: Aim } {
+export function animate(m: Motion | undefined, p: Player, s: State, tick: number, dt: number, more?: (o: Pose) => void): { m: Motion; o: Aim } {
   const gait = (m?.gait ?? p.id) + hyp(p.vx, p.vy) * (HZ / BEAT) * dt * stride(p).rate, o = aim(p, s, tick, gait);
   // Whatever goes wrong in one picture is gone in the next: a pose that is no number would stay so, and nothing be drawn.
   if (m && !Number.isFinite(m.pose.hip + m.pose.bend + m.pose.twist + m.speed.hip)) m = undefined;
   m ??= { pose: copy(o), speed: still(), gait, vx: p.vx, vy: p.vy, z: p.z, hit: 0 };
   m.gait = gait % (Math.PI * 2);
   big(o, p);
+  more?.(o);
   const calm = p.act.do !== 'fall' && p.act.do !== 'dive', k = 1 - Math.exp(-dt * 9);
   if (m.z > 0.12 && p.z <= 0.02 && calm) m.hit = 1;
   m.z = p.z > 0.02 ? Math.max(m.z, p.z) : 0;
@@ -423,15 +428,15 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   /** From between the shoulders; only the back takes them along, so that a paw can stay where it is wanted. */
   const chest = (v: V3): V3 => { const k = 1 + (back - 22) * 0.02; return from(v[0] * k, back * cb + (v[1] > 0 ? v[1] * 1.26 : v[1]), back * sb + v[2]); };
   // Arms as long as the rest of the body is tall. Overhead they stretch a little, so that a ball clears the head; a ball near the floor stays there, and so does the paw on it.
-  const arm = armsOf(hero), high = (arm + 1) / 2;
-  const near = (v: V3, held: boolean): V3 => [v[0] * arm, v[1] > 0 ? v[1] * high : held ? v[1] : v[1] * arm, v[2] * arm], holds = (v: V3) => ball !== null && hyp3(v[0] - o.ball[0], v[1] - o.ball[1], v[2] - o.ball[2]) < 13;
+  const arm = armsOf(hero), high = (arm + 1) / 2, hang = arm * 0.88;
+  const near = (v: V3, held: boolean): V3 => [v[0] * (held ? arm : hang), v[1] > 0 ? v[1] * high * 0.95 : held ? v[1] : v[1] * hang, v[2] * (held ? arm : hang)], holds = (v: V3) => ball !== null && hyp3(v[0] - o.ball[0], v[1] - o.ball[1], v[2] - o.ball[2]) < 13;
   s.begin(turn);
 
   for (const side of [-1, 1]) {
     const f = side < 0 ? o.f0 : o.f1, a = from(side * (wide * 0.5 + 2.6), 0, 0), stiff = from(f[0], f[1] - leg, f[2]);
     const c = mixed(f, stiff, o.stiff), pole: V3 = [side * 0.25, 0.1 - sp, 1];
     c[1] = Math.max(0, c[1]);
-    const b = joint(a, c, leg * 0.52, leg * 0.52, pole);
+    const b = joint(a, c, leg * 0.503, leg * 0.503, pole);
     LEGS[hero](s, { side, a, b, c, tip: o.tip });
     if (!NO_LEGS[hero]) s.rod(a, mixed(a, b, 0.62), 6.6 + wide * 0.16, shorts, 6.4 + wide * 0.16);
   }
@@ -455,8 +460,8 @@ export function paint(s: Solid, hero: HeroId, head: Head, team: number, number: 
   for (const side of [-1, 1]) {
     const a = up(side * (wide + 6.4), back - 2, 0), to = side < 0 ? o.h0 : o.h1, c = chest(near(to, holds(to)));
     // Those who reach far get longer arms, but not endless ones.
-    const far = hyp3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 47 * high;
-    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 19.5 * arm, 19.5 * arm, [side * 0.8, -0.7, -0.7 - sb]);
+    const far = hyp3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), most = 43 * high;
+    const e = far > most ? mixed(a, c, most / far) : c, b = joint(a, e, 17.2 * arm, 17.2 * arm, [side * 0.8, -0.7, -0.7 - sb]);
     s.rod(a, b, 3.9 + wide * 0.1, skin, 3.5 + wide * 0.08);
     s.rod(b, e, 3.4 + wide * 0.08, skin, 3, false);
     s.rod(e, e, 3.7, paw);

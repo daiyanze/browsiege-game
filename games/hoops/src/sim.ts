@@ -3,7 +3,7 @@
 // the same way. What belongs to a basket is worked out as if it stood at y = 0 (`local`), for on a whole court each team has its own.
 import { Rng, newBall, stepBall, toss, type Ball, type BallRules, type Solid } from '../../../shared/engine';
 import { bot, freshMind, type Mind } from './bots';
-import { ARC, BALL_R, BANK, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, DUNKER, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, GRIP, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, LAYUP, LURE, MATCH, MOVE, OVERTIME, PAINT, QUICK, REACH, TALL, READY, RIM, SHOT, SLAMS, SPRINT, STEAL, SWAT, TIMING, TIP, dunkFrom, easeOf, leapOf, reachOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
+import { ARC, BALL_R, BANK, BEAT, BOARD, BODY, CAN, CHAIN, CLOCK, COURTS, DIVE, DUNKER, FAKE, FALL, FINISH, FIXED, FLICK, GATHER, GRAVITY, GRIP, HANDLE, HIGH, HOLD, isTrick, HERO_OF, HEROES, HZ, KNOCK, LAYUP, LURE, MATCH, MOVE, OVERTIME, PAINT, QUICK, REACH, TALL, READY, RIM, RING, SHOT, SLAMS, SPRING, SPRINT, STEAL, SWAT, TIMING, TIP, dunkFrom, easeOf, leapOf, reachOf, runOf, TRICKS, type Ground, type HeroId, type Move, type Trick, type Role, type Size, type Stats } from './data';
 import { MOST, ODDS, canOf, raised, usual, type SkillId } from './skills';
 import { hyp } from '../../../shared/content/hyp';
 
@@ -74,7 +74,7 @@ export interface Player {
   mind: Mind;
   pts: number; reb: number; ast: number; stl: number; blk: number; made: number; tried: number;
 }
-export interface Flight { kind: 'shot' | 'pass' | 'loose'; by: number; to: number; t: number; of: number; pts: number; good: boolean; touched: boolean; x: number; y: number; z: number; tried: number[]; helper: number; how: ShotKind; /** Where and after how many ticks it comes off the board on its way in; no tick for one that misses. */ bank: { x: number; y: number; z: number; t: number } | null; /** Hit away hard. */ swat: boolean; /** 0 a pass anybody may cut off; more makes it harder; 9 nobody can. */ safe: number }
+export interface Flight { kind: 'shot' | 'pass' | 'loose'; by: number; to: number; t: number; of: number; pts: number; good: boolean; touched: boolean; /** Ticks since it hit the iron or the board. */ rang: number; x: number; y: number; z: number; tried: number[]; helper: number; how: ShotKind; /** Where and after how many ticks it comes off the board on its way in; no tick for one that misses. */ bank: { x: number; y: number; z: number; t: number } | null; /** Hit away hard. */ swat: boolean; /** 0 a pass anybody may cut off; more makes it harder; 9 nobody can. */ safe: number }
 export interface State {
   ground: Ground; size: Size;
   tick: number; phase: 'tip' | 'live' | 'dead' | 'ready' | 'over'; wait: number;
@@ -100,7 +100,7 @@ export interface State {
 export type Ev =
   | { e: 'shot'; id: number; pct: number; kind: ShotKind; pts: number; /** Ticks too early, below 0, or too late; null when nobody has to time it. */ off: number | null; bank: boolean } | { e: 'score'; id: number; pts: number; kind: ShotKind; helper: number; style: number; bank: boolean }
   | { e: 'rim' | 'board' | 'bounce'; speed: number } | { e: 'block'; id: number; /** Whose shot, and whether it flies far. */ from: number; hard: boolean; /** Taken out of the air and kept. */ kept?: boolean } | { e: 'steal' | 'rebound' | 'catch' | 'pass' | 'call' | 'ready' | 'leap' | 'fake' | 'bump' | 'uncleared' | 'stuck' | 'cleared' | 'grab' | 'dive' | 'slam' | 'tip'; id: number }
-  | { e: 'fooled' | 'fall'; id: number; /** Who got past them, or -1. */ by: number } | { e: 'drive'; id: number; how: Move } | { e: 'skill'; id: number; skill: SkillId }
+  | { e: 'fooled' | 'fall' | 'knock'; id: number; /** Who got past them or ran them over, or -1. */ by: number } | { e: 'drive'; id: number; how: Move } | { e: 'skill'; id: number; skill: SkillId }
   | { e: 'late' | 'out'; team: number } | { e: 'whistle' | 'extra' | 'over' | 'start' };
 
 export const RULES: BallRules = { r: BALL_R, gravity: GRAVITY, bounce: 0.7, grip: 0.8, roll: 1.2, air: 0.004, curl: 0, calm: 1 };
@@ -141,7 +141,7 @@ export const canDo = (p: Player): (typeof CAN)[Role] => canOf(p.role, p.skills);
 export const apart = (a: P2, b: P2): number => hyp(a.x - b.x, a.y - b.y);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const free = (): Act => ({ do: 'free', t: 0, pre: 0, long: 0, go: 0, best: 0, up: 0, next: 0, rate: 1, kind: 'jump', how: 'dash', style: 0, x: 0, y: 0, tx: 0, ty: 0, ty2: 0, x2: 0, done: false, set: false });
-const flight = (kind: Flight['kind'], by: number): Flight => ({ kind, by, to: -1, t: 0, of: 0, pts: 0, good: false, touched: kind === 'loose', x: 0, y: 0, z: 0, tried: [], helper: -1, how: 'jump', bank: null, swat: false, safe: 0 });
+const flight = (kind: Flight['kind'], by: number): Flight => ({ kind, by, to: -1, t: 0, of: 0, pts: 0, good: false, touched: kind === 'loose', rang: 99, x: 0, y: 0, z: 0, tried: [], helper: -1, how: 'jump', bank: null, swat: false, safe: 0 });
 export const isDunk = (k: Act['kind']): boolean => k === 'dunk' || k === 'alley' || k === 'putback';
 
 /** Where a new attack begins: the first is with the ball. The others stand by their position. */
@@ -500,6 +500,7 @@ export class Sim {
     const all = s.players.map((p) => ((s.drill === 'shoot' && p.team) || (s.phase === 'tip' && (s.wait > 0 || !this.jumps(p))) ? idle() : inputs[p.id] ?? bot(this, p)));
     s.players.forEach((p, i) => this.act(p, all[i]));
     this.push();
+    this.knocks();
     this.flyBall();
     this.hands();
     this.clocks();
@@ -755,9 +756,15 @@ export class Sim {
   private leap(p: Player): void {
     // At a shot the paw is ready to hit, at a loose ball both reach for it.
     p.act = { ...free(), do: 'leap', style: this.s.side !== p.team && !(this.s.ball.held < 0 && (this.s.fly.kind === 'loose' || this.s.fly.touched)) ? 1 : 0 };
-    p.vz = leapOf(statsOf(p)) * QUICK.leap;
+    p.vz = leapOf(statsOf(p)) * QUICK.leap * SPRING;
     p.vx *= 0.75;
     p.vy *= 0.75;
+    // After somebody who is off to the rim already: the jump goes to where they will be.
+    const h = this.holder, a = h?.act;
+    if (p.act.style && h && a && a.do === 'rush' && a.t > 0 && apart(p, h) < 2.8) {
+      const left = Math.max(1, (a.best || a.go) - a.t), k = Math.min(1, 12 / left), x = h.x + (a.tx - h.x) * k - p.x, y = h.y + (a.ty - h.y) * k - p.y, far = hyp(x, y) || 1, v = Math.min(runOf(statsOf(p)) * 1.35, Math.max(0, far - 0.45) / (12 * DT));
+      p.vx = (x / far) * v; p.vy = (y / far) * v;
+    }
     this.events.push({ e: 'leap', id: p.id });
   }
   /** Down after a ball that nobody has. */
@@ -854,6 +861,25 @@ export class Sim {
     if (long) { this.tell(p, 'popup'); this.take(p); }
   }
 
+  /** Close defence, body against body: now and then whoever has the ball is run over and loses it. Strength decides, and a good handle helps. */
+  private knocks(): void {
+    const s = this.s, h = this.holder;
+    if (!h || s.phase !== 'live' || h.z > 0 || (h.act.do !== 'free' && h.act.do !== 'drive') || this.grips(h, 'vault') || has(h, 'root') || (h.fresh > 0 && h.dribble === 0)) return;
+    for (const q of this.foes(h)) {
+      if (q.pose !== 'stance' || q.act.do !== 'free' || (s.tick + q.id) % KNOCK.every || apart(q, h) > BODY * 2 + 0.3) continue;
+      const a = statsOf(q), b = statsOf(h), d = apart(q, h) || 1, into = (h.vx * (q.x - h.x) + h.vy * (q.y - h.y)) / d;
+      const k = KNOCK.base + (a.power - b.power) * KNOCK.power - (b.dribble - 5) * KNOCK.handle + (into > 1.5 ? 0.02 : 0) - (h.pose === 'post' ? 0.02 : 0);
+      if (this.rng.next() > clamp(k, KNOCK.least, KNOCK.most)) continue;
+      const way = Math.atan2(h.y - q.y, h.x - q.x), off = way + this.rng.range(-1.1, 1.1);
+      this.drop(h, Math.cos(off) * 2.8, Math.sin(off) * 2.8, 2.4);
+      h.numb = 40;
+      this.fell(h);
+      h.vx = Math.cos(way) * 2.6; h.vy = Math.sin(way) * 2.6;
+      this.events.push({ e: 'knock', id: h.id, by: q.id });
+      return;
+    }
+  }
+
   /** Nobody stands in anybody else, and those who set themselves are hard to move. */
   private push(): void {
     const ps = this.s.players, c = this.court;
@@ -887,6 +913,7 @@ export class Sim {
     if (h) { const low = h.act.do === 'dive' || h.act.do === 'fall'; b.x = h.x + Math.cos(h.face) * 0.35; b.y = h.y + Math.sin(h.face) * 0.35; b.z = h.z + (h.act.do === 'shot' || h.act.do === 'rush' || h.act.do === 'leap' ? 2.2 : low ? 0.25 : 0.85); return; }
     const f = s.fly;
     f.t++;
+    f.rang++;
     if (s.phase === 'tip' && s.wait > 0) return;
     if (f.kind === 'pass') {
       const q = s.players[f.to], k = Math.min(1, f.t / f.of), lob = f.how === 'alley', to = lob ? 2.35 : 1.25, far = hyp(q.x - f.x, q.y - f.y);
@@ -907,7 +934,7 @@ export class Sim {
     for (const k of stepBall(b, RULES, f.good ? [] : SOLIDS[s.ground], DT)) {
       if (k.id === 'ground') { this.events.push({ e: 'bounce', speed: k.speed }); if (f.kind === 'shot') f.kind = 'loose'; continue; }
       this.events.push({ e: k.id.startsWith('rim') ? 'rim' : 'board', speed: k.speed });
-      if (f.kind === 'shot' && !f.touched) { f.touched = true; s.players[f.by].hot = 0; if (s.phase === 'live') s.clock = CLOCK[s.ground]; }
+      if (f.kind === 'shot' && !f.touched) { f.touched = true; f.rang = 0; s.players[f.by].hot = 0; if (s.phase === 'live') s.clock = CLOCK[s.ground]; }
     }
     if (f.good && f.bank && f.t === f.bank.t) {
       const { x, y, z } = f.bank;
@@ -976,7 +1003,7 @@ export class Sim {
         q.act.x2 = q.act.t;
         // From behind it is much harder.
         const dd = apart(q, up) || 1, late = dUp > 0.8 && ((q.x - up.x) * (rim.x - up.x) + (q.y - up.y) * (rim.y - up.y)) / (dd * dUp) < -0.2;
-        const k = 0.24 + st.block * 0.058 - (late && !has(q, 'chase') && !has(q, 'runback') ? 0.25 : 0)
+        const k = 0.24 + st.block * 0.058 - (late && !has(q, 'chase') && !has(q, 'runback') ? 0.1 : 0)
           - { jump: 0, side: 0.22, step: 0.14, layup: 0.12, switch: 0.36, fade: has(up, 'page') ? 0.56 : 0.4, hook: 0.36, float: has(up, 'float') ? 0.6 : 0.42, dunk: 0.24, alley: 0.34, putback: 0.3, tip: 0.3 }[kind]
           + (has(q, 'snip') && !isDunk(kind) && kind !== 'layup' && kind !== 'switch' && kind !== 'tip' ? 0.1 : 0)
           + (has(q, 'cutin') && (kind === 'layup' || kind === 'switch' || kind === 'float') ? 0.1 : 0) + (late && has(q, 'runback') ? 0.15 : 0)
@@ -1039,7 +1066,8 @@ export class Sim {
       }
       return;
     }
-    if (f.kind === 'shot' && !f.touched) return;
+    // First it has to hit the iron or the board, and to come away from there.
+    if (f.kind === 'shot' && (!f.touched || f.rang < RING)) return;
     let best: Player | null = null, most = -Infinity;
     for (const q of s.players) {
       if (q.numb > 0 || q.act.do === 'fall' || q.act.do === 'steal' || q.act.do === 'rush') continue;
