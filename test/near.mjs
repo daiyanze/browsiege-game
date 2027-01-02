@@ -46,7 +46,7 @@ check('and gone when it is stopped', await until(() => list.rooms.length === 1, 
 // Something else in the network that speaks the same, as a phone does: the name first, and its text only when asked.
 const odd = mdns({ interface: here, bind: '0.0.0.0', port: PORT }), T = '_browsiege._tcp.local', says = [];
 odd.on('response', (r) => says.push(...r.answers));
-const card = (i) => JSON.stringify({ g: 'browsiege', v: 8, i, t: 1, c: 'GHJK', n: 'Phone', p: 1, m: 8 });
+const card = (i) => JSON.stringify({ g: 'browsiege', v: 9, i, t: 1, c: 'GHJK', n: 'Phone', p: 1, m: 8 });
 odd.on('query', (q) => { if (q.questions.some((x) => x.type === 'TXT' && x.name === `phone.${T}`)) odd.respond([{ name: `phone.${T}`, type: 'TXT', ttl: 60, data: parts(card('phone')).map((p, i) => `p${i}=${p}`) }]); });
 odd.respond([{ name: T, type: 'PTR', ttl: 60, data: `phone.${T}` }]);
 check('a phone that says only its name is asked for the rest', await until(() => list.rooms.some((r) => r.name === 'Phone')), texts());

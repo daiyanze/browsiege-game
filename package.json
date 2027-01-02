@@ -18,6 +18,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "syndroo": "github:daiyanze/syndroo#7aaa98daf9213be50cd230d9055f287ccd8030a5"
+    "syndroo": "github:daiyanze/syndroo#2236a2c3740eb4fc282f6bfc3ebff22ac475a739"
   }
 }

@@ -6,7 +6,7 @@
       "name": "browsiege",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.25.0",
-        "syndroo": "github:daiyanze/syndroo#7aaa98daf9213be50cd230d9055f287ccd8030a5",
+        "syndroo": "github:daiyanze/syndroo#2236a2c3740eb4fc282f6bfc3ebff22ac475a739",
       },
       "devDependencies": {
         "@types/chrome": "^0.3.10",
@@ -154,7 +154,7 @@
 
     "standardwebhooks": ["standardwebhooks@1.3.0", "", { "dependencies": { "@stablelib/base64": "^1.0.0", "fast-sha256": "^1.3.0" } }, "sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg=="],
 
-    "syndroo": ["syndroo@github:daiyanze/syndroo#7aaa98d", { "dependencies": { "@types/three": "0.188.0", "three": "0.188.0" } }, "daiyanze-syndroo-7aaa98d", "sha512-68oFRR2XvvA0K5T67PH5GeFX1d1b3npjGeSHPPDA8xA2y9RiJnZlT71T91GyM6HEVCiXFfKgpRhQZkPSqPA9Dw=="],
+    "syndroo": ["syndroo@github:daiyanze/syndroo#2236a2c", { "dependencies": { "@types/three": "0.188.0", "three": "0.188.0" } }, "daiyanze-syndroo-2236a2c", "sha512-XZB8saLpZpNVWCpEl28Z+xkuZDs5jrk88+ix/UVsSV13rw7HRQ5KsxzaEb9slzHffWjrt0P9B3Kb7NBn0fpxyw=="],
 
     "three": ["three@0.188.0", "", {}, "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg=="],
 
