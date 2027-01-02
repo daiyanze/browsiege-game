@@ -5,6 +5,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "bun build.mjs",
+    "assets": "bun shared/tools/assets.mjs",
     "auto": "bun tools/auto/run.mjs",
     "typecheck": "bunx tsc --noEmit",
     "package": "bun tools/package.mjs"

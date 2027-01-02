@@ -13,6 +13,7 @@ import math, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
+from team import team
 from legs import HIPS, LEGS
 import heads
 from heads import HEADS, INK, TOP, fur, over, rim, views
@@ -117,7 +118,7 @@ def legs_of(k):
 
 
 def main():
-    sheet = np.array(Image.open('shared/assets/team.png').convert('RGBA'))
+    sheet = np.array(team())
     n = len(HEADS)
     # The body once, then the heads, twenty beside each other, and in the last line what colour each has.
     rows = -(-n * 5 // 20)

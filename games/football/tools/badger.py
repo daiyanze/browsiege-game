@@ -1,6 +1,6 @@
 """Makes games/football/assets/badger/: the badger without its hammer, standing, walking, kicking and sliding.
 Its frames were drawn as pixels, so unlike draw.mjs this works on pixels too. The hammer is taken off
-the way games/escape/tools/sheet.py does it. Run from the root of the repository: python3 games/football/tools/badger.py"""
+the way shared/tools/bare.py does it. Run from the root of the repository: python3 games/football/tools/badger.py"""
 import os
 from PIL import Image
 

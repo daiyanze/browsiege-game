@@ -194,9 +194,14 @@ try {
   await ins("document.getElementById('start').click()"); await sleep(2500);
   check('Exit 404 runs', await ins(`return document.body.classList.contains('playing') && ${HIDDEN('paused')}`), `${await ev(FPS)} frames a second`);
   phone.shot('2-escape');
+  // A slow phone tells the page late that it was away, and the game then pauses once more. Pressing go on before that
+  // would leave it paused, and one step back would close it. Where the page is never told, this goes on after a while.
+  await ev("window.__seen = 0; document.addEventListener('visibilitychange', () => { if (!document.hidden) window.__seen++; })");
   phone.away(); await sleep(1500); phone.start(); await sleep(1500);
+  await until('window.__seen', 8000).catch(() => console.log('the page was not told that it was away'));
   check('leaving the app pauses it', await ins(`return !${HIDDEN('paused')}`));
   await ins("document.getElementById('resume').click()"); await sleep(300);
+  check('and it goes on', await ins(`return ${HIDDEN('paused')} && ${HIDDEN('done')}`));
   await phone.back(); await sleep(700);
   check('back pauses it', await ins(`return !${HIDDEN('paused')}`));
   await phone.back();

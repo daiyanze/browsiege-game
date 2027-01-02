@@ -3,3 +3,4 @@ games/city/tools/skins/out
 node_modules
 *.zip
 .env
+__pycache__

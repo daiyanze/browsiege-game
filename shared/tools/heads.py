@@ -1,13 +1,14 @@
 """The heads of all animals from five sides, for games that put them on a body of their own: python3 shared/tools/heads.py
 
-Cut out of shared/assets/team.png and turned a little for the views in between, with light from the upper left. Writes
+Cut out of the frames in shared/assets/heroes and turned a little for the views in between, with light from the upper left. Writes
 shared/assets/heads.png: a line for every animal in the order of shared/content/cast.ts and then those of MORE, with the front, front and side, side,
 back and side, and back, CELL wide and TOP high each. In the last row is one pixel for each with the colour of its fur.
 """
 import numpy as np
 from PIL import Image
+from team import team
 
-SW, SH = 58, 68                    # a frame of shared/assets/team.png
+SW, SH = 58, 68                    # a frame of team.py
 WIDE = 27                          # how wide a head is; Busy Line sets it to 32
 LEAN = 3.8                         # how far the middle moves aside when a head is half turned
 TOP = 48                           # how high the picture of a head is
@@ -201,7 +202,7 @@ def views(sheet, k):
 
 
 if __name__ == '__main__':
-    sheet = np.array(Image.open('shared/assets/team.png').convert('RGBA'))
+    sheet = np.array(team())
     HEADS += MORE.values()
     for h in MORE:
         row = np.zeros((SH, sheet.shape[1], 4), np.uint8)

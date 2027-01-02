@@ -27,7 +27,7 @@ export interface Level {
 
 export const LIVES = 20;
 
-/** In the order of the rows of games/siege/assets/animals.png. The first six are the team to begin with. */
+/** In the order of the rows of the sheet that build.mjs makes. The first six are the team to begin with. */
 export const KINDS = [
   'badger', 'kangaroo', 'fox', 'flamingo', 'armadillo', 'puffer',
   'croc', 'raccoon', 'goat', 'penguin', 'octopus', 'bat', 'beaver', 'opossum', 'capybara',
