@@ -145,8 +145,10 @@ if (only !== 'rules') {
     await page.keyboard.press('v'); await page.waitForTimeout(900);
     await page.mouse.move(600, 300); s = await get(page); await page.mouse.move(700, 300); n = await get(page);
     check('mouse: in depth it turns', n.deep && Math.abs(n.angle - s.angle) > 0.1);
-    s = await get(page); await page.keyboard.press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
-    await page.keyboard.press('e'); const one = (await get(page)).lift; await page.keyboard.down('e'); await page.waitForTimeout(700); await page.keyboard.up('e'); n = await get(page); await page.keyboard.press('q'); s = await get(page);
+    // A fast computer is back before the page has made its next picture, which is when it looks at the keys.
+    const press = async (key) => { await page.keyboard.press(key); await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); };
+    s = await get(page); await press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
+    await press('e'); const one = (await get(page)).lift; await page.keyboard.down('e'); await page.waitForTimeout(700); await page.keyboard.up('e'); n = await get(page); await press('q'); s = await get(page);
     check('keys: E raises the cue, Q lowers it', one > 0.01 && one < 0.03 && n.lift > one + 0.05 && s.lift < n.lift, `${one.toFixed(3)} ${n.lift.toFixed(3)} ${s.lift.toFixed(3)}`);
     await page.click('#lift'); { const b = await page.locator('#lift svg').boundingBox(); await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.7); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.3, { steps: 3 }); await page.mouse.up(); }
     n = await get(page); check('mouse: the small cue is raised by its back', n.lift > 0.7 && n.lift < 1.05 && n.shots === 1, n.lift.toFixed(2)); await page.keyboard.press('x');
