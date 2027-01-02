@@ -429,7 +429,17 @@ if (part('maps')) {
   }
   {
     const hard = (level) => new Whole(3, [], {}, undefined, {}, 0, 'page', 0, level);
-    check('zombies take more from step to step, and come up on crates sooner', [0, 1].every((l) => hard(l).hard.hp < hard(l + 1).hard.hp && hard(l).hard.climb > hard(l + 1).hard.climb) && !hard(0).hard.lunge && hard(2).hard.lunge < hard(1).hard.lunge);
+      {
+      // One who has turned, with only three left to shoot: a player takes more than a teammate, and is up again sooner.
+      const sim = hard(1), [a, b, c] = sim.s.people; sim.s.first = true; sim.s.people.forEach((p, i) => { if (i > 5) p.human = false, p.down = 99; });
+      a.live = true; b.live = false; for (const p of [a, b]) { p.human = false; p.down = 0.001; } sim.step({});
+      check('a player who has turned takes more than a teammate', a.hp > b.hp * 1.9 && a.hp > 15 * 11, `${a.hp.toFixed(0)} ${b.hp.toFixed(0)}`);
+      const was = a.hp; a.leap = 0.3; sim.hurt(a, 40, 100, 0, c); a.leap = 0;
+      check('and in a leap less than half of a shot gets through', was - a.hp < 20 && was > a.hp);
+      for (const p of [a, b]) sim.hurt(p, 1e5, 0, 0, c);
+      check('they are not on the floor for long', a.down <= 6 && b.down > a.down, `${a.down} ${b.down}`);
+    }
+  check('zombies take more from step to step, and come up on crates sooner', [0, 1].every((l) => hard(l).hard.hp < hard(l + 1).hard.hp && hard(l).hard.climb > hard(l + 1).hard.climb) && !hard(0).hard.lunge && hard(2).hard.lunge < hard(1).hard.lunge);
     check('a copy has the same level', Whole.load(hard(2).save()).s.level === 2);
     // One on a crate, a popup next to it: on the easy level it stays below for longer.
     const up = (level) => {
@@ -611,6 +621,7 @@ try {
     await game.waitForFunction(() => document.getElementById('small').textContent.includes('掉进缺口'), null, { timeout: 2000 }).catch(() => {});
     await page.keyboard.up('w');
     const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
+    check('a notice stays out of the way ahead', await game.evaluate(() => { const b = document.getElementById('banner').getBoundingClientRect(); return b.bottom < innerHeight * 0.3 && b.height < 60 && b.width < innerWidth * 0.5; }));
     check('the first hole says what falling in does', said === '按空格跳 掉进缺口会直接变成丧尸', said);
     await page.keyboard.press('Escape');
     a = await me();
