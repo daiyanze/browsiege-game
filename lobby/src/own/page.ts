@@ -1,7 +1,6 @@
 // The books of one's own arcade: today, the bills, the shop and its money, each on a page of its own, and before there is one
 // what it takes to open it. Every button has a key and a button of the gamepad of its own, printed on it.
-import { COIN_SVG } from '../../../shared/content/coin-words';
-import { prefs } from '../prefs';
+import { COIN_SVG, short } from '../../../shared/content/coin-words';
 import type { Own } from './own';
 import { CLERK, DAY, DRAW, FOUND, STAGES, WHYS, spent, taken, type Bill, type Why } from './sim';
 import { own, type OwnKey } from './words';
@@ -16,7 +15,8 @@ export interface Asks {
   /** The doors open. */ open(): void; arrange(): void; /** It has become larger. */ grown(): void; /** The money or the staff is otherwise now. */ changed(): void;
 }
 export const time = (m: number): string => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
-export const fine = (n: number): string => Math.round(n).toLocaleString(prefs.lang);
+/** Whole money, as all pages write it. `up` is for what is still missing. */
+export const fine = (n: number, up = false): string => short(Math.round(n), up);
 const WHY: Record<Why, OwnKey> = { glad: 'glad', full: 'full', taste: 'taste', thirst: 'thirst', crowd: 'crowd', broken: 'broke', dull: 'dull' };
 const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 /** A number with what it is. */
@@ -41,10 +41,10 @@ export class Books {
   /** The first button: whatever this page is for. */
   private act(): void {
     const { shop, asks } = this;
-    if (!shop.founded) { if (!shop.found()) { asks.sing('back'); return asks.say(own('lack', { n: fine(FOUND.price - shop.purse) })); } asks.sing('win'); return asks.founded(); }
+    if (!shop.founded) { if (!shop.found()) { asks.sing('back'); return asks.say(own('lack', { n: fine(FOUND.price - shop.purse, true) })); } asks.sing('win'); return asks.founded(); }
     if (this.tab === 'today') { if (!shop.room.games.length) { asks.sing('back'); asks.say(own('noGame')); return asks.arrange(); } return asks.open(); }
     if (this.tab === 'shop') { if (!shop.grow()) { asks.sing('back'); return asks.say(own('notYet')); } asks.sing('win'); return asks.grown(); }
-    if (this.tab === 'money') { const n = SUMS[this.sum] || shop.purse; if (!shop.put(n)) { asks.sing('back'); return asks.say(own('lack', { n: fine(Math.max(1, n - shop.purse)) })); } asks.sing('pick'); asks.changed(); this.show(); }
+    if (this.tab === 'money') { const n = SUMS[this.sum] || shop.purse; if (!shop.put(n)) { asks.sing('back'); return asks.say(own('lack', { n: fine(Math.max(1, n - shop.purse), true) })); } asks.sing('pick'); asks.changed(); this.show(); }
   }
   private more(): void {
     const { shop, asks } = this;
@@ -72,7 +72,7 @@ export class Books {
     const { shop } = this, have = el('p', 'bk-big'); have.innerHTML = `${COIN_SVG}<b></b>`; have.querySelector('b')!.textContent = own('have', { n: fine(shop.purse) });
     const lack = FOUND.price - shop.purse, bar = this.bar(Math.min(1, shop.purse / FOUND.price));
     const all = el('div', 'bk-intro'), text = el('div'), pic = document.createElement('img'); pic.src = 'art/own.webp'; pic.alt = '';
-    text.append(el('h2', '', own('title')), el('p', '', own('intro')), el('p', '', own('intro2', { n: fine(FOUND.price), m: fine(FOUND.fund) })), have, bar, ...(lack > 0 ? [el('p', 'bk-soft', own('lack', { n: fine(lack) }))] : []));
+    text.append(el('h2', '', own('title')), el('p', '', own('intro')), el('p', '', own('intro2', { n: fine(FOUND.price), m: fine(FOUND.fund) })), have, bar, ...(lack > 0 ? [el('p', 'bk-soft', own('lack', { n: fine(lack, true) }))] : []));
     all.append(text, pic); return [all];
   }
   private bar(k: number): HTMLElement { const b = el('div', 'bk-bar'), i = el('i'); i.style.width = `${Math.round(k * 100)}%`; b.append(i); return b; }

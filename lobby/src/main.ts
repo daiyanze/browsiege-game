@@ -778,7 +778,7 @@ function open(g: Game): void {
   wait.style.background = g.paint; wait.style.color = g.ink;
   wait.querySelector('b')!.textContent = g.name;
   // For the way back, where there is no time to fetch it.
-  $('veil').querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
+  $('veil').querySelector('img')!.src = behind();
   $('news').textContent = `${t().loading}…`;
   $('again').hidden = true;
   $('load').hidden = $('slow').hidden = false;
@@ -866,13 +866,15 @@ function close(): void {
 }
 /** Counts how often one came back, as another game may have been opened meanwhile. */
 let veiled = 0;
-/** Back from a game: the same bar, until the hall is there again and has been drawn, as its first picture takes long too. */
-function unveil(): void {
+/** The picture of where one is going: the hall, or one's own shop. */
+const behind = (): string => (shopIn ? 'art/own.webp' : `art/hall-${prefs.lang}.webp`);
+/** Back from a game, or over to one's own shop: the same bar, until the hall is there again and has been drawn, as its first picture takes long too. */
+function unveil(text = t().returning): void {
   const v = $('veil'), id = ++veiled, start = performance.now();
   for (const a of v.getAnimations()) a.cancel();
   mine($('homing').querySelector('.who')!);
-  v.querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
-  v.querySelector('p')!.textContent = `${t().returning}…`;
+  v.querySelector('img')!.src = behind();
+  v.querySelector('p')!.textContent = `${text}…`;
   v.hidden = false;
   home.begin(0.94);
   let seen = 0;
@@ -892,7 +894,7 @@ function unveil(): void {
     });
   };
   // Where it goes is known only now.
-  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : t().title; });
+  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(arcade.stage ? 'front' : 'nook') : t().title; });
   requestAnimationFrame(see);
 }
 $('again').onclick = () => game && open(game);
@@ -1148,7 +1150,7 @@ async function build(anew = false): Promise<void> {
   if (hall && stands !== standing()) void build(true);
   for (const [id, p] of spots) hall?.place(id, p.x, p.z, p.way, p.moves, p.y);
   if (now === 'hallway' && hall) { drawn = 0; sign(true); }
-  if (shopIn && hall && !making) { unveiled(); opens(true); }
+  if (shopIn && hall && !making) opens(true);
 }
 // ---- an arcade of one's own ---------------------------------------------------------------------------
 /** What there is to buy, those of a kind beside each other. */
@@ -1161,7 +1163,7 @@ const books: Books = new Books(arcade, {
   founded() { over = []; before.length = 0; toShop(); toast(tells('founded')); },
   hall() { over = []; before.length = 0; layers(); enter(); },
   open() { lift(); paces(); }, arrange() { lift(); toShopMake(); },
-  grown() { lift(); enters = true; veiled(); refit(); toast(tells('grown', { name: tells(arcade.stage ? 'front' : 'nook') })); hud(); },
+  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(arcade.stage ? 'front' : 'nook') })); hud(); },
   changed() { looked = 9; hud(); },
 });
 function ledger(tab?: 'today' | 'bills' | 'shop' | 'money'): void { arcade.save(); lay('books'); books.open(tab); }
@@ -1170,13 +1172,10 @@ function toShop(): void {
   if (company) return toast(tells('alone'));
   if (!arcade.founded) { sing('pick'); return ledger(); }
   if (broken) return toast(t().noHall);
-  shopIn = true; document.body.classList.add('shopkeeps'); enters = true; veiled(); go('hallway'); hud();
+  shopIn = true; document.body.classList.add('shopkeeps'); enters = true; unveil(t().loading); go('hallway'); hud();
   if (hall && !making) refit(); else void build();
 }
-function leaveShop(): void { arcade.save(); shopIn = false; document.body.classList.remove('shopkeeps'); $('shopHud').hidden = $('shopDo').hidden = true; unveiled(); hall?.visit(null); enters = true; if (studio.active) endMake(); else refit(); }
-/** Nobody has to see how one hall turns into another. */
-function veiled(): void { const v = $('veil'); for (const a of v.getAnimations()) a.cancel(); v.style.background = '#1d0f22'; v.hidden = false; }
-function unveiled(): void { const v = $('veil'); if (v.hidden) return; v.hidden = true; }
+function leaveShop(): void { arcade.save(); shopIn = false; document.body.classList.remove('shopkeeps'); $('shopHud').hidden = $('shopDo').hidden = true; veiled++; $('veil').hidden = true; hall?.visit(null); enters = true; if (studio.active) endMake(); else refit(); }
 /** The shop stands. What has happened while one was away is told once. */
 function opens(atOnce = false): void {
   if (!hall || studio.active) return;

@@ -185,7 +185,7 @@ body:has(#luck:not([hidden]),#shop:not([hidden])) #toast{top:calc(12px + var(--t
 .in>:not(#stage){visibility:hidden}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #wait,#veil{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));text-align:center}
-#wait img,#veil img{width:min(560px,86vw,84vh);height:auto;aspect-ratio:640/386;box-shadow:0 9px 0 #0003}
+#wait img,#veil img{width:min(560px,86vw,84vh);height:auto;aspect-ratio:640/386;object-fit:cover;box-shadow:0 9px 0 #0003}
 #wait b,#veil b{font-size:44px;margin-top:8px}#wait p,#veil p{margin:0;font-size:17px}
 
 @media(max-width:760px){

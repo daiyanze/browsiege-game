@@ -26,7 +26,7 @@ async function open(device, { locale = 'zh-CN', coins = 500, shop = null, before
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => check('no errors', false, e.stack));
   const more = await before(page);
-  await page.addInitScript(([n, s]) => { localStorage['byte-coins'] ??= JSON.stringify({ n }); if (s) localStorage['own-shop'] ??= JSON.stringify(s); }, [coins, shop]);
+  await page.addInitScript(([n, s]) => { localStorage['byte-purse'] ??= JSON.stringify({ n }); if (s) localStorage['own-shop'] ??= JSON.stringify(s); }, [coins, shop]);
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => !!window.__hall, null, { timeout: 40000 });
   return Object.assign(page, { more });
@@ -36,7 +36,7 @@ const inside = async (page) => { await page.waitForFunction(() => document.body.
 const making = async (page) => { await page.waitForFunction(() => window.__hall?.free && !document.getElementById('make').hidden); await page.waitForTimeout(250); };
 const shot = (page, name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/own-${name}.png` });
 const kept = (page) => page.evaluate(() => JSON.parse(localStorage['own-shop'] ?? 'null'));
-const coins = (page) => page.evaluate(() => JSON.parse(localStorage['byte-coins']).n);
+const coins = (page) => page.evaluate(() => JSON.parse(localStorage['byte-purse']).n);
 const click = (page, id) => page.evaluate((i) => document.getElementById(i).click(), id);
 const text = (page, id) => page.evaluate((i) => { const e = document.getElementById(i); return e && !e.hidden ? e.innerText : ''; }, id);
 const up = (page, id) => page.locator(`#${id}`).isVisible();
@@ -66,7 +66,7 @@ const parts = { rules: async () => {
   await page.keyboard.press('Enter'); check('keys: the title leads to what it takes', await up(page, 'books') && (await text(page, 'bookBody')).includes('300')); await shot(page, 'intro');
   await page.keyboard.press('f'); check('with too little one hears how much is missing', (await text(page, 'toast')).includes('50') && !(await kept(page)), await text(page, 'toast'));
   await page.keyboard.press('Escape'); check('Escape leads back to the title', await up(page, 'title') && !(await up(page, 'books')));
-  await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 330 }); }); await click(page, 'ownShop'); await page.keyboard.press('f'); await inside(page);
+  await page.evaluate(() => { localStorage['byte-purse'] = JSON.stringify({ n: 330 }); }); await click(page, 'ownShop'); await page.keyboard.press('f'); await inside(page);
   let s = await kept(page); check('the shop costs its price, and a part of it stays there', (await coins(page)) === 30 && s.fund === 200, `${await coins(page)} ${s.fund}`); await shot(page, 'empty');
   await page.keyboard.press('t'); check('without a game the doors stay shut', (await text(page, 'toast')).includes('还没有游戏') && !(await kept(page)).today);
   await page.keyboard.press('v'); await making(page); check('V arranges', await up(page, 'make')); await page.keyboard.press('1'); await page.waitForTimeout(200);

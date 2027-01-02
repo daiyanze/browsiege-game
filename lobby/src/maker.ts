@@ -168,7 +168,7 @@ export class Maker {
     if (shop.zoneOf(id) && n((o) => !!shop.zoneOf(o)) >= shop.most) return say(own('most', { n: shop.most }));
     if (good?.from !== undefined && shop.stage < good.from) return say(own('later'));
     if (good?.most && n((o) => o === id) >= good.most) return say(own('mostOf', { name: this.nameOf(id), n: good.most }));
-    const price = shop.price(id); return price <= shop.fund || say(own('dear', { n: fine(price - shop.fund) }));
+    const price = shop.price(id); return price <= shop.fund || say(own('dear', { n: fine(price - shop.fund, true) }));
   }
   private cost(id: string, back = false): void { if (this.shop) this.layout.paid = (this.layout.paid ?? 0) + (back ? -this.shop.back(id) : this.shop.price(id)); }
   /** What a button, a key or the gamepad asks for. */
