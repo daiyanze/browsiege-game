@@ -116,7 +116,7 @@ export const RULES: Place[] = (() => {
 const SIZES = new Map<string, [number, number]>(RULES.map(upright).map((p) => [p.of, [p.w, p.d]]));
 SIZES.set('free', [7.4, 6.4]);
 // What only a shop of one's own has: where its owner does the books, and a stand with something to nibble.
-SIZES.set('till', [5.4, 4.4]); SIZES.set('snack', [5, 4.2]);
+SIZES.set('till', [5.4, 4.4]); SIZES.set('snack', [5, 4.2]); SIZES.set('spring', [9, 8]);
 /** How large a place of this kind is before it turns. */
 export const sizeOf = (of: string): [number, number] => SIZES.get(of) ?? SIZES.get('free')!;
 /** Everything one can go to. The way out, back to the title, is the last one, where guests do not go. */
