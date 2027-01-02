@@ -1402,6 +1402,8 @@ if (part('walk')) {
   const rows = (page) => page.locator('#board .tiles > :visible').allInnerTexts().then((a) => a.map((x) => x.replace(/\s+/g, ' ').trim()));
   walks.push(async () => { // Keys, from the title and in the hall, and a round that a game adds.
     const { page } = await open(DESK, 'en-US', played, { to: 'title' });
+    // While the hall is being built behind it, a machine without a graphics card answers nothing for seconds.
+    await ready(page);
     await page.focus('#scores'); await page.keyboard.press('Enter');
     check('scoreboard: in the menu', await shows(page, '#board') && await focus(page) === 'boardAll' && /3 rounds, 2 won/.test(await page.locator('#boardSum').innerText()));
     let all = await rows(page);
@@ -1412,7 +1414,7 @@ if (part('walk')) {
     await page.keyboard.press('Escape');
     check('scoreboard: Escape goes back to all games', await page.locator('#board').isVisible() && (await page.evaluate(() => document.activeElement.dataset.game)) === 'pool');
     await page.keyboard.press('Escape');
-    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores');
+    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores', await focus(page));
     await press(page, '#enter', '#solo'); await page.waitForFunction(() => window.__hall);
     await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
     await page.keyboard.press('e');
