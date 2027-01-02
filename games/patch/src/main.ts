@@ -822,6 +822,7 @@ const loop = new Loop((dt) => {
   music.page('game');
   command(dt);
   if (game) { rules(dt * rate); if (!arena && view && (slow -= dt) < 0) { slow = 0.4; if (!$('side').hidden && $('mini').offsetParent) view.mini($<HTMLCanvasElement>('mini')); } }
+  picture.calm = !game || !$('paused').hidden;
   // Behind the pause page the map stands still, unless the computer or a friend still has the turn.
   if (loop.due(!!$('paused').hidden || !game || !!moves || g0().turn !== human() || !!news.length)) draw();
 });

@@ -2,7 +2,7 @@
 // open all the time and a game opens in a frame on top, so going from one to the next never leaves it. That is what
 // keeps a room of friends together.
 import { CAST, GAMES, MODS } from 'virtual:cast';
-import { Keys, Nudges, Pad, Thumbs, ahead, type PadButton, type PadCap } from '../../shared/engine';
+import { Keys, Nudges, Pad, Thumbs, ahead, picture as pace, type PadButton, type PadCap } from '../../shared/engine';
 import { coins, cookies } from '../../shared/content/coins';
 import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
@@ -1002,7 +1002,9 @@ const step = (time: number): void => {
     return;
   }
   requestAnimationFrame(step);
-  const dozes = prefs.doze && !document.hasFocus() && !felt(time);
+  // Nobody touches anything for long: the same as behind another window. A thumb that holds its stick still walks.
+  pace.calm = !company;
+  const dozes = prefs.doze && (!document.hasFocus() || (pace.dozing && !(strolls() && hall?.me.moves))) && !felt(time);
   if (dozes && time - then < 95) return;
   gap = time - then;
   const dt = Math.min(0.1, gap / 1000);
@@ -1327,4 +1329,4 @@ if (IN_APP) (window as unknown as { lobbyStep: () => boolean }).lobbyStep = () =
   sing('back'); hall?.arrive(); go('title');
   return true;
 };
-Object.assign(window, { __band: band, __fit: fit, __book: book, __told: known, __choice: choice });
+Object.assign(window, { __pace: pace, __band: band, __fit: fit, __book: book, __told: known, __choice: choice });

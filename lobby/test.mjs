@@ -451,7 +451,7 @@ if (part('power')) {
     const before = await play();
     check('power: nothing is held back until somebody asks for it', before.drawn > 90 && before.sharp === 2, JSON.stringify(before));
     await page.goto(URL); await press(page, '#settings', '#tabs > :nth-child(5)');
-    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests in background', (await page.locator('#rows').innerText()));
+    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests when idle', (await page.locator('#rows').innerText()));
     await row(page, 1).click();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     check('power: mouse and keyboard set them', await set(page) === '60,1.5,true', await set(page));
@@ -515,6 +515,15 @@ if (part('power')) {
     check('power: whoever holds a gamepad is still here', held > Math.min(front * 0.6, 60), `${front} then ${held}`);
     await page.evaluate(() => { navigator.getGamepads = () => []; window.front = true; });
     const back = await rate(); check('power: and in front again it is as before', back > front * 0.6, `${front} then ${back}`);
+    // Nobody touches anything, here for two seconds and not for 30. The gamepad of above counts for ten seconds more.
+    await page.evaluate(() => { window.__pace.doze = 2; }); await page.waitForTimeout(10500);
+    const alone = await rate(); check('power: in front too it draws few when nobody touches anything for long', alone <= 11 && alone >= 3, `${front} then ${alone}`);
+    await page.mouse.move(300, 200); await page.mouse.move(320, 210);
+    const woken = await page.evaluate(() => !window.__pace.dozing); check('power: and all again at a touch', woken && await rate() > front * 0.3, `${front}`);
+    // A key that is held here is told once, as with a thumb that lies still on its stick.
+    await page.evaluate(() => { window.__hall.me.x = 0; }); await page.keyboard.down('a'); await page.waitForTimeout(2600);
+    const walks = await page.evaluate(() => [window.__hall.me.moves, window.__pace.dozing].join()), walking = await rate(); await page.keyboard.up('a');
+    check('power: whoever walks is not slowed down', walks === 'true,true' && walking > 11, `${walks} ${front} then ${walking}`);
     await page.context().close();
   });
   jobs.push(async () => { // Back from a game the hall is in front, although the frame that had the focus is gone.
@@ -923,7 +932,7 @@ if (part('near')) {
   await to(a); await a.bringToFront(); await a.keyboard.press('Enter'); await shows(a, '#party'); check('a room that nobody is in is gone', await rooms(a, 0), await text(a, '#nearList'));
   await a.keyboard.press('b'); check('keys: a letter leads to the code', await shows(a, '#code') && /^B/.test((await text(a, '#code')).trim())); await a.keyboard.press('Backspace'); await a.click('#byList');
   // What others show, good and bad, on every screen and in every language.
-  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 8, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
+  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 9, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
   put(0, { p: 8 }); put(1, { l: 1 }); put(2, { v: 7 }); put(3, { n: '<b id=evil>x</b>WWWWWWW', b: 1, d: { in: '<i>' } }); put(4, { d: { in: 'pool' } }); put(5, { d: 7 });
   check('rooms one cannot go into are there too, with the reason', await rooms(a, 6) && await says(a, 'full · .*closed · .*other version · .*server · ') && await a.locator('#evil').count() === 0, await text(a, '#nearList'));
   for (const [n, want] of [[0, /8/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }
