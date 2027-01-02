@@ -13,9 +13,9 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 
-/** What the page shows: the screen in front, where one is, and what is chosen. */
+/** What the page shows: the screen in front, where one is, and what is chosen. The panel of Busy Line before one comes in belongs to the round. */
 const now = (page) => page.evaluate(() => {
-  const seen = (e) => e.checkVisibility({ visibilityProperty: true }), sheet = [...document.querySelectorAll('.mn-sheet')].find(seen), panel = sheet ?? [...document.querySelectorAll('.mn-panel')].reverse().find(seen);
+  const seen = (e) => e.checkVisibility({ visibilityProperty: true }), sheet = [...document.querySelectorAll('.mn-sheet')].find(seen), panel = sheet ?? [...document.querySelectorAll('.mn-panel:not(#deploy)')].reverse().find(seen);
   const at = document.activeElement, id = (e) => (e.dataset.stop ??= String(globalThis.stops = (globalThis.stops ?? 0) + 1));
   return {
     front: !panel ? 'play' : sheet ? `sheet ${panel.querySelector('[role=tab][aria-selected=true]')?.dataset.tab}` : panel.querySelector('.mn-deck') ? 'title' : panel.querySelector('[data-do-hot=back]') ? 'paused' : 'done',

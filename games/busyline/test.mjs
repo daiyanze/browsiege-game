@@ -385,12 +385,12 @@ if (only !== 'rules' && only !== 'pages') {
   // Four pages: of the place, the class, the gun and the rest. Keys do all of it: Q and E turn, arrows choose, numbers too.
   const on = () => get(() => ({ page: document.querySelector('[data-deploy]:not([hidden])')?.dataset.deploy, job: document.querySelector('#kit-job [aria-pressed=true]').textContent, main: document.querySelector('#kit-main [aria-pressed=true]').textContent, guns: document.querySelectorAll('#kit-main button:not([hidden])').length, pistol: [...document.querySelectorAll('#kit-pistol button')].findIndex((b) => b.ariaPressed === 'true') }));
   const o1 = await on(); await page.keyboard.press('Digit2'); const o2 = await on(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); const o3 = await on();
-  check('a match begins with the page of classes, a number and the arrows choose one', o1.page === 'job' && o2.job === '医疗兵' && o3.job === '支援兵' && o3.main !== o1.main, JSON.stringify([o1, o2, o3]));
+  check('a match begins with the page of classes, a number and the arrows choose one', o1.page === 'job' && o2.job === '医疗兵' && o3.job === '工程兵' && o3.main !== o1.main, JSON.stringify([o1, o2, o3]));
   await page.keyboard.press('KeyE'); const o4 = await on(); await page.keyboard.press('ArrowRight'); const o5 = await on();
   check('E turns to the guns, of the kind the class is best with, and the arrows choose there', o4.page === 'main' && o4.guns >= 4 && /★/.test(await page.textContent('#about-main')) && o5.main !== o4.main && /★/.test(await page.textContent('#kit-shelf [aria-pressed=true]')), JSON.stringify([o4, o5]));
   await page.keyboard.press('KeyE'); await page.keyboard.press('Digit6'); const o6 = await on(); await page.keyboard.press('KeyE'); const o7 = await on(); await page.keyboard.press('KeyQ'); const o8 = await on();
   check('then the rest and around to the places, and Q turns back', o6.page === 'gear' && o6.pistol === 5 && o7.page === 'spawn' && o8.page === 'gear', JSON.stringify([o6, o7, o8]));
-  check('the keys that turn and begin are written there', await get(() => ['deploy-prev', 'deploy-next', 'deploy-list', 'deploy-flip', 'enter'].map((i) => document.getElementById(i).dataset.mnHint).join()) === 'Q,E,Tab,V,空格');
+  check('the keys that turn and begin are written there', await get(() => ['deploy-prev', 'deploy-next', 'deploy-list', 'deploy-flip', 'enter'].map((i) => document.getElementById(i).dataset.mnHint).join()) === 'Q,E,,,空格');
   const tab = (n) => page.click(`#deploy-tabs button:nth-child(${n})`);
   await tab(2); await page.click('#kit-job button:nth-child(4)'); await tab(3); await page.click('#kit-shelf button:nth-child(2)'); await page.locator('#kit-main button:visible').filter({ hasText: '刷新冲锋枪' }).click(); await page.click('#kit-now button:nth-child(3)'); await page.click('#kit-toss button:nth-child(4)'); await tab(1);
   await page.waitForSelector('#deploy', { state: 'visible' }); await page.click('#deploy-list'); const listed = await page.waitForSelector('#ranks table', { timeout: 5000 }).then(() => true, () => false); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deploy-list.png` });
@@ -529,7 +529,7 @@ if (only !== 'rules' && only !== 'pages') {
   await page.click('#resume');
   await get(() => { const p = window.busyline.sim.s.people[0]; if (p.hp > 0) window.busyline.sim.quit(0); });
   await until(() => !document.getElementById('deploy').hidden);
-  check('whoever is down chooses again', await page.isVisible('#where') && /秒后|上场/.test(await page.textContent('#enter')));
+  check('whoever wants other things chooses again', await page.isVisible('#kit-job') && /秒后|上场/.test(await page.textContent('#enter')));
   await get(() => { window.busyline.sim.s.traffic[1] = 0.001; window.busyline.sim.s.posts.forEach((q) => { q.team = 0; q.own = 1; }); });
   await until(() => !document.getElementById('done').hidden);
   { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'busyline' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
@@ -558,7 +558,7 @@ if (only !== 'rules' && only !== 'pages') {
   await pick(phone, '#set-view [data-value=eyes]'); await phone.tap('#start'); await phone.waitForTimeout(100);
   check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')) && await phone.locator('#deploy [data-mn-hint]').count() === 0);
   await phone.tap('#deploy-tabs button:nth-child(3)'); await phone.tap('#kit-shelf button:nth-child(5)'); await phone.locator('#kit-main button:visible').first().tap();
-  check('a finger turns the pages and takes a gun of another kind', await ask(() => !document.querySelector('[data-deploy=main]').hidden && document.querySelector('#kit-main [aria-pressed=true]:not([hidden])') !== null)); await phone.tap('#deploy-tabs button:nth-child(1)');
+  check('a finger turns the pages and takes a gun of another kind', await ask(() => !document.querySelector('[data-deploy=main]').hidden && document.querySelector('#kit-main [aria-pressed=true]:not([hidden])') !== null)); await phone.tap('#kit-shelf button:nth-child(1)'); await phone.locator('#kit-main button:visible').nth(1).tap(); await phone.tap('#deploy-tabs button:nth-child(1)');
   await wait(() => !document.getElementById('enter').disabled); await phone.tap('#enter');
   await wait(() => window.busyline.sim.s.people[0].hp > 0 && document.body.classList.contains('fighting'));
   await ask(() => { const g = window.busyline; g.bots.think = () => ({}); });

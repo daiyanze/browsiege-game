@@ -287,7 +287,7 @@ const tiles: { b: HTMLElement; on: () => boolean }[] = [];
 function tile(row: string, pic: HTMLElement | null, [title, about]: readonly string[], on: () => boolean, take: () => void, tells = 'about-gear'): HTMLElement {
   const b = document.createElement('button');
   b.append(...(pic ? [pic] : []), title);
-  const tell = (): void => { if (about) text(tells, `${title}${T.colon}${told(about)}`); };
+  const tell = (): void => { if (about) text(tells, `${title}${T.colon}${told(about)}${tells === 'about-main' ? best() : ''}`); };
   b.addEventListener('mouseenter', tell);
   b.addEventListener('mouseleave', () => tellAll());
   b.addEventListener('click', () => { take(); save(); showKit(); tell(); });
@@ -305,11 +305,12 @@ const guns = MAINS.map((g) => ({ g, b: tile('kit-main', icon(g), wordsOf(g), () 
 for (const g of PISTOLS) tile('kit-pistol', icon(g), wordsOf(g), () => chosen.pistol === g, () => { chosen.pistol = g; });
 for (const g of TOSSES) tile('kit-toss', icon(g), wordsOf(g), () => chosen.toss === g, () => { chosen.toss = g as TossId; });
 for (const g of GEAR) tile('kit-gear', sign(g), T.gears[g], () => chosen.gear === g, () => { chosen.gear = g as Gear; });
+/** Said of the guns the class is best with. */
+function best(): string { return kind === chosen.job ? `\n${T.best}` : ''; }
 /** What is chosen, where nothing else is asked about. */
 function tellAll(): void {
   text('about', told(T.jobs[chosen.job].join(T.colon)));
-  const own = kind === chosen.job ? `\n${T.best}` : '';
-  text('about-main', told(wordsOf(chosen.main).join(T.colon)) + own);
+  text('about-main', told(wordsOf(chosen.main).join(T.colon)) + best());
   text('about-gear', told(wordsOf(chosen.pistol).join(T.colon)));
 }
 function showKit(): void {
@@ -342,8 +343,10 @@ function turnPage(to: Page): void {
   if (to === 'main') { kind = kindOf(chosen.main); showKit(); }
   showPage();
   tellAll();
-  if (!touch) (kits as unknown as { first(root: HTMLElement): HTMLElement | undefined }).first(sheets.find((e) => e.dataset.deploy === to)!)?.focus({ preventScroll: true });
+  if (!touch) toChosen();
 }
+/** The focus to what is chosen on the page. */
+function toChosen(): void { (kits as unknown as { first(root: HTMLElement): HTMLElement | undefined }).first(sheets.find((e) => e.dataset.deploy === page)!)?.focus({ preventScroll: true }); }
 const turnBy = (by: number): void => turnPage(PAGES[(PAGES.indexOf(page) + by + PAGES.length) % PAGES.length]);
 $('deploy-prev').addEventListener('click', () => turnBy(-1));
 $('deploy-next').addEventListener('click', () => turnBy(1));
@@ -369,15 +372,13 @@ function openDeploy(why: string): void {
 /** While waiting, the ranking takes the place of the page: by its button, or as long as Tab is down. `listed` is what it says, or null. */
 let listing = false, listed: string | null = null;
 const list = (): void => { listing = !listing; };
-/** The name of the key on a button, or none for fingers. */
+/** The name of the key on a button, or none for fingers. Only where the arrows do not lead, and where one begins; the rest is on the page of controls. */
 const hint = (id: string, key: string): void => { const e = $(id), k = touch ? '' : key; if (!k) delete e.dataset.mnHint; else if (e.dataset.mnHint !== k) e.dataset.mnHint = k; };
 function showList(): void {
   const on = listing || (!pad.active && controls.down('score'));
   if (on !== (listed !== null)) { listed = on ? '' : null; $('ranks').hidden = !on; showPage(); }
   text('deploy-flip', touch ? T.view : T.turnTo[view.look === 'eyes' ? 'above' : 'eyes']);
   text('deploy-list', on ? T.back : T.ranking);
-  hint('deploy-flip', pad.active ? pad.cap('r2') : cap('flip'));
-  hint('deploy-list', pad.active ? pad.cap('west') : cap('score'));
   hint('deploy-prev', pad.active ? pad.cap('l1') : 'Q');
   hint('deploy-next', pad.active ? pad.cap('r1') : 'E');
   hint('enter', pad.active ? pad.cap('north') : controls.name('Space'));
@@ -470,10 +471,15 @@ function follow(dt: number): void {
 }
 
 // ---- input --------------------------------------------------------------------------------------
+const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 // What the player cannot give to other keys: those of the panel to choose from.
 addEventListener('keydown', (e) => {
   if (!shell.playing || !deploying || io.front || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (kits.key(e)) { e.preventDefault(); return; }
+  // The first arrow goes on from what is chosen, not from the button that begins.
+  if (WAYS[e.code] && listed === null && !$('deploy').contains(document.activeElement)) toChosen();
+  // Not `kits.key`: the game keeps the page from scrolling on these, and that one takes it for used.
+  const way = WAYS[e.code];
+  if (way) { e.preventDefault(); kits.move(way); return; }
   if (e.repeat) return;
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
   // A number is the one in the first row of the page, or the gun of the kind that is shown.
