@@ -1,7 +1,7 @@
 // bun lobby/tools/decor.mjs, after `bun build.mjs --lobby --edit`: takes a picture of everything that one can put up in the hall, for
 // the tray of the maker (lobby/src/maker.ts), and writes them side by side into lobby/art/decor.webp. To be run again after a new
 // kind of decor, or after one looks different.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';

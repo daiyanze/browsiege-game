@@ -4,16 +4,17 @@
 //   both sit at one table, get ready, begin at the same moment, see the same game, and the one who stays plays on.
 // A game can say in its online.test.mjs what is different: `start` (what to press to be ready), `keys` (what is held down),
 // `size` of a window, `same(window)` (what has to be equal), `lastly(a, b, check)` (more to try), `ends` (the round ends when the lead goes).
-import { chromium } from 'playwright-core';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
-import { SEAT } from './seat.mjs';
+import { SEAT, goesOn } from './seat.mjs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); return ok; };
 const args = process.argv.slice(2), touch = args.includes('--touch'), pad = args.includes('--pad'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const ids = args.includes('all') ? readdirSync('games').sort().filter((id) => existsSync(`games/${id}/src/online.ts`)) : args.filter((a) => !a.startsWith('--'));
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json' };
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = decodeURIComponent(new URL(req.url).pathname);
@@ -25,7 +26,7 @@ const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   return existsSync(file) ? new Response(readFileSync(file), { headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' } }) : new Response('', { status: 404 });
 } });
 mkdirSync('dist/out/two', { recursive: true });
-const browser = await chromium.launch({ ...(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 for (const id of ids) {
   const kit = existsSync(`games/${id}/online.test.mjs`) ? await import(resolve(`games/${id}/online.test.mjs`)) : {}, [w, h] = touch ? [844, 390] : kit.size ?? [900, 620];
   const page = await browser.newPage({ viewport: { width: touch ? w : w * 2 + 4, height: touch ? h * 2 + 4 : h }, hasTouch: touch, isMobile: touch }), errors = [];
@@ -77,7 +78,7 @@ for (const id of ids) {
     await sides[0].seat.evaluate(() => window.go());
     await page.waitForTimeout(1500);
     if (kit.ends) check(`${id}: when the one who deals goes, the round ends for the other`, await b.evaluate(() => !window.__party.deal));
-    else { const t = kit.time ?? kit.same, x = await b.evaluate(t); await page.waitForTimeout(1200); const y = await b.evaluate(t); check(`${id}: the other one plays on alone`, await b.evaluate(() => !!window.__party.deal) && JSON.stringify(x) !== JSON.stringify(y), `${JSON.stringify(x)?.slice(0, 90)} | ${JSON.stringify(y)?.slice(0, 90)}`); }
+    else { const t = kit.time ?? kit.same, [x, y] = await goesOn(b, t); check(`${id}: the other one plays on alone`, await b.evaluate(() => !!window.__party.deal) && JSON.stringify(x) !== JSON.stringify(y), `${JSON.stringify(x)?.slice(0, 90)} | ${JSON.stringify(y)?.slice(0, 90)}`); }
     await shot('alone');
     if (kit.lastly) await kit.lastly(b, check, page);
   } catch (e) { ok = false; check(`${id}: goes all the way`, false, String(e).slice(0, 300)); await shot('broken').catch(() => {}); }

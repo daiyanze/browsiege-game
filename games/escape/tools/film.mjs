@@ -1,6 +1,6 @@
 // Films the escape for its card on the website: eight seconds out of a round of bots, and a still.
 // bun games/escape/tools/film.mjs <folder> [language], after `bun build.mjs --escape`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

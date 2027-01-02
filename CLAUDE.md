@@ -8,6 +8,7 @@
 - 所有游戏都要能加 Mod，新游戏从第一版就做 `src/mods.ts` 和 `mods/` 里的两个样例。做法见 README“每款游戏都能加 Mod”。
 - 一款游戏一个文件夹，游戏之间不互相引用，两款以上要用的放 `shared/`。目录和加新游戏的步骤见 README“目录”。
 - 用 bun，不用 npm、npx 和 node：`bun install`、`bun build.mjs`、`bun games/<代号>/test.mjs`。打安装包用 `bun run package`。
+- 改完跑 `bun run test --changed`，只测可能受影响的。做法见 README“一条命令跑测试”。
 
 ## 踩过的坑
 

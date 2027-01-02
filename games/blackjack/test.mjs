@@ -103,7 +103,7 @@ if (part('bots')) {
 
 // ---- the page --------------------------------------------------------------------------------------
 if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/blackjack/index.html').href;
   const FOES = [['octopus', 'reader'], ['pig', 'miser'], ['fox', ''], ['turtle', 'steady'], ['shark', 'gambler']];

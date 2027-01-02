@@ -1,6 +1,6 @@
 // "拆包": the rules on their own, then the page in each of its two views, and on a phone.
 // Needs `bun build.mjs --unpack` first. `rules`, `eyes`, `above`, `touch` or `words` runs one part.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

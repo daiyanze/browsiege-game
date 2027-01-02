@@ -1,6 +1,6 @@
 // bun lobby/tools/own-art.mjs, after `bun build.mjs --lobby --edit`: takes the picture beside what it takes to open an arcade of
 // one's own (lobby/src/own/page.ts), a small shop with guests in it and no words, and writes it into lobby/art/own.webp.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';

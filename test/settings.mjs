@@ -1,12 +1,13 @@
 // The page of settings in the games that have it from `hands` (shared/content/inputs.ts): reached from the pause page by mouse, finger and gamepad,
 // how loud it is and whether it is muted, kept, on top of what the lobby says, in five languages and in small windows.
 // Needs `bun build.mjs --<game>` for each first. `bun test/settings.mjs [game...]`; SHOTS=dir keeps pictures.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const GAMES = readdirSync('games').filter((id) => existsSync(`games/${id}/src/main.ts`) && /^(const io = inputs|.*settingButtons)[^]*/m.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')) && /gameSettings\(/.test(readFileSync(`games/${id}/src/main.ts`, 'utf8')));
 const asked = process.argv.slice(2), ids = asked.length ? asked : GAMES;
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 let failures = 0;
 const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts'], bundle: true, format: 'iife', write: false });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

@@ -1,7 +1,7 @@
 // The sea battle: the rules on their own, then the page with keys and mouse.
 // Needs `bun build.mjs --blockade` first. `rules`, `page`, `bridge`, `touch`, `pad` or `words` runs one part.
 import { pick, settings, shut } from '../../test/menu-way.mjs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +11,9 @@ mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const only = process.argv[2];
 const part = (name) => !only || only === name;
+/** Playwright does not wait until the page has heard of it. */
+const wheel = async (page, x, y) => { await page.evaluate(() => { globalThis.turned = new Promise((f) => addEventListener('wheel', () => setTimeout(f), { once: true, capture: true })); }); await page.mouse.wheel(x, y); await page.evaluate(() => globalThis.turned); };
+// `run(n)` is n pictures of 1/30 s, of which only the last is drawn: where a processor draws, that is nearly all the time it takes.
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 
 if (part('rules')) {
@@ -152,7 +155,7 @@ if (part('page')) {
   await page.waitForFunction(() => blockade.mode === 'play');
   check('the round is what was picked', await page.evaluate(() => { const { sim } = blockade; return sim.ships[0].kind === 'dd' && sim.alive(0).length === 1 && sim.alive(1).length === 4; }));
   // From here the clock is ours, so that a slow computer makes no difference.
-  await page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { for (let i = 0; i < n; i++) blockade.frame(1 / 30); }; });
+  await page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { const { stage } = blockade.view, draw = stage.render; stage.render = () => {}; for (let i = 0; i < n; i++) { if (i === n - 1) stage.render = draw; blockade.frame(1 / 30); } stage.render = draw; }; });
   const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, speed: s.speed, bell: blockade.want.bell, u: blockade.cam.u, v: blockade.cam.v, far: blockade.cam.far, ammo: blockade.want.ammo, torp: blockade.want.torp, shots: s.did.shots, mode: blockade.mode }; });
   await run(60); await page.keyboard.press('s'); await page.keyboard.press('s');
   const slow = await at(); await page.keyboard.down('d'); await run(60); await page.keyboard.up('d');
@@ -166,7 +169,7 @@ if (part('page')) {
     check('the picture is fixed: north stays up however one steers and points', flat(right) && flat(left) && (await page.evaluate(() => document.pointerLockElement)) === null);
     check('the guns aim at the place on the sea under the mouse', [right, left].every((q) => q.aim && Math.hypot(q.aim[0] - q.u[0], q.aim[1] - q.u[1]) < 12) && right.aim[0] > right.ship[0] + 30 && left.aim[0] < left.ship[0] - 30 && right.aim[1] < left.aim[1] - 60, JSON.stringify([right.aim, left.aim]));
   }
-  const before = await at(); await page.mouse.wheel(0, 100); await page.waitForFunction(() => blockade.cam.zoom > 1); await run(40); const wider = await at(); await page.mouse.wheel(0, -100); await page.waitForFunction(() => blockade.cam.zoom === 1); await run(40);
+  const before = await at(); await wheel(page, 0, 100); await page.waitForFunction(() => blockade.cam.zoom > 1); await run(40); const wider = await at(); await wheel(page, 0, -100); await page.waitForFunction(() => blockade.cam.zoom === 1); await run(40);
   await page.keyboard.press('2'); await run(1); const armour = await at();
   check('the wheel shows more, 2 is armour piercing', wider.far > before.far * 1.2 && armour.ammo === 'ap', JSON.stringify([before, wider, armour]));
   {
@@ -287,7 +290,7 @@ const crowded = (page) => page.evaluate(() => {
   }
   return bad;
 });
-const own = (page) => page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { for (let i = 0; i < n; i++) blockade.frame(1 / 30); }; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0 && !s.home); return q && { what: q.what, planes: q.planes, run: q.run, yaw: q.yaw, speed: q.speed }; }; });
+const own = (page) => page.evaluate(() => { blockade.stop(); globalThis.run = (n) => { const { stage } = blockade.view, draw = stage.render; stage.render = () => {}; for (let i = 0; i < n; i++) { if (i === n - 1) stage.render = draw; blockade.frame(1 / 30); } stage.render = draw; }; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0 && !s.home); return q && { what: q.what, planes: q.planes, run: q.run, yaw: q.yaw, speed: q.speed }; }; });
 
 if (part('bridge')) {
   // From behind the ship with keys and mouse, and what must not blink.
@@ -320,6 +323,8 @@ if (part('bridge')) {
   }
   {
     // V, the mouse turns the view round the ship, the middle of the picture is where the guns point.
+    // A browser without windows that holds the mouse reports each move of a test there and back again, so here it is not held, as in a frame that forbids it.
+    await page.evaluate(() => { Element.prototype.requestPointerLock = undefined; });
     await page.setViewportSize({ width: 1280, height: 720 }); await page.evaluate(() => { blockade.set.kind = 'ca'; blockade.start(5); blockade.stop(); run(10); });
     const eye = () => page.evaluate(() => { const { view, cam, set, aim, sim, pointed } = blockade, e = view.eye, s = sim.ships[0], p = pointed(); return { eyes: set.eyes, y: e.y, fov: e.fov, yaw: cam.yaw, pitch: cam.pitch, at: Math.atan2(p[0] - s.x, -(p[1] - s.z)), aim: aim && Math.atan2(aim.x - s.x, -(aim.z - s.z)), bell: blockade.want.bell, off: Math.hypot(e.x - s.x, e.z - s.z)  }; });
     const before = await eye(); await page.keyboard.press('v'); await run(3); const on = await eye();
@@ -334,9 +339,10 @@ if (part('bridge')) {
       check('the view goes over an island', hill[0] < 40 && hill[1] > 42, JSON.stringify(hill));
       await page.evaluate(() => { blockade.set.kind = 'ca'; blockade.start(5); blockade.stop(); run(10); });
     }
-    await page.mouse.wheel(0, -100); await run(30); const glass = await eye(); await page.keyboard.press('z'); await run(30); const closer = await eye(); check('the wheel and Z enlarge', glass.fov < on.fov / 1.9 && closer.fov < glass.fov / 1.9, `${on.fov} ${glass.fov} ${closer.fov}`);
+    await wheel(page, 0, -100); await run(30); const glass = await eye(); await page.keyboard.press('z'); await run(30); const closer = await eye(); check('the wheel and Z enlarge', glass.fov < on.fov / 1.9 && closer.fov < glass.fov / 1.9, `${on.fov} ${glass.fov} ${closer.fov}`);
     const duel = await page.evaluate(() => { const { sim, cam, want, towards } = blockade, s = sim.ships[0], f = sim.ships.find((q) => q.team && q.kind === 'bb'); sim.chart.height = () => -30; cam.glass = 1; const hp = f.hp; for (const q of sim.ships) if (q !== s && q !== f) Object.assign(q, { x: 420, z: 420 });
-      for (let i = 0; i < 260; i++) { Object.assign(f, { x: s.x + 60, z: s.z - 120, yaw: 1.2, speed: 3, seen: 30 }); f.fires = []; s.hp = s.max; const l = sim.lead(s, f, blockade.speed.ca), [yaw, pitch] = towards(l.x, l.z); cam.yaw = yaw + 0.008; cam.pitch = pitch; want.fire = i > 120 ? 2 : 0; run(1); } return { auto: blockade.aim.auto, foe: blockade.aim.foe === f, dealt: Math.round(hp - f.hp), hits: s.did.hits }; });
+      const { stage } = blockade.view, draw = stage.render; stage.render = () => {};
+      for (let i = 0; i < 260; i++) { Object.assign(f, { x: s.x + 60, z: s.z - 120, yaw: 1.2, speed: 3, seen: 30 }); f.fires = []; s.hp = s.max; const l = sim.lead(s, f, blockade.speed.ca), [yaw, pitch] = towards(l.x, l.z); cam.yaw = yaw + 0.008; cam.pitch = pitch; want.fire = i > 120 ? 2 : 0; run(1); } stage.render = draw; return { auto: blockade.aim.auto, foe: blockade.aim.foe === f, dealt: Math.round(hp - f.hp), hits: s.did.hits }; });
     check('from behind shells hit what the middle is on', duel.auto && duel.foe && duel.hits > 0, JSON.stringify(duel)); await page.screenshot({ path: 'dist/out/blockade-bridge.png' });
     await page.keyboard.press('Escape'); await settings(page); await page.click('[data-eyes=high]'); await shut(page); await page.click('#on'); await run(2); const back = await eye(); await page.keyboard.press('Escape'); await settings(page); await page.click('[data-eyes=behind]'); await shut(page); await page.click('#quit');
     const kept = await page.evaluate(() => [document.querySelector('[data-eyes=behind]').getAttribute('aria-pressed'), blockade.set.eyes]); check('the settings have the choice, too, and it is kept', back.eyes === 'high' && back.y > 200 && kept[0] === 'true' && kept[1] === 'behind', JSON.stringify(kept));

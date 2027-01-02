@@ -1,7 +1,7 @@
 // The popup tide on its own page, on an emulated phone held upright, with real touches: the
 // stick, taps on cards and buttons, pausing, and a page that must not scroll. The page runs in
 // a sandboxed frame without storage, the strictest place it has to work in.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
@@ -13,6 +13,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/s
 let pageLang = 'zh-CN';
 const server = createServer((q, r) => {
   const path = q.url.split('?')[0];
+  // A browser with windows asks for it by itself.
+  if (path === '/favicon.ico') return r.writeHead(204).end();
   if (path === '/') {
     r.writeHead(200, { 'content-type': 'text/html' });
     return r.end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');

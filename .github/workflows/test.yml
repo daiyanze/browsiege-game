@@ -1,0 +1,63 @@
+# Tests what a pull request can have changed, on several computers at once. Which that is, and how to run the same at home: tools/test.mjs.
+# It has nothing to do with releases. Runners cost nothing while the repository is public. In a private one a change to shared/ would use up
+# the minutes that a release needs, so there it rests: run `bun run test --changed` at home then, or take the `if` of `plan` away.
+name: test
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      # About thirty for each computer, and never more than fifteen of them, so that a release still finds one.
+      - id: plan
+        env: { WHAT: "${{ github.event_name == 'pull_request' && format('--changed=origin/{0}', github.base_ref) || '' }}" }
+        run: |
+          bun tools/test.mjs --list $WHAT | tee list.txt
+          n=$(grep -cE ' bun ' list.txt || true); of=$(( (n + 29) / 30 )); [ $of -gt 15 ] && of=15
+          echo "parts=[$(seq -s, -f "\"%g/$of\"" 1 $of)]" >> "$GITHUB_OUTPUT"
+  test:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version-file: package.json }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "browser-${{ hashFiles('bun.lock') }}" }
+      - run: bun install --frozen-lockfile
+      # What fits depends on the letters, and these are those that the pages were measured with. Without them there is no Chinese at all.
+      - name: Fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y fonts-inter fonts-wqy-zenhei fonts-dejavu-core fonts-liberation fonts-noto-color-emoji > /dev/null
+          sudo cp .github/fonts.conf /etc/fonts/conf.d/56-prefer-inter.conf && fc-cache -f
+          fc-match sans-serif; fc-match sans-serif:lang=zh-cn
+      - env: { WHAT: "${{ github.event_name == 'pull_request' && format('--changed=origin/{0}', github.base_ref) || '' }}" }
+        run: bun tools/test.mjs $WHAT --part=${{ matrix.part }}
+      - id: name
+        if: always()
+        run: echo "part=$(echo '${{ matrix.part }}' | tr / -)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'tests-${{ steps.name.outputs.part }}', path: dist/out/tests, retention-days: 7, if-no-files-found: ignore }

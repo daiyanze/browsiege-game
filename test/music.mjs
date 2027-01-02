@@ -1,6 +1,7 @@
 // The music of every game that has a src/music.ts: each song is played through once, faster than one hears it, and measured. Then the
 // game itself, which has to be built first: when it plays, rests and is silent. `bun test/music.mjs [id]` runs one game, `bun test/music.mjs out <folder>` also writes the songs as .wav.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
+import { settings } from './menu-way.mjs';
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,6 +11,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const out = process.argv[2] === 'out' ? process.argv[3] ?? 'dist/out/music' : '', only = out ? '' : process.argv[2];
 const ids = readdirSync('games').filter((g) => existsSync(`games/${g}/src/music.ts`) && (!only || g === only));
+if (process.env.IDS) { console.log('IDS', ...ids, 'city'); process.exit(); }
 if (!ids.length) { console.log(`no music: ${only}`); process.exit(1); }
 // Another tune over what another game already plays sounds like the same song.
 const sets = new Map();
@@ -17,7 +19,7 @@ for (const id of readdirSync('games').filter((g) => existsSync(`games/${g}/src/m
   const text = readFileSync(`games/${id}/src/music.ts`, 'utf8'), set = [...text.matchAll(/voice: '(\w+)'|beats: (\d)/g)].map((m) => m[1] ?? m[2]).join(' ');
   check(`${id}: its own instruments`, !sets.has(set), sets.get(set)); sets.set(set, id);
 }
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });
 
 await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_, i) => i % 3 === lane)) {
   const page = await browser.newPage();
@@ -75,7 +77,7 @@ if (!out) await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids
   await page.keyboard.press(how.mute ?? 'KeyM'); check(`${id}: silent with the sounds`, (await until((w) => w.endsWith('true'))) && (await page.waitForTimeout(400), await page.evaluate(() => gameMusic.out?.gain.value ?? 1)) < 0.01, await now()); await page.keyboard.press(how.mute ?? 'KeyM');
   if (how.later) { await page.evaluate(how.later[1]); check(`${id}: changes with what happens`, await until((w) => w.startsWith(how.later[0])), await now()); }
   if (id === 'slide') {
-    await page.keyboard.press('Escape'); await page.click('#sound'); const was = await page.evaluate(() => slide.sound.level);
+    await page.keyboard.press('Escape'); await settings(page); const was = await page.evaluate(() => slide.sound.level);
     for (let i = 0; i < 5; i++) await page.click('#settings [data-set=music][data-by="-1"]');
     await page.waitForTimeout(200); check('settings: the music alone is half as loud, and one hears it', await page.evaluate((was) => gameMusic.level === 0.25 && slide.sound.level === was && gameMusic.c.state === 'running', was));
     await page.waitForTimeout(2800); check('settings: then it rests again', (await now()).includes('suspended'), await now());

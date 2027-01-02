@@ -1,5 +1,5 @@
 // Moves of one animal of the basketball game, picture after picture as they are seen in a game: bun games/hoops/tools/strip.mjs <file.png> [animal] [moves,with,commas] [ticks between two pictures]
-import { chromium } from 'playwright-core';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/strip.png', who = 'tiger', only = '', each = '4'] = process.argv.slice(2), from = process.env.BODY ?? 'body';
@@ -45,7 +45,7 @@ globalThis.sheet = async (src, who, only, each) => {
   });
   return [out.width, out.height, [...cut]];
 };`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false });
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }), page = await browser.newPage();
+const browser = await chromium.launch(), page = await browser.newPage();
 page.on('pageerror', (e) => console.log(e.message));
 await page.setContent('<body></body>');
 await page.addScriptTag({ content: code.outputFiles[0].text });

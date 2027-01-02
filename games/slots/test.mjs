@@ -51,7 +51,7 @@ if (part('rules')) {
 }
 
 if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/slots/index.html').href;
   const open = async (opts, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(address); await page.waitForSelector('#start', { state: 'visible' }); return page; };
@@ -124,7 +124,8 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check('coins: practice leaves the purse alone', (await purse()).n === 30 && !(await purse()).seat && /练习桌/.test(await page.textContent('#got')));
     await give(200); check('coins: with 200 they are offered, and it says what is changed', (await chosen(coin)) === 'true' && /150 块现在用字节币换/.test(await page.textContent('#purse')));
     await page.click('#start'); let p = await purse(); check('coins: 150 are changed', p.n === 50 && p.c === 0 && p.seat.put === 150);
-    await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); let s = await now(page); check('coins: the purse knows what is left after a pull', (await purse()).seat.left === s.cash && s.cash !== 150);
+    // A pull may win back just what it cost.
+    let s; for (let i = 0; i < 4 && (!s || s.cash === 150); i++) { await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); s = await now(page); } check('coins: the purse knows what is left after a pull', (await purse()).seat.left === s.cash && s.cash !== 150, `${(await purse()).seat.left} ${s.cash}`);
     await page.click('#pause'); await page.click('#m-quit'); check('coins: leaving keeps the match', (await page.isVisible('#resume')) && (await purse()).seat.left === s.cash);
     await page.reload(); await page.click('#resume'); check('coins: going on changes nothing twice', (await now(page)).cash === s.cash && (await purse()).n === 50 && (await purse()).seat.id === p.seat.id);
     await play(); s = await now(page); await page.waitForSelector('#done', { state: 'visible' }); await page.screenshot({ path: 'dist/out/slots-coins.png' });

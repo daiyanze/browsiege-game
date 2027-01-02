@@ -1,6 +1,6 @@
 // Films "占线" for its card on the website: eight seconds, half through the eyes and half from above, and a still.
 // bun games/busyline/tools/film.mjs <folder> [language], after `bun build.mjs --busyline`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

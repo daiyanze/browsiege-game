@@ -1,5 +1,5 @@
 // Drives the game in headless Chrome on local test pages and prints what happened.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, sleep } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve, join, normalize } from 'node:path';
 import { createServer } from 'node:http';
@@ -22,7 +22,7 @@ const server = createServer((req, res) => {
 // Any free port, so that several parts of the suite can run side by side.
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 const results = {};
 let failures = 0;
 const check = (name, ok, extra = '') => {
@@ -30,7 +30,6 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`);
 };
 const dbg = (page) => page.evaluate(() => window.__browsiege && window.__browsiege.debug());
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FINGERPRINT = () => {
   let h = 0;
@@ -483,10 +482,9 @@ async function tilt() {
   await sleep(100);
   await aimAt(480, 740 - 26);
   await page.mouse.down();
-  await sleep(120);
+  const faced = await page.waitForFunction(() => { const n = window.__face; return n.dead || n.hp < n.maxHp; }, null, { timeout: 2000 }).then(() => true, () => false);
   await page.mouse.up();
-  await sleep(300);
-  check('a shot at a face hits the person', await page.evaluate(() => { const n = window.__face; return n.dead || n.hp < n.maxHp; }));
+  check('a shot at a face hits the person', faced);
 
   // Nothing standing on the page may be painted over a sticky header.
   await page.evaluate(() => window.__browsiege.cheat('tp', 700, 1300));
@@ -494,6 +492,8 @@ async function tilt() {
   const strip = await page.evaluate(() => { const b = window.__browsiege.world.blocks.find((b) => b.el.id === 'low'); const g = window.__browsiege; g.npcs.length = 0; return { x: b.x, y: b.y + b.h, w: b.wall }; });
   await page.evaluate((y) => { const g = window.__browsiege; g.player.x = 900; g.player.y = y + 370; g.camY = y - 20; }, strip.y);
   await sleep(700);
+  // The canvas shows it in the picture after the next, however long one takes.
+  await page.evaluate(() => new Promise((done) => { let n = 3; const f = () => (n-- ? requestAnimationFrame(f) : done()); f(); }));
   const over = await page.evaluate(() => {
     const c = document.querySelector('canvas[data-browsiege]');
     const d = c.getContext('2d').getImageData(320, 0, 500, 56).data;

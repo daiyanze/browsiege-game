@@ -245,7 +245,8 @@ export class Sim {
     const t = this.aim, over = t && this.builds.filter((b) => b.kind !== 'mast' && Math.abs(b.x - t.x) <= 20 && t.y > b.y - 34 && t.y < b.y + 22 && near(b, this.me) < ARM + 20).sort((a, b) => near(a, t) - near(b, t))[0];
     if (over) return over;
     const m = this.me, x = m.x + Math.cos(m.a) * 26, y = m.y + Math.sin(m.a) * 26;
-    return this.builds.filter((b) => b.kind !== 'mast' && near(b, m) < 62).sort((a, b) => near(a, { x, y }) - near(b, { x, y }))[0];
+    // What is put down in front stands on a grid, up to 63 away.
+    return this.builds.filter((b) => b.kind !== 'mast' && near(b, m) < 66).sort((a, b) => near(a, { x, y }) - near(b, { x, y }))[0];
   }
   private raise(): void {
     const w = this.facing();

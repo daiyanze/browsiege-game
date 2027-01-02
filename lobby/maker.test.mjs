@@ -1,7 +1,7 @@
 // bun lobby/maker.test.mjs, after `bun build.mjs --lobby --edit`: arranging one's own hall, by mouse, keyboard, touch and gamepad.
 // `quick`, `drag`, `add`, `walls`, `turn`, `keys`, `pad`, `touch`, `saves`, `seeds`, `fits` or `room` runs one part, so that several can
 // run side by side. SHOTS=folder also takes pictures. Seeds alone, without a page: seed.test.mjs.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
@@ -50,7 +50,8 @@ const tab = (page, n) => page.evaluate((i) => document.getElementById('makeTabs'
 /** Puts one more of it there, whichever page of the tray it is on. */
 const add = async (page, id) => { await page.evaluate((i) => document.querySelector(`[data-make="${i}"]`).click(), id); await page.waitForTimeout(150); };
 const does = (page, what) => page.evaluate((w) => [...document.querySelectorAll(`[data-makes=${w}]`)].at(-1).click(), what);
-const toast = (page) => page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; });
+// It goes after three seconds, which can be over on GitHub before one has asked. What it said is still in it then.
+const toast = (page) => page.evaluate((late) => { const t = document.getElementById('toast'); return t && (late || !t.hidden) ? t.textContent : ''; }, !!process.env.CI);
 /** Whether one can walk there from the door. */
 const walks = (page, id) => page.evaluate((i) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(i), i); for (let n = 0; n < 2500; n++) if (h.walk(0.02, 0, 0) === i) return true; return false; }, id);
 /** Takes another seed in, as somebody else would. */
@@ -141,7 +142,7 @@ const parts = { quick: async () => {
   await page.context().close();
   // As much as there may be.
   const many = await open(DESK, { first: seed({ decor: Array.from({ length: 300 }, (_, i) => ['rug', 20 + (i % 30) * 2.8, 48 + Math.floor(i / 30) * 2.5, 0, 0.5]), pillars: [] }) });
-  await add(many, 'palm'); check('there is an end to it, and one is told', (await kept(many)).decor.length === 300 && (await toast(many)).includes('300'), await toast(many)); await shot(many, 'many'); await many.context().close();
+  await add(many, 'palm'); const told = await toast(many); check('there is an end to it, and one is told', (await kept(many)).decor.length === 300 && told.includes('300'), told); await shot(many, 'many'); await many.context().close();
 }, walls: async () => { // A larger house.
   const page = await open(DESK);
   const made = () => page.evaluate(() => { window.__old = window.__hall; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));
@@ -167,7 +168,7 @@ const parts = { quick: async () => {
   await page.context().close();
 }, keys: async () => {
   const page = await open(DESK), key = (...all) => all.reduce((p, k) => p.then(() => page.keyboard.press(k)).then(() => page.waitForTimeout(60)), Promise.resolve());
-  const c0 = await cam(page); await key('ArrowRight', 'ArrowRight'); await page.waitForTimeout(400); check('the arrows look around while one holds nothing', (await cam(page)).x > c0.x + 2 || (await cam(page)).x === 125, JSON.stringify([c0, await cam(page)]));
+  const c0 = await cam(page); await key('ArrowRight', 'ArrowRight'); await page.waitForFunction((x) => window.__hall.free.x > x + 2, c0.x, { timeout: 2000 }).catch(() => {}); check('the arrows look around while one holds nothing', (await cam(page)).x > c0.x + 2 || (await cam(page)).x === 125, JSON.stringify([c0, await cam(page)]));
   await key('Equal', 'Equal', 'Minus'); check('+ and - zoom', (await cam(page)).d < c0.d);
   await key('Tab'); const first = await held(page); await key('Tab'); check('Tab goes from one to the next', !!first && (await held(page)) !== first, first); await key('Shift+Tab'); check('and back', (await held(page)) === first);
   await key('Enter'); check('Enter puts it down', !(await held(page))); await key('Enter'); check('and takes hold of what is in the middle', (await held(page)) === first, `${first} ${await held(page)}`);

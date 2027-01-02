@@ -1,6 +1,6 @@
 // The climb: the rules on their own, then the page with keys, a gamepad and thumbs.
 // Needs `bun build.mjs --climb` first. `rules`, `floors` or `page` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

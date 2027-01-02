@@ -4,16 +4,17 @@
 // is used here too, see two.mjs, and `modded(window)` if it can tell that the numbers are those of its first .json sample.
 // `--touch` is three phones, and with `--wide` they lie on their side, which some games ask for.
 // With `--served` the room is on a server. It knows nothing of mods, so in the frames a player leads as anywhere else.
-import { chromium } from 'playwright-core';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
 import { padIn } from './gamepad.mjs';
-import { SEAT } from './seat.mjs';
+import { SEAT, goesOn } from './seat.mjs';
 
 let failures = 0;
 const args = process.argv.slice(2), touch = args.includes('--touch'), wide = args.includes('--wide'), served = args.includes('--served'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const named = args.filter((a) => !a.startsWith('--')), ids = named.includes('all') ? readdirSync('games').sort().filter((id) => existsSync(`games/${id}/src/mods.ts`) && existsSync(`games/${id}/online.test.mjs`)) : named.length ? named : ['siege'];
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 const html = { headers: { 'content-type': 'text/html' } };
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = new URL(req.url).pathname, file = `dist${path}`;
@@ -24,7 +25,7 @@ const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   return existsSync(file) ? new Response(readFileSync(file), { headers: { 'content-type': extname(file) === '.js' ? 'text/javascript' : 'application/octet-stream' } }) : new Response('', { status: 404 });
 } });
 mkdirSync('dist/out/two', { recursive: true });
-const browser = await chromium.launch({ ...(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const id of ids) {
 const kit = await import(resolve(`games/${id}/online.test.mjs`)), start = kit.start ?? (async (f) => { await f.waitForSelector('#start:visible', { timeout: 60000 }); await f.evaluate(() => document.querySelector('#start').click()); });
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); return ok; };
@@ -126,10 +127,8 @@ try {
   check('one who says yes later comes in', await three(fc) && await three(fa) && await fa.evaluate(() => !!window.__party.deal), await fa.evaluate(() => `${window.__party.table.people.length} ${!!window.__party.deal}`));
   await sides[0].seat.evaluate(() => window.go());
   await page.waitForTimeout(1500);
-  const t = kit.time ?? kit.same, was = t && await fb.evaluate(t);
-  await page.waitForTimeout(1200);
   if (kit.ends) check('the one who deals goes, and the round ends, but not the mod', await fb.evaluate(() => !window.__party.deal && window.__party.table.leads) && await framed(b));
-  else check('the lead goes, and the round goes on with the mod', await fb.evaluate(() => !!window.__party.deal && window.__party.table.leads) && JSON.stringify(was) !== JSON.stringify(await fb.evaluate(t)));
+  else { const [was, now] = await goesOn(fb, kit.time ?? kit.same); check('the lead goes, and the round goes on with the mod', await fb.evaluate(() => !!window.__party.deal && window.__party.table.leads) && JSON.stringify(was) !== JSON.stringify(now)); }
   check('no result and no coins are kept', await purse() === had && await b.evaluate(() => !Object.keys(localStorage).some((k) => /mods_kept/.test(k))), `${had} ${await purse()}`);
   // The new first one ends it.
   await fb.evaluate(() => parent.postMessage({ syndroo: 'say', said: { do: 'leave' } }, '*'));

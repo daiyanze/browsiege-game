@@ -1,6 +1,6 @@
 // Films the patiences for their card on the website: eight seconds of three games, and a still.
 // bun games/patience/tools/film.mjs <folder> [language], after `bun build.mjs --patience`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

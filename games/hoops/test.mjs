@@ -605,7 +605,7 @@ async function rules() {
 }
 
 async function page(options, work) {
-  const { chromium } = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs'));
+  const { chromium } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const c = await browser.newContext(options);
   const p = await c.newPage();
@@ -845,7 +845,7 @@ async function touch() {
 
 /** All five languages, on the smallest phones: nothing left in Chinese, nothing cut off, and a way back to the list of games. */
 async function languages() {
-  const { chromium } = await import('playwright').catch(() => import('/opt/node22/lib/node_modules/playwright/index.mjs'));
+  const { chromium } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const html = readFileSync('dist/hoops/index.html', 'utf8');
   await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt-BR'].map(async (lang) => {

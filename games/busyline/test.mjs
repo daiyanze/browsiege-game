@@ -2,10 +2,11 @@
 //   bun games/busyline/test.mjs [rules|page]     (the page needs dist/busyline: bun build.mjs --busyline)
 import { controls, pick } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
-import { createRequire } from 'node:module';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? `  (${extra})` : ''}`); if (!ok) failures++; };
+/** On GitHub's computers, where the processor draws, with a sixth of the dots: the page is as large as ever, and a picture comes sooner. */
+const ROUGH = process.env.CI ? { deviceScaleFactor: 0.4 } : {};
 const only = process.argv[2];
 
 if (!['page', 'desk', 'phone'].includes(only)) {
@@ -304,7 +305,8 @@ if (!['page', 'desk', 'phone'].includes(only)) {
     { const b = new Sim(1021, 8, 'short', 0, 36, true), minds = new Bots(b, 116), at = {}; let raids = 0;
       for (let n = 0; n < HZ * 300 && b.s.over === null; n++) { b.step(minds.think()); if (n % 60 || n < HZ * 40) continue; for (const q of b.s.people) { if (q.hp <= 0 || q.car >= 0) continue; const o = (at[q.kit.job] ??= [0, 0, 0]), h = b.ground.houseAt(q.x, q.z), m = minds.minds[q.id]; o[0]++; if (h && q.y > h.base + FLOOR * 0.9) o[1]++; if (b.flagAt(q) >= 0) o[2]++; if (q.kit.job === 'assault' && m.perch?.house && minds.loud[q.team].has(m.perch.house)) raids++; } }
       const up = (j) => at[j][1] / at[j][0], ring = (j) => at[j][2] / at[j][0]; check('snipers are upstairs most and leave the flag to the others, assaults are at it most and go up to whoever shoots from a window', up('sniper') > 0.35 && ring('sniper') < 0.12 && ring('assault') > ring('sniper') && raids > 0, `${JSON.stringify(at)} ${raids}`); check('the others go up into houses on their way, too', ['medic', 'support', 'engineer'].every((j) => up(j) > 0.15), ['medic', 'support', 'engineer'].map((j) => up(j).toFixed(2)).join()); }
-    check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
+    // Who dies in a plane may come down beyond the edge.
+    check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || p.hp <= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
     const sim = new Sim(4, 8, 'short'), bots = new Bots(sim, 5);
     while (sim.s.over === null && sim.s.tick < HZ * 2400) sim.step(bots.think());
     const foot = new Sim(4, 8, 'short', 0, 36, false), minds = new Bots(foot, 5), odd = [];
@@ -315,16 +317,18 @@ if (!['page', 'desk', 'phone'].includes(only)) {
 }
 
 if (only !== 'rules') {
-  const { chromium } = await (async () => { try { return createRequire(import.meta.url)('playwright'); } catch { return import('/opt/node22/lib/node_modules/playwright/index.mjs'); } })();
+  const { chromium } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [], asked = [];
   if (only !== 'phone') {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ ...ROUGH, viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (/^https?:/.test(r.url())) asked.push(r.url()); });
   await page.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
+  /** Let go and pressed again before the next picture is one long press. */
+  const apart = () => get(() => new Promise((f) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(f)), 50)));
   // Vehicles are there unless one says otherwise, and that is remembered.
   const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(document.getElementById('about').textContent + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
@@ -351,8 +355,8 @@ if (only !== 'rules') {
   await until(() => window.busyline.sim.s.people[0].hp > 0);
   check('one comes in with what was chosen', await get(() => { const { kit } = window.busyline.sim.s.people[0]; return kit.main === 'refresher' && kit.toss === 'pinMine'; }) && !await page.isVisible('#deploy'));
   const x = await get(() => window.busyline.sim.s.people[0].x);
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
-  check('W walks ahead', await get(() => window.busyline.sim.s.people[0].x) > x + 0.5);
+  await page.keyboard.down('KeyW'); const ahead = await page.waitForFunction((x) => window.busyline.sim.s.people[0].x > x + 0.5, x, { timeout: 5000 }).then(() => true, () => false); await page.keyboard.up('KeyW');
+  check('W walks ahead', ahead);
   await page.mouse.move(480, 270); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
   check('the mouse shoots', await get(() => { const p = window.busyline.sim.s.people[0]; return p.ammo.refresher.mag < 32; }));
   // Down, helped up, and the key of the own job.
@@ -368,7 +372,7 @@ if (only !== 'rules') {
   await page.keyboard.down('KeyE'); const towed = await until(() => window.busyline.sim.s.people[0].tow === 1 && /松开/.test(document.getElementById('tip').textContent)).then(() => true, () => false); await page.waitForTimeout(300);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tow.png` });
   await page.keyboard.up('KeyE'); check('holding E drags, letting go stops it', towed && await until(() => window.busyline.sim.s.people[0].tow < 0).then(() => true, () => false) && await get(() => window.busyline.sim.s.packs.filter((o) => o.by === 1).length === 1));
-  await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((o) => o.by === 1) && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false));
+  await apart(); await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((o) => o.by === 1) && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [p.kit.main, p.tow, p.hp, p.car, sim.s.packs.map((o) => [o.by, Math.hypot(o.x - p.x, o.z - p.z).toFixed(1)]), document.getElementById('big').textContent, document.getElementById('tip').textContent]; })));
   // What one gets for a kill stands under the cross, and the table goes by it.
   await get(() => { const { sim, bots } = window.busyline, foes = sim.s.people.filter((o) => o.team && o.car < 0).slice(0, 2); foes.forEach((o) => Object.assign(o, { hp: 10, back: 0, safe: 0, armor: 0 })); let once = true; const f = sim.step; sim.step = function (all) { f.call(this, all); if (once) { once = false; foes.forEach((o, n) => this.hurt(o, 99, 0, 'patcher', n === 1)); } }; });
   check('a kill shows under the cross, a shot to the head with a skull', await until(() => !document.getElementById('gains').hidden && document.querySelectorAll('#gain canvas').length === 2 && /爆头.*\+225/.test(document.getElementById('gained').textContent)).then(() => true, () => false), await page.textContent('#gained'));
@@ -379,7 +383,7 @@ if (only !== 'rules') {
   await page.keyboard.down('Tab'); await page.waitForTimeout(300); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/table.png` });
   check('the table goes by points', await get(() => { const all = [...document.querySelectorAll('#score tr')].slice(1).map((r) => +r.children[1].textContent); return all.length > 2 && all[0] >= 225 && all.every((n, i) => !i || n <= all[i - 1]); })); await page.keyboard.up('Tab');
   // Shadows of the whole map cost more than a picture, so a wall that loses a piece must not draw them anew each time.
-  const redrawn = await get(async () => { const { sim, view } = window.busyline, h = sim.ground.houses.findIndex((q) => q.floors > 1), map = view.stage.painter.gl.shadowMap, r = view.stage.render; let n = 0, k = 0; view.stage.render = function () { k++; if (map.needsUpdate) n++; return r.call(this); }; for (let i = 0; i < 8; i++) { sim.ground.dirty.add(h); await new Promise((f) => setTimeout(f, 150)); } view.stage.render = r; return [n, k, sim.ground.dirty.has(h)]; });
+  const redrawn = await get(async () => { const { sim, view } = window.busyline, h = sim.ground.houses.findIndex((q) => q.floors > 1), map = view.stage.painter.gl.shadowMap, r = view.stage.render; let n = 0, k = 0; view.stage.render = function () { k++; if (map.needsUpdate) n++; return r.call(this); }; for (let i = 0; i < 8 || (k <= 5 && i < 80); i++) { sim.ground.dirty.add(h); await new Promise((f) => setTimeout(f, 150)); } view.stage.render = r; return [n, k, sim.ground.dirty.has(h)]; });
   check('pieces out of a wall do not draw all shadows again', redrawn[0] <= 1 && redrawn[1] > 5 && !redrawn[2], redrawn.join(' '));
   // Down and dragged, one reads by whom.
   await get(() => { const { sim, bots } = window.busyline, [p, q] = sim.s.people; q.hp = 100; q.down = 0; p.safe = 0; sim.hurt(p, 999, -1, 'errorNade', false); bots.think = () => ({ 1: { mx: 0, mz: 0, yaw: 0, pitch: 0, use: true } }); });
@@ -393,13 +397,15 @@ if (only !== 'rules') {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/revive.png` });
   check('holding F gets somebody up, a tap does not', await until(() => window.busyline.sim.s.people[1].hp > 0).then(() => true, () => false) && only === 0 && saves, `${only} ${saves}`); await page.keyboard.up('KeyF');
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; p.cool = 0; });
+  await apart();
   await page.keyboard.press('KeyF');
   check('F puts a box down', await until(() => window.busyline.sim.s.boxes.some((b) => b.by === 0) && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
   // A tap that comes and goes between two pictures still counts.
+  await apart();
   const quick = await get(async () => {
     const { sim } = window.busyline, [p] = sim.s.people, frame = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
     const seen = async (go, done) => { go(); for (let i = 0; i < 40; i++) { await frame(); if (done()) return true; } return false; };
-    p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
+    p.kit.job = 'support'; p.item = 1; p.hand = p.kit.main; p.reload = 0; p.cd = p.cool = 0; const a = p.ammo[p.hand]; a.mag = 5; a.spare = 60; sim.s.boxes = [];
     const box = await seen(() => key('KeyF'), () => sim.s.boxes.some((b) => b.by === 0)), load = await seen(() => key('KeyR'), () => p.reload > 0);
     p.reload = 0; p.cd = 0; p.load = 0; a.mag = 5; const had = a.mag, shot = await seen(() => { for (const t of ['mousedown', 'mouseup']) document.querySelector('canvas').dispatchEvent(new MouseEvent(t, { button: 0, bubbles: true })); }, () => a.mag < had);
     return { box, load, shot };
@@ -483,7 +489,7 @@ if (only !== 'rules') {
   if (only !== 'desk') {
 
   // The same with two thumbs, on a phone lying on its side and then upright.
-  const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+  const phone = await (await browser.newContext({ ...ROUGH, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
   phone.on('pageerror', (e) => errors.push(e.message));
   await phone.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
   await phone.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);
@@ -558,7 +564,10 @@ if (only !== 'rules') {
   check('what a kill gives shows under the cross on a phone, clear of the buttons', await wait(() => !document.getElementById('gains').hidden) && await ask(() => { const a = document.getElementById('gains').getBoundingClientRect(); return a.top > innerHeight / 2 + 10 && a.left > 0 && a.right < innerWidth && [...document.querySelectorAll('#pad [data-b]')].every((b) => { const r = b.getBoundingClientRect(); return !r.width || r.right < a.left || r.left > a.right || r.bottom < a.top || r.top > a.bottom; }); }));
   const [ux, uy] = await spot('use'); await put(4, ux, uy); check('held, it drags', await wait(() => window.busyline.sim.s.people[0].tow === 1)); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-tow.png` }); await phone.waitForTimeout(300); await lift(4);
   check('and lets go with the thumb', await wait(() => window.busyline.sim.s.people[0].tow < 0) && await ask(() => window.busyline.sim.s.packs.filter((q) => q.by === 1).length === 1), await ask(() => JSON.stringify([window.busyline.sim.s.packs.map((q) => [q.by, q.t]), window.busyline.sim.s.people[0].tow, window.busyline.sim.s.people[0].hp])));
-  await tap('use'); check('tapped, it takes the pack', await wait(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((q) => q.by === 1)));
+  // Where a picture takes half a second, a tap that lasts over two of them is a hold: then once more.
+  const took = () => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((q) => q.by === 1);
+  for (let n = 0; n < 4 && !await ask(took); n++) { await tap('use'); await phone.waitForFunction(took, null, { timeout: 1500 }).catch(() => {}); }
+  check('tapped, it takes the pack', await ask(took));
   await ask(() => { const { sim } = window.busyline, [p, q] = sim.s.people; Object.assign(p, { hp: 100, build: 0, cool: 0, item: 2, reload: 0 }); p.kit = { ...p.kit, job: 'medic' }; if (q.car >= 0) sim.cars.leave(q); for (const o of [...sim.s.people, ...sim.s.cars]) if (o !== p && o !== q && Math.hypot(o.x - p.x, o.z - p.z) < 10) o.z += o.z > 60 ? -30 : 30; Object.assign(q, { hp: 100, down: 0, safe: 0, x: p.x + 1, z: p.z, y: p.y }); sim.hurt(q, 999, -1, 'errorNade', false); });
   const says = await wait(() => /按住“急救”/.test(document.getElementById('tip').textContent)), [ix, iy] = await spot('item'); if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/phone-revive.png` });
   await put(3, ix, iy); check('a medic holds the round button to get somebody up', await wait(() => window.busyline.sim.s.people[1].hp > 0) && says, await phone.textContent('#tip')); await lift(3);

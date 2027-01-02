@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { plug } from '../../test/gamepad.mjs';
 
 mkdirSync('dist/out', { recursive: true });
@@ -105,7 +105,7 @@ if (part('wasm')) {
 const pages = ['page', 'keys', 'pad', 'touch', 'words'].filter(part);
 if (pages.length) {
   const url = pathToFileURL('dist/chess/index.html').href;
-  const browser = await chromium.launch(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+  const browser = await chromium.launch();
   const open = async (o = {}, before) => { const c = await browser.newContext({ viewport: { width: 1200, height: 760 }, locale: 'en-GB', ...o }), page = await c.newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(String(e))); const extra = await before?.(page); await page.goto(url); await page.waitForFunction(() => window.chess); return [page, extra]; };
   const spot = (page, cell) => page.evaluate((c) => { const [x, y] = chess.view.spot(c), r = document.getElementById('board').getBoundingClientRect(); return [r.left + x, r.top + y]; }, cell);
   const still = (page) => page.waitForFunction(() => !chess.view.moving);

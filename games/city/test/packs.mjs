@@ -1,14 +1,22 @@
 // Art packs in the real extension: import, switch while playing, delete, and refuse bad files.
 // Needs dist/extension-test/ (bun build.mjs --test) and dist/packs/ (bun games/city/tools/make-packs.mjs).
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createServer } from 'node:http';
+import { crc32, deflateSync } from 'node:zlib';
 
 const tmp = mkdtempSync(join(tmpdir(), 'packs-'));
 mkdirSync('dist/out', { recursive: true });
+/** A picture as a file, with the colour of each of its points. */
+const png = (w, h, color) => {
+  const rows = Buffer.concat(Array.from({ length: h }, (_, y) => Buffer.from([0, ...Array.from({ length: w }, (_, x) => color(y * w + x)).flat()])));
+  const part = (name, data) => { const b = Buffer.alloc(data.length + 12); b.writeUInt32BE(data.length); b.write(name, 4, 'latin1'); data.copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, data.length + 8)), data.length + 8); return b; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w); head.writeUInt32BE(h, 4); head.set([8, 6], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), part('IHDR', head), part('IDAT', deflateSync(rows)), part('IEND', Buffer.alloc(0))]);
+};
 const url = process.argv[2] || null; // a real page to play on instead of the local one
 const server = createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
@@ -18,7 +26,7 @@ await new Promise((r) => server.once('listening', r));
 const ext = resolve('dist/extension-test');
 const proxy = url && (process.env.HTTPS_PROXY || process.env.https_proxy);
 const ctx = await chromium.launchPersistentContext(join(tmp, 'profile'), {
-  executablePath: '/usr/bin/google-chrome', headless: false,
+  headless: false,
   args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...(proxy ? [`--proxy-server=${proxy}`] : [])],
   viewport: { width: 1360, height: 820 },
 });
@@ -157,7 +165,8 @@ try {
     writeFileSync(join(tmp, 'text.zip'), 'this is not a zip file, just a line of text');
     writeFileSync(join(tmp, 'cut.zip'), readFileSync('dist/packs/my-pack.zip').subarray(0, 9000));
     const small = join(tmp, 'small.png');
-    execFileSync('python3', ['-c', 'import sys;from PIL import Image;Image.new("RGBA",(20,20),(1,2,3,255)).save(sys.argv[1]);im=Image.new("RGBA",(58,68));[im.putpixel((i%58,i//58),(i%256,i//256,9,255)) for i in range(3000)];im.save(sys.argv[2])', small, join(tmp, 'many.png')]);
+    writeFileSync(small, png(20, 20, () => [1, 2, 3, 255]));
+    writeFileSync(join(tmp, 'many.png'), png(58, 68, (i) => (i < 3000 ? [i % 256, i >> 8, 9, 255] : [0, 0, 0, 0])));
     const bad = [
       ['not a zip', join(tmp, 'text.zip'), /不是完整的 zip/],
       ['cut off zip', join(tmp, 'cut.zip'), /不是完整的 zip/],
@@ -174,7 +183,7 @@ try {
       ['broken JSON', variant((d) => writeFileSync(join(d, 'pack.json'), '{"format":1,')), /格式有错/],
       ['a bad id', variant((d, e) => e((j) => (j.id = '../x'))), /id 只能用/],
       ['a newer format', variant((d, e) => e((j) => (j.format = 2))), /更新插件/],
-      ['no pack.json', variant((d) => execFileSync('rm', [join(d, 'pack.json')])), /没有 pack\.json/],
+      ['no pack.json', variant((d) => rmSync(join(d, 'pack.json'))), /没有 pack\.json/],
     ];
     const kept = JSON.stringify(Object.keys(await store()).sort());
     for (const [name, file, want] of bad) {

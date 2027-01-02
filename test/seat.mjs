@@ -8,3 +8,11 @@ window.lobbyTable = { me, served: location.search === '?served', people, say(d, 
 window.go = () => { mine.who.gone = true; document.querySelector('iframe').remove(); for (const s of hub.seats) if (s && s !== mine) s.ear?.changed(); };
 const f = document.createElement('iframe'); f.style.cssText = 'border:0;width:100vw;height:100vh;display:block'; f.allow = 'gamepad'; f.src = '/' + id; document.body.append(f);
 </script>`;
+
+/** What `look` sees in a page now and a little later: as soon as it is something else, or after six seconds if it stays the same. */
+export async function goesOn(page, look) {
+  const was = await page.evaluate(look);
+  let now = was;
+  for (const end = Date.now() + 6000; JSON.stringify(now) === JSON.stringify(was) && Date.now() < end; now = await page.evaluate(look)) await new Promise((f) => setTimeout(f, 100));
+  return [was, now];
+}

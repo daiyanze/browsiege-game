@@ -1,6 +1,6 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
 // phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch`, `maps`, `looks`, `looks2` or `deep` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices, sleep } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -524,7 +524,6 @@ const server = createServer((q, r) => {
 }).listen(0);
 // The three-dimensional view needs a graphics card, or one made of software.
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(options) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
@@ -548,12 +547,12 @@ try {
     const mine = () => page.evaluate(() => window.__escape.sim.s.people[0].bytes);
     check('old bytes are coins now', (await mine()) === 100 && (await kept()) === 100);
     await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n += 77; localStorage.setItem('byte-purse', JSON.stringify(p)); });
-    await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await sleep(80);
+    await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await page.waitForFunction(() => window.__escape.sim.s.people[0].bytes === 80, null, { timeout: 3000 }).catch(() => {});
     check('a purchase costs nothing before the door opens', (await mine()) === 80 && (await kept()) === 177);
-    await page.click('#ready'); await sleep(120);
+    await page.click('#ready'); for (let i = 0; i < 30 && (await kept()) !== 157; i++) await sleep(100);
     check('then it does, and coins from elsewhere stay', (await kept()) === 157, await kept());
     await page.evaluate(() => { const { s } = window.__escape.sim, p = s.people[0]; s.bytes.push({ id: 9999, x: p.x, y: p.y, ox: p.x, oy: p.y, n: 25, t: 9 }); });
-    await sleep(150);
+    for (let i = 0; i < 30 && (await kept()) !== 182; i++) await sleep(100);
     check('what is picked up is kept at once', (await kept()) === 182, await kept());
     await context.close();
   }
@@ -564,7 +563,7 @@ try {
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
     check('arrows move the choice', (await game.getAttribute('#grid [aria-pressed=true]', 'aria-label')) === '负鼠');
     await page.screenshot({ path: 'dist/out/89-escape-pick.png' });
-    await game.click('#grid button:nth-child(8)');
+    await game.click('#grid button:nth-child(8)'); await game.waitForTimeout(60); check('and the line below says who it is', await game.evaluate(() => document.querySelector('.mn-sum').textContent.startsWith(document.querySelector('#grid [aria-pressed=true]').ariaLabel)));
     check('a click chooses, and the words follow', (await game.textContent('#name')) === '企鹅');
     await game.click('#start');
     check('the round has the chosen hero', (await game.evaluate(() => window.__escape.sim.s.people[0].hero)) === 'penguin');
@@ -575,14 +574,12 @@ try {
     check('the shop is open, with something to spend', t.open && t.bytes === 30 && t.prep > 18);
     await page.keyboard.press('d');
     await page.keyboard.press('e');
-    await sleep(80);
-    t = await till();
+    for (let i = 0; i < 30 && (t = await till()).gun !== 'copyPaste'; i++) await sleep(100);
     check('keys choose and buy', t.gun === 'copyPaste' && t.bytes === 5, `${t.gun} ${t.bytes}`);
     await page.screenshot({ path: 'dist/out/89-escape-shop.png' });
     await game.click('#shelves button:nth-child(3)');
     await game.click('#buy');
-    await sleep(80);
-    t = await till();
+    for (let i = 0; i < 30 && (t = await till()).gun !== 'shotgun'; i++) await sleep(100);
     check('so do clicks, with the first gun going back', t.gun === 'shotgun' && t.bytes === 10 && t.saved === 30, `${t.gun} ${t.bytes}`);
     await page.keyboard.press('b');
     await sleep(60);
@@ -615,9 +612,10 @@ try {
     check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'dist/out/90-escape-play.png' });
     // The first hole on the way comes with a warning.
-    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
     await page.keyboard.down('w');
-    await sleep(250);
+    await sleep(100);
+    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
+    await game.waitForFunction(() => document.getElementById('small').textContent.includes('掉进缺口'), null, { timeout: 2000 }).catch(() => {});
     await page.keyboard.up('w');
     const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
     check('a notice stays out of the way ahead', await game.evaluate(() => { const b = document.getElementById('banner').getBoundingClientRect(); return b.bottom < innerHeight * 0.3 && b.height < 60 && b.width < innerWidth * 0.5; }));
@@ -671,6 +669,8 @@ try {
     await tap('#buy');
     await page.screenshot({ path: `dist/out/94-escape-shop${turn ? '-wide' : ''}.png` });
     check(`${name}: taps buy`, await game.evaluate(() => window.__escape.sim.s.people[0].gun === 'shotgun'));
+    // Whatever is said from here on, as the next hold may begin at any time and say something else.
+    await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
     await tap('#ready');
     await game.evaluate(() => { const p = window.__escape.sim.s.people[0]; p.gun = 'rifle'; p.ammo = 30; });
     await touch('touchStart', [[120, 280, 1]]);
@@ -696,14 +696,17 @@ try {
     await touch('touchEnd', []);
     // Thumbs have no key to jump: walking on does it.
     const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
-    // Whatever was said since, as the next hold may begin at any time and say something else.
-    await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
-    await jumped(600, 149 * 40 + 30);
+    // Under way already when put before it: where a picture takes long, the hole is behind before the next look ahead.
     await touch('touchStart', [[150, 300, 3]]);
     await touch('touchMove', [[150, 240, 3]]);
+    await sleep(100);
+    await jumped(600, 149 * 40 + 30);
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
+    // It is said in a picture in which the hole is just ahead: with few pictures a walker can be past it between two of them.
+    const told = () => game.waitForFunction(() => window.said.join().includes('掉进缺口'), null, { timeout: 1500 }).then(() => true, () => false);
+    for (let i = 0; i < 5 && !(await told()); i++) await jumped(600, 149 * 40 + 30);
     const said = await game.evaluate(() => window.said);
     check(`${name}: and says what falling in does`, said.includes('掉进缺口会直接变成丧尸'), said.join(' '));
     await jumped(440, 126 * 40 + 24);
@@ -727,7 +730,7 @@ try {
     await page.keyboard.press('f');
     check('the round is on that map', (await on()).mode === 'play' && (await on()).map === 'lift');
     check('2 chose the hardest level, and the round has it', hard === '噩梦' && (await game.evaluate(() => window.__escape.sim.s.level)) === 2, hard);
-    await page.keyboard.press('Enter'); await sleep(150);
+    await page.keyboard.press('Enter'); for (let i = 0; i < 30 && !/秒后有人变异/.test((await on()).goal); i++) await sleep(100);
     check('and says where to go there', /秒后有人变异/.test((await on()).goal), (await on()).goal);
     await context.close();
     for (const name of ['iPhone 13', 'iPhone 13 landscape']) {

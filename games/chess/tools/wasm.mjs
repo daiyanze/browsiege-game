@@ -4,7 +4,6 @@
 // bun runs JavaScript as Safari does, `node` or `chrome` as Chrome does. On 2027-01-02, against the search of before, which was plain
 // JavaScript: the same moves, 1.85 times as many positions a second in Chrome, 1.3 times in bun. 442000 positions against 250000 won 52, drew 43, lost 19.
 import { build } from 'esbuild';
-import { existsSync } from 'node:fs';
 
 const [what = 'speed', ...rest] = process.argv.slice(2), [n = 16, one = 250000, two = 250000] = rest.filter((x) => x !== 'chrome').map(Number);
 const { outputFiles: [{ text: code }] } = await build({ stdin: { contents: `
@@ -27,7 +26,7 @@ const { outputFiles: [{ text: code }] } = await build({ stdin: { contents: `
     return r;
   };`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
 if (rest.includes('chrome')) {
-  const { chromium } = await import('playwright-core'), b = await chromium.launch(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {}), p = await b.newPage();
+  const { chromium } = await import('../../../shared/tools/browser.mjs'), b = await chromium.launch(), p = await b.newPage();
   try { await p.addScriptTag({ content: code, type: 'module' }); await p.waitForFunction(() => globalThis.speed); console.log(await p.evaluate(([n, k]) => globalThis.speed(n, k), [n, one])); } finally { await b.close(); }
 } else {
   await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));

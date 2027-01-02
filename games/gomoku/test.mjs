@@ -2,7 +2,7 @@
 // Needs `bun build.mjs --gomoku` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `sizes` runs one part, and they can run at the same time.
 import { spawnSync } from 'node:child_process';
 import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

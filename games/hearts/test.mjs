@@ -4,7 +4,6 @@ import { spawnSync } from 'node:child_process';
 import { rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
 import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
@@ -98,7 +97,7 @@ if (part('bots')) {
 
 const pages = ['page', 'keys', 'pad', 'touch', 'words'].filter(part);
 if (pages.length) {
-  const { chromium, devices } = createRequire('/')('playwright');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch(), url = pathToFileURL('dist/hearts/index.html').href;
   const open = async (opts = {}, to = url) => { const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(to); return page; };
   const turn = (f) => f.waitForFunction(() => hearts.mine && !document.querySelector('#hand.dealt') || !document.getElementById('done').hidden, null, { timeout: 20000 });

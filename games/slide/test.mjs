@@ -1,7 +1,7 @@
 // The lane shooter: the rules on their own, then the page with keys and mouse, on an emulated phone and with a gamepad.
 // Needs `bun build.mjs --slide` first. `rules`, `keys`, `touch`, `pad` or `words` runs one part.
 import { rules, settings, shut } from '../../test/menu-way.mjs';
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -164,7 +164,7 @@ if (part('kit')) await Promise.all([['keys', { viewport: { width: 960, height: 6
   await page.evaluate(() => { localStorage['byte-kit'] = '{"bag":{"plaster":1},"take":{"item":"plaster"}}'; slide.start(); }); await clear(page);
   await page.evaluate(() => { const s = slide.sim.s; s.hp = slide.sim.health * 0.3; s.safe = 0; s.things = [{ is: 'bar', y: s.at + 0.6, from: -6, to: 6, done: false }]; });
   await page.waitForFunction(() => !JSON.parse(localStorage['byte-kit']).bag.plaster, null, { timeout: 4000 }).catch(() => {});
-  if (how === 'keys') await page.screenshot({ path: '/tmp/k-slide.png' });
+  if (how === 'keys') await page.screenshot({ path: 'dist/out/slide-keys.png' });
   check(`${how}: a plaster is used up when it helps`, !(await kit()).bag.plaster);
   await page.evaluate(() => { slide.sim.s.phase = 'run'; }); await clear(page); await page.evaluate(() => { localStorage['byte-kit'] = '{}'; slide.start(); }); await clear(page); await toEnd(page);
   check(`${how}: without anything there is no mark`, !(await last()).k);
@@ -184,8 +184,8 @@ if (part('keys')) {
   await page.keyboard.press('Escape'); const t = await page.evaluate(() => slide.sim.s.tick); await page.waitForTimeout(150);
   check('Escape stops the clock', await page.evaluate((k) => slide.mode === 'paused' && slide.sim.s.tick === k, t));
   await page.keyboard.press('Enter'); check('Enter goes on', (await phase(page)).startsWith('play'));
-  await page.evaluate(() => { const s = slide.sim.s; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; });
-  const had = await page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n);
+  // What is in the purse is read in the same breath: a quick computer has the first coin down before the next question.
+  const had = await page.evaluate(() => { const s = slide.sim.s, n = JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; return n; });
   await page.waitForFunction(() => slide.sim.s.coins >= 10, null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(80);
   const got = await page.evaluate(() => ({ made: slide.sim.s.coins, n: JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n, seen: !document.querySelector('.coin-drops').hidden, hud: +document.querySelector('#bytes').textContent }));

@@ -1,7 +1,7 @@
 // The billiards: how balls move and the three sets of rules on their own, then the page with a mouse, a gamepad
 // and a finger. Needs `bun build.mjs --pool` first. `rules`, `mouse`, `camera`, `games`, `touch`, `pad`
 // or `sizes` runs one part, `sizes 1` also leaves pictures of every screen in dist/out.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -145,8 +145,10 @@ if (only !== 'rules') {
     await page.keyboard.press('v'); await page.waitForTimeout(900);
     await page.mouse.move(600, 300); s = await get(page); await page.mouse.move(700, 300); n = await get(page);
     check('mouse: in depth it turns', n.deep && Math.abs(n.angle - s.angle) > 0.1);
-    s = await get(page); await page.keyboard.press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
-    await page.keyboard.press('e'); const one = (await get(page)).lift; await page.keyboard.down('e'); await page.waitForTimeout(700); await page.keyboard.up('e'); n = await get(page); await page.keyboard.press('q'); s = await get(page);
+    // A fast computer is back before the page has made its next picture, which is when it looks at the keys.
+    const press = async (key) => { await page.keyboard.press(key); await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); };
+    s = await get(page); await press('Shift+ArrowRight'); n = await get(page); check('keys: Shift and an arrow turn by a hair', n.angle - s.angle > 1e-4 && n.angle - s.angle < 0.003, (n.angle - s.angle).toFixed(4));
+    await press('e'); const one = (await get(page)).lift; await page.keyboard.down('e'); await page.waitForTimeout(700); for (let i = 0; i < 50 && (await get(page)).lift < one + 0.06; i++) await page.waitForTimeout(200); await page.keyboard.up('e'); n = await get(page); await press('q'); s = await get(page);
     check('keys: E raises the cue, Q lowers it', one > 0.01 && one < 0.03 && n.lift > one + 0.05 && s.lift < n.lift, `${one.toFixed(3)} ${n.lift.toFixed(3)} ${s.lift.toFixed(3)}`);
     await page.click('#lift'); { const b = await page.locator('#lift svg').boundingBox(); await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.7); await page.mouse.down(); await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.3, { steps: 3 }); await page.mouse.up(); }
     n = await get(page); check('mouse: the small cue is raised by its back', n.lift > 0.7 && n.lift < 1.05 && n.shots === 1, n.lift.toFixed(2)); await page.keyboard.press('x');
@@ -156,7 +158,7 @@ if (only !== 'rules') {
     check('pause and on again', paused === 'paused' && (await get(page)).mode === 'play');
     await page.keyboard.press('Escape'); 
     // A second page, as what a page from a file has kept is sometimes not there yet when it is loaded again at once. Even that may be too early.
-    let same = false; for (let i = 0; i < 4 && !same; i++) { const next = await c.newPage(); await next.goto(url); await start(next); same = await next.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep); }
+    let same = false; for (let i = 0; i < 8 && !same; i++) { if (i) await page.waitForTimeout(300); const next = await c.newPage(); await next.goto(url); await start(next); same = await next.evaluate(() => pool.set.kind === 'eight' && pool.set.two && pool.set.deep); }
     check('what was chosen is kept', same);
     await c.close();
   }

@@ -114,7 +114,7 @@ if (part('rules')) {
   check('every combination of a hand is one', Array.from({ length: 200 }, (_, i) => Game.deal(i).s.hands[0]).every((h) => combos(h).every((c) => read(c) && new Set(c).size === c.length)));
 }
 if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch(), url = pathToFileURL('dist/admin/index.html').href;
   const desk = { viewport: { width: 1280, height: 760 } };
   const open = async (opts, where = url, before = null) => {

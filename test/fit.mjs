@@ -2,7 +2,7 @@
 // Nobody has to scroll on it, on phones held either way, tablets and small windows, in five languages. What was folded
 // into a button (`fitted` in shared/content/fit.ts) opens and fits too, by touch, keyboard and gamepad.
 // `PICS=<folder>` for pictures, `LANGS=de,fr` for some of the languages.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { plug } from './gamepad.mjs';
@@ -12,7 +12,8 @@ if (pics) mkdirSync(pics, { recursive: true });
 /** Played with the phone on its side only: upright there is but a picture that says so. */
 const SIDEWAYS = ['closeall'];
 const TOUCH = [[390, 664], [375, 547], [360, 560], [844, 340], [667, 325], [1024, 698]], MOUSE = [[1366, 650], [1280, 760]];
-const list = (asked.length ? asked : readdirSync('games').filter((id) => id !== 'city')).filter((id) => existsSync(`dist/${id}/index.html`));
+const list = (asked.length ? asked : readdirSync('games').filter((id) => id !== 'city')).filter((id) => existsSync(process.env.IDS ? `games/${id}/build.mjs` : `dist/${id}/index.html`));
+if (process.env.IDS) { console.log('IDS', ...list); process.exit(); }
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
 
@@ -51,7 +52,7 @@ async function look(id, lang) {
     const { page, errors, close } = await open(id, lang, { viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
     for (const [width, height] of sizes) {
       if (height > width && SIDEWAYS.includes(id)) continue;
-      await page.setViewportSize({ width, height }); await page.waitForTimeout(160);
+      await page.setViewportSize({ width, height }); await page.waitForTimeout(160); await page.evaluate(() => new Promise((f) => { let n = 4; const go = () => (n-- ? requestAnimationFrame(go) : f()); go(); }));
       const see = async (what) => {
         if (pics) await page.screenshot({ path: `${pics}/${id}-${lang}-${width}-${what}.png` });
         const w = await page.evaluate(wrong, touch); if (w) bad.push(`${width}x${height} ${what}: ${w}`);
@@ -91,9 +92,9 @@ async function hands(id) {
     await close();
   }
 }
-// One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
+// Four at once, or two on GitHub's slow computers. One language after the other, so that the games in 3D, which are slow without a graphics card, are not all open at once.
 const jobs = [...LANGS.flatMap((l) => list.map((id) => [id, () => look(id, l)])), ...list.map((id) => [id, () => hands(id)])];
-await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
+await Promise.all((process.env.CI ? [0, 1] : [0, 1, 2, 3]).map(async () => { while (jobs.length) { const [id, job] = jobs.shift(); await job().catch((e) => check(`${id}: to the end`, false, e.message.split('\n').slice(0, 9).join(' '))); } }));
 await browser.close();
 console.log(fails ? `${fails} failed` : `all passed (${list.length} games)`);
 process.exit(fails ? 1 : 0);

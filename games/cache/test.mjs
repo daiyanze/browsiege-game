@@ -1,7 +1,7 @@
 // The cache: the rules by themselves, then the page with a finger, keys and a gamepad. Needs `bun build.mjs --cache`.
 // bun games/cache/test.mjs [rules] [keys] [touch] [pad] [words]
 import { pick as choose, to } from '../../test/menu-way.mjs';
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -130,8 +130,9 @@ if (pages.length) {
     await p.keyboard.press('KeyF'); await ready(p);
     none('keys: nothing lies on anything during a level', await faults(p));
     // A move as one makes it: to the stone, take it, push it.
+    // Let go and pressed again before the next picture would be one press.
     const play = async () => {
-      const [a, b] = await p.evaluate(() => gems.swaps()), at = await p.evaluate(() => gems.at), tap = async (k, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(40); } };
+      const [a, b] = await p.evaluate(() => gems.swaps()), at = await p.evaluate(() => gems.at), tap = async (k, n) => { for (let i = 0; i < n; i++) { const was = await p.evaluate(() => gems.at); await p.keyboard.press(k, { delay: 40 }); await p.waitForFunction((w) => gems.at !== w, was, { timeout: 3000 }).catch(() => {}); await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); } };
       const [dx, dy] = [(a % 7) - (at % 7), Math.floor(a / 7) - Math.floor(at / 7)];
       await tap(dx > 0 ? 'ArrowRight' : 'ArrowLeft', Math.abs(dx)); await tap(dy > 0 ? 'ArrowDown' : 'ArrowUp', Math.abs(dy));
       const there = await p.evaluate(() => gems.at) === a; await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); const took = await p.evaluate(() => gems.held) === a;
@@ -140,8 +141,8 @@ if (pages.length) {
     };
     check('keys: arrows go to a stone, Space takes it, a direction swaps', await play() && await moved(p, 1)); await ready(p);
     await p.keyboard.press('KeyH', { delay: 40 }); await p.waitForTimeout(60); check('keys: H shows a move', await p.evaluate(() => gems.hint.length) === 2);
-    await p.evaluate(() => { gems.sim.s.people[0].charge = 99; }); await p.keyboard.press('KeyF', { delay: 40 }); await p.waitForTimeout(80); const aims = await p.evaluate(() => gems.aims);
-    await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('ArrowUp', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(120);
+    await p.evaluate(() => { gems.sim.s.people[0].charge = 99; }); await p.keyboard.press('KeyF', { delay: 40 }); await p.waitForTimeout(80); const aims = await p.evaluate(() => gems.aims), top = await p.evaluate(() => gems.at < 7);
+    await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press(top ? 'ArrowDown' : 'ArrowUp', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(120);
     check('keys: F asks for two places, and then the fox swaps them', aims && await p.evaluate(() => gems.sim.s.people[0].used === 1 && !gems.aims)); await ready(p);
     const [x, y] = await p.evaluate(() => gems.swaps()), [ax, ay] = await spot(p, x), [bx, by] = await spot(p, y), n = await moves(p); await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(bx, by, { steps: 4 }); await p.mouse.up(); check('mouse: pulling a stone aside swaps it', await moved(p, n + 1)); await ready(p);
     await p.keyboard.press('Escape'); const held = await p.evaluate(() => gems.sim.s.tick); await p.waitForTimeout(200); check('keys: Escape stops, nothing goes on', await p.evaluate((t) => gems.mode === 'paused' && gems.sim.s.tick === t, held)); none('keys: the pause page fits', await faults(p)); await p.keyboard.press('Enter'); await p.waitForFunction(() => gems.mode === 'play');

@@ -1,6 +1,6 @@
 // Films the siege for its card on the website: eight seconds out of two rounds of a bot, and a still.
 // bun games/siege/tools/film.mjs <folder> [language], after `bun build.mjs --siege`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,6 @@
 // The second half of the cast and of the foes: every hero's own attack, and what each new foe
 // asks of the player.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

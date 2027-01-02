@@ -1,6 +1,6 @@
 // The tower defence: the rules on their own, then the page with a mouse and on an emulated phone.
 // Needs `bun build.mjs --siege` first. `rules`, `mouse`, `touch`, `mods` or `words` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -339,7 +339,7 @@ if (part('mods')) {
   // The list and the frame are the same for all games: test/mods.mjs tries them. Here is what this game makes of a mod.
   // An endless loop in a browser of its own: the next frame could land where it still runs.
   const stuck = (async () => {
-    const own = await chromium.launch({ args: ['--site-per-process'] }), page = await own.newPage();
+    const own = await chromium.launch({ args: ['--site-per-process'], apart: true }), page = await own.newPage();
     await page.goto(url); await page.waitForFunction('window.__siege');
     await page.click('#modgo'); await bring(page, 'loop.js', 'for (;;);');
     await page.waitForFunction(() => !__siege.shelf.playing && !document.querySelector('#modbad').hidden, null, { timeout: 20000 });

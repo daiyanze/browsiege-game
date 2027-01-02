@@ -88,7 +88,7 @@ if (part('bots')) {
   check('the hint knows the kinds', hints(view(g, 0), 'house').some((c) => c.join() === cards('9d 9h 9s Kd Kc').join()) && !hints(view(g, 0), 'flush').length);
 }
 if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch(), url = pathToFileURL('dist/maximize/index.html').href;
   const open = async (opts, address = url, before) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); const more = await before?.(page); await page.goto(address); return Object.assign(page, { more }); };
   /** My turn: a full house on the table, and I hold one that beats it. */

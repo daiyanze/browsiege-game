@@ -1,6 +1,6 @@
 // The special foe of every wave of the popup tide, the crowds from wave 11 on, and the big ones at
 // every fifth wave. The clock is stepped by hand.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

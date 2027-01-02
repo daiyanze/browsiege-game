@@ -1,6 +1,6 @@
 // Films the lane shooter for its card on the website and in the hall: eight seconds out of three rounds of the computer, and a still.
 // bun games/slide/tools/film.mjs <folder> [language], after `bun build.mjs --slide`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

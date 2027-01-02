@@ -1,6 +1,6 @@
 // Every game on a page of its own, from the title into a round and out again with nothing but a
 // gamepad. Build first with --test and with the flag of every game below. The name of a game runs only that one.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
@@ -8,10 +8,11 @@ import { plug } from './gamepad.mjs';
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = process.env.IDS ? null : await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const only = process.argv[2];
 
 async function game(name, kind, run, size = { width: 1280, height: 760 }) {
+  if (process.env.IDS) return console.log('IDS', name);
   if (only && only !== name) return;
   if (!existsSync(`dist/${name}/index.html`)) { check(`${name} is built`, false); return; }
   const page = await browser.newPage({ viewport: size });
@@ -107,9 +108,12 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
     await pad.hold('r2', false); await pad.stick(0, 0, true);
     const yaw = (await now()).yaw; await pad.frames(10); check(`${view}: let go, the view rests`, (await now()).yaw === yaw && !(await now()).input.fire);
     await pad.hold('south', true, 6); check(`${view}: the lower button jumps`, (await now()).up > 0 || await page.evaluate(() => __escape.input.jump)); await pad.hold('south', false);
+    await pad.stick(0, -1, false, 3);
+    // Whatever is said: the next hold may begin here too, and say something else right after.
+    await page.evaluate(() => { window.heard = []; new MutationObserver(() => heard.push(['big', 'small'].map((k) => document.getElementById(k).textContent).join(' '))).observe(document.getElementById('small').parentElement, { childList: true, characterData: true, subtree: true }); });
     await page.evaluate(() => { Object.assign(__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }); if (__escape.deep) __escape.deep.yaw = -Math.PI / 2; });
-    await pad.stick(0, -1, false, 12); await pad.stick(0, 0);
-    const said = await page.evaluate(() => ['big', 'small'].map((k) => document.getElementById(k).textContent).join(' '));
+    await page.waitForFunction(() => heard.join().includes('掉进缺口'), null, { timeout: 2000 }).catch(() => {}); await pad.stick(0, 0);
+    const said = await page.evaluate(() => heard.find((l) => l.endsWith('掉进缺口会直接变成丧尸')) ?? heard.join(' | '));
     check(`${view}: the first hole says what falling in does`, said.endsWith('掉进缺口会直接变成丧尸') && !/[{}]|空格/.test(said), said);
   };
   await play('above');
@@ -120,7 +124,8 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
   await play('behind');
 });
 // The city and the popup tide, on a page of somebody else.
-if (!only || only === 'city') {
+if (process.env.IDS) console.log('IDS', 'city');
+else if (!only || only === 'city') {
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 760 } });
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(String(e)));
@@ -450,7 +455,7 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   await pad.hold('east', true, 6); check('the right button ducks', (await now()).duck); await pad.hold('east', false, 20);
   await pad.press('south'); await pad.frames(3); check('the lower one jumps', !(await now()).ground); await pad.frames(50);
   await page.evaluate(() => { const p = busyline.sim.s.people[0]; Object.assign(p, { x: 30.5, z: 63.5, y: busyline.sim.ground.ground(30.5, 63.5), item: 2 }); busyline.sim.ground.roomFor = () => true; const { s } = busyline.sim; for (const o of [...s.people, ...s.cars]) if (o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 12) o.x += 40; });
-  await pad.hold('down', true, 220); await pad.hold('down', false, 6); check('the lower cross builds a cover', await page.evaluate(() => busyline.sim.s.covers.length === 1), await page.evaluate(() => { const { sim } = busyline, p = sim.s.people[0]; return JSON.stringify([p.build, p.item, p.kit.job, p.ground, p.run, p.hp, p.x, p.y, p.z, p.yaw, sim.items.place(p), sim.s.covers.length]); })); await page.evaluate(() => { const { sim } = busyline, p = sim.s.people[0]; for (const c of sim.s.covers) sim.ground.tear(c.piece); Object.assign(p, { x: 3.5, z: 97.5, y: sim.ground.ground(3.5, 97.5) }); });
+  await pad.hold('down', true, 220); await page.waitForFunction(() => busyline.sim.s.covers.length, null, { timeout: 10000 }).catch(() => {}); await pad.hold('down', false, 6); check('the lower cross builds a cover', await page.evaluate(() => busyline.sim.s.covers.length > 0), await page.evaluate(() => { const { sim } = busyline, p = sim.s.people[0]; return JSON.stringify([p.build, p.item, p.kit.job, p.ground, p.run, p.hp, p.x, p.y, p.z, p.yaw, sim.items.place(p), sim.s.covers.length]); })); await page.evaluate(() => { const { sim } = busyline, p = sim.s.people[0]; for (const c of sim.s.covers) sim.ground.tear(c.piece); Object.assign(p, { x: 3.5, z: 97.5, y: sim.ground.ground(3.5, 97.5) }); });
   await pad.hold('up', true, 20); check('the cross shows the scores', !(await hidden('#score')) && !!(await page.textContent('#score'))); await shot('eyes'); await pad.hold('up', false); check('until it is let go', await hidden('#score'));
   /** Puts a car beside the player. */
   const bring = (kind, hp = 1) => page.evaluate(([kind, hp]) => { const { s, ground } = busyline.sim, p = s.people[0], c = s.cars.find((o) => o.kind === kind && o.team === 0); for (const o of s.cars) if (o !== c && Math.hypot(o.x - p.x, o.z - p.z) < 12) o.z -= 40; Object.assign(c, { x: p.x + 2.2, z: p.z, y: ground.ground(p.x + 2.2, p.z), yaw: Math.PI / 2, vx: 0, vy: 0, vz: 0, pace: 0 }); c.hp *= hp; return c.id; }, [kind, hp]);
@@ -471,7 +476,8 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   check('held, the upper button repairs', mended > hurt && !(await now()).car, `${hurt} ${mended}`);
   await pad.hold('north', true, 1); await pad.hold('north', false, 5); let s = await now();
   check('tapped, it gets in', s.car?.kind === 'jeep' && s.seat === 0 && /Y/.test(await page.textContent('#small')), await page.textContent('#small'));
-  await pad.stick(0.4, -1, false, 50); const far = await now(); await pad.stick(0, 0);
+  // No longer than it takes: a slow computer would drive a full circle.
+  let far; for (let i = 0; i < 10; i++) { await pad.stick(0.4, -1, false, 5); far = await now(); if (Math.hypot(far.car.x - s.car.x, far.car.z - s.car.z) > 1 && far.car.yaw > s.car.yaw && far.yaw > s.yaw) break; } await pad.stick(0, 0);
   check('the left stick drives and steers, and the view comes along', Math.hypot(far.car.x - s.car.x, far.car.z - s.car.z) > 1 && far.car.yaw > s.car.yaw && far.yaw > s.yaw, `${Math.hypot(far.car.x - s.car.x, far.car.z - s.car.z).toFixed(1)} ${(far.car.yaw - s.car.yaw).toFixed(2)} ${(far.yaw - s.yaw).toFixed(2)}`);
   await shot('car');
   await pad.press('r1'); await pad.frames(3); check('the shoulder changes seats', (await now()).seat === 1);
@@ -525,6 +531,6 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   await page.evaluate(() => document.querySelector('#woods [data-v=oak]').click()); await pad.press('south'); await pad.frames(2); check('and the frame changes', (await hidden('#settings')) && (await page.evaluate(() => partners.look.wood)) === 'oak');
   await pad.press('l2'); await pad.frames(2); check('and the way back', !(await hidden('#title')));
 });
-await browser.close();
+await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

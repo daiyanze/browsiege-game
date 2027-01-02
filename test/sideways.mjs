@@ -2,13 +2,14 @@
 // out). All there is to choose has to be on one screen, without scrolling: the first page, the pages that its buttons open,
 // the game once it has started, and its pause. Only what there is to read may go on below. `WIDE=640 HIGH=320` for another
 // size, `PICS=<folder>` for pictures.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const width = +(process.env.WIDE || 760), height = +(process.env.HIGH || 360), pics = process.env.PICS, asked = process.argv.slice(2);
 if (pics) mkdirSync(pics, { recursive: true });
-const list = (asked.length ? asked : readdirSync('games')).filter((id) => existsSync(`dist/${id}/index.html`));
+const list = (asked.length ? asked : readdirSync('games')).filter((id) => existsSync(process.env.IDS ? `games/${id}/build.mjs` : `dist/${id}/index.html`));
+if (process.env.IDS) { console.log('IDS', ...list); process.exit(); }
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
 // Long texts and long lists, by the box that scrolls. So may what there is to read beside the list of a pause. Of the first two only the text below is out of sight, see READ.

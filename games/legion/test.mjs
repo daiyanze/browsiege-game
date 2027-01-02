@@ -1,6 +1,6 @@
 // One to four against as many: the rules on their own, then the page with a mouse, a finger and a gamepad.
 // Needs `bun build.mjs --legion` first. `rules`, `mouse`, `words`, `touch` or `pad` runs one part.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';

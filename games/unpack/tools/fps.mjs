@@ -1,7 +1,7 @@
 // How long each picture takes, in the middle of a fight, for both views.
 // bun games/unpack/tools/fps.mjs [seconds] [width] [height] [people in a team] [map]. Needs `bun build.mjs --unpack` first.
 // Without a graphics card the frames say little; `work`, our own share, is what counts then.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { resolve } from 'node:path';
 
 const [secs = '15', w = '1280', h = '720', size = '5', map = 'shop'] = process.argv.slice(2);

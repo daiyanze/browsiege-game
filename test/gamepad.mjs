@@ -16,7 +16,9 @@ export async function plug(page, kind = 'xbox') {
 }
 /** The same for a frame inside of that page, which has a gamepad of its own. */
 export function padIn(page) {
-  const frames = (n = 2) => page.evaluate((n) => new Promise((f) => { const go = () => (n-- > 0 ? requestAnimationFrame(go) : f()); go(); }), n);
+  // So many pictures, and the time they take at 60 a second. A faster screen, or two that come at once after a hitch, can otherwise be
+  // over before the game has taken a step, and the press with it.
+  const frames = (n = 2) => page.evaluate((n) => new Promise((f) => { const end = performance.now() + (n * 1000) / 60; const go = () => (n-- > 0 || performance.now() < end ? requestAnimationFrame(go) : f()); go(); }), n);
   const pad = {
     frames,
     async hold(name, on = true, n = 2) { await page.evaluate(([i, on]) => { gamepad.buttons[i] = { pressed: on, value: +on }; }, [ORDER.indexOf(name), on]); await frames(n); },

@@ -1,6 +1,6 @@
 // The heroes of the popup tide: choosing one, how it looks, and what each does by itself.
 // The clock is moved by hand and nobody carries a weapon, so only the hero can do damage.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

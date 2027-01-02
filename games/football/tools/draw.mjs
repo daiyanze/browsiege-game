@@ -4,7 +4,7 @@
 //   bun games/football/tools/draw.mjs [folder for a contact sheet]
 // Needs Playwright, like shared/tools/heroes/draw.mjs, and turns the drawings into pixels the same way.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { G } from '../../../shared/tools/heroes/lib.mjs';
 import { build } from 'esbuild';
 

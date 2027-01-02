@@ -146,8 +146,28 @@ Esc 菜单按 B 进入。锁定当前一屏，弹窗分波涌来，武器自动�
 
 安装、构建、测试都用 [bun](https://bun.sh)，不用 npm，版本写在 `package.json` 的 `packageManager`。锁文件是 `bun.lock`，`app/` 和 `desktop/` 各有自己的一份。
 
+### 一条命令跑测试
+
 ```bash
 bun install
+bun run test                # 全部
+bun run test brawl poker    # 只跑这几款：自己的测试，加上跨游戏测试里和它们有关的；lobby、app、shared 也可以写
+bun run test --changed      # 只跑和 main 比可能受影响的，平时用这个
+bun run test --failed       # 只重跑上次没过的
+```
+
+- 不用先构建，要用的它自己会构建。第一次会下载测试用的浏览器，只下载一次；下载不成就用电脑上的 Chrome，那样跑不了插件和美术包的测试。`CHROME=<路径>` 可以指定浏览器。
+- 画面重的一项算 3 个核，等待多的算 1 个，有显卡时各算一半，加起来不超过电脑的核数，所以核越多越快。边用电脑边跑时加 `--cores=4`。没过的最后单独重跑一次（GitHub 上最多两次），还是没过才算没过；写着“重跑才过”的多半是机器太忙。
+- Mac 和 Windows 上用显卡画，云端没有显卡，只能用处理器画。两边结果不同时，加 `SOFT=1` 照云端的方式再跑一次。
+- 每项的输出在 `dist/out/tests/`。默认不存画面，要看就加 `--pictures`，存在 `dist/out/`。`--list` 只列出会跑什么，`--only=fit` 只跑名字里有这个的。
+- 要写 `bun run test`。少了 `run` 是 bun 自带的另一个命令，不认识这些测试。
+- 每个 PR 在 GitHub 上自动跑 `--changed`，分给最多 15 台机器（`.github/workflows/test.yml`），和发布无关。仓库转成私有后它会停，免得用光发布要用的额度。
+- 没放进来的：真手机（`app/test/app.mjs`）、装好的电脑程序（`test/desktop.mjs`）、真实网站（`games/city/test/real.mjs`）。
+- 写新测试：浏览器从 `shared/tools/browser.mjs` 引入，不写死路径；新游戏的 `test.mjs` 会自动加进来，新的跨游戏测试在 `tools/test.mjs` 里加一行。少写固定的等待，改成等到那件事发生。
+
+### 单独跑一个测试
+
+```bash
 bun build.mjs            # 生成 dist/extension/
 bun build.mjs --test     # 另外生成 dist/extension-test/（预先授予所有站点权限，供自动化测试用）
 bun games/city/test/make-fixtures.mjs

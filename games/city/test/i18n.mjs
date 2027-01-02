@@ -1,6 +1,6 @@
 // Languages: checks the texts against each other, then plays through every screen in each
 // language and looks for text that is cut off, left in Chinese or runs out of its box. `zh`, `en`, `fr`, `de` or `pt` runs one.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
