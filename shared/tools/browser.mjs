@@ -37,7 +37,7 @@ async function first({ soft, apart, ...options }, open) {
 async function plain(browser) {
   const slow = process.env.CI ? 6 : 1;
   // A test that names no language means this one, and not that of whoever's computer it is.
-  for (const open of ['newContext', 'newPage']) { const own = browser[open].bind(browser); browser[open] = async (o) => { const made = await own({ locale: 'en-US', ...o }); if (slow > 1) (made.context?.() ?? made).setDefaultTimeout(30000 * slow); return made; }; }
+  for (const open of ['newContext', 'newPage']) { const own = browser[open].bind(browser); browser[open] = async (o) => { const made = await own({ locale: 'en-US', ...o }); if (slow > 1) { const all = made.context?.() ?? made; all.setDefaultTimeout(30000 * slow); if (made !== all) latest = made; all.on('page', (p) => (latest = p)); } return made; }; }
   if (!process.env.NO_PICTURES && slow === 1) return browser;
   const page = await browser.newPage(), all = Object.getPrototypeOf(page), frame = Object.getPrototypeOf(page.mainFrame()), { screenshot, setDefaultTimeout } = all;
   await page.close();
@@ -55,6 +55,11 @@ async function plain(browser) {
   }
   return browser;
 }
+
+/** The page opened last, where a moment is counted in pictures. */
+let latest = null;
+/** As `page.waitForTimeout`, for a test that waits in places where it has no page at hand. */
+export const sleep = (ms) => (latest && !latest.isClosed() ? latest.waitForTimeout(ms).catch(() => {}) : new Promise((r) => setTimeout(r, ms)));
 
 export const chromium = {
   launch: async (options = {}) => plain(await first(options, (o) => real.launch(o))),

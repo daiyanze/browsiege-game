@@ -1,5 +1,5 @@
 // Drives the game in headless Chrome on local test pages and prints what happened.
-import { chromium } from '../../../shared/tools/browser.mjs';
+import { chromium, sleep } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve, join, normalize } from 'node:path';
 import { createServer } from 'node:http';
@@ -30,7 +30,6 @@ const check = (name, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`);
 };
 const dbg = (page) => page.evaluate(() => window.__browsiege && window.__browsiege.debug());
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const FINGERPRINT = () => {
   let h = 0;

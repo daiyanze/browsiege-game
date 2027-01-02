@@ -1,6 +1,6 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
 // phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch`, `maps`, `looks`, `looks2` or `deep` runs one part.
-import { chromium, devices } from '../../shared/tools/browser.mjs';
+import { chromium, devices, sleep } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -524,7 +524,6 @@ const server = createServer((q, r) => {
 }).listen(0);
 // The three-dimensional view needs a graphics card, or one made of software.
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function open(options) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
