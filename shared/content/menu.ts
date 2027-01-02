@@ -13,7 +13,7 @@ export const HOT = {
   line1: ['Digit1', 'west'], line2: ['Digit2', 'l2'], line3: ['Digit3', 'r2'],
   settings: ['KeyU', 'view'], rules: ['KeyI', ''], guide: ['KeyO', 'north'], mods: ['KeyY', ''],
   resume: ['KeyC', 'r2'], free: ['KeyG', 'l2'],
-  anew: ['KeyR', 'west'], other: ['KeyT', 'l2'], flip: ['KeyV', 'r2'],
+  anew: ['KeyR', 'west'], other: ['KeyT', 'l2'], flip: ['KeyV', 'r2'], give: ['KeyG', 'r1'],
 } as const satisfies Record<string, readonly [key: string, button: PadButton | '']>;
 type Hot = keyof typeof HOT;
 /** These are heard by the engine or the game already, and only named here. */
@@ -24,8 +24,11 @@ const SAYS = {
   sure: ['再按一次', 'Press again', 'Encore une fois', 'Noch einmal', 'De novo'], menu: ['设置和规则', 'Settings and rules', 'Réglages et règles', 'Einstellungen und Regeln', 'Ajustes e regras'],
 } as const satisfies Record<string, Five>;
 
+/** The languages, each in its own. */
+export const TONGUES = { zh: '中文', en: 'English', fr: 'Français', de: 'Deutsch', pt: 'Português' };
+
 export interface MenuOptions {
-  io: Pick<Hands<any, any>, 'controls' | 'pad' | 'guide' | 'settings' | 'front' | 'close' | 'more'> & { shell?: Shell<any, any> };
+  io: Pick<Hands<any, any>, 'controls' | 'pad' | 'guide' | 'settings' | 'front' | 'close' | 'more'> & { shell?: Shell<any, any>; /** That the menu button of a gamepad has to begin a round here. */ begins?: true };
   /** The panels, by their selectors. */
   title?: string;
   paused?: string;
@@ -94,7 +97,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const { io } = o, { shell, more, settings, guide } = io, controls = io.controls as Controls<any>, pad = io.pad as Pad<any>;
   const title = document.querySelector<HTMLElement>(o.title ?? '#title')!, paused = o.paused ? document.querySelector<HTMLElement>(o.paused) : null, done = o.done ? document.querySelector<HTMLElement>(o.done) : null;
   const start = document.querySelector<HTMLElement>(o.start ?? '#start')!, menu = (o.menu ?? (shell as unknown as { menu: Menu }).menu) as any;
-  const open = (): HTMLElement | null => io.front ?? (shell ? (shell.now === 'play' ? null : ([title, paused, done].find((p) => p && !p.hidden) ?? null)) : (o.open?.() ?? null));
+  const open = (): HTMLElement | null => io.front ?? (shell ? shell.front ?? (shell.now === 'play' ? null : ([title, paused, done].find((p) => p && !p.hidden) ?? document.querySelector<HTMLElement>('.mn-over:not([hidden])'))) : (o.open?.() ?? null));
   const touch = (): boolean => controls.device === 'touch', said: (() => void)[] = [], say = (write: () => void): void => { said.push(write); write(); };
   document.body.classList.add('mn');
   for (const p of [title, paused, done]) p?.classList.add('mn-panel');
@@ -240,6 +243,8 @@ export function gameMenu(o: MenuOptions): GameMenu {
     if (e.repeat) return;
     if (e.code === 'Escape') { if (p === done && !more.had) p.querySelector<HTMLElement>('[data-hot=Escape]')?.click(); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement).hasAttribute?.('data-line')) { e.preventDefault(); if (title.contains(e.target as Node)) onward(); else step(e.target as HTMLElement, 1, true); return; }
+    // Nothing is chosen yet when the page has just come.
+    if (e.code === 'Enter' && e.target === document.body && p === title) { e.preventDefault(); e.stopImmediatePropagation(); onward(); return; }
     if (HEARD.has(e.code) && !(e.target as HTMLElement).matches?.('input')) return;
     const b = find((x) => x.dataset.hot === e.code);
     if (b) { e.preventDefault(); e.stopImmediatePropagation(); press(b); }
@@ -263,6 +268,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const read = (): void => {
     if (!pad.active || busy() || !open()) return;
     if (pad.pressed('view')) { const p = open(); if (io.front) io.close(); else if (p === title || p === paused) opens('settings'); return; }
+    if (io.begins && pad.pressed('menu') && !io.front && open() !== paused) { const e = find((x) => x.dataset.hotPad === 'menu'); if (e) return press(e); }
     for (const b of ['l1', 'r1', 'l2', 'r2', 'west'] as const) if (pad.pressed(b)) { const e = find((x) => x.dataset.hotPad === b); if (e) return press(e); }
   };
   controls.on('read', () => { pointer &&= !pad.active; read(); });
@@ -298,6 +304,9 @@ export function gameMenu(o: MenuOptions): GameMenu {
     // Where the usual way is not open the last of the others takes its key.
     const last = start.hidden ? also.filter((b) => !b.hidden).pop() : undefined;
     for (const b of also) mark(b, b === last ? 'start' : b.dataset.also as Hot);
+    // The same at the end, where there is no next level.
+    const main = done && done.querySelector<HTMLElement>('[data-do-hot=start]'), again = done && done.querySelector<HTMLElement>('[data-do-hot=anew]');
+    if (main && again) mark(again, main.hidden ? 'start' : 'anew');
     const device = hands;
     if (!shell) document.body.dataset.device = controls.device;
     document.body.dataset.hands = device;

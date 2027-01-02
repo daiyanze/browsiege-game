@@ -11,8 +11,9 @@ import { Along } from '../../../shared/content/kit';
 import { scored } from '../../../shared/content/scores';
 import { boosts } from './boosts';
 import { keyNames } from '../../../shared/content/guide';
-import { guideButtons, shellGuide } from '../../../shared/content/inputs';
-import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
+import { shellHands } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
+import { gameSettings } from '../../../shared/content/settings';
 import team from 'virtual:team';
 import { face, gunPic, itemPic, tier } from './art';
 import * as value from './coins';
@@ -47,13 +48,13 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
   two: { keys: ['Digit2', 'Numpad2'], run: () => choose(1) },
   three: { keys: ['Digit3', 'Numpad3'], run: () => choose(2) },
   redraw: { keys: ['KeyR'], pad: ['north'], run: () => choose(3) },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => mute() },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
 }, {
   during: ['pick'],
   save: 'slide-keys',
   names: keyNames(),
-  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
-  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
+  front: () => io?.front ?? null,
+  back: () => { if (!io.close()) io.more.back?.(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -63,7 +64,7 @@ const shell = new Shell({ title: $('title'), pick: $('pick'), paused: $('paused'
   hints: device,
 });
 const { controls } = shell;
-const help = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = help;
+const io = shellHands(shell, () => lines, { settings, party }), { guide } = io;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -151,16 +152,17 @@ function offer(): void {
   const { s } = sim, next = s.part < PARTS ? sim.ahead() : null, first = shell.now !== 'pick';
   $('next').textContent = next ? (() => { const friends = next.heroes.map(heroName).join(' · ') || T.friends, gun = T.guns[next.gun][0]; return next.left ? T.next(friends, gun) : T.next(gun, friends); })() : T.last;
   $('ups').replaceChildren(...s.offer.map((u, n) => {
-    const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), k = document.createElement('kbd'), have = document.createElement('i'), p = document.createElement('div');
+    const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), have = document.createElement('i'), p = document.createElement('div');
     [a.textContent, d.textContent] = T.ups[u];
-    k.textContent = String(n + 1); k.className = 'pc';
+    [b.dataset.hot, b.dataset.hotPad] = [`Digit${n + 1}`, ['west', 'l2', 'r2'][n]];
     have.textContent = '●'.repeat(s.ups[u] ?? 0) + '○'.repeat(UPS[u].top - (s.ups[u] ?? 0));
     b.dataset.up = u;
     p.className = 'icon'; p.append(itemPic(u));
-    b.append(k, p, a, d, have);
+    b.append(p, a, d, have);
     b.addEventListener('click', () => choose(n));
     return b;
   }));
+  [$('redraw').dataset.hot, $('redraw').dataset.hotPad] = ['KeyR', 'north'];
   ($('redraw') as HTMLButtonElement).disabled = more() <= 0;
   if (first) { pickIn = 0.35; shell.show('pick'); }
   if (shell.device !== 'touch') $('ups').querySelector('button')!.focus();
@@ -191,7 +193,6 @@ function finish(): void {
 }
 
 // ---- words ------------------------------------------------------------------------------------
-function mute(): void { settings.muted = !settings.muted; }
 /** The keys that a player can change. */
 const ACTS: Record<string, string> = { '[A]': 'left', '[D]': 'right', '[R]': 'redraw' };
 /** `[A]` is a key and `{menu}` a button of a gamepad. */
@@ -207,7 +208,6 @@ function line(el: Element, text: string): void {
 }
 /** The lines about the keys, as the keys are now. */
 function hints(): void {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
   controls.caps();
   // hud() writes this one again.
   $('help').textContent = '';
@@ -220,7 +220,6 @@ function say(): void {
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
-  $('sound').textContent = SETTING_WORDS[lang].title;
 }
 
 // ---- around the road ---------------------------------------------------------------------------
@@ -266,10 +265,8 @@ function step(): void {
   if (n) sound.play('coin');
 }
 function turn(dt: number): void {
-  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
   music.scene(shell.now === 'title' || shell.now === 'done' || !sim || endIn > 0 ? null : sim.s.boss ? 'boss' : 'road', shell.now === 'paused');
-  if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || shell.now === 'paused' || !sim) return;
   if (shell.now === 'pick' && pickIn > 0) pickIn -= dt;
   if (shell.going) {
@@ -290,16 +287,15 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   view = new View($<HTMLCanvasElement>('stage'), sheet);
   drops = new Drops($('stage'), () => (sim ? view.spot(sim.s.x, 0, 1) : null));
   const press = () => { sound.wake(); sound.play('pick'); };
-  const take = (h: Hero) => { hero = h; $('about').textContent = T.heroes[h]; starter($('own'), OWN[h]); };
+  const take = (h: Hero) => { hero = h; starter($('own'), OWN[h]); };
   const named = (h: Hero) => { const n = document.createElement('b'); n.textContent = heroName(h); return n; };
-  take(new Choice<Hero>($('heroes'), { of: PLAYED, usual: hero, was: last.hero, draw: (h) => [face(sheet, h), named(h)], change: take, press, twice: start }).value);
+  take(new Choice<Hero>($('heroes'), { of: PLAYED, usual: hero, was: last.hero, draw: (h) => { const t = document.createElement('small'); t.textContent = T.heroes[h]; return [face(sheet, h), named(h), t]; }, change: take, press, twice: start }).value);
   level = new Choice<Level>($('levels'), { of: LEVELS, usual: level, was: last.level, draw: (l) => T.levels[l], change: (l) => { level = l; }, press }).value;
   $('start').addEventListener('click', start);
-  $('again').addEventListener('click', start);
+  for (const id of ['again', 'anew']) $(id).addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
   $('pause').addEventListener('click', () => shell.pause());
   $('redraw').addEventListener('click', () => choose(3));
-  $('sound').addEventListener('click', () => settings.open());
   settings.page(controls, { left: T.left, right: T.right, redraw: T.redraw });
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { drops.clear(); away(); shell.show('title'); });
   device();
@@ -309,6 +305,11 @@ void Promise.all([load(team), readCaps()]).then(([img]) => {
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'slide', samples, mod, party, loop, sound, keys: ['slide'], set: () => ({ slide: { hero, level } }) });
-  guideButtons(help, '#on');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [heroName(hero), T.levels[level]],
+    rules: () => [T.intro],
+  });
   loop.start();
 });

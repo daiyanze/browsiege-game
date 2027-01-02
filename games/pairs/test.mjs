@@ -1,5 +1,6 @@
 // Joining pairs: the rules on their own, then the page with mouse and keys, on an emulated phone and with a gamepad.
 // Needs `bun build.mjs --pairs` first. `rules`, `keys`, `look`, `touch`, `pad` or `words` runs one part.
+import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -138,21 +139,21 @@ if (part('keys')) {
   await page.evaluate(() => pairs.play(19)); await page.waitForTimeout(200);
   check('what is new stands there before the clock runs', await page.isVisible('#tell') && await page.evaluate(() => pairs.sim.s.tick === 0)); const first = await page.locator('#rule path').getAttribute('d');
   { const [p, q] = await ends(page); await page.mouse.click(...p); await page.mouse.click(...q); } await page.waitForTimeout(100); check('and goes with the first click; the way changes with each pair', await page.isHidden('#tell') && await page.locator('#rule path').getAttribute('d') !== first);
-  await page.keyboard.press('Escape'); await page.click('#sound'); await page.locator('#settings [data-ask=hint]:not([data-on])').click(); await page.keyboard.press('KeyG'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('KeyG'); await page.waitForTimeout(80);
+  await page.keyboard.press('Escape'); await settings(page); await page.locator('#settings [data-ask=hint]:not([data-on])').click(); await page.keyboard.press('KeyG'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.keyboard.press('KeyG'); await page.waitForTimeout(80);
   check('keys can be changed, and the button says so', await page.evaluate(() => pairs.sim.s.hints === 2 && document.querySelector('#hint [data-act]').textContent === 'G'));
   check('no errors', !errors.length, errors.join(' | ')); await page.context().close();
 }
 if (part('look')) {
   const { page, errors } = await open({ viewport: { width: 1100, height: 700 }, colorScheme: 'dark' }), now = () => page.evaluate(() => [document.documentElement.dataset.look, pairs.view.dark].join());
   const was = [await now()]; await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(100); was.push(await now()); check('it is as dark as the system, also when that changes', was.join(' ') === 'dark,true light,false', was.join(' '));
-  await page.click('#title .look'); await page.click('#title .look'); check('and can be set', await now() === 'dark,true');
+  await pick(page, '#looks [data-value=dark]'); await page.keyboard.press('Escape'); check('and can be set', await now() === 'dark,true');
   await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('which is kept', await now() === 'dark,true');
   /** The colour of the first tile that shows its picture, near its lower left corner. */
   const face = () => page.evaluate(() => new Promise((ok) => setTimeout(() => { const { sim, view } = pairs, p = sim.s.at.findIndex((t) => t && !t.cover), [x, y] = view.spot(p % sim.s.w, Math.floor(p / sim.s.w)), c = document.querySelector('#stage'), k = c.width / innerWidth; ok([...c.getContext('2d').getImageData((x - view.cell * 0.38) * k, y * k, 1, 1).data].slice(0, 3).join()); }, 900)));
-  await page.evaluate(() => pairs.play(1)); const dark = await face(); await page.keyboard.press('Escape'); await page.click('#paused .look'); await page.click('#paused .look'); await page.keyboard.press('Escape'); const light = await face();
+  await page.evaluate(() => pairs.play(1)); const dark = await face(); await page.keyboard.press('Escape'); await pick(page, '#looks [data-value=light]'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); const light = await face();
   await page.keyboard.press('Escape'); await page.setViewportSize({ width: 800, height: 600 }); await page.keyboard.press('Escape'); await page.waitForTimeout(100); const sits = await page.evaluate(() => { const { view, sim } = pairs, [x, y] = view.spot(0, 0), [X, Y] = view.spot(sim.s.w - 1, sim.s.h - 1); return x > 0 && y > 50 && X < 800 && Y < 550 && view.cell > 40; }); check('a window that changes during a pause is no trouble', sits);
   check('the tabs change too, in the middle of a round', dark === '47,51,94' && light === '255,250,240', `${dark} ${light}`);
-  const thin = []; for (const look of ['light', 'dark']) { await page.evaluate((l) => { while (document.querySelector('#title .look').dataset.is !== l) document.querySelector('#title .look').click(); }, look); thin.push(...await page.evaluate((look) => {
+  const thin = []; for (const look of ['light', 'dark']) { await page.evaluate((l) => { document.querySelector(`#looks [data-value=${l}]`).click(); }, look); thin.push(...await page.evaluate((look) => {
     const lum = (c) => { const v = c.map((x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, rgb = (s) => s.match(/[\d.]+/g).map(Number);
     const back = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c[3] !== 0) return c.slice(0, 3); } return [255, 255, 255]; };
     const out = []; for (const id of ['title', 'paused', 'game']) { const el = document.getElementById(id), hid = el.hidden; el.hidden = false; document.body.classList.toggle('ingame', id === 'game'); for (const e of el.querySelectorAll('*')) { if (!e.getClientRects().length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || e.closest(':disabled,#levels i')) continue; const a = lum(rgb(getComputedStyle(e).color).slice(0, 3)), b = lum(back(e)), r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); if (r < 4) out.push(`${look} ${e.id || e.textContent.slice(0, 12)} ${r.toFixed(1)}`); } el.hidden = hid; } document.body.classList.remove('ingame'); return out; }, look)); }
@@ -182,7 +183,7 @@ if (part('pad')) {
   const at = () => page.evaluate(() => pairs.view.cursor), was = await at(); await pad.stick(1, 0, false, 3); await pad.stick(0, 0); const x = await at(); await pad.stick(-1, 0, false, 3); await pad.stick(0, 0); check('so does the stick', x !== was || (await at()) !== was);
   await pad.press('west'); await pad.press('north'); check('west and north help', await page.evaluate(() => pairs.sim.s.hints === 2 && pairs.sim.s.shuffles === 1));
   await pad.press('south'); const has = await picked(page); await pad.press('east'); check('east lets go', has !== null && (await picked(page)) === null);
-  await pad.press('menu'); const said = await page.locator('#paused .gp').innerText(); check('paused, with its own names', await page.isVisible('#paused') && !/[{}[\]]/.test(said) && !(await page.locator('#paused .pc').isVisible()), said);
+  await pad.press('menu'); const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-hint]')].map((e) => e.dataset.hint).join(' ')); check('paused, with its own names', await page.isVisible('#paused') && !/Esc|R/.test(said) && said.length > 4, said);
   await pad.press('south'); await last(page); await page.waitForTimeout(60); { const [a, b] = await pair(page); await walk(page, a, (d) => pad.press(d)); await pad.press('south'); await walk(page, b, (d) => pad.press(d)); await pad.press('south'); } await over(page);
   await pad.press('south'); await page.waitForTimeout(80); check('and on to the next level', await page.evaluate(() => pairs.mode === 'play' && pairs.sim.s.level === 2));
   await pad.unplug(); check('pulled out, it waits', await page.evaluate(() => pairs.mode === 'paused'));
@@ -190,7 +191,7 @@ if (part('pad')) {
 }
 if (part('words')) {
   const html = readFileSync('dist/pairs/index.html', 'utf8');
-  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#game :is(button,#rule,#rule span,#top,#level,#score,#tell,#say,#tools)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 || r.top < -1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.scrollHeight > e.clientHeight + 2 && e.matches('.panel,button,#rule,#say,#tell')); }).map((e) => e.id || e.textContent));
+  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.mn-panel:not([hidden]),.mn-panel:not([hidden]) :is(button,a,h1,h2),#game :is(button,#rule,#rule span,#top,#level,#score,#tell,#say,#tools)')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 || r.top < -1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.scrollHeight > e.clientHeight + 2 && e.matches('.mn-panel,button,#rule,#say,#tell')); }).map((e) => e.id || e.textContent));
   await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
     const file = resolve(`dist/pairs/words-${lang}.html`), bad = [];
     writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));

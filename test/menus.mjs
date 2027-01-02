@@ -6,7 +6,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], admin: ['hero'] };
+const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325], [568, 320]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;

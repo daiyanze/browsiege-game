@@ -6,6 +6,14 @@
 <meta name="claude:search" content="加载更多是一款回合制策略游戏。带着弹窗怪，在一张还没加载完的网页上探路、占矿、建城、招兵，在六角格战场上打仗，攻下对面的城。每七天一次补丁日，各处长出新兵。这是小样，电脑和手机都能玩，支持手柄，像素画风。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#12241f;--mn-plate:#1d3a32e8;--mn-key:#3d7262;--mn-cell:#2f5a4d;--mn-go:#ffcf33;--mn-goink:#12241f;--mn-mark:#ffcf33;--mn-veil:.78;--mn-art:url(file:lobby/art/patch-en.webp)}
+#title,.mn .mn-over{z-index:10}.mn #pick button{overflow-wrap:anywhere;hyphens:auto}
+.mn #pick{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.mn #pick button{align-content:center;gap:5px;height:118px;padding:4px;font-weight:700;font-size:17px;line-height:1.1}.mn #pick img{height:76px}.mn #who span{max-width:16em}#told:empty{display:none}
+#end{display:grid;gap:10px;justify-items:start;font-size:18px}#end .face{width:96px;height:96px}#end p{margin:0;max-width:26em}
+#ask button[data-hint]{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px}#ask .card[data-hint]>span{flex-basis:100%}
+@media(max-width:620px) and (orientation:portrait){.mn #pick button{height:96px;font-size:14px}.mn #pick img{height:58px}}@media(max-height:500px) and (orientation:landscape){.mn #pick{gap:5px}.mn #pick button{grid-auto-flow:column;gap:6px;height:64px;font-size:14px}.mn #pick img{height:50px}}
+
 [data-guide]{--guide-back:#1d3a32;--guide-on:#ffcf33}
 :root{--ink:#12241f;--deep:#1d3a32;--mid:#2f5a4d;--cream:#fff8e6;--sun:#ffcf33;--me:#2f7bff;--hot:#ff4757;--soft:#a9d0c1;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -46,10 +54,6 @@ canvas.px,.face{image-rendering:pixelated}
 /* ---- pages ---- */
 .page{position:fixed;inset:0;z-index:10;overflow:auto;background:var(--deep);display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));text-align:center}.page>p{max-width:42em;text-wrap:balance;font-size:16px;color:#dcefe7}.page h2{font-size:clamp(26px,4.6vmin,40px)}
 .list{display:grid;gap:10px;width:min(340px,100%)}.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
-#title{background:linear-gradient(#12241fd9,#12241fa6 55%,#12241ff2)}#title h1{font-size:clamp(58px,15vmin,132px);color:var(--sun);line-height:1.05;text-shadow:0 .05em 0 var(--ink)}#title>p{font-size:17px;font-weight:600;color:#fff}
-#pick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px;width:min(980px,100%)}.pick{display:grid;justify-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:var(--ink);font-weight:800;line-height:1.25;align-content:start}.pick .face{width:68px;height:68px}.pick small{color:var(--soft);font-size:12.5px;font-weight:600}.pick.on{background:var(--mid);box-shadow:0 0 0 4px var(--sun)}
-.seg{display:flex;background:var(--ink);border-radius:11px;padding:4px}.seg button{min-height:42px;padding:4px 18px;border-radius:8px;font-weight:800}.seg .on{background:var(--sun);color:var(--ink)}#hardnote{color:var(--soft);font-size:14px;min-width:12em}
-#langs{position:absolute;top:calc(10px + var(--t));left:calc(10px + var(--l))}#langs button{padding:4px 11px;font-size:14px;min-width:44px}
 .rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px 30px;width:min(1000px,100%);text-align:left}.rules h3{color:var(--sun);font-size:18px;margin-bottom:3px}.rules p{color:#dcefe7}
 .cards{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.card{display:grid;gap:3px;align-content:center;min-height:84px;width:min(290px,100%);padding:12px 18px;border-radius:12px;background:var(--cream);color:var(--ink);text-align:left}.card b{font-size:19px;line-height:1.25}.card span{color:#43584f;font-size:15px}.card.wide{justify-items:center;text-align:center}
 .loss{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}.loss>b{min-width:5em;color:var(--soft)}
@@ -68,7 +72,7 @@ canvas.px,.face{image-rendering:pixelated}
 .set{padding:11px 12px;border-radius:12px;background:var(--ink);display:grid;gap:8px}.set .top{display:flex;align-items:center;gap:10px;font-weight:800}.set .slots{flex-wrap:wrap}.set .do{display:flex;flex-wrap:wrap;gap:7px;min-height:44px;align-items:center;color:var(--soft)}.set .do button{min-height:43px;padding:4px 13px;font-size:15px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}.pill{padding:6px 12px;border-radius:9px;background:var(--ink);font-weight:800;display:flex;gap:7px;align-items:center}.pill small{font-weight:600;color:var(--soft);font-size:13px}.pill canvas{height:21px}.set .top canvas.px{height:26px}.pill kbd{font:inherit;font-size:13px;padding:2px 7px;border-radius:6px;background:var(--cream);color:var(--ink)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px}.col{display:grid;gap:9px;align-content:start}
-@media(hover:hover){.quiet:not(:disabled):hover,.who:hover,.cap:not(:disabled):hover,#bar button:hover{background:#3d7262}.go:not(:disabled):hover{background:#ffe07a}.pick:not(.on):hover{background:var(--mid)}button.build:not(:disabled):hover,button.card:hover{background:#fff}}
+@media(hover:hover){.quiet:not(:disabled):hover,.who:hover,.cap:not(:disabled):hover,#bar button:hover{background:#3d7262}.go:not(:disabled):hover{background:#ffe07a}button.build:not(:disabled):hover,button.card:hover{background:#fff}}
 /* ---- upright phones ---- */
 @media(orientation:portrait) and (max-width:820px){
 #bar{flex-wrap:wrap;padding:calc(4px + var(--t)) 8px 5px 10px;gap:2px 10px}#res{order:3;flex:1 0 100%;justify-content:space-between;gap:4px}#res span{font-size:15px;gap:2px}#res canvas{height:19px}#res small{font-size:12px}#date{margin-left:0}#pause{margin-left:auto}#facts{margin-left:auto}.fighting #pause{margin-left:0}
@@ -76,30 +80,26 @@ canvas.px,.face{image-rendering:pixelated}
 #army{position:static;grid-column:1/-1;padding:0;background:none;order:-1}.slots{gap:5px}#army .slot{flex:1 1 0;width:auto;max-width:58px;height:54px}#army .slot canvas{width:calc(100% - 8px);height:32px}
 #fight{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 8px calc(9px + var(--b))}#order{max-width:none}#order .slot{width:46px;height:48px}#order .slot canvas{width:38px;height:26px}#order .slot b{height:16px;line-height:16px;font-size:13px}#order .slot .face{width:28px;height:28px;left:9px;top:2px}#caps{display:flex;overflow-x:auto;max-height:none;scrollbar-width:none;margin:0 -8px;padding:0 8px 3px}.cap{flex:none}#acts{width:auto}
 #says{order:-1;flex-wrap:wrap;gap:2px 14px}#fight.keys #says .how{display:none}#fight:not(.keys) #caps,#fight.keys #order{display:none}#order,#caps{height:56px}
-#pick{grid-template-columns:repeat(4,minmax(0,1fr))}.pick .face{width:58px;height:58px}#title{align-content:safe center}#title h1{font-size:clamp(56px,19vw,110px);margin-top:46px}
-#sheet header{flex-wrap:wrap}#sheet header .res{order:3;flex:1 0 100%;margin:0;justify-content:space-between}#sheet header button{margin-left:auto}#city{height:21vh}#tabs{gap:3px;padding-inline:6px}#tabs button{flex:1 1 auto;padding:4px 3px;font-size:13.5px}#pick .pick{font-size:14px;padding-inline:3px;hyphens:auto}#body{padding-inline:10px}
+#sheet header{flex-wrap:wrap}#sheet header .res{order:3;flex:1 0 100%;margin:0;justify-content:space-between}#sheet header button{margin-left:auto}#city{height:21vh}#tabs{gap:3px;padding-inline:6px}#tabs button{flex:1 1 auto;padding:4px 3px;font-size:13.5px}#body{padding-inline:10px}
 .set .slots .slot{flex:1 1 0;width:auto;height:58px}.set .slots .slot canvas{width:calc(100% - 8px)}.hire{grid-template-columns:56px minmax(0,1fr)}.hire>canvas{width:56px}.hire .many{grid-column:1/-1;flex-wrap:wrap;justify-content:center}.hire .many .go{flex:1 1 40%;min-height:46px}
 }
-@media(max-width:350px){.slots,.set .slots{gap:2px}#side,#body,.set{padding-inline:4px}#pick .pick{font-size:13px;padding-inline:1px}}
+@media(max-width:350px){.slots,.set .slots{gap:2px}#side,#body,.set{padding-inline:4px}}
 /* ---- phones lying down ---- */
 @media(orientation:landscape) and (max-height:560px){
 #bar{min-height:calc(44px + var(--t));gap:4px 12px}#res{gap:12px}#res span{font-size:15px}#res canvas{height:18px}
 #side{width:calc(150px + var(--r));top:calc(44px + var(--t));padding:8px calc(8px + var(--r)) calc(8px + var(--b)) 8px;gap:7px}#mini,#hint,#patchin{display:none}#side .row{margin-top:auto}#heroes{gap:6px}.who{min-height:48px;padding:4px}.who .face{width:42px;height:42px}.who b{font-size:14px}.who small{font-size:12px}
 #army{bottom:calc(8px + var(--b));padding:6px}#army .slot{width:50px;height:50px}#army .slot canvas{width:42px;height:29px}
 #caps{align-self:stretch;overflow-y:auto}#fight{inset:calc(44px + var(--t)) 0 0 auto;width:calc(212px + var(--r));grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:7px;padding:8px calc(8px + var(--r)) calc(8px + var(--b)) 8px;min-height:0}#order{display:none}#says{font-size:13px;display:block}#says>*{display:block}#fight.keys #says .how{display:none}#caps{grid-template-columns:1fr;max-height:none;gap:6px}#acts{width:auto;gap:6px}
-.page{gap:12px}#title{align-content:start}#title h1{font-size:44px}#title>p{font-size:14px}#pick .face{width:46px;height:46px}.pick{padding:5px 2px;font-size:13.5px}#pick{gap:5px}#heroes .who b{font-size:12.5px}.pick small{font-size:11.5px}
+.page{gap:12px}#heroes .who b{font-size:12.5px}
 #city{display:none}#sheet header{padding-top:calc(5px + var(--t));padding-bottom:5px}
 }
 /* Where the title does not fit, see shared/content/fit.ts. */
-#title[data-tight]{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b));align-content:safe center}#title[data-tight] h1{font-size:40px}#title[data-tight]>p{font-size:14px}#title[data-tight] #hardnote{display:none}
-@media(orientation:portrait){#title[data-tight] h1{margin-top:44px}#title[data-tight] .pick .face{width:46px;height:46px}}
-#title[data-open] #pick{width:min(720px,100%)}[data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}
-@media(max-height:480px){#paused .list{grid-template-columns:1fr 1fr;width:min(560px,100%)}}
 </style>
 <style data-from="shared/content/settings.css"></style>
 <style>.settings{--set-back:var(--deep)}.settings h2{font-size:32px}</style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="board"></canvas>
 <div id="bar"><div id="res"></div><div id="fname" hidden></div><div id="date"></div><div id="facts" hidden><button id="auto" type="button"></button><button id="flee" type="button"></button></div><button id="pause" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button></div>
 <aside id="side" hidden><canvas id="mini" width="220" height="170"></canvas><div id="heroes"></div><p id="patchin"></p><p id="hint"></p><div id="army" hidden></div><div class="row"><button id="b-town" class="quiet" type="button"></button><button id="b-end" class="go" type="button"></button></div></aside>
@@ -107,9 +107,16 @@ canvas.px,.face{image-rendering:pixelated}
 <div id="tip" hidden></div><div id="toast" aria-live="polite"></div>
 <div id="sheet" class="page" hidden></div>
 <div id="ask" class="page" hidden></div>
-<div id="paused" class="page" hidden></div>
-<div id="done" class="page" hidden></div>
-<div id="title" class="page"></div>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="hero"><div class="mn-cast"><div class="mn-me" id="who"><img alt=""><b></b><span id="about"></span></div><div id="pick" class="mn-cells" data-follow></div>
+    <div class="mn-lines"><div data-line><b data-t="hard"></b><div id="hards"></div><small id="hardnote"></small></div></div></div></div>
+  <button id="resume" data-k="resume" data-also="resume" data-t="resume" hidden></button><button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden><div data-setting><b data-t="tongue"></b><div id="lang"></div></div></div>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="pause"></h2></div>
+  <div class="mn-list"><button id="goon" data-first data-do-hot="back" data-t="goOn"></button><button id="again" data-do-hot="anew" data-sure data-t="fresh"></button><button id="home" data-do-hot="other" data-t="home"></button><button id="giveup" data-do-hot="give" data-sure data-t="giveUp"></button><a class="hall" data-t="hall" hidden></a></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="anew" data-first data-do-hot="start" data-t="anew"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><div id="end"></div></div></section>
 <script src="patch.js"></script>
 </body>
 </html>
