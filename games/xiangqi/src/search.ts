@@ -206,7 +206,7 @@ export interface Skill {
   book: boolean;
 }
 /** Easy, normal, hard and expert. */
-export const SKILLS: Skill[] = [{ most: 6000, depth: 2, odd: 130, book: false }, { most: 60000, depth: 6, odd: 12, book: true }, { most: 400000, depth: 40, odd: 0, book: true }, { most: 1200000, depth: 40, odd: 0, book: true }];
+export const SKILLS: Skill[] = [{ most: 6000, depth: 2, odd: 220, book: false }, { most: 60000, depth: 6, odd: 12, book: true }, { most: 400000, depth: 40, odd: 0, book: true }, { most: 1200000, depth: 40, odd: 0, book: true }];
 export function think(g: Game, level: number, seed: number, share: number): number {
   const all = g.moves();
   if (all.length < 2) return all[0];

@@ -14,7 +14,7 @@ export interface Skill {
   book: boolean;
 }
 export const SKILLS: readonly Skill[] = [
-  { deep: 1, nodes: 3000, blur: 90, slip: 0.25, book: false },
+  { deep: 1, nodes: 3000, blur: 130, slip: 0.25, book: false },
   { deep: 5, nodes: 40000, blur: 10, slip: 0, book: true },
   { deep: 40, nodes: 250000, blur: 0, slip: 0, book: true },
   { deep: 40, nodes: 1000000, blur: 0, slip: 0, book: true },
