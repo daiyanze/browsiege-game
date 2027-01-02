@@ -132,10 +132,14 @@ export class Game implements Host, View, TideHost, HandHost {
   private workMs = 0;
   private tmp: Block[] = [];
   private shelf: Shelf | null = null;
+  private lastSize = '';
   private onResize = () => {
     this.fitBar();
     this.renderer.resize();
-    if (this.layer) this.tideResized();
+    // Another sharpness says `resize` too. The window is as it was then, and nobody has to be interrupted.
+    const size = `${innerWidth} ${innerHeight}`, other = size !== this.lastSize;
+    this.lastSize = size;
+    if (this.layer && other) this.tideResized();
   };
   private onHide = () => {
     if (document.hidden && this.layer?.running && !this.dialogState) this.pauseTide();
@@ -278,6 +282,7 @@ export class Game implements Host, View, TideHost, HandHost {
     this.player.weapon = clamp(this.profile.weapon, 0, 2);
     this.camX = window.scrollX;
     this.camY = window.scrollY;
+    this.lastSize = `${innerWidth} ${innerHeight}`;
     window.addEventListener('resize', this.onResize);
     if (this.solo) document.addEventListener('visibilitychange', this.onHide);
     this.stopWatch = watchArt((art) => {

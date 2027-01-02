@@ -322,6 +322,8 @@ try {
   await sleep(2500);
   check('Popup Tide runs after two real taps', (await ev(`${T} return g.debug().tide.phase`)) === 'fight', `${await ev(FPS)} frames a second, ${await ev(`${T} return innerWidth + ' wide, field ' + w.innerWidth + 'x' + w.innerHeight`)}`);
   phone.shot('4-tide');
+  // A phone that is too slow gets a less sharp picture, which comes as a `resize`. That is no reason to stop a fight.
+  check('another sharpness does not pause it', !(await ev(`${T} w.dispatchEvent(new w.Event('resize')); return g.debug().dialog`)));
   await phone.back(); await sleep(700);
   check('back pauses it', !!(await ev(`${T} return g.debug().dialog`)));
   await phone.back(); await home();

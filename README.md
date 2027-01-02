@@ -281,7 +281,7 @@ dist/           全部构建结果，一款一个文件夹
 - `src/main.ts` 第一个引入 `import '../../../shared/content/saving';`，主循环用引擎的 `Loop`。
 - 画布大小用 `fillWindow`、`Stage` 或 `picture.scale()`，不要自己读 `devicePixelRatio`。`bun test/engine.mjs` 会查这两条。
 - 暂停和标题后面没有东西在动时，用 `loop.due(...)` 决定要不要重画。
-- 手机画不动时，2D 画面会自动降清晰度，顺畅了再升回来（引擎的 `autoSharp`，在 `shared/content/saving.ts` 里打开）。它靠 `resize` 事件换画布大小，所以画布要在 `resize` 里重新定大小，这时不要重置局面。
+- 手机画不动时，2D 画面会自动降清晰度，顺畅了再升回来（引擎的 `autoSharp`，在 `shared/content/saving.ts` 里打开）。它靠 `resize` 事件换画布大小，所以画布要在 `resize` 里重新定大小，这时窗口大小没变，不要重置局面，也不要暂停。
 - 底色会被不透明的大图盖住时，用 `shared/content/paint.ts` 的 `around` 只涂露出来的部分；大部分是空的图，用 `used` 量出有内容的那一块，只画那一块。
 
 ### 局内背景音乐
