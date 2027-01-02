@@ -377,7 +377,7 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase, left: u.sim.s.t }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await pad.press('up');
-  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.hint === 'Options' && document.querySelector('.mn-deck [data-opens=guide]').dataset.hint === '△'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
+  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.mnHint === 'Options' && document.querySelector('.mn-deck [data-opens=guide]').dataset.mnHint === '△'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
   await shot('title');
   await pad.press('menu');
   let s = await now();
