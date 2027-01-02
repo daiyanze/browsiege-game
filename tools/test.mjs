@@ -109,6 +109,8 @@ async function make(list) {
   need = [...new Set(list.flatMap((j) => j.needs))];
   // The types of what build.mjs writes are looked at too, and each of its ways but the one for single games writes that.
   if (need.some((n) => ['test', 'code'].includes(n))) need.push('web');
+  // The app has packages of its own.
+  if (need.includes('app') && !existsSync('app/node_modules')) execFileSync(process.execPath, ['install', '--frozen-lockfile'], { cwd: 'app', stdio: 'inherit' });
   for (const [name, args, when = () => need.includes(name)] of BUILDS) if (when()) {
     const r = await run({ script: args()[0], args: args().slice(1) });
     if (!r.ok) { console.log(`构建失败：bun ${args().join(' ')}\n${r.text}`); process.exit(1); }
