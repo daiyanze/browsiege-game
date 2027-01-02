@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `title`, `power`, `walk`, `hands`, `together`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `steady`, `title`, `power`, `walk`, `hands`, `together`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -370,6 +370,32 @@ if (part('title')) {
     await page.context().close();
   });
   await Promise.all([0, 1, 2].map(async () => { for (let f; (f = jobs.shift());) await f(); }));
+}
+
+// Whether the dots below are there changes the room for the tiles, and that once changed back how many pages there are, for ever.
+if (part('steady')) {
+  const sizes = [360, 384, 393, 412, 430].flatMap((width) => Array.from({ length: 16 }, (_, i) => ({ width, height: 600 + i * 22 }))).concat([640, 740, 800, 915].flatMap((width) => [320, 340, 360, 384, 412].map((height) => ({ width, height }))));
+  /** Which of the kinds in front do not come to rest at this size. */
+  const restless = (page, tabs, root) => page.evaluate(async ([t, r]) => {
+    const frames = async (n) => { while (n--) await new Promise((f) => requestAnimationFrame(f)); }, box = document.querySelector(`${r} .tiles`), out = [];
+    for (const b of document.querySelectorAll(t)) {
+      b.click(); await frames(4);
+      let n = 0; const m = new MutationObserver(() => n++); m.observe(box, { attributes: true, attributeFilter: ['style'] });
+      await frames(6); m.disconnect();
+      const all = [...box.children].filter((e) => !e.hidden && e.offsetWidth), low = Math.max(...all.map((e) => e.getBoundingClientRect().bottom));
+      if (n) out.push(`${b.innerText.trim()} changes`);
+      else if (low > box.getBoundingClientRect().bottom + 1) out.push(`${b.innerText.trim()} is cut off`);
+    }
+    return out;
+  }, [tabs, root]);
+  const walk = async (name, device, all, tabs, root, to, go = async () => {}) => {
+    const { page } = await open({ ...device, reducedMotion: 'reduce' }, 'zh-CN', undefined, { to }), bad = [];
+    await go(page);
+    for (const s of all) { await page.setViewportSize(s); for (const w of await restless(page, tabs, root)) bad.push(`${s.width}x${s.height} ${w}`); }
+    check(`${name}: every kind comes to rest, at ${all.length} sizes`, !bad.length, `${bad.length}: ${bad.slice(0, 12).join(', ')}`);
+    await page.context().close();
+  };
+  await Promise.all([...[0, 1, 2, 3].map((i) => walk(`phone ${i + 1}`, devices['Pixel 7'], sizes.filter((_, n) => n % 4 === i), '#kinds button', '#shelf', 'list')), walk('computer', { viewport: { width: 1366, height: 768 } }, [[1024, 600], [1280, 720], [1366, 768], [1920, 1080]].map(([width, height]) => ({ width, height })), '#kinds button', '#shelf', 'list')]);
 }
 
 /** What preload.cjs of the program for the computer gives a page, from the same wires.js. */
@@ -1408,7 +1434,7 @@ if (part('hands')) {
     await page.tap('#kinds button:nth-child(4)');
     check('phone: a category shows its games only', (await page.locator('#games > *').evaluateAll((all) => all.filter((e) => !e.hidden).length)) === Math.min(await page.evaluate(() => window.__book.size), GAMES.filter((g) => g.kind === 'table').length));
     await leaf(page, 'poker'); await page.tap('#go-poker');
-    check('phone: a tap tells about it first, with a film', await shows(page, '#facts') && !page.url().includes('#') && await page.locator('#factName').innerText() === '全选' && await page.locator('#factKeys .cap').count() === 0 && await page.locator('#reel').getAttribute('src') === 'film/poker-zh.mp4');
+    check('phone: a tap tells about it first, with a film', await shows(page, '#facts') && !page.url().includes('#') && await page.locator('#factName').innerText() === '德州扑克' && await page.locator('#factKeys .cap').count() === 0 && await page.locator('#reel').getAttribute('src') === 'film/poker-zh.mp4');
     await page.tap('#facts .back'); check('phone: closed, the film is let go', await page.locator('#reel').getAttribute('src') === null);
     await page.tap('#go-poker'); await page.tap('#factGo');
     await inGame(page, 'poker');
