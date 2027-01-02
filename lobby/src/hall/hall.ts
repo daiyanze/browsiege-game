@@ -6,7 +6,7 @@ import { Room, SUN, WHEEL, onFloor, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
-import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, LOOK, MID, MIDZ, PLACES, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
+import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, LOOK, MID, MIDZ, PLACES, ROOM, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: art.Zones }
 /** An animal is this high. The camera looks down, so what stands is drawn that much taller. */
@@ -30,12 +30,17 @@ export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#f
 const FRIENDS = 7;
 /** How high what stands at a place is, for whoever points at it, and how high the arrow over it is. */
 const HIGH: Record<string, [high: number, arrow: number]> = {
+  till: [3.4, 4.1], snack: [3.4, 4.1],
   slots: [2.6, 3.4], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [10, 2.4], mirror: [3.6, 4.2],
   climb: [5.6, 7.4], siege: [3, 3.8], escape: [2.5, 3.3], history: [2.7, 3.5], pairs: [2.4, 3.2], cache: [2.9, 3.7], busyline: [2.9, 3.7], hoops: [3, 3.8], admin: [2.2, 3],
 };
 const USUAL_HIGH: [number, number] = [1.6, 2.7];
 const sizeOf = (has: readonly Tool[]): number => (has.includes('big') ? 1.6 : has.includes('small') ? 0.55 : 1);
 export interface Tune { /** 0 goes by how fast the pictures come, else how sharp they are. */ sharp: number; shadows: boolean; /** Less than 1 is closer. */ zoom: number; calm: boolean }
+/** Somebody in a shop of one's own, as its rules have them (own/sim.ts): who it is and what they are doing where. */
+export interface Visitor { id: number; look: number; act: 'come' | 'play' | 'wait' | 'sit' | 'buy'; at: string }
+/** The same on their feet. `seat` is the number in SEATS of where they play, `h` how high they sit, `does` what they were sent to do. */
+interface Mob extends Body { id: number; look: number; does: string; at: string; path: [number, number][]; to: { way: Way; h: number; seat: number; x: number; z: number } | null; seat: number; h: number; gone: boolean }
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
 /** The chandeliers: one over the water and one over the tables on each side. Where, from the fountain, how high, how wide. */
 const CRYSTAL: [x: number, z: number, y: number, r: number][] = [[0, 0.5, 11, 4.6], [-26, 4, 9, 3], [26, 4, 9, 3]];
@@ -56,6 +61,8 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['chess', -2.2, 0.52, -0.1, 1], ['chess', 2.2, 0.52, -0.1, 3],
   ['gomoku', -2.2, 0.52, -0.1, 1], ['gomoku', 2.2, 0.52, -0.1, 3],
   ['mahjong', 0, 0.45, -1.45, 0], ['mahjong', -1.65, 0.45, -0.1, 1], ['mahjong', 1.65, 0.45, -0.1, 3],
+  // Who keeps the books, and who sells what one nibbles.
+  ['till', 0, 0.1, -1.5, 0], ['snack', 0.3, 0.1, -1.35, 0],
   // Who changes the cookies.
   ['bank', 0, 0.5, -1.2, 0],
   // Who sells the gifts.
@@ -64,6 +71,8 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['bar', 0.6, 0.4, -1.7, 0], ['bar', -3.5, 0.6, 0.8, 2], ['bar', 3.5, 0.6, 0.8, 2],
 ];
 
+/** Those of them who work there. */
+const works = ([id, , , z]: (typeof SEATS)[number]): boolean => ['bank', 'gifts', 'till', 'snack'].includes(id) || (id === 'bar' && z < -1);
 /** The light one can choose from. The first is that of the house. */
 export const LIGHTS: { air: string; sky: string; ground: string; soft: number; sun: string; hard: number }[] = [
   { air: '#1d0f22', sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75 },
@@ -111,7 +120,57 @@ export class Hall {
   seat: Chair | null = null;
   /** Those of the house who sit or play somewhere, as their number in SEATS. */
   private sitters: [seat: number, at: Place][] = [];
-  private sat(): void { this.sitters = PLACES.flatMap((p) => SEATS.flatMap((s, i): [number, Place][] => (s[0] === p.of ? [[i, p]] : []))); }
+  private sat(): void { this.sitters = PLACES.flatMap((p) => SEATS.flatMap((s, i): [number, Place][] => (s[0] === p.of && (!ROOM || (works(s) && (p.of !== 'till' || this.clerk))) ? [[i, p]] : []))); }
+  /** Who is in a shop of one's own, instead of those who stroll about. */
+  private mob: Mob[] | null = null;
+  private clerk = false;
+  private down: string[] = [];
+  private haste = 1;
+  /** Those who are there now, or null for the hall for all. Whoever is new comes in by the door, and who is not there any more leaves by it. `haste` is how much faster than usual they walk. With `at once` all of them are where they want to be. */
+  visit(list: readonly Visitor[] | null, clerk = false, down: string[] = [], haste = 1, atOnce = false): void {
+    if (!list) { this.mob = null; return; }
+    const mob = (this.mob ??= []); this.down = down; this.haste = haste;
+    if (clerk !== this.clerk) { this.clerk = clerk; this.sat(); }
+    for (const m of mob) if (!m.gone && !list.some((g) => g.id === m.id)) { m.gone = true; m.does = ''; this.send(m, DOOR.x + (m.id % 3 - 1) * 1.1, D - 1.4, { way: 0, h: 0, seat: -1 }); }
+    for (const g of list) {
+      let m = mob.find((o) => o.id === g.id && !o.gone);
+      if (!m) { if (mob.length > 38) continue; m = { id: g.id, look: 1 + (g.look % 30), x: DOOR.x + (g.id % 3 - 1) * 1.1, z: D - 1.4, way: 2, step: 0, moves: false, does: '', at: '', path: [], to: null, seat: -1, h: 0, gone: false }; mob.push(m); }
+      const act = g.act === 'come' ? 'wait' : g.act, does = `${act} ${g.at}`; if (m.does === does) continue;
+      m.does = does; m.at = g.at; this.aim(m, act);
+      if (atOnce) this.settle(m);
+    }
+  }
+  /** Where somebody has to be to do this, and how they are once they are there. */
+  private aim(m: Mob, act: string): void {
+    const p = PLACES.find((o) => o.id === m.at), others = this.mob!.filter((o) => o !== m && !o.gone);
+    const chair = (of: (p: Place) => boolean): boolean => { const all = CHAIRS.filter((c) => !c.taken && of(placeOf(c.place)) && !others.some((o) => o.to && o.to.h > 0 && o.to.x === c.x && o.to.z === c.z) && c !== this.seat), c = all[m.id % (all.length || 1)]; if (!c) return false; this.send(m, ...c.out, { way: c.way, h: c.h, seat: -1, x: c.x, z: c.z }); return true; };
+    if (act === 'play' && p) {
+      const mine = SEATS.flatMap((s, i) => (s[0] === p.of ? [i] : [])), seat = mine.find((i) => !others.some((o) => o.at === m.at && o.to?.seat === i)) ?? -1, side = (m.id % 2 ? 1 : -1) * 1.5;
+      const [x, z] = spun(p, side, (p.turn & 1 ? p.w : p.d) / 2 - 0.4); return this.send(m, x, z, { way: ((2 + p.turn) % 4) as Way, h: 0, seat });
+    }
+    if (act === 'buy' && p) { if (p.of === 'bar' && chair((o) => o === p)) return; const [x, z] = spun(p, (m.id % 3 - 1) * 1.2, 1.3); return this.send(m, x, z, { way: ((2 + p.turn) % 4) as Way, h: 0, seat: -1 }); }
+    if (act === 'sit' && chair((o) => o.of.startsWith('sofa'))) return;
+    // Looks about, near some game.
+    for (let i = 0; i < 12; i++) { const a = art.chance(m.id, i, m.step | 0), b = art.chance(m.id, i, 99), x = 1.5 + a * (W - 3), z = 2 + b * (D - 6); if (free(x, z) && !near(x, z)) return this.send(m, x, z, { way: (m.id % 4) as Way, h: 0, seat: -1 }); }
+    this.send(m, DOOR.x, DOOR.z - 2, { way: 2, h: 0, seat: -1 });
+  }
+  private send(m: Mob, x: number, z: number, to: { way: Way; h: number; seat: number; x?: number; z?: number }): void {
+    if (m.seat >= 0 || m.h) { const o = m.to; if (m.seat >= 0) { /* They were drawn at the game itself. */ } else if (o) { const c = CHAIRS.find((e) => e.x === o.x && e.z === o.z); if (c) [m.x, m.z] = c.out; } }
+    m.seat = -1; m.h = 0; m.to = { x, z, ...to } as Mob['to']; m.path = route(m.x, m.z, x, z); if (!m.path.length) this.settle(m);
+  }
+  private settle(m: Mob): void {
+    const { to } = m; m.path = []; m.moves = false; if (!to) return;
+    if (to.h) { m.x = to.x; m.z = to.z; } m.way = to.way; m.h = to.h; m.seat = to.seat;
+  }
+  private crowd(dt: number): void {
+    const mob = this.mob!;
+    for (const m of mob) {
+      let go = 3.1 * this.haste * dt; m.moves = m.path.length > 0;
+      while (go > 0 && m.path.length) { const [a, b] = m.path[0], far = Math.hypot(a - m.x, b - m.z), k = Math.min(1, go / (far || 1)); if (far > 0.01) m.way = facing(a - m.x, b - m.z, m.way); m.x += (a - m.x) * k; m.z += (b - m.z) * k; m.step += Math.min(go, far); if (k < 1) break; go -= far; m.path.shift(); }
+      if (m.moves && !m.path.length) this.settle(m);
+    }
+    for (let i = mob.length; i--;) if (mob[i].gone && !mob[i].path.length) mob.splice(i, 1);
+  }
   /** What one has in one's hand, 0 for nothing, and how much faster than usual one is. */
   cup = 0;
   fast = 1;
@@ -173,7 +232,7 @@ export class Hall {
     // There are more of them than animals, so some come twice.
     for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
     const extra = this.folk.add(extras());
-    this.people = new Cards(stage, this.folk, guests + room + (FRIENDS + 1) * 4, 'stand');
+    this.people = new Cards(stage, this.folk, guests + 12 + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
     for (let i = 0; i < guests; i++) {
       const p = PLACES[(i * 5 + 2) % (PLACES.length - 1)], g: Guest = { x: p.at[0] + art.chance(i, 1) * 2 - 1, z: p.at[1] + 0.8, way: 2, step: 0, moves: false, look: i + 1, path: [], wait: art.chance(i, 2) * 6, speed: 2.4 + art.chance(i, 3) * 1.6 };
@@ -187,7 +246,7 @@ export class Hall {
     add('shade', art.glow('#1b0d22b0')); TINTS.forEach((c, i) => add(`ring${i}`, art.ring(c))); add('arrow', art.arrow()); add('bubble', art.bubble()); add('hoop', art.ball('hoop')); add('foot', art.ball('foot'));
     add('warm', art.glow('#ffd9a066')); add('letter', art.letter()); for (let i = 1; i <= 3; i++) add(`cup${i}`, art.cup(i)); for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
     this.names = new Cards(stage, this.room.signs, PLACES.length + (loose ? 200 : 4), 'lie');
-    this.glows = new Cards(stage, a, 80 + room, 'lie');
+    this.glows = new Cards(stage, a, 92 + room, 'lie');
     this.flat = new Cards(stage, a, 80 + room, 'lie');
     this.things = new Cards(stage, a, 200 + room, 'stand');
     this.icons = new Cards(stage, a, 4, 'face', false, true);
@@ -372,6 +431,7 @@ export class Hall {
     this.shine(); if (this.laid !== LOOK.carpet) { this.laid = LOOK.carpet; this.tiles.forEach((_, i) => this.stale.add(i)); }
     push(this.me); this.here = this.find();
     for (const g of this.guests) { push(g); g.path = []; g.wait = Math.max(g.wait, 0.5); }
+    for (const m of this.mob ?? []) m.does = '';
   }
   /** Where one stands at a place. */
   where(id: string): [number, number] { return placeOf(id).at; }
@@ -468,7 +528,7 @@ export class Hall {
     const { me, room, cam } = this;
     if (!this.calm) this.t += dt;
     const t = this.t;
-    if (!this.calm && !this.free) this.stroll(dt);
+    if (this.mob) this.crowd(dt); else if (!this.calm && !this.free && !ROOM) this.stroll(dt);
     this.follow(dt);
     this.spin += dt * (this.here?.of === 'wheel' ? 3 : 0.35) * (this.calm ? 0 : 1);
     this.sip = Math.max(0, this.sip - dt);
@@ -478,13 +538,13 @@ export class Hall {
     const wide = (this.w / this.h) * Math.tan((this.fov * Math.PI) / 360) * cam.d, high = Math.tan((this.fov * Math.PI) / 360) * cam.d;
     const inside = (v: number, half: number, least: number, most: number) => (most - least < half * 2 ? (least + most) / 2 : Math.max(least + half, Math.min(most - half, v)));
     const p = this.tour || this.free ? null : this.here, up = lift(me.x, me.z), great = p?.of === 'wheel', tx = inside(p ? me.x * 0.6 + p.x * 0.4 : me.x, wide * 0.92, -2, W + 2), tz = Math.max(3, Math.min(D - high * 0.8, (p ? me.z * 0.7 + p.z * 0.3 : me.z) - (this.w < this.h ? -0.6 : 0.6)));
-    const part = (v: number) => Math.max(0, Math.min(1, v)), open = part((36 - Math.hypot(me.x - MID, (me.z - MIDZ) * 0.8)) / 10);
+    const part = (v: number) => Math.max(0, Math.min(1, v)), open = ROOM ? 0 : part((36 - Math.hypot(me.x - MID, (me.z - MIDZ) * 0.8)) / 10);
     const k = this.calm ? 1 : 1 - Math.exp(-dt * 5);
     if (this.free) Object.assign(cam, this.free, { y: 0 });
     else if (this.tour) { // Once around the fountain and back in about two minutes, over the heads of everybody.
       if (!this.calm) this.toured += dt;
       const a = this.toured * 0.055 + 0.9;
-      cam.x = MID + Math.sin(a) * 24; cam.z = MIDZ - 3 + Math.cos(a) * 11; cam.y = 1; cam.d = this.far * 1.35;
+      cam.x = MID + Math.sin(a) * (ROOM ? W * 0.16 : 24); cam.z = MIDZ - 3 + Math.cos(a) * (ROOM ? 2 : 11); cam.y = 1; cam.d = this.far * 1.35;
     } else {
       cam.x += (tx - cam.x) * k; cam.z += (tz - cam.z) * k; cam.y += (up + (great ? 3.4 : 0) - cam.y) * k;
       cam.d += ((great ? 1.3 : p ? 0.94 : 1) * (1 + 0.28 * open) * this.far - cam.d) * (this.calm ? 1 : 1 - Math.exp(-dt * 2.5));
@@ -516,19 +576,26 @@ export class Hall {
       if (this.fast > 1 && me.moves && !this.up && !this.calm) for (let i = 0; i < 4; i++) { const c = (t * 3 + i / 4) % 1; this.bits.put(me.x - sx * (0.4 + c * 1.1) + Math.sin(i * 5) * 0.22 * (sz ? 1 : 0.2), y + 0.12 + c * 0.35, me.z - sz * (0.4 + c * 1.1) + Math.cos(i * 5) * 0.16, 0.2 * (1 - c), 0.2 * (1 - c), 0.2 * (1 - c), i % 2 ? '#fff6d0' : '#ffd23f'); }
       for (const [id, f] of this.friends) player(f, f.face, f.tint, 1, 0.2, true, f.cup, id, f.on, f.has);
     }
-    if (!this.free) for (const g of this.guests) if (seen(g.x, g.z)) { const h = lift(g.x, g.z); this.body(this.people, g.look, g.way, this.stepOf(g), g.x, h + (g.moves ? Math.abs(Math.sin(g.step * 3.3)) * 0.06 : 0), g.z); dark(g.x, h, g.z); }
-    for (const [i, q] of this.sitters) {
+    if (!this.free && !ROOM) for (const g of this.guests) if (seen(g.x, g.z)) { const h = lift(g.x, g.z); this.body(this.people, g.look, g.way, this.stepOf(g), g.x, h + (g.moves ? Math.abs(Math.sin(g.step * 3.3)) * 0.06 : 0), g.z); dark(g.x, h, g.z); }
+    const sitter = (i: number, q: Place, face: number): void => {
       const [id, dx, h, dz, way, does] = SEATS[i];
-      if (!seen(q.x, q.z, 6)) continue;
+      if (!seen(q.x, q.z, 6)) return;
       let [x, up, z, w, frame] = [dx, lift(q.x, q.z) + h, dz, way as number, 0];
       if (does === 'hop') { const s = Math.max(0, Math.sin(t * 3 + i * 1.9)); up += s * 0.35; x += Math.sin(t * 0.9 + i) * 0.25; frame = s > 0.1 ? 1 : 0; }
       if (does === 'climb') { const c = (t * 0.22) % 1; up += c < 0.86 ? (c / 0.86) * 5 : 5 * (1 - (c - 0.86) / 0.14); x += Math.sin(t * 2) * 0.35; frame = 1 + (Math.floor(t * 5) % 2); }
       if (does === 'run' && id === 'run') frame = [1, 0, 2, 0][Math.floor(t * 9) % 4];
       if (does === 'run' && id === 'football') { const s = Math.sin(t * 1.3 + (dx > 0 ? 0.4 : 0)); x = s * 1.9 + dx * 0.55; z += Math.cos(t * 0.8 + i) * 0.7; w = Math.cos(t * 1.3 + (dx > 0 ? 0.4 : 0)) > 0 ? 1 : 3; frame = [1, 0, 2, 0][Math.floor(t * 9) % 4]; }
       [x, z] = spun(q, x, z);
-      this.body(this.people, this.guests.length + 1 + i, ((w + q.turn) % 4) as Way, frame, x, up, z);
+      this.body(this.people, face, ((w + q.turn) % 4) as Way, frame, x, up, z);
       if (h < 0.1 && does !== 'climb') dark(x, lift(x, z), z);
+    };
+    for (const [i, q] of this.sitters) sitter(i, q, this.guests.length + 1 + i);
+    if (!this.free) for (const g of this.mob ?? []) {
+      const q = g.seat >= 0 && PLACES.find((o) => o.id === g.at); if (q) { sitter(g.seat, q, g.look); continue; }
+      if (seen(g.x, g.z)) { this.body(this.people, g.look, g.way, this.stepOf(g), g.x, g.h + (g.moves ? Math.abs(Math.sin(g.step * 3.3)) * 0.06 : 0), g.z); if (!g.h) dark(g.x, 0, g.z); }
     }
+    // Out of order.
+    if (ROOM && this.mob) for (const id of this.down) { const q = PLACES.find((o) => o.id === id); if (q && seen(q.x, q.z)) this.things.put({ x: q.x, y: 1.5 + Math.abs(Math.sin(t * 3)) * 0.25, z: q.z + 1.2, w: 1.5, h: 1.15, spot: this.m.popup1, tip: Math.sin(t * 9) * 0.05 }); }
 
     // Lights that run along the signs.
     room.bulbs.forEach(([x, y, z, of], i) => { if (room.moved?.id === of) { const { by } = room.moved; x += by[0]; y += by[1]; z += by[2]; } if (seen(x, z)) this.lights.put(x, y, z, 0.13, 0.13, 0.13, (i + Math.floor(t * 5)) % 3 ? '#c97a3a' : '#fff6d0'); });
@@ -544,10 +611,10 @@ export class Hall {
       }
       this.moving(q, x, up, z, t);
     }
-    if (!this.free) this.chandeliers(t, seen);
+    if (!this.free && !ROOM) this.chandeliers(t, seen);
     // Water.
     const f = ATRIUM;
-    if (seen(f.x, f.z, 5)) for (let i = 0; i < 96; i++) {
+    if (f.r && seen(f.x, f.z, 5)) for (let i = 0; i < 96; i++) {
       // From the top into the middle bowl, and from that one into the basin.
       const low = i % 2, a = i * 2.39996, c = (t * 0.55 + i / 96 * 7) % 1, far = low ? 1.9 + c * 1 : 0.3 + c * 1.35, y = low ? 1.5 + Math.sin(c * Math.PI) * 0.25 - c * 0.9 : 2.75 + Math.sin(c * Math.PI) * 1.15 - c * 1.2;
       this.bits.put(f.x + Math.cos(a) * far, y, f.z + Math.sin(a) * far, 0.13, 0.2, 0.13, i % 3 ? '#a9e6f8' : '#ffffff', a);

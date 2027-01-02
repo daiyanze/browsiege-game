@@ -162,6 +162,7 @@ bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的�
 bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun lobby/seed.test.mjs   # 大厅的种子，不用先构建
 bun lobby/maker.test.mjs  # 自己摆大厅，要先用 --lobby --edit 构建
+bun lobby/own.test.mjs    # 开游戏厅（主线），要先用 --lobby --edit 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
@@ -352,7 +353,7 @@ dist/           全部构建结果，一款一个文件夹
 - 颜色、圆角、间距都是 `menu.css` 开头的变量，游戏要换颜色就只改变量。游戏自己的补充样式用 id 写（`.mn #heroes`），因为 `menu.css` 排在后面，同样轻重的会被它盖掉。
 - 标题字是得意黑（OFL），只裁了用到的字。出现新字时 `bun test/menus.mjs` 会说缺哪个，加进 `shared/assets/fonts/menu.txt`，再按 `make.py` 开头写的重新裁。
 - 检查：`bun test/menus.mjs [代号]`，先构建那款，并在它的 `PAGES` 里写一条。它用键盘和手柄走到每个选项、按每个快捷键，再看五种语言在六种窗口里有没有缺字、溢出、重叠和滚动。`bun test/fit.mjs [代号]` 再看八种手机、平板和电脑窗口里开始页要不要滚动。别的测试要从开始页进一局，用 `test/menu-way.mjs`。
-- 大厅的键写在 `lobby/src/main.ts` 的 `DEEDS`：F 进大厅，T 多人，L 全部游戏，U 设置，B 兑换，1、2、3 是设置里的前三行。按钮里有地方的写 `<i class="cap" data-do="…">`；字会整个换掉的按钮写 `data-deed="…"`，键名自己会加上。检查是 `bun lobby/test.mjs keys`，它会说哪一页有两个一样的键。
+- 大厅的键写在 `lobby/src/main.ts` 的 `DEEDS`：F 进大厅，T 多人，O 开游戏厅，L 全部游戏，U 设置，B 兑换，1、2、3 是设置里的前三行。按钮里有地方的写 `<i class="cap" data-do="…">`；字会整个换掉的按钮写 `data-deed="…"`，键名自己会加上。检查是 `bun lobby/test.mjs keys`，它会说哪一页有两个一样的键。
 
 ### 手柄
 
