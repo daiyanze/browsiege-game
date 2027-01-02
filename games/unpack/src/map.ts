@@ -1,7 +1,8 @@
 // The ground that is played on: what blocks a step and what blocks a shot. One map is loaded at a
 // time, for everybody. No drawing and no rules in here. The maps themselves are in maps.ts.
 import { Cover, GameMap, MAPS, MapId, Point, Rect, Site } from './maps';
-import { hyp, hyp3 } from '../../../shared/content/hyp';
+import { Grid, NO_WAY, type Way } from '../../../shared/engine';
+import { hyp } from '../../../shared/content/hyp';
 
 export { MAPS };
 export type { MapId, Point, Rect, Site };
@@ -16,21 +17,19 @@ export let HOME = map.home, SITES = map.sites;
 export let COVER: Cover[] = [];
 /** Where people of each side start, sixteen of them. */
 export let START: { guard: Point[]; raid: Point[] } = { guard: [], raid: [] };
-let solid = new Uint8Array(0);
-/** Height of the cover on each cell. */
-let cover = new Float32Array(0);
-const fields = new Map<number, Float32Array>();
+/** What stands on each cell. Walls are `Infinity` in here, so that nothing gets over them. */
+export let ground = new Grid(0, 0);
 
 export function loadMap(id: MapId): void {
   if (id === mapId && W) return;
   mapId = id;
   map = MAPS[id];
   ({ w: W, h: H, home: HOME, sites: SITES, cover: COVER } = map);
-  solid = new Uint8Array(W * H).fill(1);
-  cover = new Float32Array(W * H);
-  fields.clear();
-  for (const r of [HOME.guard, HOME.raid, ...map.rooms]) for (let z = r.z; z < r.z + r.d; z++) solid.fill(0, z * W + r.x, z * W + r.x + r.w);
-  for (const r of COVER) for (let z = r.z; z < r.z + r.d; z++) cover.fill(r.h, z * W + r.x, z * W + r.x + r.w);
+  ground = new Grid(W, H, 400);
+  ground.fill(0, 0, W, H, Infinity);
+  for (const r of [HOME.guard, HOME.raid, ...map.rooms]) ground.fill(r.x, r.z, r.w, r.d, 0);
+  // Where a cover reaches into a wall, the wall stays.
+  for (const r of COVER) for (let z = r.z; z < r.z + r.d; z++) for (let x = r.x; x < r.x + r.w; x++) if (!isWall(x, z)) ground.set(x, z, r.h);
   START = map.start ?? { guard: spots(HOME.guard), raid: spots(HOME.raid) };
 }
 /** Three rows over a home, those in the middle first. */
@@ -41,106 +40,28 @@ function spots(r: Rect): Point[] {
   return all.sort((a, b) => far(a) - far(b));
 }
 
-export const isWall = (x: number, z: number): boolean => x < 0 || z < 0 || x >= W || z >= H || solid[z * W + x] === 1;
-export const coverAt = (x: number, z: number): number => (isWall(x, z) ? WALL_H : cover[z * W + x]);
+export const isWall = (x: number, z: number): boolean => ground.at(x, z) === Infinity;
+export const coverAt = (x: number, z: number): number => Math.min(WALL_H, ground.at(x, z));
 export const inside = (r: Rect, x: number, z: number): boolean => x >= r.x && z >= r.z && x < r.x + r.w && z < r.z + r.d;
 export const siteAt = (x: number, z: number): Site | null => (inside(SITES.A, x, z) ? 'A' : inside(SITES.B, x, z) ? 'B' : null);
 
 /** Highest ground under a round foot. */
-export function groundAt(x: number, z: number, r: number, feet: number): number {
-  let top = 0;
-  for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++) {
-    for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
-      const h = coverAt(cx, cz);
-      if (h > 0 && h <= feet + 0.05 && touches(cx, cz, x, z, r)) top = Math.max(top, h);
-    }
-  }
-  return top;
-}
-
-const touches = (cx: number, cz: number, x: number, z: number, r: number): boolean =>
-  hyp(x - Math.max(cx, Math.min(cx + 1, x)), z - Math.max(cz, Math.min(cz + 1, z))) < r;
-
+export const groundAt = (x: number, z: number, r: number, feet: number): number => ground.floor(x, z, r, feet);
 /** Pushes a round body out of whatever is higher than its feet. */
-export function pushOut(p: { x: number; z: number }, r: number, feet: number): void {
-  for (let n = 0; n < 2; n++) {
-    for (let cz = Math.floor(p.z - r); cz <= Math.floor(p.z + r); cz++) {
-      for (let cx = Math.floor(p.x - r); cx <= Math.floor(p.x + r); cx++) {
-        if (coverAt(cx, cz) <= feet + 0.05) continue;
-        const nx = Math.max(cx, Math.min(cx + 1, p.x));
-        const nz = Math.max(cz, Math.min(cz + 1, p.z));
-        const dx = p.x - nx, dz = p.z - nz, d = hyp(dx, dz);
-        if (d >= r || d === 0) continue;
-        p.x = nx + (dx / d) * r;
-        p.z = nz + (dz / d) * r;
-      }
-    }
-  }
-}
-
+export const pushOut = (p: { x: number; z: number }, r: number, feet: number): void => ground.push(p, r, feet);
 /**
  * How far a ray gets before a wall, a cover or the ground stops it. The direction has length 1.
  * With `through`, covers do not count.
  */
-export function cast(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, through = false): number {
-  if (dy < 0) max = Math.min(max, -y / dy);
-  let cx = Math.floor(x), cz = Math.floor(z);
-  const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
-  const ix = Math.abs(1 / dx), iz = Math.abs(1 / dz);
-  let tx = dx === 0 ? Infinity : (dx > 0 ? cx + 1 - x : x - cx) * ix;
-  let tz = dz === 0 ? Infinity : (dz > 0 ? cz + 1 - z : z - cz) * iz;
-  let t = 0;
-  while (t < max) {
-    const out = Math.min(tx, tz);
-    const h = isWall(cx, cz) ? Infinity : through ? 0 : cover[cz * W + cx];
-    if (h > 0) {
-      if (y + dy * t < h) return t;
-      // Comes down onto the top of it before leaving the cell.
-      if (dy < 0) { const hit = (h - y) / dy; if (hit < out && hit <= max) return hit; }
-    }
-    t = out;
-    if (tx < tz) { cx += sx; tx += ix; } else { cz += sz; tz += iz; }
-  }
-  return max;
-}
-
+export const cast = (x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number, through = false): number => ground.cast(x, y, z, dx, dy, dz, max, through ? WALL_H : 0);
 /** Whether nothing stands between two points. */
-export function clear(x: number, y: number, z: number, x2: number, y2: number, z2: number): boolean {
-  const dx = x2 - x, dy = y2 - y, dz = z2 - z, d = hyp3(dx, dy, dz);
-  return d < 1e-6 || cast(x, y, z, dx / d, dy / d, dz / d, d) >= d - 1e-6;
-}
-
-const walkable = (x: number, z: number): boolean => coverAt(x, z) === 0;
-
-/** Steps from every cell to the given one, for finding the way. Kept, because targets repeat. */
-export function wayTo(x: number, z: number): Float32Array {
-  const goal = Math.floor(z) * W + Math.floor(x);
-  let f = fields.get(goal);
-  if (f) return f;
-  f = new Float32Array(W * H).fill(Infinity);
-  f[goal] = 0;
-  const queue = [goal];
-  for (let q = 0; q < queue.length; q++) {
-    const c = queue[q], cx = c % W, cz = (c / W) | 0;
-    for (let a = -1; a <= 1; a++) {
-      for (let b = -1; b <= 1; b++) {
-        if ((!a && !b) || !walkable(cx + a, cz + b) || !walkable(cx + a, cz) || !walkable(cx, cz + b)) continue;
-        const n = c + b * W + a, d = f[c] + (a && b ? 1.4142 : 1);
-        if (d < f[n] - 1e-4) { f[n] = d; queue.push(n); }
-      }
-    }
-  }
-  fields.set(goal, f);
-  return f;
-}
-
+export const clear = (x: number, y: number, z: number, x2: number, y2: number, z2: number): boolean => ground.clear(x, y, z, x2, y2, z2);
 /** Whether a body can walk there in a straight line. */
-export function straight(x: number, z: number, x2: number, z2: number): boolean {
-  const d = hyp(x2 - x, z2 - z), r = 0.33;
-  if (d < 1e-3) return true;
-  const ux = (x2 - x) / d, uz = (z2 - z) / d;
-  for (let n = -1, s = -r; n < 2; s = ++n * r) if (cast(x - uz * s, 0.1, z + ux * s, ux, 0, uz, d) < d - 1e-3) return false;
-  return true;
-}
+export const straight = (x: number, z: number, x2: number, z2: number): boolean => ground.straight(x, z, x2, z2);
+
+/** The way from everywhere to a place. The ground never changes, so it is worked out at once and kept. */
+export function wayTo(x: number, z: number): Way { const w = ground.way(x, z); if (!w.done) ground.work(); return w; }
+/** How many cells it is along a way, `Infinity` from where there is none. */
+export function along(w: Way, x: number, z: number): number { const d = w.far[Math.floor(z) * W + Math.floor(x)]; return d === NO_WAY ? Infinity : d / 5; }
 
 loadMap('shop');
