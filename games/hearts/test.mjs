@@ -178,7 +178,7 @@ if (pages.length) {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message));
       const pad = await plug(page, 'xbox'); await page.goto(url);
-      await pad.press('up'); check('pad: its own names are shown', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
+      await pad.press('up'); check('pad: its own names are shown', /^[☰+]$/.test(await page.getAttribute('#start', 'data-mn-hint')));
       await pad.press('menu'); check('pad: the menu button begins', await page.isVisible('#game')); await turn(page); await pad.frames(3);
       for (const b of ['south', 'right', 'south', 'right', 'up']) await pad.press(b);
       check('pad: three cards are picked', (await picked(page)).split(',').length === 3, await picked(page));

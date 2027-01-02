@@ -262,12 +262,16 @@ function table(most: number): string {
 
 // ---- where to come back, and with what ---------------------------------------------------------
 const places = [-1, ...NAMES.keys()].map((at, n) => {
-  const b = document.createElement('button');
+  const b = document.createElement('button'), row = document.createElement('button'), whose = document.createElement('small');
   b.textContent = at < 0 ? T.home : NAMES[at];
   b.title = T.key(n + 1);
-  b.addEventListener('click', () => pickSpot(at));
+  // Two ways to the same: keys and gamepads go through those in the list.
+  b.tabIndex = -1;
+  row.append(b.textContent, whose);
+  for (const e of [b, row]) e.addEventListener('click', () => pickSpot(at));
   $('where').append(b);
-  return { at, b };
+  $('kit-spawn').append(row);
+  return { at, b, row, whose };
 });
 /** The points are elsewhere in every match. */
 function setPlaces(): void {
@@ -280,26 +284,72 @@ function setPlaces(): void {
 function pickSpot(at: number): void { if (sim.open(us(), at)) spot = at; else sound.play('no'); }
 
 const tiles: { b: HTMLElement; on: () => boolean }[] = [];
-function tile(row: string, pic: HTMLElement, [title, about]: readonly string[], on: () => boolean, take: () => void): void {
+function tile(row: string, pic: HTMLElement | null, [title, about]: readonly string[], on: () => boolean, take: () => void, tells = 'about-gear'): HTMLElement {
   const b = document.createElement('button');
-  b.append(pic, title);
-  const tell = (): void => text('about', `${title}${T.colon}${told(about)}`);
+  b.append(...(pic ? [pic] : []), title);
+  const tell = (): void => { if (about) text(tells, `${title}${T.colon}${told(about)}${tells === 'about-main' ? best() : ''}`); };
   b.addEventListener('mouseenter', tell);
-  b.addEventListener('focus', tell);
-  b.addEventListener('click', () => { take(); save(); tell(); showKit(); });
+  b.addEventListener('mouseleave', () => tellAll());
+  b.addEventListener('click', () => { take(); save(); showKit(); tell(); });
   $(row).append(b);
   tiles.push({ b, on });
+  return b;
 }
-for (const j of JOBS) tile('kit-job', icon(MAINS.find((g) => GUNS[g].shelf === SHELF[j])!), T.jobs[j], () => chosen.job === j, () => { chosen.job = j; if (GUNS[chosen.main].shelf !== SHELF[j]) chosen.main = MAINS.find((g) => GUNS[g].shelf === SHELF[j])!; });
-// Those that the job knows best come first and are marked.
-for (const g of MAINS) tile('kit-main', icon(g), wordsOf(g), () => chosen.main === g, () => { chosen.main = g; });
+const sign = (g: Gear): HTMLElement => { const s = document.createElement('b'); s.textContent = SIGNS[g]; return s; };
+/** The kind of guns that is shown. */
+let kind: Job = chosen.job;
+const kindOf = (g: GunId): Job => JOBS.find((j) => SHELF[j] === GUNS[g].shelf)!;
+for (const j of JOBS) tile('kit-job', icon(MAINS.find((g) => GUNS[g].shelf === SHELF[j])!), T.jobs[j], () => chosen.job === j, () => { chosen.job = j; if (GUNS[chosen.main].shelf !== SHELF[j]) chosen.main = MAINS.find((g) => GUNS[g].shelf === SHELF[j])!; kind = kindOf(chosen.main); }, 'about');
+const kinds = JOBS.map((j, n) => ({ j, b: tile('kit-shelf', null, [T.kinds[n]], () => kind === j, () => { kind = j; }) }));
+const guns = MAINS.map((g) => ({ g, b: tile('kit-main', icon(g), wordsOf(g), () => chosen.main === g, () => { chosen.main = g; }, 'about-main') }));
 for (const g of PISTOLS) tile('kit-pistol', icon(g), wordsOf(g), () => chosen.pistol === g, () => { chosen.pistol = g; });
-for (const g of TOSSES) tile('kit-more', icon(g), wordsOf(g), () => chosen.toss === g, () => { chosen.toss = g as TossId; });
-for (const g of GEAR) { const s = document.createElement('b'); s.textContent = SIGNS[g]; tile('kit-more', s, T.gears[g], () => chosen.gear === g, () => { chosen.gear = g as Gear; }); }
-const showKit = (): void => {
+for (const g of TOSSES) tile('kit-toss', icon(g), wordsOf(g), () => chosen.toss === g, () => { chosen.toss = g as TossId; });
+for (const g of GEAR) tile('kit-gear', sign(g), T.gears[g], () => chosen.gear === g, () => { chosen.gear = g as Gear; });
+/** Said of the guns the class is best with. */
+function best(): string { return kind === chosen.job ? `\n${T.best}` : ''; }
+/** What is chosen, where nothing else is asked about. */
+function tellAll(): void {
+  text('about', told(T.jobs[chosen.job].join(T.colon)));
+  text('about-main', told(wordsOf(chosen.main).join(T.colon)) + best());
+  text('about-gear', told(wordsOf(chosen.pistol).join(T.colon)));
+}
+function showKit(): void {
   for (const t of tiles) t.b.setAttribute('aria-pressed', String(t.on()));
-  MAINS.forEach((g, n) => { const b = $('kit-main').children[n] as HTMLElement, own = GUNS[g].shelf === SHELF[chosen.job]; b.classList.toggle('own', own); b.style.order = own ? '0' : '1'; });
-};
+  // What the class is best with has a star.
+  kinds.forEach(({ j, b }, n) => { const s = T.kinds[n] + (j === chosen.job ? ' ★' : ''); if (b.textContent !== s) b.textContent = s; });
+  for (const { g, b } of guns) b.hidden = kindOf(g) !== kind;
+  $('kit-main').dataset.n = String(guns.filter(({ b }) => !b.hidden).length);
+  $('kit-now').replaceChildren(...([[icon(chosen.main), 'main', wordsOf(chosen.main)], [icon(chosen.pistol), 'gear', wordsOf(chosen.pistol)], [icon(chosen.toss), 'gear', wordsOf(chosen.toss)], [sign(chosen.gear), 'gear', T.gears[chosen.gear]]] as const).map(([pic, page, [title]]) => {
+    const b = document.createElement('button');
+    b.append(pic); b.title = title; b.setAttribute('aria-label', title); b.tabIndex = -1;
+    b.addEventListener('click', () => turnPage(page));
+    return b;
+  }));
+  tellAll();
+}
+
+// The pages. One is enough to come in from: the button that does it and what one takes along are below all of them.
+type Page = keyof typeof T.deploys;
+const PAGES = Object.keys(T.deploys) as Page[], sheets = [...document.querySelectorAll<HTMLElement>('[data-deploy]')];
+let page: Page = 'job';
+const pageTabs = PAGES.map((id) => { const b = document.createElement('button'); b.role = 'tab'; b.tabIndex = -1; b.textContent = T.deploys[id]; b.addEventListener('click', () => turnPage(id)); $('deploy-tabs').append(b); return b; });
+function showPage(): void {
+  for (const e of sheets) e.hidden = listed !== null || e.dataset.deploy !== page;
+  pageTabs.forEach((b, n) => b.setAttribute('aria-selected', String(PAGES[n] === page)));
+}
+function turnPage(to: Page): void {
+  page = to;
+  listing = false; listed = null; $('ranks').hidden = true;
+  if (to === 'main') { kind = kindOf(chosen.main); showKit(); }
+  showPage();
+  tellAll();
+  if (!touch) toChosen();
+}
+/** The focus to what is chosen on the page. */
+function toChosen(): void { (kits as unknown as { first(root: HTMLElement): HTMLElement | undefined }).first(sheets.find((e) => e.dataset.deploy === page)!)?.focus({ preventScroll: true }); }
+const turnBy = (by: number): void => turnPage(PAGES[(PAGES.indexOf(page) + by + PAGES.length) % PAGES.length]);
+$('deploy-prev').addEventListener('click', () => turnBy(-1));
+$('deploy-next').addEventListener('click', () => turnBy(1));
 
 function openDeploy(why: string): void {
   deploying = true;
@@ -309,21 +359,30 @@ function openDeploy(why: string): void {
   body.classList.remove('fighting');
   body.classList.add('choosing');
   text('fell', why);
-  text('about', told(T.jobs[chosen.job].join(T.colon)));
+  listed = null; $('ranks').hidden = true;
+  // At the start there is only one place to come in from, and who asked to choose again wants other things. After a fall most only choose where.
+  page = !why || why === T.ready ? 'job' : 'spawn';
+  kind = kindOf(chosen.main);
   showKit();
+  showPage();
   $('deploy').hidden = false;
   document.exitPointerLock?.();
   planT = 0;
 }
-/** While waiting, the ranking takes the place of the map and the guns: by its button, or as long as Tab is down. */
-let listing = false, listed = '';
+/** While waiting, the ranking takes the place of the page: by its button, or as long as Tab is down. `listed` is what it says, or null. */
+let listing = false, listed: string | null = null;
 const list = (): void => { listing = !listing; };
+/** The name of the key on a button, or none for fingers. Only where the arrows do not lead, and where one begins; the rest is on the page of controls. */
+const hint = (id: string, key: string): void => { const e = $(id), k = touch ? '' : key; if (!k) delete e.dataset.mnHint; else if (e.dataset.mnHint !== k) e.dataset.mnHint = k; };
 function showList(): void {
   const on = listing || (!pad.active && controls.down('score'));
-  if ($('ranks').hidden === on) { $('ranks').hidden = !on; document.querySelector<HTMLElement>('#deploy .two')!.hidden = on; listed = ''; }
-  text('deploy-flip', T.turnTo[view.look === 'eyes' ? 'above' : 'eyes'] + (touch ? '' : ` (${pad.active ? pad.cap('l1') : cap('flip')})`));
-  text('deploy-list', (on ? T.back : T.ranking) + (touch ? '' : ` (${pad.active ? pad.cap('west') : cap('score')})`));
-  if (on && (!listed || sim.s.tick % 15 === 0)) { const now = table(12); if (now !== listed) $('ranks').innerHTML = listed = now; }
+  if (on !== (listed !== null)) { listed = on ? '' : null; $('ranks').hidden = !on; showPage(); }
+  text('deploy-flip', touch ? T.view : T.turnTo[view.look === 'eyes' ? 'above' : 'eyes']);
+  text('deploy-list', on ? T.back : T.ranking);
+  hint('deploy-prev', pad.active ? pad.cap('l1') : 'Q');
+  hint('deploy-next', pad.active ? pad.cap('r1') : 'E');
+  hint('enter', pad.active ? pad.cap('north') : controls.name('Space'));
+  if (on && (!listed || sim.s.tick % 15 === 0)) { const now = table(Math.max(4, Math.min(12, Math.floor($('ranks').clientHeight / 26) - 1))); if (now !== listed) $('ranks').innerHTML = listed = now; }
 }
 function enter(): void {
   if (!deploying || me().back > 0 || shell.now !== 'play') return;
@@ -344,6 +403,18 @@ const io = shellHands(shell, () => (['keys', 'pad', 'touch'] as const).flatMap((
 let menu: GameMenu | undefined;
 /** The panel to choose from belongs to the round, which goes on. */
 const kits = new Menu(pad, () => (shell.playing && deploying ? $('deploy') : null), () => {});
+{
+  // Going to something chooses it, as in the menus. So from outside of a row one comes to what is chosen in it, or going past would choose something else.
+  const of = kits as unknown as { list(root: HTMLElement): HTMLElement[]; first(root: HTMLElement): HTMLElement | undefined }, all = of.list.bind(kits);
+  of.list = (root) => all(root).filter((e) => { const row = e.closest('.kit'); return e.tabIndex >= 0 && (!row || row.contains(document.activeElement) || e.getAttribute('aria-pressed') === 'true' || !row.querySelector('[aria-pressed=true]:not([hidden])')); });
+  const first = of.first.bind(kits);
+  of.first = (root) => (root === $('deploy') ? first(root) : of.list(root).find((e) => e.getAttribute('aria-pressed') === 'true' && !e.closest('#kit-shelf')) ?? of.list(root)[0]);
+}
+/** Whether the keys or the gamepad lead about, and not the mouse. */
+let led = false;
+addEventListener('pointerdown', () => { led = false; }, true);
+addEventListener('keydown', (e) => { if (/^(Arrow|Key[WASD]$)/.test(e.code)) led = true; }, true);
+$('deploy').addEventListener('focusin', (e) => { const b = e.target as HTMLElement; if ((led || pad.active) && b.closest('.kit') && b.getAttribute('aria-pressed') !== 'true' && b.getAttribute('aria-disabled') !== 'true') b.click(); });
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
   const was = shell.now;
@@ -357,7 +428,7 @@ function command(dt: number): void {
     if (down !== using) { using = down; useKey(down); }
   }
   if (shell.now === 'play' && pad.active) {
-    if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); else if (pad.pressed('l1')) turnOver(); } else if (me().hp > 0) {
+    if (deploying) { if (pad.pressed('north')) enter(); else if (pad.pressed('west')) list(); else if (pad.pressed('r2')) turnOver(); else if (pad.pressed('l1')) turnBy(-1); else if (pad.pressed('r1')) turnBy(1); } else if (me().hp > 0) {
       if (pad.hit('run')) runs = true;
       if (view.look === 'eyes') { turnView(dt); follow(dt); } else point();
     }
@@ -400,12 +471,22 @@ function follow(dt: number): void {
 }
 
 // ---- input --------------------------------------------------------------------------------------
+const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 // What the player cannot give to other keys: those of the panel to choose from.
 addEventListener('keydown', (e) => {
+  if (!shell.playing || !deploying || io.front || e.ctrlKey || e.metaKey || e.altKey) return;
+  // The first arrow goes on from what is chosen, not from the button that begins.
+  if (WAYS[e.code] && listed === null && !$('deploy').contains(document.activeElement)) toChosen();
+  // Not `kits.key`: the game keeps the page from scrolling on these, and that one takes it for used.
+  const way = WAYS[e.code];
+  if (way) { e.preventDefault(); kits.move(way); return; }
   if (e.repeat) return;
-  if (!shell.playing || !deploying) return;
   const n = +(/^(?:Digit|Numpad)([1-6])$/.exec(e.code)?.[1] ?? 0);
-  if (n) pickSpot(n - 2); else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); enter(); }
+  // A number is the one in the first row of the page, or the gun of the kind that is shown.
+  if (n) [...$({ spawn: 'kit-spawn', job: 'kit-job', main: 'kit-main', gear: 'kit-pistol' }[page]).children].filter((b) => !(b as HTMLElement).hidden)[n - 1]?.dispatchEvent(new MouseEvent('click'));
+  else if (e.code === 'KeyQ') turnBy(-1);
+  else if (e.code === 'KeyE') turnBy(1);
+  else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); const at = document.activeElement as HTMLElement | null; if (led && at?.closest('#deploy .mn-deck') && at.id !== 'enter') at.click(); else enter(); }
 });
 // On an element and not on the window: an iPhone sends no touches into a frame that listens on its window only.
 document.body.addEventListener('touchstart', () => { if (!touch) setTouch(true); }, { capture: true, passive: true });
@@ -1001,14 +1082,19 @@ function deployHud(dt: number): void {
   const saver = d > 0 ? sim.items.helper(me()) : null;
   $('rescue').hidden = d <= 0;
   if (d > 0) text('rescue', saver ? T.savedBy(name(saver)) : me().towed >= 0 ? T.towedBy(name(sim.s.people[me().towed]), Math.ceil(d)) : T.waits(Math.ceil(d), near && near.d < 60 ? Math.round(near.d) : null));
+  [us(), them()].forEach((t, n) => { const b = $('tally').children[n], s = String(Math.ceil(sim.s.traffic[t])); if (b.textContent !== s) b.textContent = s; });
   const left = Math.ceil(me().back), go = $<HTMLButtonElement>('enter');
   go.disabled = left > 0;
-  text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]) + (touch ? '' : pad.active ? ` (${pad.cap('north')})` : T.space));
-  for (const { at, b } of places) {
+  text('enter', left > 0 ? T.wait(left) : T.from(spot < 0 ? null : NAMES[spot]));
+  for (const { at, b, row, whose } of places) {
     const q = at < 0 ? us() : sim.s.posts[at].team, t = q === null ? '-' : String(hue(q)), open = String(+sim.open(us(), at));
     if (b.dataset.t !== t) b.dataset.t = t;
     if (b.dataset.open !== open) b.dataset.open = open;
     b.classList.toggle('on', at === spot);
+    const on = String(at === spot), shut = String(open === '0'), of = at < 0 ? T.safe : t === '0' ? T.ours : t === '1' ? T.theirs : T.free;
+    if (row.getAttribute('aria-pressed') !== on) row.setAttribute('aria-pressed', on);
+    if (row.getAttribute('aria-disabled') !== shut) row.setAttribute('aria-disabled', shut);
+    if (whose.textContent !== of) whose.textContent = of;
   }
   if ((planT -= dt) <= 0) { planT = 0.12; spy(); radar($<HTMLCanvasElement>('plan')); }
 }
@@ -1149,7 +1235,7 @@ function hints(): void {
   $('garage').replaceChildren(...[...(chosen.vehicles ? CARS : []), 'base' as const, 'truck' as const].map((k) => { const d = document.createElement('div'); d.append(icon(k), T.cars[k], ` ×${CAR[k].seats.length}`); d.title = T.seats(CAR[k].seats.length); return d; }));
   menu?.show();
   caps++;
-  text('about', told(T.jobs[chosen.job].join(T.colon)));
+  tellAll();
 }
 /** Puts the words of this language into the page. */
 function words(): void {
@@ -1163,6 +1249,7 @@ function words(): void {
   const { hall } = document.documentElement.dataset;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
   $('fps').hidden = !measures;
+  $('deploy-prev').setAttribute('aria-label', T.prevPage); $('deploy-next').setAttribute('aria-label', T.nextPage);
   stage.setAttribute('aria-label', T.title);
 }
 

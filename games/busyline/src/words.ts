@@ -17,9 +17,13 @@ export interface Words {
   /** What two thumbs, the keys and a gamepad do, for the page of controls: the actions whose buttons it shows, then after an = what to write in front of them, and what for. */
   hands: [string, string][]; keys: [string, string][]; pad: [string, string][];
   hero(name: string): string; you: string;
-  where: string; numbers: string; mains: string; more: string; pistols: string; gear: string;
+  pistols: string;
+  /** The panel before one comes in: what it is called, its pages, the kinds of guns in the order of `JOBS`, and what the kind of one's own class has. */
+  deploy: string; deploys: Record<'spawn' | 'job' | 'main' | 'gear', string>; kinds: string[]; best: string; throws: string; tools: string; prevPage: string; nextPage: string;
+  /** Whose a place to come in is, where it is not `ours` or `theirs`. */
+  free: string; safe: string;
   home: string; key(n: number): string; colon: string;
-  ready: string; wait(secs: number): string; from(place: string | null): string; space: string;
+  ready: string; wait(secs: number): string; from(place: string | null): string;
   life: string; armor: string; helmet: string;
   /** On round buttons of 54 pixels, so as short as can be. */
   aim: string; fire: string; jump: string; duck: string; zoom: string; quiet: string; burst: string; lob: string; reload: string; use: string; night: string; view: string; pause: string;
@@ -40,7 +44,7 @@ export interface Words {
   isQuiet: string; isBurst: string; loading: string; nightOn: string; nightOff: string; hasTool: string;
   gears: Record<Gear, [name: string, about: string]>;
   /** What each job is called and what it can do. */
-  job: string; jobs: Record<Job, [name: string, about: string]>;
+  jobs: Record<Job, [name: string, about: string]>;
   /** What each job has for itself: its name, what it does, and on a round button. */
   items: Record<Item, [name: string, about: string, short: string]>;
   /** Down: how long one can still be helped up and how far the next medic is. */
@@ -77,9 +81,9 @@ const zh: Words = {
   keys: [['move', '走，开车'], ['run', '跑，跑的时候不能开枪'], ['fire=鼠标', '瞄准开枪~，驾驶飞机~'], ['zoom', '开镜、消音器、三连发、轻抛~，车上的第二件武器~'], ['use', '上车下车、捡装备包，按住拖走倒地的队友、拆图钉或修车'], ['jump duck', '跳和蹲~，直升机上升和下降~'], ['slot1 slot2 slot3 slot4 slot5', '换武器，在车里换座位'], ['item', '兵种的专属物品：肾上腺素、复苏机、弹药箱点一下，掩体和侦察镜要按住'], ['reload', '换弹'], ['night', '夜间模式'], ['flip', '换视角'], ['score', '看成绩'], ['leave', '回去换兵种和武器'], ['mute', '静音'], ['pause=Esc', '暂停']],
   pad: [['={lstick}', '走，开车~，前后飞~'], ['={rstick}', '瞄准~，驾驶飞机~'], ['run', '按一下开始跑，松开摇杆就停'], ['fire', '开枪'], ['zoom', '开镜、消音器、三连发、轻抛~，车上的第二件武器~'], ['reload', '换弹'], ['use', '上车下车、捡装备包，按住拖走倒地的队友、拆图钉或修车'], ['prev next', '换武器，在车里换座位'], ['jump', '跳~，直升机上升~'], ['duck', '蹲~，直升机下降~'], ['item', '兵种的专属物品，掩体和侦察镜要按住'], ['score', '按住看成绩'], ['night', '夜间模式'], ['flip', '换视角'], ['mute', '静音'], ['pause', '暂停，也能换兵种和武器']],
   hero: (name) => `你是${name}（角色只换样子，能力都一样）`, you: '你',
-  where: '从哪里上场', numbers: '（按数字键也行）', mains: '主武器（黄框是这个兵种的专长：伤害加 15%，换弹快四分之一）', more: '，往下滑还有手枪和投掷物', pistols: '手枪', gear: '投掷物和装备',
+  pistols: '手枪', deploy: '上场', deploys: { spawn: '出生点', job: '兵种', main: '主武器', gear: '装备' }, kinds: ['步枪', '冲锋枪', '机枪', '霰弹枪', '狙击枪'], best: '★ 这个兵种的专长：伤害加 15%，换弹快四分之一', throws: '投掷物', tools: '护具和工具', prevPage: '上一页', nextPage: '下一页', free: '没人占', safe: '安全',
   home: '起点', key: (n) => `按 ${n}`, colon: '：',
-  ready: '选好兵种和武器就上场', wait: (secs) => `${secs} 秒后可以上场`, from: (place) => `从${place ? ` ${place} 点` : '起点'}上场`, space: '（空格）',
+  ready: '选好兵种和武器就上场', wait: (secs) => `${secs} 秒后可以上场`, from: (place) => `从${place ? ` ${place} 点` : '起点'}上场`,
   life: '生命', armor: '护甲', helmet: '+盔',
   aim: '瞄准\n开枪', fire: '开火', jump: '跳', duck: '蹲', zoom: '镜', quiet: '消音', burst: '连发', lob: '轻抛', reload: '换弹', use: '拆', night: '夜间', view: '视角', pause: '暂停',
   paused: '暂停', resume: '继续', other: '换兵种、武器和重生点', restart: '重新开局', hall: '返回列表',
@@ -99,7 +103,7 @@ const zh: Words = {
     armor: ['护甲', '身体少受三成伤害'], helmet: ['护甲加头盔', '头和身体都少受三成，走得慢一点'],
     night: ['夜间模式', '白屏减半，打开后能看穿烟雾'], tool: ['解压工具', '看得见敌人的图钉，踩不响，还能拆掉'],
   },
-  job: '兵种', jobs: {
+  jobs: {
     assault: ['突击兵', '步枪专长，上场带一个投掷物，跑完马上能开枪。专属物品是肾上腺素，10 秒内走得快 15%，带 2 支'], medic: ['医疗兵', '冲锋枪专长，身边 5 格的队友持续回血。专属物品是心脏复苏机，按住 2 秒救起倒下的队友，能用 3 次，每次隔 10 秒'], support: ['支援兵', '机枪专长。专属物品是弹药箱，放在地上，5 格内的队友自动补弹药和物品'],
     engineer: ['工程兵', '霰弹枪专长，有火箭筒，按住 [E] 能修载具和掩体。专属物品是掩体，3 秒搭好，带 2 面'], sniper: ['狙击兵', '狙击枪专长，枪声传得近，不会暴露在小地图上。专属物品是侦察镜，按住看半秒，敌人就会在全队的小地图上显示 10 秒'],
   },
@@ -135,9 +139,9 @@ const en: Words = {
   keys: [['move', 'walk, drive'], ['run', 'run (no shooting)'], ['fire=Mouse', 'aim, shoot~, steer a plane~'], ['zoom', 'scope, silencer, burst, short throw~, second gun of a vehicle~'], ['use', 'get in or out, take a pack; hold to drag a fallen teammate, unpin or repair'], ['jump duck', 'jump and crouch~, up and down in a helicopter~'], ['slot1 slot2 slot3 slot4 slot5', 'weapons, or seats in a vehicle'], ['item', 'what your class has: tap for boost, revive kit and ammo box, hold for cover and spyglass'], ['reload', 'reload'], ['night', 'dark mode'], ['flip', 'change view'], ['score', 'scores'], ['leave', 'change class and weapons'], ['mute', 'mute'], ['pause=Esc', 'pause']],
   pad: [['={lstick}', 'walk, drive~, fly a helicopter~'], ['={rstick}', 'aim~, steer a plane~'], ['run', 'press once to run until you let go of the stick'], ['fire', 'shoot'], ['zoom', 'scope, silencer, burst, short throw~, second gun of a vehicle~'], ['reload', 'reload'], ['use', 'get in or out, take a pack; hold to drag a fallen teammate, unpin or repair'], ['prev next', 'weapons, or seats in a vehicle'], ['jump', 'jump~, helicopter up~'], ['duck', 'crouch~, helicopter down~'], ['item', 'what your class has; hold for cover and spyglass'], ['score', 'hold for scores'], ['night', 'dark mode'], ['flip', 'change view'], ['mute', 'mute'], ['pause', 'pause, also to change class and weapons']],
   hero: (name) => `You are: ${name} (looks only, all play the same)`, you: 'You',
-  where: 'Where to come in', numbers: ' (number keys work too)', mains: 'Main gun (yellow rim: what this class is best with, +15% damage and 25% faster reload)', more: ' (scroll for pistols and gear)', pistols: 'Pistol', gear: 'Throwables and gear',
+  pistols: 'Pistol', deploy: 'Deploy', deploys: { spawn: 'Spawn', job: 'Class', main: 'Main gun', gear: 'Gear' }, kinds: ['Rifles', 'SMGs', 'LMGs', 'Shotguns', 'Snipers'], best: '★ Best with this class: +15% damage, 25% faster reload', throws: 'Throwables', tools: 'Armor and tools', prevPage: 'Previous page', nextPage: 'Next page', free: 'Nobody', safe: 'Safe',
   home: 'Base', key: (n) => `Press ${n}`, colon: ': ',
-  ready: 'Pick your class and weapons', wait: (secs) => `Ready in ${secs} s`, from: (place) => `Go in at ${place ?? 'base'}`, space: ' (Space)',
+  ready: 'Pick your class and weapons', wait: (secs) => `Ready in ${secs} s`, from: (place) => `Go in at ${place ?? 'base'}`,
   life: 'Health', armor: 'Armor', helmet: ' +H',
   aim: 'AIM\nSHOOT', fire: 'FIRE', jump: 'Jump', duck: 'Crouch', zoom: 'Scope', quiet: 'Quiet', burst: 'Burst', lob: 'Lob', reload: 'Reload', use: 'Unpin', night: 'Dark', view: 'View', pause: 'Pause',
   paused: 'Paused', resume: 'Continue', other: 'Change class, weapons or spawn', restart: 'New match', hall: 'Back to list',
@@ -157,7 +161,7 @@ const en: Words = {
     armor: ['Armor', '30% less damage to the body'], helmet: ['Armor and helmet', '30% less damage to head and body, a bit slower'],
     night: ['Dark mode', 'White pages last half as long, and you can see through smoke'], tool: ['Unzip tool', 'Shows enemy pinned posts, they don’t go off under you, and you can unpin them'],
   },
-  job: 'Class', jobs: {
+  jobs: {
     assault: ['Assault', 'Best with rifles, comes in with one throwable and can shoot right after running. Has 2 adrenaline shots: 15% faster for 10 seconds'], medic: ['Medic', 'Best with submachine guns, heals teammates within 5 cells. Has a revive kit: hold for 2 seconds to get a fallen teammate up, 3 uses, 10 seconds apart'], support: ['Support', 'Best with machine guns. Has an ammo box: teammates within 5 cells of it get ammo and gear'],
     engineer: ['Engineer', 'Best with shotguns, has a rocket launcher, holds [E] to repair vehicles and cover. Builds cover in 3 seconds, carries 2'], sniper: ['Sniper', 'Best with sniper rifles, heard less far and never on the map when shooting. Has a spyglass: hold it on an enemy for half a second and the whole team sees them on the map for 10 seconds'],
   },
@@ -193,9 +197,9 @@ const fr: Words = {
   keys: [['move', 'marcher, conduire'], ['run', 'courir (sans tirer)'], ['fire=Souris', 'viser, tirer~, diriger l’avion~'], ['zoom', 'lunette, silencieux, rafale, lancer court~, deuxième arme du véhicule~'], ['use', 'monter, descendre ou prendre un sac ; maintenir pour traîner un allié à terre, retirer un post ou réparer'], ['jump duck', 'sauter et s’accroupir~, monter et descendre en hélicoptère~'], ['slot1 slot2 slot3 slot4 slot5', 'armes, ou places du véhicule'], ['item', 'objet de la classe : un appui pour l’adrénaline, le défibrillateur et la caisse, maintenir pour l’abri et la longue-vue'], ['reload', 'recharger'], ['night', 'mode sombre'], ['flip', 'changer de vue'], ['score', 'scores'], ['leave', 'changer de classe et d’armes'], ['mute', 'couper le son'], ['pause=Échap', 'pause']],
   pad: [['={lstick}', 'marcher, conduire~, piloter l’hélicoptère~'], ['={rstick}', 'viser~, diriger l’avion~'], ['run', 'appuyer une fois pour courir, jusqu’à relâcher le stick'], ['fire', 'tirer'], ['zoom', 'lunette, silencieux, rafale, lancer court~, deuxième arme du véhicule~'], ['reload', 'recharger'], ['use', 'monter, descendre ou prendre un sac ; maintenir pour traîner un allié à terre, retirer un post ou réparer'], ['prev next', 'armes, ou places du véhicule'], ['jump', 'sauter~, monter en hélicoptère~'], ['duck', 's’accroupir~, descendre en hélicoptère~'], ['item', 'objet de la classe ; maintenir pour l’abri et la longue-vue'], ['score', 'maintenir pour les scores'], ['night', 'mode sombre'], ['flip', 'changer de vue'], ['mute', 'couper le son'], ['pause', 'pause, et changer de classe et d’armes']],
   hero: (name) => `Votre animal : ${name} (seule l’apparence change)`, you: 'Vous',
-  where: 'Où entrer en jeu', numbers: ' (ou touches 1 à 6)', mains: 'Arme principale (bord jaune : spécialité de la classe, +15 % de dégâts et recharge 25 % plus courte)', more: ' (pistolets et équipement plus bas)', pistols: 'Pistolet', gear: 'Objets à lancer et équipement',
+  pistols: 'Pistolet', deploy: 'Entrée', deploys: { spawn: 'Départ', job: 'Classe', main: 'Arme', gear: 'Matériel' }, kinds: ['Fusils', 'PM', 'Lourdes', 'À pompe', 'Snipers'], best: '★ Spécialité de la classe : +15 % de dégâts, recharge 25 % plus courte', throws: 'À lancer', tools: 'Protection et outils', prevPage: 'Page précédente', nextPage: 'Page suivante', free: 'Libre', safe: 'Sûr',
   home: 'Base', key: (n) => `Touche ${n}`, colon: ' : ',
-  ready: 'Choisissez classe et armes', wait: (secs) => `Prêt dans ${secs} s`, from: (place) => (place ? `Entrer en ${place}` : 'Entrer à la base'), space: ' (Espace)',
+  ready: 'Choisissez classe et armes', wait: (secs) => `Prêt dans ${secs} s`, from: (place) => (place ? `Entrer en ${place}` : 'Entrer à la base'),
   life: 'Vie', armor: 'Gilet', helmet: ' +C',
   aim: 'VISER\nTIRER', fire: 'FEU', jump: 'Saut', duck: 'Accroupi', zoom: 'Lunette', quiet: 'Discret', burst: 'Rafale', lob: 'Court', reload: 'Charger', use: 'Retirer', night: 'Sombre', view: 'Vue', pause: 'Pause',
   paused: 'Pause', resume: 'Continuer', other: 'Changer de classe, d’armes ou d’entrée', restart: 'Nouvelle partie', hall: 'Retour à la liste',
@@ -215,7 +219,7 @@ const fr: Words = {
     armor: ['Gilet', '30 % de dégâts en moins au corps'], helmet: ['Gilet et casque', '30 % de dégâts en moins à la tête et au corps, un peu plus lent'],
     night: ['Mode sombre', 'Pages blanches deux fois plus courtes, et on voit à travers la fumée'], tool: ['Outil de décompression', 'Montre les posts épinglés ennemis, qui n’explosent pas sous vos pas, et permet de les retirer'],
   },
-  job: 'Classe', jobs: {
+  jobs: {
     assault: ['Assaut', 'Spécialité : fusils. Entre avec un objet à lancer, tire juste après une course. 2 doses d’adrénaline : 15 % plus rapide pendant 10 secondes'], medic: ['Médecin', 'Spécialité : mitraillettes. Soigne les coéquipiers à moins de 5 cases. Défibrillateur : maintenir 2 secondes pour relever un coéquipier, 3 fois, toutes les 10 secondes'], support: ['Soutien', 'Spécialité : mitrailleuses. Caisse de munitions : ravitaille les coéquipiers à moins de 5 cases'],
     engineer: ['Ingénieur', 'Spécialité : fusils à pompe. Lance-roquettes, maintenir [E] répare les véhicules et les abris. Construit un abri en 3 secondes, en porte 2'], sniper: ['Sniper', 'Spécialité : fusils à lunette. Tirs entendus de moins loin, invisibles sur la carte. Longue-vue : visez un ennemi une demi-seconde et toute l’équipe le voit 10 secondes sur la carte'],
   },
@@ -251,9 +255,9 @@ const de: Words = {
   keys: [['move', 'gehen, fahren'], ['run', 'rennen (ohne Schießen)'], ['fire=Maus', 'zielen, schießen~, Flugzeug lenken~'], ['zoom', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf~, zweite Waffe im Fahrzeug~'], ['use', 'ein- und aussteigen, Rucksack nehmen; halten: Verletzte ziehen, Pins lösen oder reparieren'], ['jump duck', 'springen und ducken~, im Hubschrauber hoch und runter~'], ['slot1 slot2 slot3 slot4 slot5', 'Waffen, im Fahrzeug die Plätze'], ['item', 'Gegenstand deiner Klasse: tippen für Adrenalin, Defibrillator und Munitionskiste, halten für Deckung und Fernglas'], ['reload', 'nachladen'], ['night', 'Dunkelmodus'], ['flip', 'Sicht wechseln'], ['score', 'Punktestand'], ['leave', 'Klasse und Waffen wechseln'], ['mute', 'stumm'], ['pause=Esc', 'Pause']],
   pad: [['={lstick}', 'gehen, fahren~, Hubschrauber fliegen~'], ['={rstick}', 'zielen~, Flugzeug lenken~'], ['run', 'einmal drücken zum Rennen, bis du den Stick loslässt'], ['fire', 'schießen'], ['zoom', 'Zielfernrohr, Schalldämpfer, Salve, kurzer Wurf~, zweite Waffe im Fahrzeug~'], ['reload', 'nachladen'], ['use', 'ein- und aussteigen, Rucksack nehmen; halten: Verletzte ziehen, Pins lösen oder reparieren'], ['prev next', 'Waffen, im Fahrzeug die Plätze'], ['jump', 'springen~, Hubschrauber hoch~'], ['duck', 'ducken~, Hubschrauber runter~'], ['item', 'Gegenstand deiner Klasse, für Deckung und Fernglas halten'], ['score', 'halten für den Punktestand'], ['night', 'Dunkelmodus'], ['flip', 'Sicht wechseln'], ['mute', 'stumm'], ['pause', 'Pause, auch Klasse und Waffen wechseln']],
   hero: (name) => `Dein Tier: ${name} (nur das Aussehen ändert sich)`, you: 'Du',
-  where: 'Einstieg', numbers: ' (auch mit Zifferntasten)', mains: 'Hauptwaffe (gelber Rand: Stärke dieser Klasse, +15 % Schaden, 25 % schnelleres Nachladen)', more: ' (Pistolen und Ausrüstung weiter unten)', pistols: 'Pistole', gear: 'Wurfobjekte und Ausrüstung',
+  pistols: 'Pistole', deploy: 'Einsatz', deploys: { spawn: 'Einstieg', job: 'Klasse', main: 'Waffe', gear: 'Ausrüstung' }, kinds: ['Gewehre', 'MPs', 'MGs', 'Flinten', 'Sniper'], best: '★ Stärke dieser Klasse: +15 % Schaden, 25 % schnelleres Nachladen', throws: 'Wurfobjekte', tools: 'Schutz und Werkzeug', prevPage: 'Vorige Seite', nextPage: 'Nächste Seite', free: 'Frei', safe: 'Sicher',
   home: 'Basis', key: (n) => `Taste ${n}`, colon: ': ',
-  ready: 'Klasse und Waffen wählen', wait: (secs) => `Bereit in ${secs} s`, from: (place) => (place ? `Einstieg bei ${place}` : 'Einstieg in der Basis'), space: ' (Leertaste)',
+  ready: 'Klasse und Waffen wählen', wait: (secs) => `Bereit in ${secs} s`, from: (place) => (place ? `Einstieg bei ${place}` : 'Einstieg in der Basis'),
   life: 'Leben', armor: 'Weste', helmet: ' +H',
   aim: 'ZIELEN\nFEUERN', fire: 'FEUER', jump: 'Sprung', duck: 'Ducken', zoom: 'Zoom', quiet: 'Leise', burst: 'Salve', lob: 'Kurz', reload: 'Laden', use: 'Lösen', night: 'Dunkel', view: 'Sicht', pause: 'Pause',
   paused: 'Pause', resume: 'Weiter', other: 'Klasse, Waffen oder Einstieg ändern', restart: 'Neue Runde', hall: 'Zur Liste',
@@ -273,7 +277,7 @@ const de: Words = {
     armor: ['Weste', '30 % weniger Schaden am Körper'], helmet: ['Weste und Helm', '30 % weniger Schaden an Kopf und Körper, etwas langsamer'],
     night: ['Dunkelmodus', 'Weiße Seiten blenden nur halb so lang, und du siehst durch Rauch'], tool: ['Entpack-Werkzeug', 'Zeigt angepinnte Posts der Gegner, sie gehen unter dir nicht hoch, und du kannst sie entfernen'],
   },
-  job: 'Klasse', jobs: {
+  jobs: {
     assault: ['Sturm', 'Stark mit Gewehren, kommt mit einem Wurfobjekt, schießt sofort nach dem Rennen. 2 Adrenalinspritzen: 10 Sekunden lang 15 % schneller'], medic: ['Sanitäter', 'Stark mit Maschinenpistolen, heilt Mitspieler im Umkreis von 5 Feldern. Defibrillator: 2 Sekunden halten hilft Gefallenen auf, 3 Mal, alle 10 Sekunden'], support: ['Versorger', 'Stark mit Maschinengewehren. Munitionskiste: versorgt Mitspieler im Umkreis von 5 Feldern'],
     engineer: ['Techniker', 'Stark mit Schrotflinten, hat einen Raketenwerfer, [E] halten repariert Fahrzeuge und Deckungen. Baut in 3 Sekunden eine Deckung, trägt 2'], sniper: ['Scharfschütze', 'Stark mit Scharfschützengewehren, weniger weit zu hören und beim Schießen nie auf der Karte. Fernglas: eine halbe Sekunde auf einen Gegner, und das ganze Team sieht ihn 10 Sekunden auf der Karte'],
   },
@@ -309,9 +313,9 @@ const pt: Words = {
   keys: [['move', 'andar, dirigir'], ['run', 'correr (sem atirar)'], ['fire=Mouse', 'mirar, atirar~, guiar o avião~'], ['zoom', 'luneta, silenciador, rajada, arremesso curto~, segunda arma do veículo~'], ['use', 'entrar, sair ou pegar uma mochila; segurar para arrastar um aliado caído, tirar um post ou consertar'], ['jump duck', 'pular e agachar~, subir e descer no helicóptero~'], ['slot1 slot2 slot3 slot4 slot5', 'armas, ou lugares do veículo'], ['item', 'item da classe: toque para adrenalina, desfibrilador e caixa, segure para barreira e luneta de espião'], ['reload', 'recarregar'], ['night', 'modo escuro'], ['flip', 'mudar a vista'], ['score', 'placar'], ['leave', 'trocar de classe e armas'], ['mute', 'sem som'], ['pause=Esc', 'pausa']],
   pad: [['={lstick}', 'andar, dirigir~, pilotar o helicóptero~'], ['={rstick}', 'mirar~, guiar o avião~'], ['run', 'aperte uma vez para correr até soltar o analógico'], ['fire', 'atirar'], ['zoom', 'luneta, silenciador, rajada, arremesso curto~, segunda arma do veículo~'], ['reload', 'recarregar'], ['use', 'entrar, sair ou pegar uma mochila; segurar para arrastar um aliado caído, tirar um post ou consertar'], ['prev next', 'armas, ou lugares do veículo'], ['jump', 'pular~, subir no helicóptero~'], ['duck', 'agachar~, descer no helicóptero~'], ['item', 'item da classe; segure para barreira e luneta de espião'], ['score', 'segurar para ver o placar'], ['night', 'modo escuro'], ['flip', 'mudar a vista'], ['mute', 'sem som'], ['pause', 'pausa, e trocar de classe e armas']],
   hero: (name) => `Seu bicho: ${name} (só muda a aparência)`, you: 'Você',
-  where: 'Onde entrar', numbers: ' (ou teclas numéricas)', mains: 'Arma principal (borda amarela: especialidade da classe, +15% de dano e recarga 25% mais rápida)', more: ' (pistolas e equipamento mais abaixo)', pistols: 'Pistola', gear: 'Arremessos e equipamento',
+  pistols: 'Pistola', deploy: 'Entrada', deploys: { spawn: 'Local', job: 'Classe', main: 'Arma', gear: 'Equipamento' }, kinds: ['Fuzis', 'SMGs', 'Pesadas', 'Escopetas', 'Snipers'], best: '★ Especialidade da classe: +15% de dano, recarga 25% mais rápida', throws: 'Arremessos', tools: 'Proteção e ferramentas', prevPage: 'Página anterior', nextPage: 'Próxima página', free: 'Livre', safe: 'Seguro',
   home: 'Base', key: (n) => `Tecla ${n}`, colon: ': ',
-  ready: 'Escolha a classe e as armas', wait: (secs) => `Pronto em ${secs} s`, from: (place) => (place ? `Entrar em ${place}` : 'Entrar pela base'), space: ' (Espaço)',
+  ready: 'Escolha a classe e as armas', wait: (secs) => `Pronto em ${secs} s`, from: (place) => (place ? `Entrar em ${place}` : 'Entrar pela base'),
   life: 'Vida', armor: 'Colete', helmet: ' +C',
   aim: 'MIRAR\nATIRAR', fire: 'FOGO', jump: 'Pular', duck: 'Agachar', zoom: 'Luneta', quiet: 'Silêncio', burst: 'Rajada', lob: 'Curto', reload: 'Recarga', use: 'Tirar', night: 'Escuro', view: 'Vista', pause: 'Pausa',
   paused: 'Pausa', resume: 'Continuar', other: 'Trocar classe, armas ou entrada', restart: 'Nova partida', hall: 'Voltar à lista',
@@ -331,7 +335,7 @@ const pt: Words = {
     armor: ['Colete', '30% menos dano no corpo'], helmet: ['Colete e capacete', '30% menos dano na cabeça e no corpo, um pouco mais lento'],
     night: ['Modo escuro', 'Páginas brancas duram metade, e dá para ver através da fumaça'], tool: ['Ferramenta de extração', 'Mostra os posts fixados do inimigo, que não explodem com você, e permite tirá-los'],
   },
-  job: 'Classe', jobs: {
+  jobs: {
     assault: ['Assalto', 'Especialista em fuzis. Entra com um arremesso e atira logo depois de correr. 2 doses de adrenalina: 15% mais rápido por 10 segundos'], medic: ['Médico', 'Especialista em submetralhadoras. Cura colegas a até 5 casas. Desfibrilador: segure 2 segundos para levantar um colega caído, 3 vezes, a cada 10 segundos'], support: ['Suporte', 'Especialista em metralhadoras. Caixa de munição: abastece colegas a até 5 casas'],
     engineer: ['Engenheiro', 'Especialista em escopetas. Tem lança-foguetes, e segurar [E] conserta veículos e barreiras. Monta uma barreira em 3 segundos, leva 2'], sniper: ['Atirador', 'Especialista em rifles de precisão. Tiros se ouvem menos longe e não aparecem no mapa. Luneta de espião: meio segundo em um inimigo e o time todo o vê no mapa por 10 segundos'],
   },

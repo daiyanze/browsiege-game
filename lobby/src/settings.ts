@@ -8,13 +8,14 @@ import { COOKIE_SVG } from './bank';
 import { still } from './pages';
 import { LANGS, WORDS, type Key, type Lang } from './words';
 
-export const TABS = ['player', 'audio', 'controls', 'video', 'power'] as const;
+export const TABS = ['player', 'audio', 'controls', 'video', 'power', 'menus'] as const;
 type Tab = (typeof TABS)[number];
 export interface Asks {
   /** Something has changed. */ changed(what: keyof typeof prefs | 'all'): void;
   /** The field for the name, the row of colours and the button with the animal. */ name(): HTMLElement; tints(): HTMLElement; beast(): HTMLElement;
   say(text: string): void;
   /** Whether there can be others at all. */ meets: boolean;
+  /** The keys of the menus, most of which stand on no button. None for a finger. */ menus(): [what: string, caps: string[]][];
 }
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const button = (text: string, label = ''): HTMLButtonElement => { const b = document.createElement('button'); b.textContent = text; if (label) b.setAttribute('aria-label', label); return b; };
@@ -60,7 +61,7 @@ export class Settings {
     if (from && !still()) $('rows').animate({ translate: [`${Math.sign(from) * 60}px`, '0'], opacity: [0, 1] }, { duration: 220, easing: 'ease-out' });
     document.querySelector<HTMLElement>(`#tabs [data-tab=${tab}]`)?.focus({ preventScroll: true });
   }
-  turn(by: number): void { this.open(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length], by); }
+  turn(by: number): void { const all = TABS.filter((t) => t !== 'menus' || this.asks.menus().length); this.open(all[(all.indexOf(this.tab) + by + all.length) % all.length], by); }
   /** Whether the next press takes all coins and cookies away. */
   private sure = false;
   private points(): HTMLElement {
@@ -118,7 +119,10 @@ export class Settings {
   /** Everything anew, in the language there is now. */
   show(): void {
     const t = WORDS[prefs.lang], rows = $('rows'), now = document.activeElement as HTMLElement | null, set = now?.closest<HTMLElement>('.pick')?.dataset.set, side = now ? Array.from(now.parentElement?.children ?? []).indexOf(now) : 0;
-    for (const b of Array.from($('tabs').children) as HTMLElement[]) { b.textContent = t[`tab_${b.dataset.tab as Tab}`]; b.setAttribute('aria-pressed', String(b.dataset.tab === this.tab)); }
+    for (const b of Array.from($('tabs').children) as HTMLElement[]) { b.textContent = t[`tab_${b.dataset.tab as Tab}`]; }
+    const menus = this.asks.menus();
+    if (this.tab === 'menus' && !menus.length) this.tab = 'player';
+    for (const b of Array.from($('tabs').children) as HTMLElement[]) { b.hidden = b.dataset.tab === 'menus' && !menus.length; b.setAttribute('aria-pressed', String(b.dataset.tab === this.tab)); }
     const full = !!document.documentElement.requestFullscreen;
     rows.dataset.tab = this.tab;
     rows.replaceChildren(...(this.tab === 'player' ? [
@@ -126,7 +130,7 @@ export class Settings {
       this.line('name', this.asks.name()), this.line('tint', this.asks.tints()), this.line('beast', this.asks.beast()), this.points(),
     ] : this.tab === 'audio' ? [
       this.level('music', 'music'), this.level('sound', 'sound'), this.level('gamesLoud', 'games'), ...('vibrate' in navigator ? [this.onOff('buzz', 'buzz')] : []), ...(this.asks.meets ? this.talk() : []),
-    ] : this.tab === 'controls' ? DOES.filter((d) => this.asks.meets || (d !== 'chat' && d !== 'mic')).map((d) => this.keys(d)) : this.tab === 'power' ? [
+    ] : this.tab === 'controls' ? DOES.filter((d) => this.asks.meets || (d !== 'chat' && d !== 'mic')).map((d) => this.keys(d))  : this.tab === 'menus' ? menus.map(([what, caps]) => { const e = this.line('who', ...caps.map((c) => { const k = document.createElement('i'); k.className = 'cap'; k.textContent = c; return k; })); e.firstElementChild!.textContent = what; return e; }) : this.tab === 'power' ? [
       this.pick('most', [0, 60] as const, prefs.most, (v) => t[v ? 'most_60' : 'most_all'], (v) => { prefs.most = v; this.asks.changed('most'); }),
       this.pick('fine', [2, 1.5] as const, prefs.fine, (v) => t[v === 2 ? 'look_high' : 'look_low'], (v) => { prefs.fine = v; this.asks.changed('fine'); }),
       this.onOff('doze', 'doze'),

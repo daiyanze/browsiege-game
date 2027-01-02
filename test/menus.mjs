@@ -13,9 +13,9 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 
-/** What the page shows: the screen in front, where one is, and what is chosen. */
+/** What the page shows: the screen in front, where one is, and what is chosen. The panel of Busy Line before one comes in belongs to the round. */
 const now = (page) => page.evaluate(() => {
-  const seen = (e) => e.checkVisibility({ visibilityProperty: true }), sheet = [...document.querySelectorAll('.mn-sheet')].find(seen), panel = sheet ?? [...document.querySelectorAll('.mn-panel')].reverse().find(seen);
+  const seen = (e) => e.checkVisibility({ visibilityProperty: true }), sheet = [...document.querySelectorAll('.mn-sheet')].find(seen), panel = sheet ?? [...document.querySelectorAll('.mn-panel:not(#deploy)')].reverse().find(seen);
   const at = document.activeElement, id = (e) => (e.dataset.stop ??= String(globalThis.stops = (globalThis.stops ?? 0) + 1));
   return {
     front: !panel ? 'play' : sheet ? `sheet ${panel.querySelector('[role=tab][aria-selected=true]')?.dataset.tab}` : panel.querySelector('.mn-deck') ? 'title' : panel.querySelector('[data-do-hot=back]') ? 'paused' : 'done',
@@ -86,7 +86,9 @@ async function play(id) {
     // The yes button goes on from page to page.
     for (const at of PAGES[id].slice(1)) { await page.evaluate(() => document.querySelector('[data-page]:not([hidden]) :is([data-follow] [aria-pressed=true],[data-line])').focus()); await hit('Enter', 'south'); await is(`yes leads to "${at}"`, { front: 'title', page: at }); }
     const marks = await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint));
-    check(`${id}, ${kind}: each key is named once`, marks.length > 4 && new Set(marks).size === marks.length, marks.join(' '));
+    check(`${id}, ${kind}: each key is named once`, marks.length > 1 && new Set(marks).size === marks.length, marks.join(' '));
+    const loud = await page.evaluate(() => [...document.querySelectorAll('[data-mn-hint]')].filter((e) => e.matches('[data-line],.mn-util,.mn-list *')).map((e) => e.textContent.trim().slice(0, 20)));
+    check(`${id}, ${kind}: no key stands on what the arrows lead to`, !loud.length, loud.join(', '));
     // Settings, rules, controls.
     await hit('u', 'view'); await is('settings', { front: 'sheet settings' });
     { const left = await reached(page, press); check(`${id}, ${kind}: all settings can be reached`, !left.length, left.join(', ')); }
@@ -97,6 +99,8 @@ async function play(id) {
     }
     await hit('e', 'r1'); await is('then the rules', { front: 'sheet rules' });
     await hit('e', 'r1'); await is('then the controls', { front: 'sheet guide' });
+    const listed = await page.evaluate(() => [...document.querySelectorAll('[data-guide-row]')].map((e) => e.textContent).filter((s) => s.includes('菜单：')));
+    check(`${id}, ${kind}: but the page of the controls lists them`, listed.length > 4 && (pad ? listed.some((s) => s.includes('设置')) : ['F', 'U', 'I', 'R', 'T'].every((k) => listed.some((s) => s.startsWith(k)))), listed.join(' | '));
     await hit('Escape', 'east'); await is('and back to the title', { front: 'title' });
     if (!pad) { await press('i'); await is('the rules have a key', { front: 'sheet rules' }); await press('Escape'); await press('o'); await is('the controls too', { front: 'sheet guide' }); await press('Escape'); }
     else { await press('north'); await is('the controls have a button', { front: 'sheet guide' }); await press('east'); }
