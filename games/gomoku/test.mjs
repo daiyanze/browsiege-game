@@ -138,7 +138,7 @@ if (part('page')) {
   await page.evaluate((s) => gomoku.set(s, 0), NEARLY); await mine(page, 8);
   await page.mouse.click(...await spot(page, 116)); await page.waitForFunction(() => gomoku.mode === 'done');
   check('the last page says who won and why', (await page.innerText('#result')) === '你赢了！' && (await page.innerText('#why')).includes('5 个连成一线'), await page.innerText('#why'));
-  check('it goes on the scoreboard and pays', await page.evaluate(() => JSON.parse(localStorage.scores).totals.gomoku.w === 1 && JSON.parse(localStorage['byte-coins']).n > 0));
+  check('it goes on the scoreboard and pays', await page.evaluate(() => JSON.parse(localStorage.scores).totals.gomoku.w === 1 && JSON.parse(localStorage['byte-purse']).n > 0));
   await page.click('#see'); await page.waitForTimeout(400); await page.screenshot({ path: 'dist/out/gomoku-won.png' });
   // Two at one screen, with the strict rules.
   await page.click('#see'); await page.click('#home'); await pick(page, '#levels button:nth-child(4)'); await pick(page, '#variants button:nth-child(2)'); await page.click('#start');

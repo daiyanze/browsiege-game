@@ -1,7 +1,7 @@
 // What hangs next to the dressing mirror. Whoever goes along it sees everything on their own animal at once, and pays only
 // for what they keep.
 import { coins } from '../../shared/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
+import { COIN_SVG, COIN_WORDS, short } from '../../shared/content/coin-words';
 import { WEARS, buyWear, priceOf, putOn, stuff, wearOf } from './goods';
 import { doesOf, nameOf, say } from './goods-words';
 import { prefs } from './prefs';
@@ -68,7 +68,7 @@ export class Closet {
     if (!w) putOn(slot);
     else if (s.own.includes(w.id)) putOn(slot, s.on[slot] === w.id ? undefined : w.id);
     else if (tile) return $('fitDo').focus({ preventScroll: true });
-    else if (!buyWear(w.id)) { this.asks.sing('back'); return this.asks.say(say('tooFew', { n: priceOf(w) - coins() })); }
+    else if (!buyWear(w.id)) { this.asks.sing('back'); return this.asks.say(say('tooFew', { n: short(priceOf(w) - coins(), true) })); }
     else { this.asks.sing('win'); this.asks.say(`${say('bought')}: ${nameOf(w.id)}`); this.tries = null; this.asks.looks(true); this.show(); return this.first?.focus({ preventScroll: true }); }
     this.asks.sing('pick'); this.tries = null; this.asks.looks(true); this.show();
   }
@@ -79,16 +79,16 @@ export class Closet {
     for (const [id, b] of this.tiles) {
       const w = wearOf(id), on = w ? s.on[w.slot] === id : !s.on[b.dataset.slot as Slot], own = !w || s.own.includes(id), name = w ? nameOf(id) : say('bare');
       b.children[1].textContent = name; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('new', !own); b.classList.toggle('under', id === this.at);
-      if (own) b.children[2].textContent = on && w ? say('wears') : ''; else b.children[2].innerHTML = `${COIN_SVG}${priceOf(w!)}`;
-      b.setAttribute('aria-label', own ? name : `${name}: ${priceOf(w!)} ${COIN_WORDS[prefs.lang].name}`);
+      if (own) b.children[2].textContent = on && w ? say('wears') : ''; else b.children[2].innerHTML = `${COIN_SVG}${short(priceOf(w!))}`;
+      b.setAttribute('aria-label', own ? name : `${name}: ${short(priceOf(w!))} ${COIN_WORDS[prefs.lang].name}`);
       if (w) b.dataset.tier = String(w.tier);
     }
     $('fitDo').hidden = this.tab === 'who';
     if (this.tab === 'who') return;
     const w = wearOf(this.at), own = !w || s.own.includes(w.id), stop = prefs.lang === 'zh' ? '，' : ', ', b = $('fitDo').lastElementChild as HTMLElement;
     $('fitName').textContent = w ? nameOf(w.id) : say('bare');
-    $('fitLine').textContent = w ? [w.slot === 'charm' ? doesOf(w.id) : say(`tier${w.tier}`), own ? say('mine') : say('purse', { n: `${coins()} ${COIN_WORDS[prefs.lang].name}` })].join(stop) : say('bareLine');
+    $('fitLine').textContent = w ? [w.slot === 'charm' ? doesOf(w.id) : say(`tier${w.tier}`), own ? say('mine') : say('purse', { n: `${short(coins())} ${COIN_WORDS[prefs.lang].name}` })].join(stop) : say('bareLine');
     $('fitDo').hidden = !w;
-    if (w && !own) { b.innerHTML = `<b></b>${COIN_SVG}${priceOf(w)}`; b.querySelector('b')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
+    if (w && !own) { b.innerHTML = `<b></b>${COIN_SVG}${short(priceOf(w))}`; b.querySelector('b')!.textContent = say('buy'); } else b.textContent = w && s.on[w.slot] === w.id ? say('takeOff') : say('putOn');
   }
 }

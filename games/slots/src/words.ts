@@ -19,7 +19,7 @@ const zh = {
   syms: { W: '蜜獾', L: '狮子', F: '狐狸', G: '青蛙', C: 'Cookie', P: '光标', D: '文件夹', R: '刷新' },
   freeShort: '免费 5 次',
   book: (plain: number, best: number): Rule[] => [
-    { head: '目标', text: '每人 1,500 块 Cookie 开局，同时各刷 40 次，最后最多的赢。刷满 40 次最多花 1,440，不会中途没钱。' },
+    { head: '目标', text: '每人 150 块 Cookie 开局，同时各刷 40 次，最后最多的赢。刷满 40 次最多花 144，不会中途没钱。' },
     { head: '怎么算中', text: '三行加两条斜线，三个一样就中，几条线一起中就加起来。蜜獾能当任何图案，只是不能当刷新。只要中了，至少拿回这次的注。' },
     { head: '固定', text: '没中的时候，可以固定一列或两列，下次只刷其余的。固定过一次，下一次就不能再固定。' },
     { head: '强制刷新', text: '平时每次 20，强制刷新押 100，赔的也是 5 倍。每局 8 次，用在机会好的时候。' },
@@ -45,7 +45,7 @@ const en: Words = {
   syms: { W: 'Honey badger', L: 'Lion', F: 'Fox', G: 'Frog', C: 'Cookie', P: 'Pointer', D: 'Folder', R: 'Refresh' },
   freeShort: '5 free pulls',
   book: (plain, best) => [
-    { head: 'The goal', text: 'Everybody starts with 1,500 cookies and pulls 40 times, all at once. The most cookies win. Forty pulls cost 1,440 at the most, so nobody runs out.' },
+    { head: 'The goal', text: 'Everybody starts with 150 cookies and pulls 40 times, all at once. The most cookies win. Forty pulls cost 144 at the most, so nobody runs out.' },
     { head: 'What wins', text: 'Three alike on one of the three rows or two diagonals. Several lines add up. The honey badger stands for anything but Refresh. A win always gives back at least the bet.' },
     { head: 'Pinning', text: 'After a miss you may pin one or two reels, and only the others turn. After a pull with pins you have to pull without them once.' },
     { head: 'Force refresh', text: 'A pull costs 20. A forced one costs 100 and pays 5 times as much. There are 8 in a match, so keep them for good chances.' },
@@ -70,7 +70,7 @@ const fr: Words = {
   syms: { W: 'Ratel', L: 'Lion', F: 'Renard', G: 'Grenouille', C: 'Cookie', P: 'Curseur', D: 'Dossier', R: 'Actualiser' },
   freeShort: '5 gratuits',
   book: (plain, best) => [
-    { head: 'Le but', text: 'Chacun commence avec 1 500 cookies et tire 40 fois, en même temps. Le plus de cookies gagne. Quarante tirages coûtent au plus 1 440 : personne ne tombe à sec.' },
+    { head: 'Le but', text: 'Chacun commence avec 150 cookies et tire 40 fois, en même temps. Le plus de cookies gagne. Quarante tirages coûtent au plus 144 : personne ne tombe à sec.' },
     { head: 'Ce qui gagne', text: 'Trois images pareilles sur une des trois lignes ou des deux diagonales. Les lignes s’additionnent. Le ratel remplace tout sauf Actualiser. Un gain rend toujours au moins la mise.' },
     { head: 'Épingler', text: 'Après un raté, épinglez un ou deux rouleaux : seuls les autres tournent. Après un tirage épinglé, il faut tirer une fois sans épingle.' },
     { head: 'Forcer', text: 'Un tirage coûte 20. Un tirage forcé coûte 100 et rapporte 5 fois plus. Il y en a 8 par partie, gardez-les pour les bonnes occasions.' },
@@ -95,7 +95,7 @@ const de: Words = {
   syms: { W: 'Honigdachs', L: 'Löwe', F: 'Fuchs', G: 'Frosch', C: 'Cookie', P: 'Zeiger', D: 'Ordner', R: 'Neu laden' },
   freeShort: '5 Freizüge',
   book: (plain, best) => [
-    { head: 'Das Ziel', text: 'Alle beginnen mit 1.500 Cookies und ziehen gleichzeitig 40-mal. Die meisten Cookies gewinnen. Vierzig Züge kosten höchstens 1.440, also geht niemand leer aus.' },
+    { head: 'Das Ziel', text: 'Alle beginnen mit 150 Cookies und ziehen gleichzeitig 40-mal. Die meisten Cookies gewinnen. Vierzig Züge kosten höchstens 144, also geht niemand leer aus.' },
     { head: 'Was gewinnt', text: 'Drei gleiche Bilder auf einer der drei Reihen oder zwei Diagonalen. Mehrere Linien zählen zusammen. Der Honigdachs ersetzt alles außer Neu laden. Ein Gewinn bringt immer mindestens den Einsatz zurück.' },
     { head: 'Halten', text: 'Nach einer Niete darfst du ein oder zwei Walzen halten, nur die anderen drehen sich. Danach musst du einmal ohne ziehen.' },
     { head: 'Erzwingen', text: 'Ein Zug kostet 20. Ein erzwungener kostet 100 und zahlt fünfmal so viel. Pro Partie gibt es 8, heb sie für gute Chancen auf.' },
@@ -120,7 +120,7 @@ const pt: Words = {
   syms: { W: 'Ratel', L: 'Leão', F: 'Raposa', G: 'Sapo', C: 'Cookie', P: 'Cursor', D: 'Pasta', R: 'Atualizar' },
   freeShort: '5 grátis',
   book: (plain, best) => [
-    { head: 'O objetivo', text: 'Todos começam com 1.500 cookies e jogam 40 rodadas ao mesmo tempo. Quem tiver mais no fim vence. As quarenta custam no máximo 1.440, então ninguém fica sem.' },
+    { head: 'O objetivo', text: 'Todos começam com 150 cookies e jogam 40 rodadas ao mesmo tempo. Quem tiver mais no fim vence. As quarenta custam no máximo 144, então ninguém fica sem.' },
     { head: 'O que ganha', text: 'Três imagens iguais em uma das três linhas ou das duas diagonais. As linhas se somam. O ratel vale por tudo, menos Atualizar. Um prêmio sempre devolve ao menos a aposta.' },
     { head: 'Fixar', text: 'Depois de não ganhar, fixe um ou dois rolos e só os outros giram. Depois disso, é preciso jogar uma vez sem fixar.' },
     { head: 'Forçar', text: 'Uma rodada custa 20. Forçada, custa 100 e paga 5 vezes mais. São 8 por partida, guarde para as boas chances.' },

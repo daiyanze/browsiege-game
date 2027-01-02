@@ -5,13 +5,18 @@
 // The bytes that upgrades cost within one round (popup tide, siege, legion) are something else and stay with their game.
 
 /** What somebody has who has never played. */
-export const FIRST_COINS = 300;
+export const FIRST_COINS = 30;
 /** The most that the cookie tables together pay out above what was brought to them, in one day. */
-export const DAY_LIMIT = 10_000;
+export const DAY_LIMIT = 1_000;
 
-const KEY = 'byte-coins';
-/** Where 撤离 404 kept its bytes before there was a purse. Read once, never written. */
-const OLD = 'exit404-bytes';
+const KEY = 'byte-purse';
+/**
+ * Until January 2027 everything cost and paid ten times as much. Those coins were kept here, and before there was a purse 撤离 404
+ * kept its bytes by themselves. Read once, when there is no purse yet, and never written: a page of an older version that is still
+ * open can then not be taken for a new one, and nothing is ever divided twice.
+ */
+const HEAVY = 'byte-coins', OLD = 'exit404-bytes';
+const TEN = 10;
 
 /** Cookies on a table: how many were brought, and how many are left. The id tells one round from the next. */
 export interface Seat { id: number; put: number; left: number }
@@ -31,6 +36,16 @@ export function purseIn(text: string | null, write: (text: string) => void): (te
   home = write;
   return (now) => { memo = now; if (heard.size) { const p = open(); for (const f of heard) f(p.n, p.c); } };
 }
+/**
+ * A purse from when everything cost ten times as much, as one of today. Parts of a coin are rounded up, so whatever could be paid
+ * still can. Tables that were left are paid out: their games are kept with ten times the cookies and cannot go on. null: it is broken.
+ */
+export function lighten(text: string | null): string | null {
+  const p = read(text);
+  if (!p) return null;
+  for (const s of Object.values(p.seats)) { const paid = s.left - Math.max(0, s.left - s.put - Math.max(0, DAY_LIMIT * TEN - p.net)); p.c += paid; p.net += paid - s.put; if (!p.day) p.day = today(); }
+  return JSON.stringify({ ...p, n: Math.ceil(p.n / TEN), c: Math.ceil(p.c / TEN), net: Math.round(p.net / TEN), seats: {} } satisfies Purse);
+}
 /** A purse with so many coins, as text. */
 export const purseOf = (n: number): string => JSON.stringify({ n });
 const get = (key: string): string | null => { if (home) return null; try { return localStorage.getItem(key); } catch { return null; } };
@@ -39,15 +54,18 @@ const today = (): string => { const d = new Date(); return `${d.getFullYear()}-$
 
 /** Always read afresh: another tab, or the lobby around this game, may have changed it. */
 function open(): Purse {
+  const had = read(get(KEY) ?? memo);
+  if (had) return had;
+  const old = get(OLD), n = old !== null && /^\d+$/.test(old) ? whole(+old) : null;
+  const p = read(lighten(get(HEAVY))) ?? { n: n === null ? FIRST_COINS : Math.ceil(n / TEN), c: 0, day: '', net: 0, next: 1, seats: {} };
+  save(p);
+  return p;
+}
+/** null: there is none, or it is broken. */
+function read(text: string | null): Purse | null {
   let v: Partial<Purse> | null = null;
-  try { v = JSON.parse(get(KEY) ?? memo ?? 'null'); } catch { /* Broken: starts over. */ }
-  if (!v || typeof v !== 'object' || whole(v.n) === null) {
-    const old = get(OLD);
-    const n = old !== null && /^\d+$/.test(old) ? whole(+old) : null;
-    const p: Purse = { n: n ?? FIRST_COINS, c: 0, day: '', net: 0, next: 1, seats: {} };
-    save(p);
-    return p;
-  }
+  try { v = JSON.parse(text ?? 'null'); } catch { /* Broken. */ }
+  if (!v || typeof v !== 'object' || whole(v.n) === null) return null;
   const seats: Purse['seats'] = {};
   for (const [game, s] of Object.entries(v.seats ?? {})) if (s && whole(s.id) !== null && whole(s.put) !== null && whole(s.left) !== null) seats[game] = { id: s.id, put: s.put, left: s.left };
   const same = v.day === today();
@@ -152,9 +170,14 @@ export function leave(game: string, id?: number): { paid: number; over: number }
 }
 
 // ---- what a round is worth ---------------------------------------------------------------------------
-// A win at normal difficulty comes to about 200 coins a minute, see `bun run auto`.
+// A win at normal difficulty comes to about 20 coins a minute, see `bun run auto`. That is so few that one foe or one card would
+// often be less than a coin, so games count in tenths: about 200 of them a minute. Pay adds them up and pays whole coins.
+
+/** What one of the figures in a game's src/coins.ts is in coins. Everything else, prices and bets too, is in whole coins. */
+export const TENTH = 1 / TEN;
 
 export type Effort = 'practice' | 'easy' | 'normal' | 'hard' | 'expert';
+/** How much of what was made is paid. */
 export const TIMES: Record<Effort, number> = { practice: 0, easy: 0.5, normal: 1, hard: 1.5, expert: 2 };
 /**
  * `made`: for what the player did, also in a round that was lost. `prize`: for the win. Without having done anything there is no

@@ -48,15 +48,16 @@ const tuned = gameSettings('blackjack', [sound], () => { sound.wake(); sound.pla
 layCarpet();
 let T = WORDS[lang];
 /** `seat` is the number of the seat that was paid for, 0 at the practice table. */
-interface Table { s: State; level: number; seat: number; who: Player[] }
+interface Table { s: State; level: number; seat: number; who: Player[]; step?: number }
 /** A table left behind, if it is whole and I still sit at it. */
 function left(t: unknown): Table | null {
   const { s, level: l, seat: id, who: w } = (t ?? {}) as Table, six = (a: unknown) => Array.isArray(a) && a.length === HOUSE.seats, whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
   try {
-    if (!SKILLS[l] || !whole(id) || !holds(id) || !six(w) || !w.every((x, i) => CAST.includes(x.hero) && (i && i !== BANK ? STYLES.includes(x.style as StyleId) : x.style === ''))) return null;
+    // Until January 2027 all bets were ten times as high.
+    if ((t as Table).step !== HOUSE.step || !SKILLS[l] || !whole(id) || !holds(id) || !six(w) || !w.every((x, i) => CAST.includes(x.hero) && (i && i !== BANK ? STYLES.includes(x.style as StyleId) : x.style === ''))) return null;
     if (![s.stacks, s.before, s.bets, s.hands].every(six) || !s.stacks.every(whole) || !s.bets.every(whole) || !Array.isArray(s.shoe) || !Array.isArray(s.bank) || !Array.isArray(s.log) || !['bet', 'play', 'bank', 'end'].includes(s.phase) || s.gone.includes(ME)) return null;
     // A hand takes from the shoe, so an empty one would never end.
-    return s.shoe.length > 20 && s.shoe.every((c) => c >= 0 && c < 52) && s.gone.length < PLAYERS.length - 1 ? { s, level: l, seat: id, who: w } : null;
+    return s.shoe.length > 20 && s.shoe.every((c) => c >= 0 && c < 52) && s.gone.length < PLAYERS.length - 1 ? { s, level: l, seat: id, who: w, step: HOUSE.step } : null;
   } catch { return null; }
 }
 let table = left(last.table);
@@ -444,7 +445,7 @@ function dealt(): void {
   told.hand = '';
   armed = '';
   $<HTMLButtonElement>('b-go').disabled = false;
-  if (!turns) { table = { s: game!.s, level: skill, seat, who }; save(); }
+  if (!turns) { table = { s: game!.s, level: skill, seat, who, step: HOUSE.step }; save(); }
   after();
   wait = 0.6;
 }

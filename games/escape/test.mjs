@@ -287,16 +287,16 @@ if (part('shop')) {
   const { GUNS } = await load('games/escape/src/guns.ts');
   const make = (bytes, seed = 3) => new Whole(seed, [0], { 0: 'badger' }, undefined, { 0: bytes });
   const run = (sim, n, more = {}) => { for (let i = 0; i < n; i++) sim.step({ 0: { ...idle(), ...more } }); };
-  let sim = make(500);
+  let sim = make(50);
   let p = sim.s.people[0];
   run(sim, 5 * HZ, { my: -1 });
   check('nobody gets out before the door opens', p.y > 152 * 40 && sim.s.prep > 14 && !sim.s.first, `${p.y.toFixed(0)}`);
   run(sim, 1, { buy: 'smg' });
-  check('buying costs bytes', p.gun === 'smg' && p.ammo === GUNS.smg.mag && p.bytes === 500 - PRICES.smg);
+  check('buying costs bytes', p.gun === 'smg' && p.ammo === GUNS.smg.mag && p.bytes === 50 - PRICES.smg);
   run(sim, 1, { buy: 'endless' });
-  check('changing one\u2019s mind gives the price back', p.gun === 'endless' && p.bytes === 500 - PRICES.endless);
+  check('changing one\u2019s mind gives the price back', p.gun === 'endless' && p.bytes === 50 - PRICES.endless);
   run(sim, 1, { buy: 'flooder' });
-  check('nothing without the bytes for it', p.gun === 'endless' && p.bytes === 500 - PRICES.endless);
+  check('nothing without the bytes for it', p.gun === 'endless' && p.bytes === 50 - PRICES.endless);
   const twin = Whole.load(sim.save());
   while (sim.s.prep) { sim.step({}); twin.step({}); }
   check(`the door opens after ${PREP} seconds`, Math.abs(sim.s.tick / HZ - PREP) < 0.1 && sim.save() === twin.save(), (sim.s.tick / HZ).toFixed(2));
@@ -328,7 +328,7 @@ if (part('shop')) {
   check('a zombie leaves bytes behind', sim.s.bytes.length === 1 && p.bytes === 0);
   p.y = 5990;
   run(sim, HZ);
-  check('coming close picks them up', !sim.s.bytes.length && p.bytes === DROPS[2] && p.got === DROPS[2]);
+  check('coming close picks them up', !sim.s.bytes.length && p.bytes === 2 && p.got === 2 && Math.abs(sim.s.crumbs - (DROPS[2] - 2)) < 1e-6);
   // A grenade goes off among some of them.
   p.item = 'nade';
   sim.s.popups = [0, 1, 2].map((n) => ({ ...z, id: 600 + n, hp: 80, kind: 0, x: 690 + n * 20, y: 5990, ox: 690, oy: 5990, ...grounded(690, 5990) }));
@@ -534,17 +534,17 @@ try {
     await other.evaluate(() => { localStorage.clear(); localStorage.setItem('exit404-bytes', '1000'); });
     await page.goto(at);
     await page.bringToFront(); await page.click('#start');
-    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins')).n);
+    const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse')).n);
     const mine = () => page.evaluate(() => window.__escape.sim.s.people[0].bytes);
-    check('old bytes are coins now', (await mine()) === 1000 && (await kept()) === 1000);
-    await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n += 77; localStorage.setItem('byte-coins', JSON.stringify(p)); });
+    check('old bytes are coins now', (await mine()) === 100 && (await kept()) === 100);
+    await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n += 77; localStorage.setItem('byte-purse', JSON.stringify(p)); });
     await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await sleep(80);
-    check('a purchase costs nothing before the door opens', (await mine()) === 800 && (await kept()) === 1077);
+    check('a purchase costs nothing before the door opens', (await mine()) === 80 && (await kept()) === 177);
     await page.click('#ready'); await sleep(120);
-    check('then it does, and coins from elsewhere stay', (await kept()) === 877, await kept());
+    check('then it does, and coins from elsewhere stay', (await kept()) === 157, await kept());
     await page.evaluate(() => { const { s } = window.__escape.sim, p = s.people[0]; s.bytes.push({ id: 9999, x: p.x, y: p.y, ox: p.x, oy: p.y, n: 25, t: 9 }); });
     await sleep(150);
-    check('what is picked up is kept at once', (await kept()) === 902, await kept());
+    check('what is picked up is kept at once', (await kept()) === 182, await kept());
     await context.close();
   }
   if (part('keys')) {
@@ -562,18 +562,18 @@ try {
     check('the button starts a round', a.mode === 'play' && a.tick < 60);
     const till = () => game.evaluate(() => { const p = window.__escape.sim.s.people[0]; return { gun: p.gun, bytes: p.bytes, prep: window.__escape.sim.s.prep, open: !document.getElementById('shop').hidden, saved: window.__escape.purse }; });
     let t = await till();
-    check('the shop is open, with something to spend', t.open && t.bytes === 300 && t.prep > 18);
+    check('the shop is open, with something to spend', t.open && t.bytes === 30 && t.prep > 18);
     await page.keyboard.press('d');
     await page.keyboard.press('e');
     await sleep(80);
     t = await till();
-    check('keys choose and buy', t.gun === 'copyPaste' && t.bytes === 50, `${t.gun} ${t.bytes}`);
+    check('keys choose and buy', t.gun === 'copyPaste' && t.bytes === 5, `${t.gun} ${t.bytes}`);
     await page.screenshot({ path: 'dist/out/89-escape-shop.png' });
     await game.click('#shelves button:nth-child(3)');
     await game.click('#buy');
     await sleep(80);
     t = await till();
-    check('so do clicks, with the first gun going back', t.gun === 'shotgun' && t.bytes === 100 && t.saved === 300, `${t.gun} ${t.bytes}`);
+    check('so do clicks, with the first gun going back', t.gun === 'shotgun' && t.bytes === 10 && t.saved === 30, `${t.gun} ${t.bytes}`);
     await page.keyboard.press('b');
     await sleep(60);
     check('B shuts the shop', !(await till()).open);
@@ -583,7 +583,7 @@ try {
     await game.click('#ready');
     await sleep(100);
     t = await till();
-    check('being ready starts the round, and only now the bytes are spent', !t.open && t.prep === 0 && t.saved === 100, t.saved);
+    check('being ready starts the round, and only now the bytes are spent', !t.open && t.prep === 0 && t.saved === 10, t.saved);
     await game.evaluate(() => { const p = window.__escape.sim.s.people[0]; p.gun = 'rifle'; p.ammo = 30; });
     await page.keyboard.down('d');
     await sleep(400);

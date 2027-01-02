@@ -10,7 +10,7 @@ import { prefs } from './prefs';
 import { WORDS } from './words';
 
 /** What it costs, how many times as fast one is, and for how many seconds. */
-export const DRINKS = [{ price: 20, fast: 1.2, secs: 60 }, { price: 50, fast: 1.35, secs: 90 }, { price: 100, fast: 1.6, secs: 120 }] as const;
+export const DRINKS = [{ price: 2, fast: 1.2, secs: 60 }, { price: 5, fast: 1.35, secs: 90 }, { price: 10, fast: 1.6, secs: 120 }] as const;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const pictures = DRINKS.map((_, i) => cup(i + 1).toDataURL());
 export const picture = (n: number): string => pictures[n - 1];

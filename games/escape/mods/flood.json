@@ -19,7 +19,7 @@
   "tide": 6,
   "popups": [{"hp": 16}, {"hp": 10}, {"hp": 70}],
   "stages": [{"cap": 36}, {"cap": 38}, {"cap": 40}, {"cap": 30}],
-  "drops": [6, 6, 20],
+  "drops": [0.6, 0.6, 2],
   "guns": {
     "rifle": { "mag": 90 },
     "shotgun": { "mag": 20 },

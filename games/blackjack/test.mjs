@@ -26,7 +26,7 @@ function sit(stacks, hand, top, first = 0) {
 }
 const bet = (n) => ({ do: 'bet', n }), hit = { do: 'hit' }, stand = { do: 'stand' }, double = { do: 'double' }, split = { do: 'split' };
 const play = (g, ...acts) => acts.every(([p, a]) => (p < 0 ? (g.next(), true) : g.act(p, a)));
-const NEXT = [-1], EVEN = [1000, 1000, 1000, 0, 1000, 1000], TWO = [1000, 1000, 0, 0, 0, 0];
+const NEXT = [-1], EVEN = [100, 100, 100, 0, 100, 100], TWO = [100, 100, 0, 0, 0, 0];
 const finish = (g) => { while (!g.s.end) g.next(); return g; };
 
 if (part('rules')) {
@@ -34,36 +34,36 @@ if (part('rules')) {
   const c = ['Kh Qd', 'Ah Kd', 'Ah Ad', 'Ah 6d 10s', 'Ah Ad 9c', '10h 5d 7c', 'Ah Ad As Ac 7h'].map(n).join();
   check('cards are counted, an ace as eleven while it fits', c === '20,21s,12s,17,21s,22,21s', c);
   let g = sit(EVEN, 1, '10h 5h 6h 7h 9h 10d 9d 5d 6d 7d 9s 7s 3c');
-  check('bets are made in turn and by the rules', g.s.ask === 0 && !g.act(1, bet(100)) && !g.act(0, hit) && !g.act(0, bet(10)) && !g.act(0, bet(110)) && !g.act(0, bet(1020)) && g.act(0, bet(100)) && g.s.ask === 1);
-  play(g, [1, bet(20)], [2, bet(20)], [4, bet(20)], [5, bet(20)], NEXT);
+  check('bets are made in turn and by the rules', g.s.ask === 0 && !g.act(1, bet(10)) && !g.act(0, hit) && !g.act(0, bet(1)) && !g.act(0, bet(11)) && !g.act(0, bet(102)) && g.act(0, bet(10)) && g.s.ask === 1);
+  play(g, [1, bet(2)], [2, bet(2)], [4, bet(2)], [5, bet(2)], NEXT);
   check('two cards each, the bank shows one', g.s.phase === 'play' && g.s.ask === 0 && g.s.hands[0][0].cards.join() === cards('10h 9d').join() && view(g, 0).bank.join() === cards('10d').join());
   check('who stands is done', g.act(0, stand) && g.s.ask === 1 && g.act(1, hit) && g.s.hands[1][0].cards.length === 3);
   play(g, [1, stand], [2, stand], [4, stand], [5, stand]);
   finish(g);
-  check('the bank stops at 17 and pays as much as was bet', count(g.s.bank).n === 17 && g.s.stacks[0] === 1100 && g.s.stacks[1] === 980, g.s.stacks.join());
-  g = sit(TWO, 16, 'Ah 9h 10d Kh 9d 6s 10s'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
-  check('21 at once needs no decision and pays half as much again', g.s.hands[0][0].how === 'natural' && g.s.ask === 1 && (g.act(1, stand), finish(g), g.s.stacks[0] === 1300 && g.s.stacks[1] === 1160), g.s.stacks.join());
-  g = sit(TWO, 16, 'Ah 9h Ad Kh 9d Ks'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
-  check('a bank with 21 ends it at once, against 21 it is even', g.s.phase === 'bank' && (finish(g), g.s.stacks[0] === 1000 && g.s.stacks[1] === 840), g.s.stacks.join());
-  g = sit(TWO, 16, '6h 10h 6d 5h 9d 10s 10c 4d 10d'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
-  check('double: one card for twice the bet', g.can().double && g.act(0, double) && g.s.hands[0][0].bet === 400 && g.s.hands[0][0].cards.length === 3 && g.s.ask === 1);
-  g = sit(TWO, 16, '8h 10h 6d 8d 9d 10s 3h 10c 10d 10h'); play(g, [0, bet(200)], [1, bet(160)], NEXT);
-  check('split: two hands, and only once', g.can().split && g.act(0, split) && g.s.hands[0].length === 2 && !g.can().split && g.can().double && g.s.stacks[0] === 600);
-  play(g, [0, double]); check('then one after the other', g.s.at === 1 && g.s.hands[0][0].how === 'full' && g.s.stacks[0] === 400); play(g, [0, stand], [1, stand]); finish(g);
-  check('each paid on its own', g.s.stacks[0] === 1600, `${g.s.stacks} bank ${count(g.s.bank).n}`);
-  g = sit(TWO, 16, '10h 10d 6d 6h 9d 10s 10c 9c'); play(g, [0, bet(200)], [1, bet(160)], NEXT, [0, hit]);
-  check('over 21 is lost, whatever the bank does', g.s.hands[0][0].how === 'bust' && g.s.ask === 1 && (g.act(1, stand), finish(g), g.s.stacks[0] === 800));
-  g = sit([1000, 1000, 1000, 0, 1000, 900], 5, '10h 10d 9h 9d 7h 10s 10c 9c 9s 9h 10h 8c'); check('the fifth hand is the last before somebody leaves', g.until === 1);
-  play(g, [0, bet(20)], [1, bet(20)], [2, bet(20)], [4, bet(20)], [5, bet(20)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
+  check('the bank stops at 17 and pays as much as was bet', count(g.s.bank).n === 17 && g.s.stacks[0] === 110 && g.s.stacks[1] === 98, g.s.stacks.join());
+  g = sit(TWO, 16, 'Ah 9h 10d Kh 9d 6s 10s'); play(g, [0, bet(20)], [1, bet(16)], NEXT);
+  check('21 at once needs no decision and pays half as much again', g.s.hands[0][0].how === 'natural' && g.s.ask === 1 && (g.act(1, stand), finish(g), g.s.stacks[0] === 130 && g.s.stacks[1] === 116), g.s.stacks.join());
+  g = sit(TWO, 16, 'Ah 9h Ad Kh 9d Ks'); play(g, [0, bet(20)], [1, bet(16)], NEXT);
+  check('a bank with 21 ends it at once, against 21 it is even', g.s.phase === 'bank' && (finish(g), g.s.stacks[0] === 100 && g.s.stacks[1] === 84), g.s.stacks.join());
+  g = sit(TWO, 16, '6h 10h 6d 5h 9d 10s 10c 4d 10d'); play(g, [0, bet(20)], [1, bet(16)], NEXT);
+  check('double: one card for twice the bet', g.can().double && g.act(0, double) && g.s.hands[0][0].bet === 40 && g.s.hands[0][0].cards.length === 3 && g.s.ask === 1);
+  g = sit(TWO, 16, '8h 10h 6d 8d 9d 10s 3h 10c 10d 10h'); play(g, [0, bet(20)], [1, bet(16)], NEXT);
+  check('split: two hands, and only once', g.can().split && g.act(0, split) && g.s.hands[0].length === 2 && !g.can().split && g.can().double && g.s.stacks[0] === 60);
+  play(g, [0, double]); check('then one after the other', g.s.at === 1 && g.s.hands[0][0].how === 'full' && g.s.stacks[0] === 40); play(g, [0, stand], [1, stand]); finish(g);
+  check('each paid on its own', g.s.stacks[0] === 160, `${g.s.stacks} bank ${count(g.s.bank).n}`);
+  g = sit(TWO, 16, '10h 10d 6d 6h 9d 10s 10c 9c'); play(g, [0, bet(20)], [1, bet(16)], NEXT, [0, hit]);
+  check('over 21 is lost, whatever the bank does', g.s.hands[0][0].how === 'bust' && g.s.ask === 1 && (g.act(1, stand), finish(g), g.s.stacks[0] === 80));
+  g = sit([100, 100, 100, 0, 100, 90], 5, '10h 10d 9h 9d 7h 10s 10c 9c 9s 9h 10h 8c'); check('the fifth hand is the last before somebody leaves', g.until === 1);
+  play(g, [0, bet(2)], [1, bet(2)], [2, bet(2)], [4, bet(2)], [5, bet(2)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
   check('the one with the least leaves', g.s.end.out.join() === '5' && g.place(5) === 5 && g.left.length === 4, JSON.stringify(g.s.end));
-  g.deal(); check('and the least bet goes up', g.s.hand === 6 && g.least === 40);
-  g = sit([1000, 1000, 1000, 0, 980, 980], 5, '10h 10d 10s 9h 9d 10s 10c 9c 9s 9h 9c 8c'); play(g, [0, bet(20)], [1, bet(20)], [2, bet(20)], [4, bet(20)], [5, bet(20)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
+  g.deal(); check('and the least bet goes up', g.s.hand === 6 && g.least === 4);
+  g = sit([100, 100, 100, 0, 98, 98], 5, '10h 10d 10s 9h 9d 10s 10c 9c 9s 9h 9c 8c'); play(g, [0, bet(2)], [1, bet(2)], [2, bet(2)], [4, bet(2)], [5, bet(2)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
   check('with the same, nobody leaves and one more hand is played', g.s.end.tie && !g.s.end.out.length && (g.deal(), g.s.extra && g.s.hand === 5 && g.until === 1), JSON.stringify(g.s.end));
-  g = sit([1000, 60, 1000, 0, 1000, 1000], 2, '10h 10d 9h 9d 7h 10s 10c 6c 9s 9h 10h 10c'); play(g, [0, bet(20)], [1, bet(60)], [2, bet(20)], [4, bet(20)], [5, bet(20)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
+  g = sit([100, 6, 100, 0, 100, 100], 2, '10h 10d 9h 9d 7h 10s 10c 6c 9s 9h 10h 10c'); play(g, [0, bet(2)], [1, bet(6)], [2, bet(2)], [4, bet(2)], [5, bet(2)], NEXT); while (g.s.ask >= 0) g.act(g.s.ask, stand); finish(g);
   check('who has nothing left is out at once', g.s.end.out.join() === '1', g.s.stacks.join());
-  g = sit([1000, 60, 1000, 0, 1000, 1000], 11, ''); g.act(0, bet(80)); check('who has less than the least bets it all', g.range().least === 60 && g.act(1, bet(60)));
-  check('the least only goes up', Array.from({ length: 40 }, (_, i) => leastBet(i + 2) >= leastBet(i + 1)).every(Boolean) && leastBet(16) === 160);
-  g = sit(EVEN, 1, ''); for (const p of PLAYERS) g.act(p, bet(20)); g.next(); const v = view(g, 0);
+  g = sit([100, 6, 100, 0, 100, 100], 11, ''); g.act(0, bet(8)); check('who has less than the least bets it all', g.range().least === 6 && g.act(1, bet(6)));
+  check('the least only goes up', Array.from({ length: 40 }, (_, i) => leastBet(i + 2) >= leastBet(i + 1)).every(Boolean) && leastBet(16) === 16);
+  g = sit(EVEN, 1, ''); for (const p of PLAYERS) g.act(p, bet(2)); g.next(); const v = view(g, 0);
   check('a seat does not know the hidden card or the shoe', g.s.open || (v.bank.length === 1 && !('shoe' in v) && !('seed' in v)));
 }
 
@@ -84,7 +84,7 @@ if (part('bots')) {
     }
   }
   check('nobody looks at the hidden card or the shoe', blindly, `${n} decisions`);
-  let g = sit([1000, 900, 0, 0, 0, 0], 20, '10h 10d 9h 6d 10s 8c', 1); g.act(1, bet(900)); g.act(0, bet(160)); g.next(); g.act(1, stand);
+  let g = sit([100, 90, 0, 0, 0, 0], 20, '10h 10d 9h 6d 10s 8c', 1); g.act(1, bet(90)); g.act(0, bet(16)); g.next(); g.act(1, stand);
   const sure = safest(view(g, 0), 200, new Rng(3));
   check('a last hand is judged by staying, not by winning', sure.stays > 0.2 && sure.stays < 0.95 && stays(view(g, 0), stand, 200, new Rng(3)) > 0, JSON.stringify(sure));
   let whole = true, longest = 0;
@@ -119,7 +119,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   }, [stacks, hand, cards(top), acts, first, foes, still]);
   /** I bet first. Then I have 15 against a ten, and can split or double in the second one. */
   const DEAL = '9h 10h 6h 7h 9s 10d 6s 9d 5d 10s 9c 7s 2h 2d 2s 3h 3d', PAIR = '8h 10h 6h 7h 9s 6d 8s 9d 5d 10s 9c 10s 3h 2d 2s 3h 3d 10h';
-  const BETS = [[0, bet(100)], [1, bet(100)], [2, bet(100)], [4, bet(100)], [5, bet(100)], NEXT];
+  const BETS = [[0, bet(10)], [1, bet(10)], [2, bet(10)], [4, bet(10)], [5, bet(10)], NEXT];
   const now = (page) => page.evaluate(() => { const g = blackjack.game, s = g?.s; return s && { ask: s.ask, hand: s.hand, phase: s.phase, end: !!s.end, mine: s.stacks[0], bet: s.bets[0], hands: s.hands[0], last: s.log.filter((e) => e.seat === 0).at(-1), to: blackjack.to, paused: blackjack.paused, seat: blackjack.seat, armed: document.querySelectorAll('.sure').length }; });
   /** What is off the screen, on top of something else, cut off, or too small for a finger. */
   const wrong = (page, finger = false) => page.evaluate((finger) => {
@@ -148,13 +148,13 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check('the carpet of the hall lies under it', await carpetSeen(page));
     await stage(page, EVEN, 1, DEAL);
     let s = await now(page);
-    check('a tenth is on offer', s.ask === 0 && s.to === 100 && /100/.test(await page.textContent('#b-bet')), `${s.to}`);
-    await page.click('#b-half'); check('half', (await now(page)).to === 500);
+    check('a tenth is on offer', s.ask === 0 && s.to === 10 && /10/.test(await page.textContent('#b-bet')), `${s.to}`);
+    await page.click('#b-half'); check('half', (await now(page)).to === 50);
     const r = await page.locator('#range').boundingBox();
-    await page.mouse.click(r.x + r.width - 3, r.y + r.height / 2); check('the slider ends at everything', (await now(page)).to === 1000);
-    await page.click('#b-min'); check('least', (await now(page)).to === 20);
-    await page.click('#b-bet'); s = await now(page); check('the bet is made', s.bet === 20 && s.mine === 980);
-    await stage(page, EVEN, 1, DEAL); await page.click('#b-all'); s = await now(page); check('everything asks first', s.mine === 1000 && s.armed === 1);
+    await page.mouse.click(r.x + r.width - 3, r.y + r.height / 2); check('the slider ends at everything', (await now(page)).to === 100);
+    await page.click('#b-min'); check('least', (await now(page)).to === 2);
+    await page.click('#b-bet'); s = await now(page); check('the bet is made', s.bet === 2 && s.mine === 98);
+    await stage(page, EVEN, 1, DEAL); await page.click('#b-all'); s = await now(page); check('everything asks first', s.mine === 100 && s.armed === 1);
     await page.waitForTimeout(3300); check('and forgets it after a while', !(await now(page)).armed);
     await page.click('#b-all'); await page.click('#b-all'); s = await now(page); check('then goes in', s.mine === 0 && s.last.all);
     await stage(page, EVEN, 1, DEAL, BETS);
@@ -165,8 +165,8 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.click('#b-go'); s = await now(page); check('the rest can be skipped', s.end && /下一手/.test(await page.textContent('#b-go')));
     await page.click('#b-go'); await page.waitForFunction(() => blackjack.game.s.hand === 2); check('and the next hand comes', true);
     await stage(page, EVEN, 1, PAIR, BETS); await page.click('#b-split'); s = await now(page);
-    check('a pair is split', s.hands.length === 2 && s.mine === 800 && (await page.locator('#hand .set').count()) === 2 && (await page.locator('#hand .lit').count()) === 1);
-    await page.click('#b-double'); s = await now(page); check('and doubled', s.hands[0].bet === 200 && s.mine === 700);
+    check('a pair is split', s.hands.length === 2 && s.mine === 80 && (await page.locator('#hand .set').count()) === 2 && (await page.locator('#hand .lit').count()) === 1);
+    await page.click('#b-double'); s = await now(page); check('and doubled', s.hands[0].bet === 20 && s.mine === 70);
     await stage(page, EVEN, 5, PAIR, BETS); check('before somebody leaves, the chance to stay is told', /%/.test(await page.locator('#help .tip').last().textContent()) && (await page.locator('#help .tip').count()) === 3 && (await page.locator('#cut.near').count()) === 1, await page.textContent('#help'));
     // My cards come in once and then lie still while the others play.
     await stage(page, EVEN, 1, DEAL, [...BETS, [0, stand]]);
@@ -195,12 +195,12 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.reload(); check('a broken one is left out', !(await page.isVisible('#resume')) && (await page.isVisible('#practice')));
     // Out, and the winner of all.
     await page.reload(); await page.click('#practice');
-    await stage(page, [500, 1000, 0, 0, 0, 0], 20, '10h 10d 9s 5h 9h 10c', [[0, bet(160)], [1, bet(160)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
+    await stage(page, [50, 100, 0, 0, 0, 0], 20, '10h 10d 9s 5h 9h 10c', [[0, bet(16)], [1, bet(16)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
     await page.evaluate(() => blackjack.hurry()); await page.waitForSelector('#done:not([hidden])');
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'blackjack' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
     check('who has the least at the end is second', /第 2 名/.test(await page.textContent('#result')) && /练习桌/.test(await page.textContent('#returned')), await page.textContent('#result'));
     await page.click('#again'); check('and plays again', (await now(page)).hand === 1);
-    await stage(page, [1500, 1000, 0, 0, 0, 0], 20, '10h 10d 9s 10c 9h 10c', [[0, bet(160)], [1, bet(160)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
+    await stage(page, [150, 100, 0, 0, 0, 0], 20, '10h 10d 9s 10c 9h 10c', [[0, bet(16)], [1, bet(16)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
     await page.evaluate(() => blackjack.hurry()); await page.waitForSelector('#done:not([hidden])');
     check('or first', (await page.evaluate(() => blackjack.game.over && blackjack.game.place(0) === 1)), await page.textContent('#result'));
     check('no errors', !page.wrong.length, page.wrong.join('; '));
@@ -209,25 +209,25 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
 
   if (part('coins')) {
     const page = await open(DESK);
-    const purse = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins'))), rich = async (n) => { await page.evaluate((n) => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n = n; localStorage.setItem('byte-coins', JSON.stringify(p)); }, n); await page.reload(); };
-    check('coins: too few, so only the practice table', !(await page.isVisible('#start')) && /700/.test(await page.textContent('#coins')), await page.textContent('#coins'));
-    await page.click('#practice'); await page.click('#b-all').catch(() => {}); check('coins: which costs nothing', (await purse()).n === 300 && (await now(page)).seat === 0);
-    await rich(2500); await page.click('#start');
-    let p = await purse(); check('coins: a seat costs 1,000', p.n === 1500 && p.seats.blackjack.left === 1000 && (await now(page)).seat > 0);
+    const purse = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse'))), rich = async (n) => { await page.evaluate((n) => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n = n; localStorage.setItem('byte-purse', JSON.stringify(p)); }, n); await page.reload(); };
+    check('coins: too few, so only the practice table', !(await page.isVisible('#start')) && /70/.test(await page.textContent('#coins')), await page.textContent('#coins'));
+    await page.click('#practice'); await page.click('#b-all').catch(() => {}); check('coins: which costs nothing', (await purse()).n === 30 && (await now(page)).seat === 0);
+    await rich(250); await page.click('#start');
+    let p = await purse(); check('coins: a seat costs 100', p.n === 150 && p.seats.blackjack.left === 100 && (await now(page)).seat > 0);
     await page.waitForFunction(() => blackjack.game.s.ask === 0, null, { timeout: 15000 }); await page.click('#b-half'); await page.click('#b-bet');
-    check('coins: a bet that lies on the table is not left', (await purse()).seats.blackjack.left === 500);
-    await page.reload(); await page.click('#resume'); p = await purse(); check('coins: going on costs nothing again', p.n === 1500 && (await now(page)).seat === p.seats.blackjack.id);
+    check('coins: a bet that lies on the table is not left', (await purse()).seats.blackjack.left === 50);
+    await page.reload(); await page.click('#resume'); p = await purse(); check('coins: going on costs nothing again', p.n === 150 && (await now(page)).seat === p.seats.blackjack.id);
     await page.evaluate(() => { const g = blackjack.game; for (let i = 0; !g.s.end && i < 99; i++) { if (g.s.ask < 0) g.next(); else g.act(g.s.ask, g.s.phase === 'bet' ? { do: 'bet', n: g.range().least } : { do: 'stand' }); } blackjack.redraw(); });
     p = await purse(); const left = (await now(page)).mine; check('coins: after a hand the seat has what I have', p.seats.blackjack.left === left, `${left}`);
     // To the end: everything I have comes back.
     const mine = await page.evaluate(() => { const g = blackjack.game; g.s.gone = [5, 4, 2, 1]; const n = g.s.stacks[0]; blackjack.hurry(); return n; });
     await page.waitForSelector('#done:not([hidden])'); p = await purse();
-    check('coins: they come back at the end, once', p.n === 1500 && p.c === mine && !p.seats.blackjack && (await page.textContent('#returned')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#returned')}`);
-    await page.click('#swap'); p = await purse(); check('coins: and are changed on a press', p.n === 1500 + mine && p.c === 0 && !(await page.isVisible('#swap')) && (await page.isVisible('#again')));
-    await page.click('#again'); check('coins: again is a new seat', (await purse()).n === 500 + mine && (await purse()).c === 0);
-    await page.click('#pause'); await page.click('#m-quit'); await page.click('#practice'); p = await purse(); check('coins: a table that was given up is paid back', p.n + p.c === 1500 + mine && !p.seats.blackjack, JSON.stringify(p));
+    check('coins: they come back at the end, once', p.n === 150 && p.c === mine && !p.seats.blackjack && (await page.textContent('#returned')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#returned')}`);
+    await page.click('#swap'); p = await purse(); check('coins: and are changed on a press', p.n === 150 + mine && p.c === 0 && !(await page.isVisible('#swap')) && (await page.isVisible('#again')));
+    await page.click('#again'); check('coins: again is a new seat', (await purse()).n === 50 + mine && (await purse()).c === 0);
+    await page.click('#pause'); await page.click('#m-quit'); await page.click('#practice'); p = await purse(); check('coins: a table that was given up is paid back', p.n + p.c === 150 + mine && !p.seats.blackjack, JSON.stringify(p));
     // The same table twice: the second page finds its seat gone.
-    await rich(3000); await page.click('#start'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); delete p.seats.blackjack; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload();
+    await rich(300); await page.click('#start'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); delete p.seats.blackjack; localStorage.setItem('byte-purse', JSON.stringify(p)); }); await page.reload();
     check('coins: a table without its seat cannot go on', !(await page.isVisible('#resume')));
     check('coins: no errors', !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -238,14 +238,14 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.focus('#practice'); await key('Enter'); check('keys: Enter starts', (await now(page))?.hand === 1);
     await stage(page, EVEN, 1, DEAL); let a = await now(page);
     await key('ArrowRight'); let b = await now(page); await key('ArrowLeft'); check('keys: the arrows change the bet', b.to > a.to && (await now(page)).to === a.to, `${a.to} ${b.to}`);
-    await key('Enter'); check('keys: Enter bets', (await now(page)).bet === 100);
-    await stage(page, EVEN, 1, DEAL); await key('a'); await page.waitForTimeout(200); check('keys: a short A does nothing', (await now(page)).mine === 1000);
+    await key('Enter'); check('keys: Enter bets', (await now(page)).bet === 10);
+    await stage(page, EVEN, 1, DEAL); await key('a'); await page.waitForTimeout(200); check('keys: a short A does nothing', (await now(page)).mine === 100);
     await page.keyboard.down('a'); await page.waitForTimeout(1100); check('keys: a long one is everything', (await now(page)).mine === 0); await page.keyboard.up('a');
     await stage(page, EVEN, 1, DEAL); await key('Space'); check('keys: space makes no bet', (await now(page)).bet === 0);
     await stage(page, EVEN, 1, DEAL, BETS); await key('Space'); check('keys: space takes a card', (await now(page)).hands[0].cards.length === 3);
     await key('s'); check('keys: S stands', (await now(page)).hands[0].how === 'stand');
     await key('Space'); check('keys: space skips the rest', (await now(page)).end); await key('Space'); await page.waitForFunction(() => blackjack.game.s.hand === 2, null, { timeout: 2000 });
-    await stage(page, EVEN, 1, PAIR, BETS); await key('p'); check('keys: P splits', (await now(page)).hands.length === 2); await key('d'); check('keys: D doubles', (await now(page)).hands[0].bet === 200);
+    await stage(page, EVEN, 1, PAIR, BETS); await key('p'); check('keys: P splits', (await now(page)).hands.length === 2); await key('d'); check('keys: D doubles', (await now(page)).hands[0].bet === 20);
     await key('v'); check('keys: V changes the view', !(await page.evaluate(() => blackjack.look.tilt)));
     await key('Escape'); a = await now(page); await key('Escape'); check('keys: Escape opens and closes the menu', a.paused && !(await now(page)).paused);
     check('keys: no errors', !page.wrong.length, page.wrong.join('; '));
@@ -261,12 +261,12 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.evaluate(() => document.getElementById('practice').focus()); await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, EVEN, 1, DEAL); await pad.frames(2);
     let a = await now(page); await pad.press('right'); check('pad: the cross changes the bet', (await now(page)).to > a.to);
-    await pad.press('east'); check('pad: the right one bets', (await now(page)).bet > 100);
-    await stage(page, EVEN, 1, DEAL); await pad.press('north'); check('pad: a short press is not everything', (await now(page)).mine === 1000);
+    await pad.press('east'); check('pad: the right one bets', (await now(page)).bet > 10);
+    await stage(page, EVEN, 1, DEAL); await pad.press('north'); check('pad: a short press is not everything', (await now(page)).mine === 100);
     await pad.hold('north'); await page.waitForTimeout(1100); check('pad: a long one is', (await now(page)).mine === 0); await pad.hold('north', false);
     await stage(page, EVEN, 1, PAIR, BETS); await pad.frames(2);
     check('pad: the buttons say which they are', /A/.test(await page.textContent('#b-hit')) && /B/.test(await page.textContent('#b-stand')) && /X/.test(await page.textContent('#b-split')));
-    await pad.press('north'); check('pad: the upper one splits', (await now(page)).hands.length === 2); await pad.press('west'); check('pad: the left one doubles', (await now(page)).hands[0].bet === 200);
+    await pad.press('north'); check('pad: the upper one splits', (await now(page)).hands.length === 2); await pad.press('west'); check('pad: the left one doubles', (await now(page)).hands[0].bet === 20);
     await stage(page, EVEN, 1, DEAL, BETS); await pad.press('east'); check('pad: the right one takes a card', (await now(page)).hands[0].cards.length === 3); await pad.press('south'); check('pad: the lower one stands', (await now(page)).hands[0].how === 'stand');
     await pad.frames(3); await pad.press('east'); check('pad: the rest is skipped', (await now(page)).end); await pad.press('east'); await page.waitForFunction(() => blackjack.game.s.hand === 2, null, { timeout: 2000 });
     await pad.press('view'); check('pad: View changes the view', !(await page.evaluate(() => blackjack.look.tilt)));
@@ -293,9 +293,9 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const t = await now(f); check(`${name}: a finger draws the slider`, t.to > s.to && t.to < 1000, `${s.to} ${t.to}`);
     // At once: Chrome gives no click this soon after a drag.
     await tap('#b-bet'); check(`${name}: and bets straight away`, (await now(f)).bet === t.to);
-    await stage(f, EVEN, 1, DEAL); await tap('#b-all'); const one = await now(f); await tap('#b-all'); check(`${name}: two touches for everything`, one.mine === 1000 && (await now(f)).mine === 0);
+    await stage(f, EVEN, 1, DEAL); await tap('#b-all'); const one = await now(f); await tap('#b-all'); check(`${name}: two touches for everything`, one.mine === 100 && (await now(f)).mine === 0);
     await stage(f, EVEN, 1, DEAL, BETS); await tap('#b-hit'); check(`${name}: takes a card`, (await now(f)).hands[0].cards.length === 3); await tap('#b-stand'); await tap('#b-go'); check(`${name}: stands and skips`, (await now(f)).end);
-    await stage(f, EVEN, 1, PAIR, BETS); await tap('#b-split'); await tap('#b-double'); check(`${name}: splits and doubles`, (await now(f)).hands[0].bet === 200 && (await now(f)).hands.length === 2);
+    await stage(f, EVEN, 1, PAIR, BETS); await tap('#b-split'); await tap('#b-double'); check(`${name}: splits and doubles`, (await now(f)).hands[0].bet === 20 && (await now(f)).hands.length === 2);
     await tap('#view'); check(`${name}: the view`, !(await f.evaluate(() => blackjack.look.tilt)));
     await tap('#pause'); await tap('#back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -305,7 +305,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('words')) await Promise.all(['zh-CN', 'en', 'fr', 'de', 'pt'].filter((l) => !process.argv[3] || l === process.argv[3]).map(async (lang) => {
     const file = `dist/blackjack/test-${lang}.html`;
     writeFileSync(file, readFileSync('dist/blackjack/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
-    const RICH = [3260, 2310, 1460, 0, 1980, 2100], LAST = [...[0, 1, 2, 4, 5].map((p) => [p, bet(p === 2 ? 1460 : 320)]), NEXT];
+    const RICH = [326, 231, 146, 0, 198, 210], LAST = [...[0, 1, 2, 4, 5].map((p) => [p, bet(p === 2 ? 146 : 32)]), NEXT];
     // Everybody takes many small cards: five for each seat, six for me, five for the bank.
     const SMALL = '2h 2d 2s 2c 2h 2d 3h 3d 3s 3c 3h 3s Ah Ad As 4c Ah Ad 9s Ah Ad 9s Ah Ad 9s Ah Ad 9s Ac As Ac 5h 5d', MANY = [...LAST, ...[0, 0, 0, 0].map((p) => [p, hit]), [0, stand], ...[1, 2, 4, 5].flatMap((p) => [[p, hit], [p, hit], [p, hit], [p, stand]])];
     const PAIRS = '8h 8d 10s 9c 9h 6d 8s 8c 10h 9d 9s 10c 3h 2h 2d 2s 3c 3d 3s 2c 2h 2s 4h 4d 4s 4c 10s 10h', SPLIT = [...LAST, [0, split]], SPLITS = [...SPLIT, [0, stand], [0, stand], ...[1, 5].flatMap((p) => p === 1 ? [[1, split], [1, stand], [1, stand], [2, stand], [4, split], [4, stand], [4, stand]] : [[5, split], [5, stand], [5, stand]])];
@@ -315,7 +315,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       const look = async (what) => { await page.waitForTimeout(what === 'many' ? 1400 : 500); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'blackjack'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || document.getElementById('lang').checkVisibility() || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
-      await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); p.n = 12345; p.c = 640; localStorage.setItem('byte-coins', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');
+      await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n = 12345; p.c = 64; localStorage.setItem('byte-purse', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');
       await rules(page); await wide('rules'); await shut(page); await settings(page); await wide('look'); await shut(page);
       await stage(page, RICH, 12, SMALL, LAST.slice(1, 5), 1, LONG, true); await look('bet'); await page.click('#b-all'); await look('sure');
       await stage(page, RICH, 5, SMALL, LAST, 0, LONG, true); await look('play');

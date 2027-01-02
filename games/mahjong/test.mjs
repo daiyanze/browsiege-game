@@ -179,10 +179,10 @@ if (pages.length) {
       // Whole games by the hints, as fast as they go. Coins are paid once.
       for (const rule of ['gb', 'sc']) {
         const end = await page.evaluate((rule) => {
-          const purse = () => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n, before = purse(); let hands = 0;
+          const purse = () => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n, before = purse(); let hands = 0;
           mahjong.film(); mahjong.options({ rule, length: 4 }); mahjong.begin(77);
           for (let i = 0; i < 90000; i++) { if (!document.getElementById('done').hidden) { hands++; if (mahjong.game.s.phase === 'over') break; document.getElementById('again').click(); } if (mahjong.mine) { mahjong.suggest(); (document.querySelector('#acts .meant') ?? document.querySelector('#acts .go:not(:disabled)'))?.click(); } mahjong.frame(0.1); }
-          const s = mahjong.game.s, first = s.total[0] === Math.max(...s.total); return { over: s.phase, hands, paid: purse() - before, due: 640 + 200 * s.won[0] + (first ? 800 : 0), word: document.querySelectorAll('.score.first').length };
+          const s = mahjong.game.s, first = s.total[0] === Math.max(...s.total); return { over: s.phase, hands, paid: purse() - before, due: 64 + 20 * s.won[0] + (first ? 80 : 0), word: document.querySelectorAll('.score.first').length };
         }, rule);
         check(`${rule}: a whole game can be played with the hints`, end.over === 'over' && end.hands === 4 && end.word >= 1, JSON.stringify(end));
         check(`${rule}: it pays byte coins`, end.paid === end.due, `${end.paid} ${end.due}`);

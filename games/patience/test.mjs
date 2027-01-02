@@ -309,16 +309,16 @@ if (part('win')) {
 
 if (part('coins')) {
   // The same deal solved twice, then another: only a new one pays.
-  const { page, begin, calm, done } = await open({ viewport: { width: 1280, height: 800 } }), had = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n);
+  const { page, begin, calm, done } = await open({ viewport: { width: 1280, height: 800 } }), had = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n);
   const solve = async (no) => {
     await begin('golf', no); let n = 0;
     while (n++ < 200 && !(await page.evaluate(() => patience.game.won(patience.s)))) { await page.evaluate(() => patience.hint()); await calm(); }
     await page.waitForFunction(() => patience.page === 'done', null, { timeout: 9000 }); return (await page.textContent('.coins-got')).trim();
   };
   let no = 11; while (!good('golf', no, 0)) no++;
-  const first = await solve(no); check('coins: a solved deal pays', await had() === 600 && /\+300/.test(first), `${await had()} ${first}`);
-  const twice = await solve(no); check('coins: the same deal pays nothing again', await had() === 600 && /\+0/.test(twice), `${await had()} ${twice}`);
-  do no++; while (!good('golf', no, 0)); await solve(no); check('coins: another one does', await had() === 900, String(await had()));
+  const first = await solve(no); check('coins: a solved deal pays', await had() === 60 && /\+30/.test(first), `${await had()} ${first}`);
+  const twice = await solve(no); check('coins: the same deal pays nothing again', await had() === 60 && /\+0/.test(twice), `${await had()} ${twice}`);
+  do no++; while (!good('golf', no, 0)); await solve(no); check('coins: another one does', await had() === 90, String(await had()));
   await done('coins');
 }
 

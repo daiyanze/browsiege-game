@@ -184,9 +184,9 @@ body:has(#luck:not([hidden]),#shop:not([hidden])) #toast{top:calc(12px + var(--t
 /* What a game covers is not painted, and nothing moves there. */
 .in>:not(#stage){visibility:hidden}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#wait{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));text-align:center}
-#wait img{width:min(560px,86vw,84vh);height:auto;box-shadow:0 9px 0 #0003}
-#wait b{font-size:44px;margin-top:8px}#wait p{margin:0;font-size:17px}
+#wait,#veil{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + var(--t)) 20px calc(20px + var(--b));text-align:center}
+#wait img,#veil img{width:min(560px,86vw,84vh);height:auto;aspect-ratio:640/386;box-shadow:0 9px 0 #0003}
+#wait b,#veil b{font-size:44px;margin-top:8px}#wait p,#veil p{margin:0;font-size:17px}
 
 @media(max-width:760px){
 #title{flex-direction:column;align-items:stretch;background:linear-gradient(#1d0f22e6,#1d0f2266 34%,#1d0f22d9 62%,#1d0f22f5)}#title>div:first-child{flex:1;justify-content:space-between;padding:5vh 0 2vh}
@@ -236,7 +236,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 #board{gap:6px}#board .round{padding-left:22px}#board .round .who{display:none}#cups{grid-template-columns:repeat(3,minmax(0,1fr))}#cups b{font-size:20px}#cups img{width:42px;height:56px}#cups span{font-size:12px}#drinks{gap:6px}#low{gap:6px}#list .thing{font-size:12px;padding:3px 2px}#list .thing canvas{max-height:58px}#shop{gap:6px}#shopList canvas,#shopList button:not([data-tier]) canvas{max-height:40px}#shopList b{font-size:12px}#shopList i{font-size:13px}#shopList button{padding:5px 4px 6px;gap:2px}
 #luck{gap:4px}#luckMid{grid-template-columns:minmax(0,.9fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px}#luckSide{gap:6px}#oddsList{grid-template-columns:1fr 1fr}#oddsList li{padding:3px 8px 3px 14px;font-size:12.5px;gap:6px;box-shadow:inset 6px 0 0 var(--c)}#oddsList li:last-child{grid-column:1/-1}#oddsList b{font-size:15px}#odds h2{display:none}#oddsMore{font-size:11.5px;margin-top:4px}#luckSay{font-size:12.5px;min-height:0}#prize{flex-direction:row}#prizePic{height:auto;width:104px;min-height:104px;flex:none}#prizePic canvas{height:auto;width:78px}#prize>div:last-child{padding:8px 14px;min-width:0}#prizeName{font-size:24px}#prizeLine{font-size:13px;min-height:0}
 #gadget{min-height:44px}#works div{min-height:40px}#works canvas{height:26px}#plan{gap:6px}#sign{padding-block:7px}#sign b{font-size:24px}#play{min-height:50px}#low{bottom:calc(8px + var(--b))}
-#wait img{width:52vh}#wait b{font-size:32px}#bye .who{width:58px;height:68px}#bye b{font-size:44px}
+#wait img,#veil img{width:52vh}#wait b,#veil b{font-size:32px}#bye .who{width:58px;height:68px}#bye b{font-size:44px}
 }
 @media(prefers-reduced-motion:reduce){#stood,#view{transition:none}}
 
@@ -294,9 +294,12 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 /* The way into a game and back. */
 .opening>:not(#stage){visibility:visible!important}
 #wait{overflow:hidden;will-change:transform}#wait .deck{position:absolute;left:0;right:0;bottom:0;padding:0 calc(var(--side) + var(--r)) calc(6px + var(--b)) calc(var(--side) + var(--l));border:0}
-#load{position:relative;width:min(560px,86vw,84vh);height:16px;margin-top:62px;background:#0004;box-shadow:inset 0 0 0 3px #0003}#load>i:first-child{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .18s linear}
-#load .who{position:absolute;left:-44px;bottom:14px;will-change:transform;transition:transform .18s linear}
-#veil{position:fixed;inset:0;z-index:6;pointer-events:none}
+.fills{position:relative;width:min(560px,86vw,84vh);height:16px;margin-top:62px;background:#0004;box-shadow:inset 0 0 0 3px #0003}.fills>.bar{position:absolute;inset:0;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);will-change:transform}
+/* Only what the browser can move while the page is busy, see src/filling.ts. */
+.fills>.runs{position:absolute;inset:0;will-change:transform}.fills .pane{position:absolute;left:-44px;bottom:14px;width:58px;height:68px;overflow:hidden}.fills .who{width:900%;height:100%;background-size:100% 100%;background-position:0 0!important;transform:translateX(-33.3333%);will-change:transform;animation:run .44s linear infinite}
+@keyframes run{0%,24.9%{transform:translateX(-33.3333%)}25%,49.9%{transform:translateX(-44.4444%)}50%,74.9%{transform:translateX(-33.3333%)}75%,100%{transform:translateX(-55.5556%)}}
+.still .fills .who{animation:none}#slow,#veil .slow{opacity:0;animation:slow .4s 4s forwards}@keyframes slow{to{opacity:1}}#veil .slow,#slow{font-size:15px}
+#veil{position:fixed;z-index:6;pointer-events:none;background:#4a1830;color:var(--cream)}
 /* A phone with a gamepad: the row below the wardrobe has more in it than fits beside the words. */
 @media(max-width:760px) and (min-height:481px){body:not(.finger) #robe>.deck{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px}body:not(.finger) #robe .told{flex:0 0 100%;min-height:48px}body:not(.finger) #robe .does{display:contents}body:not(.finger) #robe .does button{padding:0 6px;font-size:14px;gap:6px;min-height:36px}body:not(.finger) #robe .leaf button{min-height:36px}}
 @media(max-height:480px) and (max-width:960px){body:not(.finger) #robe>.deck{gap:0 6px}body:not(.finger) #robe .does{gap:0}body:not(.finger) #robe .does button{padding:0 5px;font-size:14px;gap:5px}body:not(.finger) #robe .leaf{gap:0}}
@@ -319,7 +322,7 @@ h1{font-size:min(21vw,112px)}#menu button{width:100%;font-size:28px}
 .sorts{min-height:44px}.sorts nav button{font-size:19px;padding:0 12px}.sorts [aria-pressed=true]::after{left:12px;right:12px}#slots b{display:none}.deck{min-height:44px}.told b{font-size:19px}.told span{font-size:12.5px;margin:0}
 #wealth{right:auto;left:calc(var(--side) + var(--l))}#robe{grid-template-columns:286px minmax(0,1fr);gap:5px 18px}#mine{gap:7px;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center}#mine .who{width:43.5px;height:51px}#mine .name input{width:100%;font-size:17px}#mine .name .icon{width:44px}#mine .tints{grid-column:1/-1;flex-wrap:nowrap;gap:0}#mine .tints button{flex:1;min-width:0;width:auto;padding:7px 3px}#alone{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:6px}#alone b{font-size:23px}#alone span{font-size:12px;line-height:1.15;display:block}#alone button{padding:6px 10px}
 .finger .deck{flex-wrap:nowrap}.finger .leaf{order:1;flex:none}.finger .does button{min-height:44px;font-size:15px}
-#set{display:flex}#wait img{width:42vh}#load{margin-top:44px;height:12px}#load .who{width:43.5px;height:51px;left:-34px;bottom:10px}#shopPurse{top:calc(16px + var(--t))}
+#set{display:flex}#wait img,#veil img{width:42vh}.fills{margin-top:44px;height:12px}.fills .pane{width:43.5px;height:51px;left:-34px;bottom:10px}#shopPurse{top:calc(16px + var(--t))}
 }
 
 /* A room without the hall: who is there on the left, what comes next on the right. */
@@ -490,9 +493,9 @@ body:has(#talk:not([hidden])) #feed{display:none}
 <div id="feed" role="status"></div>
 <button id="aside" data-label="chat" hidden><svg viewBox="0 0 24 24"><path d="M3 4h18v12H11l-5 5v-5H3z"/></svg><span class="count" hidden></span></button>
 <div id="toast" role="status" hidden></div>
-<div id="stage"><div id="wait" hidden><img alt=""><b></b><p id="news" role="status"></p><div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i><i class="who"></i></div>
+<div id="stage"><div id="wait" hidden><img alt=""><b></b><p id="news" role="status"></p><div id="load" role="progressbar" aria-valuemin="0" aria-valuemax="100" class="fills"><i class="bar"></i><i class="runs"><i class="pane"><i class="who"></i></i></i></div><p id="slow" data-t="slowly"></p>
   <div class="deck"><div class="does"><button id="out" class="no" tabindex="-1" data-label="back"><i class="cap" data-do="no"></i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg><span data-t="back"></span></button><button id="again" hidden><i class="cap" data-do="yes"></i><span data-t="retry"></span></button></div></div></div></div>
-<div id="veil" hidden></div>
+<div id="veil" hidden><img alt="" decoding="sync"><b></b><p role="status"></p><div id="homing" role="progressbar" aria-valuemin="0" aria-valuemax="100" class="fills"><i class="bar"></i><i class="runs"><i class="pane"><i class="who"></i></i></i></div><p class="slow" data-t="slowly"></p></div>
 <script src="lobby.js"></script>
 </body>
 </html>

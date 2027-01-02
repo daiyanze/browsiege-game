@@ -130,11 +130,11 @@ if (pages.length) {
       await page.reload(); await page.click('#resume');
       check('a game that was left goes on', (await page.evaluate(() => hearts.game.s.hands[0].join())) === hand);
       // Byte coins for a round are paid once, also to somebody who leaves after it and comes back.
-      const purse = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n);
+      const purse = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n);
       const before = await purse(), paid = await page.evaluate(() => {
         hearts.film(); hearts.begin(5);
         for (let i = 0; i < 20000 && hearts.game.s.phase !== 'scored'; i++) { if (hearts.mine) { document.querySelector('#acts button').click(); document.querySelector('#acts .go').click(); } hearts.frame(0.1); }
-        return 40 + 10 * Math.max(0, 13 - hearts.game.s.rounds[0].points[0]);
+        return 4 + Math.max(0, 13 - hearts.game.s.rounds[0].points[0]);
       });
       check('a round pays byte coins', await purse() === before + paid, `${await purse()} ${before} ${paid}`);
       await page.reload(); await page.click('#resume'); await page.waitForSelector('#done:not([hidden])');

@@ -9,7 +9,7 @@ export const KIND = new ModKind({
   call: 'Blackjack', api: 1,
   parts: {
     /** What everybody begins with, how often somebody leaves, the least bets one after the other, the decks in the shoe, up to where the bank takes cards, and what a natural pays. */
-    house: group({}, { stack: num(200, 100000, true), every: num(1, 30, true), least: list(num(20, 10000, true), 1, 12), decks: num(2, 8, true), stands: num(12, 21, true), natural: num(0, 10) }),
+    house: group({}, { stack: num(20, 100000, true), every: num(1, 30, true), least: list(num(2, 10000, true), 1, 12), decks: num(2, 8, true), stands: num(12, 21, true), natural: num(0, 10) }),
     on: hooks('start', 'bet', 'natural', 'hit', 'stand', 'double', 'split', 'bust', 'bank', 'end', 'left'),
   },
   check(m) {
