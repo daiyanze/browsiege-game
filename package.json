@@ -19,6 +19,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "dicranum": "0.3.0",
-    "syndroo": "0.8.0"
+    "syndroo": "0.9.0"
   }
 }

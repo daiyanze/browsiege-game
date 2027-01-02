@@ -4,7 +4,7 @@ import { createServer, connect } from 'node:net';
 import { networkInterfaces } from 'node:os';
 
 /** Longer than anything two pages have to say to find each other. */
-const LONG = 65536, MOST = 40, PATIENCE = 2500;
+const LONG = 65536, MOST = 100, PATIENCE = 2500;
 export const local = (a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);
 /** Networks that are only inside this computer, or lead somewhere else. */
 const VIRTUAL = /^(docker|br-|veth|virbr|vmnet|vboxnet|utun|tun|tap|wg|zt|ham|llw|awdl|bridge)|virtual|vethernet|vmware|wsl|hyper-v|tailscale|zerotier|vpn/i;

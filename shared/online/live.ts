@@ -5,7 +5,7 @@ import type { Deal, Together } from './deal';
 import { SERVER, type Table } from './table';
 
 /** What a game says about itself to be played together at the same time. It touches no page, so it can be tested without one. */
-export interface LiveGame<Sim, I, P, O> extends Together<P, O>, Pick<Rules<any, any>, 'glide' | 'turn' | 'leap'> {
+export interface LiveGame<Sim, I, P, O> extends Together<P, O>, Pick<Rules<any, any>, 'glide' | 'turn' | 'leap' | 'grain'> {
   /** Begins a round. `seats` says which player of the rules each of the people is. Has to come out the same on every device. */
   /** `teams` is there where people have picked theirs: 0 or 1 for each, see `sit`. */
   start(seed: number, picks: P[], opts: O, teams?: number[]): { sim: Sim; seats: number[] };
@@ -61,9 +61,13 @@ class Seats {
   /** The server, or the first of those who play. One who has come later never leads this round. */
   get lead(): number { return this.server ? SERVER : this.table.people.find((p) => this.who.includes(p.id) && !this.table.out.has(p.id))?.id ?? this.me; }
   get host(): boolean { return this.lead === this.me; }
+  /** What the server sends is then written once for everybody. */
+  get served(): boolean { return this.server; }
   get seats() { return this.table.over ? [] : this.table.people.filter((p) => this.who.includes(p.id) && !this.table.out.has(p.id)).map((p) => ({ id: p.id, name: p.name, away: p.away, ping: 0 })); }
   async lock(): Promise<void> {}
-  send(to: number, note: any, fast = false): void { this.table.say('live', note instanceof ArrayBuffer ? { r: this.round, b: text64(new Uint8Array(note)) } : { r: this.round, d: note }, to, fast); }
+  send(to: number, note: any, fast = false): void { this.post(to, note, fast); }
+  sendAll(to: readonly number[], note: any, fast = false): void { this.post(to, note, fast); }
+  private post(to: number | readonly number[], note: any, fast: boolean): void { this.table.say('live', note instanceof ArrayBuffer ? { r: this.round, b: text64(new Uint8Array(note)) } : { r: this.round, d: note }, to, fast); }
   attend(fn: typeof this.notes, swap: (() => void) | null = null): void { this.notes = fn; this.swap = swap; }
   end(): void { this.stop(); this.table.hear('live', null); }
 }
@@ -84,9 +88,9 @@ export class Live<Sim, I> {
     deal.who.forEach((w, i) => this.seat.set(w.id, seats[i]));
     this.mine = this.seat.get(table.me) ?? seats[0];
     this.room = new Seats(table, deal.who.map((w) => w.id), deal.round, deal.lead === SERVER);
-    const { glide, turn, leap, every, own, hold } = game;
+    const { glide, turn, leap, grain, every, own, hold } = game;
     this.match = new Match<any, I>(this.room as unknown as Room, {
-      glide, turn, leap, every,
+      glide, turn, leap, grain, every,
       own: own && { of: (s, id) => own.of(s, this.seat.get(id)!), move: own.move },
       hold: hold && ((i) => hold(i)),
       check: (raw) => { try { return game.check(raw); } catch { return null; } },
