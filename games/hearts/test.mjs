@@ -1,5 +1,6 @@
 // Hearts: the rules and the computer players on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
-// Needs `bun build.mjs --hearts` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --hearts` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { spawnSync } from 'node:child_process';
 import { rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './games/hearts/src/rules'; export * from './games/hearts/src/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Game, view, decide, hint, score, legal, giving, SKILLS, SIGNS, QUEEN } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Game, view, decide, hint, score, legal, giving, SKILLS, SIGNS, QUEEN, mind } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 /** "10h Qs": hearts, diamonds, spades, clubs. */
 const cards = (t) => (t ? t.split(' ').map((x) => 'hdsc'.indexOf(x.slice(-1)) * 13 + SIGNS.indexOf(x.slice(0, -1))) : []);
 const same = (a, t) => [...a].sort((x, y) => x - y).join() === cards(t).sort((x, y) => x - y).join();
@@ -59,6 +60,16 @@ if (part('rules')) {
   const v = view(t, 1);
   check('a seat sees its own hand only', !('hands' in v) && !('seed' in v) && same(v.hand, 'Kh') && v.counts.join() === '1,1,1,1');
 }
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/hearts/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/hearts/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  let same = 0, all = 0;
+  for (let i = 0; i < 3; i++) {
+    const g = Game.start(i + 1); for (let n = 0; g.s.phase === 'pass' || g.s.phase === 'play'; n++) { const p = g.s.phase === 'pass' ? g.s.given.findIndex((c) => !c) : g.s.ask, v = view(g, p), [x, y] = [true, false].map((plainly) => { mind.plainly = plainly; return decide(v, SKILLS[2], i * 100 + n); }); all++; if (JSON.stringify(x) === JSON.stringify(y)) same++; g.act(p, y); }
+  }
+  check('without WebAssembly it does the same', all > 60 && same === all, `${same} of ${all}`);
+}
+
 if (part('bots')) {
   let whole1 = true, viral = 0, rounds = 0, first = null;
   for (let i = 1; i <= 120; i++) {

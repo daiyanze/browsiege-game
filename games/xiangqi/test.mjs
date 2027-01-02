@@ -1,7 +1,8 @@
 // Chinese Chess: the rules and the computer player on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
-// Needs `bun build.mjs --xiangqi` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --xiangqi` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -9,8 +10,8 @@ mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-await build({ stdin: { contents: "export * from './games/xiangqi/src/rules'; export * from './games/xiangqi/src/search'; export * from './games/xiangqi/src/book'; export { Mind } from './games/xiangqi/src/mind'; export * from './games/xiangqi/src/notes'; export { game } from './games/xiangqi/src/game'; export { words } from './games/xiangqi/src/words'; export { Match, edited } from './shared/board/game';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: `dist/out/xiangqi-rules-${process.pid}.mjs` });
-const { Game, HOUSE, Match, Mind, edited, game, known, lines, move, noted, table, think, words } = await import(pathToFileURL(`dist/out/xiangqi-rules-${process.pid}.mjs`).href);
+await build({ stdin: { contents: "export * from './games/xiangqi/src/rules'; export * from './games/xiangqi/src/search'; export * from './games/xiangqi/src/book'; export * from './games/xiangqi/src/notes'; export { game } from './games/xiangqi/src/game'; export { words } from './games/xiangqi/src/words'; export { Match, edited } from './shared/board/game';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: `dist/out/xiangqi-rules-${process.pid}.mjs` });
+const { Game, HOUSE, Match, best, edited, game, known, lines, mind, move, noted, set, table, think, words } = await import(pathToFileURL(`dist/out/xiangqi-rules-${process.pid}.mjs`).href);
 rmSync(`dist/out/xiangqi-rules-${process.pid}.mjs`);
 /** Column from the left and row from the top, both from nought. */
 const at = (x, y) => y * 9 + x;
@@ -65,13 +66,24 @@ if (part('rules')) {
   check('giving up ends it', m.act(0, { do: 'give' }) && m.end.winner === 1 && m.mover === -1);
   check('every end has a line in every language', Object.values(words).every((w) => ['mate', 'stuck', 'forever', 'repeat', 'slow', 'bare'].every((k) => w.whys[k]) && w.rules.length === 8));
 }
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/xiangqi/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/xiangqi/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  for (const [name, house] of Object.entries({ 'the usual rules': {}, 'elephants swim and soldiers go back': { swim: true, retreat: true }, 'a draw after a few moves': { slow: 16 } })) {
+    const was = { ...HOUSE }; Object.assign(HOUSE, house); table();
+    let same = 0, n = 0;
+    for (let i = 0; i < 6; i++) { const g = new Game(); for (let k = 0; k < 6 + i * 9 && !g.end; k++) g.play(think(g, 0, i * 100 + k, 0.4)); if (g.end) continue; const [a, b] = [false, true].map((plainly) => { mind.plainly = plainly; let k = 7; const r = JSON.stringify(best(g, g.moves(), 20000, 40, () => ((k = (k * 31) % 101)) / 10)); mind.plainly = false; return r; }); n++; if (a === b) same++; }
+    Object.assign(HOUSE, was); table();
+    check(`without WebAssembly the same moves after the same number of positions: ${name}`, n > 1 && same === n, `${same} of ${n}`);
+  }
+}
 if (part('bots')) {
   check('every known way to begin can be played, both ways round', lines().length === 34 && lines().every((l) => { const g = new Game(); return l.every((m) => { const may = known(g).includes(m); if (may) g.play(m); return may; }); }));
   check('and none of them is for a beginning that a mod has changed', (() => { HOUSE.swim = true; const n = known(new Game()).length; HOUSE.swim = false; return !n && known(new Game()).length === 34; })());
   // What the quick board says against what the rules say, a few hundred positions long.
-  { let wrong = 0, seen = 0; const b = new Mind(), turned = new Mind(), list = []; for (let i = 0; i < 12; i++) { const g = new Game(); for (let k = 0; k < 60 && !g.end; k++) { const may = g.moves(); g.play(may[(i * 31 + k * k * 17) % may.length]); if (g.end) break; for (let c = 0; c < 90; c++) { b.put(c, g.at(c)); turned.put(89 - c, -g.at(c)); } if (b.turn !== g.turn) b.pass(); if (turned.turn === g.turn) turned.pass(); const n = b.list(list), ok = list.slice(0, n).filter((m) => { const from = game.from(m), to = game.to(m), safe = !b.check(b.turn), open = b.opens(from, to), took = b.make(from, to), fine = !b.check(1 - b.turn); if (!fine && safe && !open) wrong++; b.unmake(from, to, took); return fine; }); seen++; if (ok.sort().join() !== g.moves().sort().join() || b.value() !== turned.value()) wrong++; } }
+  { let wrong = 0, seen = 0; for (let i = 0; i < 12; i++) { const g = new Game(); for (let k = 0; k < 60 && !g.end; k++) { const may = g.moves(); g.play(may[(i * 31 + k * k * 17) % may.length]); if (g.end) break; const f = set(g), n = f.moves(0), list = Array.from({ length: n }, (_, j) => f.move(j)), now = () => [f.name(0), f.name(1), f.value()].join(), was = now(), ok = list.filter((m) => { const fine = f.go(m); if (fine) f.back(m); return fine; }); seen++; if (ok.sort().join() !== g.moves().sort().join() || was !== now()) wrong++; const v = f.value(); f.clear(); for (let c = 0; c < 90; c++) if (g.at(c)) f.put(89 - c, -g.at(c)); if (!g.turn) f.pass(); if (f.value() !== v) wrong++; } }
     check('the board of the computer knows the same rules, and is worth the same from both sides', !wrong && seen > 300, `${wrong} of ${seen}`); }
-  check('taking a guarded soldier with a chariot loses, a loose one wins', (() => { const t = (text, from, to) => { const g = board(text), b = new Mind(); for (let c = 0; c < 90; c++) b.put(c, g.at(c)); return b.trade(from, to); }; return t('K49 k30 R04 p02 b20', at(0, 4), at(0, 2)) < 0 && t('K49 k30 R04 p02', at(0, 4), at(0, 2)) > 0; })());
+  check('taking a guarded soldier with a chariot loses, a loose one wins', (() => { const t = (text, from, to) => { return set(board(text)).trade(from, to); }; return t('K49 k30 R04 p02 b20', at(0, 4), at(0, 2)) < 0 && t('K49 k30 R04 p02', at(0, 4), at(0, 2)) > 0; })());
   check('the normal one and better see a mate in one', [1, 2, 3].every((l) => think(board('K49 k40 P46 R01 R82'), l, 5, 1) === move(at(8, 2), at(8, 0))));
   // Black has to be left one way out, and that one is mate too.
   const deep = board('K49 k40 a30 a50 P46 R05 R16 p88'), d = new Match(game); d.p = deep;
@@ -113,7 +125,7 @@ if (pages.length) {
       check('the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === '高手');
       await page.click('#start'); await mine(page); await press(1, 9); await press(0, 7); await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 30000 }); await mine(page);
       await press(0, 9); await press(1, 9); await page.waitForFunction(() => xiangqi.match.count === 4, null, { timeout: 30000 });
-      check('the expert answers, from its worker', await page.evaluate(() => xiangqi.skill === 4 && !xiangqi.thinker.broken));
+      check('the expert answers, from its worker', await page.evaluate(() => xiangqi.skill === 4 && xiangqi.thinker.apart));
       await page.reload(); await page.click('#resume'); check('and a match with it goes on', await page.evaluate(() => xiangqi.skill === 4 && xiangqi.match.count === 4));
       await page.evaluate(() => localStorage.setItem('xiangqi', JSON.stringify({ level: 3 }))); await page.reload();
       check('two at one screen are still that after the new level', await page.textContent('#levels [aria-pressed=true]') === '两人同屏');

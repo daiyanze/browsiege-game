@@ -1,5 +1,6 @@
 // The card game of one against two: the rules on their own, then the page.
-// Needs `bun build.mjs --admin` first. `rules`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --admin` first. `rules`, `wasm`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +14,7 @@ const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './games/admin/src/rules'; export * from './games/admin/src/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Game, read, readings, beats, view, decide, hints, rounds, chance, SKILLS, RANKS, combos } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Game, read, readings, beats, view, decide, hints, rounds, chance, SKILLS, RANKS, combos, mind } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 /** "10h 9s": hearts, diamonds, spades, clubs. GJ and CJ are the jokers. */
 const cards = (t) => (t ? t.split(' ').map((x) => (x === 'GJ' ? 52 : x === 'CJ' ? 53 : RANKS.indexOf(x.slice(0, -1)) * 4 + 'hdsc'.indexOf(x.slice(-1)))) : []);
 const kind = (t) => read(cards(t))?.kind ?? null;
@@ -22,6 +23,16 @@ const over = (a, b) => !!read(cards(a), read(cards(b)));
 function table(hands, admin = 0, bid = 1) { const g = Game.of(hands.map(cards), [], admin); g.act(admin, { do: 'bid', n: bid }); while (g.s.phase === 'bid') g.act(g.s.ask, { do: 'no' }); return g; }
 const lay = (g, p, t) => g.act(p, { do: 'play', cards: cards(t) });
 const no = (g, p) => g.act(p, { do: 'no' });
+
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/admin/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/admin/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  let same = 0, all = 0;
+  for (let i = 0; i < 3; i++) {
+    const g = Game.deal(i + 1); for (let n = 0; !g.s.end && n < 300; n++) { const p = g.s.ask, v = view(g, p), [x, y] = [true, false].map((plainly) => { mind.plainly = plainly; return decide(v, SKILLS[2], i * 100 + n); }); all++; if (JSON.stringify(x) === JSON.stringify(y)) same++; g.act(p, y); }
+  }
+  check('without WebAssembly it does the same', all > 60 && same === all, `${same} of ${all}`);
+}
 
 if (part('rules')) {
   const g = Game.deal(5);

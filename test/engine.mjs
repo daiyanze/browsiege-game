@@ -17,9 +17,10 @@ if (existsSync('lobby')) { const o = outside('lobby', 'shared').filter((l) => l 
 { const o = outside('extension', 'games/city', 'shared'); check('the extension only knows the city', !o.length, o.join(' | ')); }
 
 const all = ['games', 'shared', 'extension'].flatMap(files), text = (f) => readFileSync(f, 'utf8');
-// What is no page, the server and the lines that find a room, needs parts that no game has any use for.
+// What is no page, the server and the lines that find a room, needs parts that no game has any use for. What is turned into
+// WebAssembly (README, "wasm") is translated file by file, and has to name its part of the engine itself.
 const APART = ['house', 'keeper', 'near', 'wires'].map((n) => `shared/online/${n}.ts`);
-const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && (APART.includes(f) ? /'syndroo(?!\/(server|lan)')/ : /'syndroo\b/).test(text(f))));
+const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && (APART.includes(f) ? /'syndroo(?!\/(server|lan)')/ : /'syndroo\b(?!\/wasm')/).test(text(f))));
 check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
 const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
 check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
