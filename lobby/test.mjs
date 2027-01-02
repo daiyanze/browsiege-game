@@ -1436,7 +1436,7 @@ if (part('walk')) {
     // Exit 404, where everybody is bitten. Its own test runs it where nothing can be kept.
     await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
     const e = page.frames().find((x) => x.url().includes('escape.html'));
-    await e.locator('#start:enabled').click(); await e.locator('#leave').click();
+    await e.locator('#start:enabled').click();
     await e.waitForFunction(() => window.__escape.mode === 'play');
     await e.evaluate(() => { const { s } = window.__escape.sim; s.first = true; for (const x of s.people) x.human = false; });
     // By hand: without a graphics card its pictures come too slowly.
@@ -1813,14 +1813,13 @@ if (part('games')) {
       await inGame(page, id);
       await until((d) => d.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
     } else {
-      if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = ['slide', 'pinball', 'pairs', 'cache'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
+      const start = '#start:enabled:not([hidden]),#practice:not([hidden])';
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
       await page.waitForTimeout(id === 'busyline' ? 1500 : 600);
-      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id] ?? '');
+      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', busyline: 'enter' }[id] ?? '');
       await page.waitForTimeout(800);
       const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
       check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize', 'mahjong'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
@@ -1828,11 +1827,9 @@ if (part('games')) {
       check(`${id}: its page has all of its styles`, !(await $((d) => d.querySelector('style[data-from]') !== null)));
       const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero', patch: 'patchday' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.flag ?? o.team[0]); } catch { return v ?? ''; } }, id);
       if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
-      // These keep every card that is played, so there is nothing to stop.
-      const keeps = ['hearts', 'maximize', 'mahjong'].includes(id);
-      if (!keeps) await page.evaluate(() => history.back());
+      await page.evaluate(() => history.back());
       await page.waitForTimeout(400);
-      if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
+      check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
     }
     await page.evaluate(() => history.back());
     await inList(page).catch(() => {});
