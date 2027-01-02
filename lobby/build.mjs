@@ -2,6 +2,7 @@
 // lobby/src/inside.ts in front. Paths are from the top of the repository.
 import { build } from 'esbuild';
 import { pageOf } from '../shared/tools/page.mjs';
+import { TWELVE, sheet as rowsOf } from '../shared/tools/pool.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
@@ -67,9 +68,10 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   for (const l of TONGUES) names[l] = (await load(`games/city/i18n/${l}.ts`)).game.tide.heroes;
   const who = {};
   for (const [id, [file, name]] of Object.entries(WHO)) if (games.some((g) => g.id === id)) who[id] = ((all) => (Array.isArray(all) ? all : Object.keys(all)))((await load(file))[name]).map((h) => h.id ?? h);
-  // The order of the rows of art/cast.webp, which lobby/sheet.py makes.
+  // The rows of art/cast.webp: down, right and up, three steps each. Left is right in a mirror.
   const sheet = JSON.parse(readFileSync('lobby/cast.json', 'utf8'));
-  if (sheet.join() !== Object.keys(names.zh).join()) throw new Error('somebody new: write lobby/cast.json again and run python3 lobby/sheet.py');
+  if (sheet.join() !== Object.keys(names.zh).join()) throw new Error('somebody new: write lobby/cast.json again');
+  writeFileSync(`${out}/art/cast.webp`, await new Bun.Image(rowsOf(sheet, TWELVE.filter((n) => !n.endsWith('hit')), { bare: true })).webp({ lossless: true }).buffer());
   const cast = Object.fromEntries(Object.keys(names.zh).map((id) => [id, { row: sheet.indexOf(id), name: Object.fromEntries(TONGUES.map((l) => [l, names[l][id].name])) }]));
   // The mods, as the pages of the website have them.
   let mods = [];

@@ -5,7 +5,7 @@
 - `bun build.mjs --escape` 只生成 `dist/escape/`（`index.html` 和 `escape.js`），直接打开就能玩。
 - `games/escape/src/map.ts` 是地图的规则（格子、门、一次读一张）和第一张图的守点数值，`maps.ts` 是其余七张和它们的拼法，`map-words.ts` 是地图的五种语言文字，`map-art.ts` 是选图界面的小图，`sim.ts` 是规则，`bots.ts` 是电脑玩家，`render.ts`、`art.ts`、`sound.ts` 是画面和声音，`main.ts` 是页面和操作。
 - 开局先选角色，一共 36 个，队友从剩下的里随机选，不重复。`heroes.ts` 是名单和数值（走路、枪伤、绝活间隔、触发距离），`gifts.ts` 是绝活，`gift-art.ts` 是绝活的画面，`shared/content/words.ts` 是五种语言的名字和说明。绝活都自动触发，变成丧尸后失效；电脑队友的间隔是玩家的 `LAG` 倍。
-- 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `shared/content/words.ts`，重跑 `sheet.py`。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
+- 加新角色：在 `heroes.ts` 末尾加一行，补 `gifts.ts` 和 `shared/content/words.ts`，并加进 `shared/content/cast.ts`，顺序要一样。选角色界面按 36 个排（电脑 12×3，手机 6×6），再多要滚动。
 - 选图：选角色页的 `#map`（键盘 N、手柄上方的键、手指点）打开 `#maps`，存在 `exit404-map`。联机时用房主选的图，走 `Opts.map`。`maps.ts` 的 `LENGTH` 是界面上写的分钟数和长短，改了地图要用 `balance.mjs` 重新量。
 
   | 代号 | 名字 | 特点 |
@@ -36,7 +36,7 @@
 - 3D 视角：`deep.ts` 用引擎的 3D 层画同一局游戏，不碰规则。选角色页的 `#views` 选俯视、3D 背后或 3D 第一人称，存在 `exit404-view`，浏览器开不了 WebGL 就退回俯视。角色和弹窗是朝着镜头的纸片，墙、箱子和枪是立体的；挡在镜头和玩家之间的人变半透明；地面走近了才画；画得慢时自动降低清晰度；名字、准星和提示画在上层的 `#over`。特效的计时在 `render.ts` 的 `age()`，两种画面共用。电脑用鼠标转视角（先锁定鼠标，锁不了就靠移动和屏幕两侧），手机左半边走、右半边看、轻点跳。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `Input` 行动，`sim.step(inputs)` 每次走 1/60 秒，整个状态能存成文本再读回。联机时由房主运行 `Sim`，其他人发送 `Input`，接收状态和 `events`。`new Sim(seed, [0, 3])` 表示 0 号和 3 号由真人控制，第三个参数 `{ 0: 'croc' }` 指定谁用哪个角色。
 - 调难度：`bun games/escape/tools/balance.mjs [局数] [地图] [角色] [TIDE] [难度 0 到 2]`，默认是普通难度 让电脑自己打很多局并给出结果。`sim.ts` 的 `TIDE` 是总的怪物密度，每张图再乘自己的 `tide`。
-- 队员图 `shared/assets/team.png` 由 `python3 games/escape/tools/sheet.py` 生成，蜜獾来自 `shared/assets/player`（去掉锤子），其余来自弹窗潮的 `shared/assets/heroes/`。
+- 队员图由 `build.mjs` 从公共素材池拼成一张，蜜獾来自 `shared/assets/player`（去掉锤子），其余来自弹窗潮的 `shared/assets/heroes/`。
 - 更新官网：把 `dist/escape/escape.js` 复制成官网的 `site/play/escape.js`；改了 `games/escape/page.html` 的结构或样式，官网的 `templates/escape.html` 要一起改；画面大改后用 `bun games/escape/tools/film.mjs <目录>` 重录卡片录像。
 - 测试：`bun games/escape/test.mjs`，加 `rules`、`guns`、`shop`（字节和商店）、`keys`、`touch`、`maps`（地图和选图）、`looks`、`looks2`（每张图画一遍）或 `deep`（3D）只跑一部分。
 

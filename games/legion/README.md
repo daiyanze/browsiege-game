@@ -6,7 +6,7 @@
 - `bun build.mjs --legion` 只生成 `dist/legion/`（`index.html` 和 `legion.js`），直接打开就能玩。
 - `games/legion/src/data.ts` 是全部数值：场地、攻防克制表 `TABLE`、动物 `ANIMALS`、波次 `WAVE`、可雇的弹窗 `HIRES`、经济、主机。`sim.ts` 是规则，`bots.ts` 是电脑玩家，`draw.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、页面和操作。
 - 规则和画面分开，为以后联机准备：所有人（包括电脑）只通过 `order()` 行动，`step()` 每次走 1/30 秒，随机只来自种子，状态是纯数据。
-- 动物的血和伤害都由身价算出：`stat(身价, 肉不肉, 强弱, …)`。调强弱只改“强弱”那一格。改完数值 1v1 和 4v4 都要跑：1v1 没有队友补短处，偏差最明显。加一套阵容：`SQUADS`、`KINDS`、`SQUAD`、`ANIMALS`、`words.ts`，再跑 `python3 games/legion/tools/sheet.py` 重新生成动物图（名单要和 `KINDS` 同一顺序）。
+- 动物的血和伤害都由身价算出：`stat(身价, 肉不肉, 强弱, …)`。调强弱只改“强弱”那一格。改完数值 1v1 和 4v4 都要跑：1v1 没有队友补短处，偏差最明显。加一套阵容：`SQUADS`、`KINDS`、`SQUAD`、`ANIMALS`、`words.ts`，动物图构建时按 `KINDS` 自动拼。
 - 每波该有多强的阵容是 `aim()`，弹窗强度是它乘 `EASE`；页面上的“建议”是 `aim` 的八成。
 - “提前开打”不是跳过，是把剩下的摆阵时间快进：电脑也照样摆完、带宽照样涨，谁都不吃亏。
 - “困难”的电脑每波多拿 20% 收入（`HANDICAP`），选难度时写明了。只靠更聪明的摆法拉不开和“普通”的差距。

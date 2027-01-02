@@ -3,7 +3,7 @@
 捡三个键帽合成一个技能，和三个电脑队友一关一关守住弹窗，每 5 关打一个首领。玩法参考魔兽地图“元素魔法之战”，题材、技能、美术和地图是自己的。一局可选 10、20、30 关（`RUNS`），六个首领，10 张地图加左右、上下翻转共 30 种，五种键帽、35 个技能、10 个角色，五种语言（外文名 Key Combo）。
 
 - `bun build.mjs --combo` 只生成 `dist/combo/`（`index.html` 和 `combo.js`），直接打开就能玩。
-- `games/combo/src/data.ts` 是全部数值，`sim.ts` 是规则，`bots.ts` 是电脑队友，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。角色图借用撤离 404 的 `shared/assets/team.png`，小怪图和弹窗潮共用 `shared/content/popups.ts`。
+- `games/combo/src/data.ts` 是全部数值，`sim.ts` 是规则，`bots.ts` 是电脑队友，`render.ts`、`sound.ts`、`words.ts`、`main.ts` 是画面、声音、文字、操作。角色图构建时从公共素材池拼成一张，小怪图和弹窗潮共用 `shared/content/popups.ts`。
 - 主循环、按键、摇杆、声音、存档、镜头、粒子和飘字都用 `shared/engine/`。闪电、冰锥和技能图标是这款游戏自己的，留在 `render.ts`。改完用 `bun tools/same/run.mjs combo <旧构建> <新构建>` 对照。
 - 技能名按 过热 H、卡死 F、刷新 R、电流 E、防火墙 W 的顺序写，例如 `HHF`。两个一样的决定做什么，第三个决定附带效果；三个都不一样是紫色的混合技能。加一种键帽要补 `KEYS`、`COMBOS`、`SKILLS`、`sim.ts` 的 `cast()` 或 `castNew()`、`bots.ts` 的 `PLANS` 和 `useful()`、`render.ts` 的 `COLOR` 和 `glyph()`、`words.ts`。
 - 规则和画面分开，为联机准备，做法和撤离 404 一样：所有人只通过 `Input` 行动，状态能存成文本再读回，`new Sim(seed, [0, 2])` 表示 0 号和 2 号由真人控制。
