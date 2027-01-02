@@ -81,20 +81,22 @@ async function door(wires: Wires, again: string | undefined, server: boolean, on
     /** The device has another address now. */
     moved(to: string) { code = codeOf(to, port); },
     tell: (guest: number, d: unknown) => wires.send(guest, JSON.stringify({ d })),
+    /** What is JSON already. */
+    pass: (guest: number, d: string) => wires.send(guest, `{"d":${d}}`),
     end(guest: number) { guests.delete(guest); wires.close(guest); },
     close() { stop(); wires.close(0); for (const id of guests) wires.close(id); },
   };
 }
 
 /** What a server says of itself here, see the engine's `ServerRoom`. */
-interface Served { code: string; enter(line: { send(d: unknown): void; close(): void; behind(): boolean }): { heard(d: unknown): void; lost(): void } }
+interface Served { code: string; enter(line: { send(d: unknown): void; text?(json: string): void; close(): void; behind(): boolean }): { heard(d: unknown): void; lost(): void } }
 /** For a server: its room has a door on this device and its code. When the address changes so does the code, which is `told`. */
 export async function serveWires(wires: ServerWires, room: Served, told: () => void): Promise<{ close(): void }> {
   const guests = new Map<number, ReturnType<Served['enter']>>();
   let now: Awaited<ReturnType<typeof door>> | null = null, over = false;
   const open = async () => {
     const d = await door(wires, room.code || undefined, true, {
-      came: (id) => { guests.set(id, room.enter({ send: (m) => d.tell(id, m), close: () => d.end(id), behind: () => wires.behind(id) })); },
+      came: (id) => { guests.set(id, room.enter({ send: (m) => d.tell(id, m), text: (m) => d.pass(id, m), close: () => d.end(id), behind: () => wires.behind(id) })); },
       heard: (id, m) => guests.get(id)?.heard(m),
       left: (id) => { guests.get(id)?.lost(); guests.delete(id); },
       shut: () => { now = null; },

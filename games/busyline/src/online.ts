@@ -69,6 +69,7 @@ export const online: LiveGame<Round, Does, number, Opts> = {
   },
   hold: ({ slot, jump, pick, enter, quit, back, ...i }) => i,
   every: HZ / 20,
+  grain: { x: 0.01, y: 0.01, z: 0.01, vx: 0.05, vy: 0.05, vz: 0.05, yaw: 0.01, pitch: 0.01, roll: 0.01, heat: 0.01, kick: 0.01 },
   glide: ['x', 'y', 'z', 'pitch', 'roll', 'kick'],
   turn: ['yaw'],
   leap: 3,

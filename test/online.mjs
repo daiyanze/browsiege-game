@@ -6,6 +6,7 @@
 //          how things stand, and it goes on when somebody has left
 //   race   the same task for everybody, all hear how far the others are and agree on who was first
 //   turns  a whole game to its end, nobody can move for others, and nobody is told what they may not know
+//   many   64 people on one server, for games whose rules stand so many
 //   server all of them with a server that plays nobody: it gives out the round, leads it and goes on when the first one has left
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -202,7 +203,7 @@ async function served(id, g, { press = () => null, picks = [null], opts = {} }) 
   // As between devices: everything as text, a moment later.
   const room = {
     get seats() { return there; }, on: (what, fn) => { on[what].push(fn); return () => {}; },
-    say(d, { to } = {}) { const copy = plainly(d); for (const s of there) if (to === undefined || to === s.id) later(() => { if (there.includes(s)) ears.get(s.id)?.heard(SERVER, copy().d); }); },
+    say(d, { to } = {}) { const copy = plainly(d); for (const s of there) if (to === undefined || [to].flat().includes(s.id)) later(() => { if (there.includes(s)) ears.get(s.id)?.heard(SERVER, copy().d); }); },
   };
   const keeper = new Keeper(room, { [id]: g }), said = (from, d) => { for (const f of on.said) f(from, d); };
   const tables = seats.map((me) => new Table({
@@ -278,7 +279,31 @@ for (const id of readdirSync('games').sort()) {
   if ('step' in online) await live(id, online, kit); else if ('mover' in online) await moves(id, online, kit); else if ('turn' in online) await turns(id, online, kit); else await race(id, online, kit);
   games.push([id, online, kit]);
 }
+/** More people than the lobby lets in yet, so that a game is ready for them. Twelve look at it, the others only move: 64 pages do not fit on one machine. */
+async function crowd(id, g, { press = () => null, picks = [null], opts = {} }, n = 64, looking = 12) {
+  const ears = new Map(), line = { bytes: 0 }, sent = { bytes: 0, texts: 0 }, people = Array.from({ length: n }, (_, i) => ({ id: i, name: `N${i}`, color: '#fff', away: false, sat: i + 1 }));
+  const deal = { round: 1, seed: 5, lead: SERVER, who: people.map(({ id, name }) => ({ id, name, team: id % 2, color: '#fff', pick: g.pick(picks[id % picks.length]) })), opts: g.opts(opts) };
+  const later = (fn) => setTimeout(fn, 1), all = [];
+  const out = new Table({ me: SERVER, served: true, people: () => people, listen: (ear) => ears.set(SERVER, ear),
+    say(d, to) { const t = JSON.stringify(d); sent.texts++; for (const i of to === undefined ? people.map((p) => p.id) : [to].flat()) { sent.bytes += t.length; if (i === 0) line.bytes += t.length; if (i < looking) later(() => ears.get(i)?.heard(SERVER, JSON.parse(t))); } } });
+  const tables = people.slice(0, looking).map((me) => new Table({ me: me.id, served: true, people: () => people, listen: (ear) => ears.set(me.id, ear), say(d, to) { const t = JSON.stringify(d); if (to === undefined || to === SERVER) later(() => ears.get(SERVER)?.heard(me.id, JSON.parse(t))); } }));
+  const host = new Live(out, deal, g, () => null, () => {}), now = [];
+  tables.forEach((t, i) => all.push(new Live(t, deal, g, () => now[i] ?? null, () => {})));
+  const first = performance.now(), hz = g.hz ?? 60; let k = 0, spent = 0;
+  while (performance.now() < first + 4000) {
+    for (; k < (performance.now() - first) * hz / 1000; k++) { if (k % 9 === 0) for (let i = 0; i < looking; i++) now[i] = g.check(press(chance, i)); const t = performance.now(); host.step(); spent += performance.now() - t; for (const l of all) l.step(); }
+    await pause(1);
+  }
+  await pause(50); for (const l of all) l.see(1);
+  const size = (l) => JSON.stringify(g.save(l.sim), (_, v) => (typeof v === 'number' ? Math.round(v) : v)).length, real = size(host), secs = (performance.now() - first) / 1000;
+  check(`${id}: ${n} on one server all see its game`, all.every((l) => !l.waiting && Math.abs(size(l) - real) < 80 + real * 0.12), `${real} ${all.map((l) => `${size(l)}${l.waiting ? ' waits' : ''}`)}`);
+  check(`${id}: and it is little for each of them`, line.bytes / secs < 60000, `${Math.round(line.bytes / secs / 1000)} KB a second, ${(spent / k).toFixed(1)} ms a step`);
+  all.forEach((l) => l.end()); host.end();
+}
+
+const crowds = games.filter(([id]) => id === 'busyline');
 while (games.length) await Promise.all(games.splice(0, 5).map((g) => served(...g)));
+for (const [id, g, kit] of crowds) await crowd(id, g, { ...kit, opts: { ...kit.opts, size: 32 } });
 if (missing.length) console.log(`not yet together: ${missing.join(' ')}`);
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);
