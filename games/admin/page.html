@@ -8,7 +8,7 @@
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
-:root{--mn-ground:#1b2568;--mn-plate:#2b3aa0e0;--mn-key:#3d4fc4;--mn-cell:#e9ecff;--mn-go:#e0316f;--mn-veil:.8;--mn-art:url(file:lobby/art/admin-en.webp)}
+:root{--mn-art:url(file:lobby/art/admin-en.webp)}
 /* ---- jokers, and cards that lie face down ---- */
 .card.joker>b{writing-mode:vertical-rl;text-orientation:upright;font-size:calc(var(--c,var(--w))*.185);letter-spacing:-.06em;line-height:1;left:6%;top:6%}
 .card.joker>img{width:80%;right:-4%}.card.joker.grey>img{filter:grayscale(1) brightness(.8)}
@@ -31,8 +31,6 @@
 .shield{position:absolute;right:-13px;top:-14px;width:30px;height:33px}
 #hand .card+.card,#hand>div+div>.card:first-child,#hand .card+.card.same,#hand>div+div>.card.same:first-child{margin-left:calc(var(--w)*-.5)}
 #acts.bids .go:not(:last-child){background:#c4265f}
-#list{width:100%}#done .mn-side{width:100%;justify-items:stretch}#done .end{grid-template-columns:52px minmax(6em,1fr) auto auto;}#done .end>.fan{grid-column:1/-1;grid-row:2}#done .end>span:empty{display:none}#done .end i small{display:block;margin:0}#why{text-align:left}
-[data-setting] i{display:inline-block;width:20px;height:20px;margin-right:7px;border-radius:50%;vertical-align:-5px;box-shadow:0 0 0 2px #fff8}#sample{width:min(420px,100%);height:110px;margin:auto}
 .end .fan .card+.card{margin-left:calc(var(--c)*-.62)}
 #list .fan{flex-wrap:nowrap;gap:0;margin:0}
 @media(max-width:1000px){#role{display:block}}

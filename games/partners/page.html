@@ -8,14 +8,13 @@
 <style data-from="shared/content/cards.css"></style>
 <style data-from="shared/content/plates.css" media="(orientation:portrait) and (max-width:800px)"></style>
 <style>
-[data-guide]{--guide-back:#101746;--guide-on:#ffd257}
+:root{--mn-art:url(file:lobby/art/partners-en.webp)}
 .card.ten{background:var(--sun);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 calc(var(--c,var(--w))*.05) var(--red)}
 #times{padding:1px 10px;border-radius:9px;background:var(--hot);font-weight:900}
 #tens{display:flex;gap:8px;margin:0 auto;--c:25px}
 #tens>span{display:flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:9px;background:var(--deep);font-size:14px;font-weight:800;white-space:nowrap}
 #tens img{width:26px;height:30px;image-rendering:pixelated}
 #tens .card .pip{display:none}#tens .card>b{font-size:13px;letter-spacing:-.05em;left:0;right:0;text-align:center}#tens .card>.tiny{left:22%;top:48%;width:56%}
-#ruleset{display:flex;gap:8px}#ruleset .plain{padding:0 12px}#ruleset [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 3px var(--hot)}#about{font-size:14px}#levels{flex-wrap:wrap;justify-content:center}@media (max-width:420px){#levels{gap:6px}#levels .plain{padding:0 8px;font-size:15px}}
 .who.friend{background:#0f7560}.who.foe{background:#9c1246}
 .side.tens{background:var(--sun);color:var(--ink)}
 @media(orientation:landscape) and (max-height:500px){
@@ -29,22 +28,32 @@ html:not(:lang(zh)) #say{height:48px}html:not(:lang(zh)) #say.long{font-size:13p
 @media(orientation:portrait) and (max-width:350px){#tens>span{padding-right:6px}}
 </style>
 <style data-from="shared/content/settings.css"></style>
-<style>.settings{--set-back:var(--ink)}</style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
-<main id="title" class="page"><div id="show"></div><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><div id="heroes"></div>
-<div class="row"><div id="ruleset" role="group"></div></div><p id="about" class="lead"></p>
-<div class="row"><div id="levels" role="group"></div><button id="start" class="big" data-first data-t="start"></button></div>
-<p id="how" class="lead gp"></p>
-<div class="row"><button id="t-look" class="plain" data-t="style"></button><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<body class="mn">
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="hero"><div class="mn-cast">
+    <div class="mn-me" id="who"><img alt=""><b></b><span data-t="lead"></span></div>
+    <div id="heroes" class="mn-cells" data-follow></div>
+    <div class="mn-lines"><div data-line><b data-t="level"></b><div id="levels"></div></div></div>
+  </div></div>
+  <div data-page="match"><div class="mn-lines"><div data-line><b data-t="ruleset"></b><div id="ruleset"></div><small id="about"></small></div></div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden>
+  <div data-setting><b data-t="view"></b><div id="views"></div></div><div data-setting><b data-t="cloth"></b><div id="cloths"></div></div><div data-setting><b data-t="frame"></b><div id="woods"></div></div>
+  <canvas id="sample" data-setting="whole"></canvas>
+  <div data-setting><b data-t="tongue"></b><div id="lang"></div></div>
+</div>
 <section id="game" hidden>
-<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><kbd class="gp" data-cap="menu"></kbd><button id="b-rules"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.500v.01"/><circle cx="12" cy="12" r="9.500"/></svg><span data-t="rules"></span></button><button id="b-look"><svg viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="6"/><path d="M8.500 10h7M8.500 14h7"/></svg><span data-t="style"></span></button><button id="b-settings" data-settings-open><svg viewBox="0 0 24 24"><path d="M3.500 7.500h8M17.500 7.500h3M3.500 16.500h3M12.500 16.500h8"/><circle cx="14.500" cy="7.500" r="3"/><circle cx="9.500" cy="16.500" r="3"/></svg><span></span></button><button id="b-quit"><svg viewBox="0 0 24 24"><path d="M4 11.500 12 4.500l8 7M6.500 10v9.500h11V10M10.500 19.500v-5h3v5"/></svg><span data-t="quit"></span></button></div>
+<div id="bar"><b data-t="title"></b><div id="tens"></div><span id="times" hidden></span><kbd class="gp" data-cap="menu"></kbd><button id="pause"><svg viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14"/></svg></button></div>
 <div id="table"><canvas id="under"></canvas><div id="felt"></div><div class="seat" id="s2"></div><div class="seat" id="s3"></div><div class="seat" id="s1"></div><div id="pile"></div><div id="me"><div id="my"></div><div id="hand"></div></div><canvas id="over"></canvas></div>
 <div id="line"><p id="say" role="status"></p><div id="acts"></div></div>
 </section>
-<section id="done" class="page" hidden><h2 id="result"></h2><p id="why" class="lead"></p><div id="ends"></div><div class="row"><button id="again" class="big" data-t="again"></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
-<section id="look" class="page" hidden><h2 data-t="style"></h2><canvas id="sample"></canvas><div id="kinds"><h3 data-t="view"></h3><div id="views"></div><h3 data-t="cloth"></h3><div id="cloths"></div><h3 data-t="frame"></h3><div id="woods"></div></div><div class="row"><button id="l-close" class="big" data-t="close" data-first></button></div></section>
-<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close"></button></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="home" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p id="why"></p><div id="ends"></div></div></section>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="back" data-first data-do-hot="back" data-t="back"></button><button id="anew" data-do-hot="anew" data-sure data-t="anew"></button><button id="m-quit" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div></section>
 <script src="partners.js"></script>
 </body>
 </html>

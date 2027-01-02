@@ -177,3 +177,7 @@ a.plain{display:inline-grid;place-items:center;text-decoration:none;color:inheri
 /* Where the title does not fit, see fit.ts. */
 :where(body:not(.mn)) #title[data-tight]{gap:9px 12px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}:where(body:not(.mn)) #title[data-tight] #show{display:none}:where(body:not(.mn)) #title[data-tight] h1{font-size:32px}:where(body:not(.mn)) #title[data-tight] .lead{font-size:15px}
 :where(body:not(.mn)) #title[data-open]{align-content:safe center}:where(body:not(.mn)) [data-fold-close]{min-width:120px;background:var(--sun);color:var(--ink)}
+/* The colours of the menus (menu.css) of all tables, and what these have in them. */
+:root{--mn-ground:#1b2568;--mn-plate:#2b3aa0e0;--mn-key:#3d4fc4;--mn-cell:#e9ecff;--mn-go:#e0316f;--mn-veil:.8}
+#list{width:100%}#done .mn-side{width:100%;justify-items:stretch}#done .end{grid-template-columns:52px minmax(6em,1fr) auto auto;}#done .end>.fan{grid-column:1/-1;grid-row:2}#done .end>span:empty{display:none}#done .end i small{display:block;margin:0}#why{text-align:left}
+[data-setting] i{display:inline-block;width:20px;height:20px;margin-right:7px;border-radius:50%;vertical-align:-5px;box-shadow:0 0 0 2px #fff8}#sample{width:min(420px,100%);height:110px;margin:auto}

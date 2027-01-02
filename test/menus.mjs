@@ -6,7 +6,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], admin: ['hero'] };
+const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], admin: ['hero'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;
@@ -59,6 +59,7 @@ async function play(id) {
     const [page, pad] = await open({ viewport: { width: 1000, height: 640 }, hasTouch: kind === 'touch' }, kind === 'pad');
     if (pad) await pad.press('down'); else await page.touchscreen.tap(500, 110);
     await page.waitForTimeout(80);
+    await page.evaluate((s) => { const p = document.querySelector(`#title [data-page] ${s}`)?.closest('[hidden][data-page]'); if (p) document.querySelector(`#title [data-tab=${p.dataset.page}]`).click(); }, what);
     const [x, y] = await page.evaluate((s) => { const e = [...document.querySelectorAll(`#title ${s}`)].find((b) => b.checkVisibility()), r = e.getBoundingClientRect(); e.addEventListener('click', () => { window.hit = true; }, true); return [r.left + 5, r.top + r.height / 2]; }, what);
     await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up();
     const hit = await page.evaluate(() => !!window.hit);

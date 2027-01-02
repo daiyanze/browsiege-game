@@ -12,6 +12,7 @@ export const HOT = {
   start: ['KeyF', 'menu'], prev: ['KeyQ', 'l1'], next: ['KeyE', 'r1'], on: ['Enter', 'south'], back: ['Escape', 'east'],
   line1: ['Digit1', 'west'], line2: ['Digit2', 'l2'], line3: ['Digit3', 'r2'],
   settings: ['KeyU', 'view'], rules: ['KeyI', ''], guide: ['KeyO', 'north'], mods: ['KeyY', ''],
+  resume: ['KeyC', 'r2'], free: ['KeyG', 'l2'],
   anew: ['KeyR', 'west'], other: ['KeyT', 'l2'], flip: ['KeyV', 'r2'],
 } as const satisfies Record<string, readonly [key: string, button: PadButton | '']>;
 type Hot = keyof typeof HOT;
@@ -193,9 +194,12 @@ export function gameMenu(o: MenuOptions): GameMenu {
   const own = document.querySelector<HTMLElement>('#modgo');
   if (own) { own.removeAttribute('style'); own.className = 'mn-util'; deck.append(mark(own, 'mods')); }
   const dots = make('button', 'mn-more'); say(() => dots.setAttribute('aria-label', inFive(SAYS.menu))); dots.onclick = () => opens(settings ? 'settings' : 'guide');
+  // Other ways to begin: what was left before its end, or a table that costs nothing.
+  const also = all('[data-also]', title);
+  for (const b of also) { b.classList.add('mn-go', 'mn-also'); mark(b, b.dataset.also as Hot); }
   next.tabIndex = -1; next.onclick = onward; say(() => { next.textContent = inFive(SAYS.next); });
   start.classList.add('mn-go'); start.removeAttribute('style');
-  deck.append(dots, sum, next, mark(start, 'start'));
+  deck.append(dots, sum, next, ...also, mark(start, 'start'));
   title.append(deck);
 
   // ---- the pause and the end ----
@@ -283,6 +287,9 @@ export function gameMenu(o: MenuOptions): GameMenu {
   function show(): void {
     dress();
     bar.show();
+    // Where the usual way is not open the last of the others takes its key.
+    const last = start.hidden ? also.findLast((b) => !b.hidden) : undefined;
+    for (const b of also) mark(b, b === last ? 'start' : b.dataset.also as Hot);
     const device = hands;
     if (!shell) document.body.dataset.device = controls.device;
     document.body.dataset.hands = device;
