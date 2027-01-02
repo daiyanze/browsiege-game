@@ -1,11 +1,11 @@
 // The page around the ring: picking teams, the hands of one or two players, the bars, practice and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:fighter';
 import '../../../shared/content/saving';
 import { Choice, FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -87,14 +87,12 @@ const io = inputs({
       thumbs.clear();
       if (now === 'play') { stage.fit(); loop.rest(); }
     },
-    back: () => { if (!folds?.close() && shell.now === 'title' && picks.length) { cancel(); picks.pop(); shown(); } },
+    back: () => { if (shell.now === 'title' && picks.length) { cancel(); picks.pop(); shown(); } },
     begin: () => void begin(),
   },
 });
 const { keys, pad, guide, shell } = io;
 const hands = new Hands(keys, io.buttons);
-/** The parts of the title that become buttons where there is no room. */
-let folds: ReturnType<typeof fitted> | null = null;
 const device = (): Device => (touch ? 'touch' : pad.active ? 'pad' : 'keys');
 function setTouch(on: boolean): void {
   touch = on;
@@ -358,8 +356,7 @@ function places(): void {
 }
 function shown(): void {
   HEROES.forEach((h, i) => { const el = $('heroes').children[i] as HTMLElement, at = picks.indexOf(h); el.setAttribute('aria-pressed', `${at >= 0}`); el.style.setProperty('--side', SIDE[whose(at)]); (el.lastElementChild as HTMLElement).textContent = at < 0 ? '' : kind === SOLO ? `${at + 1}` : kind === TWO ? `${whose(at) + 1}P·${Math.floor(at / 2) + 1}` : at ? T.dummy : '1P'; });
-  $('levels').hidden = kind === TWO;
-  $('title').classList.toggle('two', kind === TWO);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#levels button')) b.disabled = kind === TWO;
   $('heroes').dataset.now = picks.map((h) => T.heroes[h].name).join(' · ');
   const left = need() - picks.length;
   $('hint').textContent = calling ? T.loading : failed ? T.failed : !left ? T.ready : kind === SOLO ? T.pick(left) : kind === TWO ? T.pickTwo(whose(picks.length) + 1, Math.floor(picks.length / 2) + 1) : T.pickOne[picks.length];
@@ -367,7 +364,8 @@ function shown(): void {
   places();
   const w = T.heroes[looked];
   $<HTMLImageElement>('portrait').src = face(looked).src;
-  $('about').replaceChildren(Object.assign(document.createElement('b'), { textContent: w.name }), ` ${w.about}`);
+  $('called').textContent = w.name;
+  $('about').textContent = w.about;
   $('moves').textContent = `${T.moves}: ${[w.f, w.u, w.d, w.super].join(' · ')}`;
   hints();
 }
@@ -380,9 +378,8 @@ function kbd(text: string): HTMLElement {
 function hints(): void {
   const d = device(), hero = shell.now === 'title' || !sim ? looked : sim.s.bodies[me].hero;
   const put = (id: string, all: string[]) => $(id).replaceChildren(...all.map((l) => kbd(line(l, d, hero))));
-  put('keys', kind === TWO && !touch ? [...(d === 'pad' ? T.keys.map((l) => line(l, 'keys', hero)) : T.keys), ...T.second, T.padTwo] : d === 'touch' ? [T.keys[0], T.keys[2]] : T.keys);
   put('more', kind === TWO && !touch ? [...T.more.slice(0, 4), ...T.second] : T.more);
-  $('dummies').hidden = kind !== PRACTICE;
+  $('dummies').closest<HTMLElement>('[data-line]')!.hidden = kind !== PRACTICE;
   io.caps();
 }
 function write(): void { if (!ready) return; for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title']; shown(); }
@@ -397,9 +394,8 @@ void load().then(() => {
   // An iPhone sends no touch into a frame unless something on the page itself listens for it.
   document.body.addEventListener('touchstart', () => {}, { passive: false });
   $('heroes').append(...HEROES.map((h) => {
-    const b = document.createElement('button'), label = document.createElement('span'), badge = document.createElement('i');
-    label.textContent = T.heroes[h].name;
-    b.append(face(h), label, badge);
+    const b = document.createElement('button'), badge = document.createElement('i');
+    b.append(face(h), badge);
     b.setAttribute('aria-label', T.heroes[h].name);
     b.onclick = () => choose(h);
     b.onpointerenter = b.onfocus = () => { if (looked !== h) { looked = h; shown(); } };
@@ -409,7 +405,7 @@ void load().then(() => {
   looked = picks[0];
   fetchPicks();
   ready = true;
-  $('start').onclick = () => void begin();
+  $('start').onclick = $('anew').onclick = () => void begin();
   $('again').onclick = () => { if (picks.length < need()) shell.show('title'); else void begin(); };
   $('random').onclick = () => { cancel(); sound.wake(); sound.play('pick'); picks = [...HEROES].map((h) => [Math.random(), h] as const).sort((a, b) => a[0] - b[0]).slice(0, need()).map(([, h]) => h); looked = picks[0]; fetchPicks(); shown(); };
   $('resume').onclick = () => { sound.wake(); shell.resume(); };
@@ -420,8 +416,12 @@ void load().then(() => {
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'fighter', samples, mod, party, loop, sound: io.settings, keys: ['fighter', 'fighter-keys', 'fighter-settings'], set: () => ({ fighter: { team: saved[SOLO], level: level.value } }), need: picturesOf });
-  guideButtons(io, '#resume');
-  folds = fitted('title', { heroes: 'hero' });
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { team: ['角色', 'Characters', 'Personnages', 'Figuren', 'Personagens'] },
+    sum: () => [T.kinds[kind], ...(kind === TWO ? [] : [T.levels[level.value]!])],
+    rules: () => [T.intro, ...T.tips.map((t) => io.named(line(t, device(), looked)))],
+  });
   loop.start();
   // For the test: look inside, turn the clock by hand, and start a bout that is always the same.
   (window as unknown as { fighter: unknown }).fighter = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, get mode() { return shell.now; }, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { loop.steps(dt, () => { if (shell.now === 'play') tick(); }); draw(loop.between, dt); } };

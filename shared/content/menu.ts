@@ -218,6 +218,9 @@ export function gameMenu(o: MenuOptions): GameMenu {
     const list = p?.querySelector<HTMLElement>('.mn-list');
     if (!list) continue;
     for (const b of all('[data-do-hot]', list)) mark(b, b.dataset.doHot as Hot);
+    // A line beside the list: its button on a gamepad is not one of the list's.
+    lines(p!);
+    all('[data-line]', p!).forEach((line, n) => { if (n) delete line.dataset.hotPad; else line.dataset.hotPad = 'r2'; });
     if (p === paused) { const last = list.querySelector('.hall'), both = [...(settings ? [button.settings()] : []), ...(o.rules ? [button.rules()] : []), button.guide()]; for (const b of both) { b.className = ''; if (last) last.before(b); else list.append(b); } }
   }
   /** What would be a pity: the first press only asks. */

@@ -1,10 +1,10 @@
 // The page around the brawl: picking a hero, the clock, the keys and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
-import { beside, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:brawl';
 import '../../../shared/content/saving';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
@@ -181,6 +181,7 @@ function about(): void {
   const h = hero.value;
   const st = STATS[h];
   [$('name').textContent, $('trick').textContent, $('about').textContent] = T.heroes[h];
+  $('who').querySelector('img')!.src = figures.picture(h).src;
   $('more').textContent = T.more(st.size, st.rescue, st.cd);
 }
 function finish(): void {
@@ -205,7 +206,6 @@ function finish(): void {
   pay.prize(value.prize(sim.s, me));
   pay.show($('score'));
   shell.show('done');
-  $('again').focus();
 }
 
 // ---- sounds and words for what happened --------------------------------------------------------------
@@ -277,15 +277,14 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   hero = new Choice<HeroId>($('heroes'), {
     of: HEROES, usual: 'badger', was: last.hero, name: (h) => T.heroes[h][0], press: click, twice: start, change() { about(); save(); },
     draw(h) {
-      const i = figures.picture(h).cloneNode() as HTMLImageElement, n = document.createElement('b');
+      const i = figures.picture(h).cloneNode() as HTMLImageElement;
       i.alt = '';
-      n.textContent = T.heroes[h][0];
-      return [i, n];
+      return [i];
     },
   });
   about();
   $('start').addEventListener('click', start);
-  $('again').addEventListener('click', start);
+  for (const id of ['again', 'anew']) $(id).addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
   $('hold').addEventListener('click', () => shell.pause());
   setTouch(touch);
@@ -295,14 +294,17 @@ void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
   // On the website, <html data-hall> says where the list of games is, and the page has a title of its own.
   const { hall } = document.documentElement.dataset;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
-  document.body.classList.toggle('listed', !!hall);
   if (!hall) document.title = T.title;
   // For the tests, which look at the state and cannot wait for a whole round, and for filming, which turns the clock by hand.
   Object.assign(globalThis, { brawl: { stage, frame, guide, party, get me() { return me; }, get live() { return live; }, byHand: () => loop.stop(), get sim() { return sim; }, get mode() { return shell.now; }, set sim(v: Sim) { sim = v; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'brawl', samples, mod, party, loop, sound: io.settings, keys: ['brawl', 'brawl-keys', 'brawl-settings'], set: () => ({ brawl: { hero: hero.value, level: level.value } }), put: beside('#start') });
-  guideButtons(io, '#on');
-  fitted('title');
+  mods({ id: 'brawl', samples, mod, party, loop, sound: io.settings, keys: ['brawl', 'brawl-keys', 'brawl-settings'], set: () => ({ brawl: { hero: hero.value, level: level.value } }) });
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.heroes[hero.value][0], [T.easy, T.normal, T.hard][level.value]!],
+    rules: () => [T.intro, ...(touch ? T.tipsTouch : pad.active ? T.tipsPad : T.tips).map((t) => io.named(t))],
+  });
   loop.start();
 });

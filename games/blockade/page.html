@@ -6,6 +6,18 @@
 <meta name="claude:search" content="封锁端口（Port Blocked）是一款网页海战游戏。驱逐舰、巡洋舰、战列舰、航母在网页变成的群岛之间对打，可以从斜上方指挥，也可以跟在船和飞机后面，绕着船看，开船、开炮、开飞机。有两队歼灭战和以少胜多两种模式，和电脑打，手机、手柄、键盘鼠标都能玩。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#16205c;--mn-plate:#0b1034e0;--mn-key:#3a46a0;--mn-cell:#2c3788;--mn-go:#ffd43b;--mn-goink:#1a1740;--mn-mark:#ffd43b;--mn-veil:.3}
+/* Behind the title the ship that is picked goes by, and where one dresses it nothing is over it. */
+.mn #title::before{content:none}.mn #title[data-near]::after{opacity:1;background:linear-gradient(#16205cd9,#16205c00 24%,#16205c00 58%,#16205cf2)}
+.mn #kinds{--mn-n:4}.mn #kinds button{padding:14px 16px}#kinds .stat{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;font-size:13px;margin-top:8px;align-self:end}#kinds .stat i{height:7px;border-radius:4px;background:#0006;display:block;overflow:hidden}#kinds .stat i:after{content:"";display:block;height:100%;width:var(--v);background:currentColor}#kinds span{font-size:14px;line-height:1.35}
+.mn :is([data-page=flag],[data-page=coat]){align-content:end}.mn #paints{grid-template-columns:repeat(10,minmax(0,1fr))}.mn #paints button{height:50px;padding:3px}.mn #paints canvas{width:100%;height:100%;border-radius:6px;object-fit:cover}.mn #flags button{height:66px}.mn #flags img{height:60px}
+.keys{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:5px 22px;font-size:14px}.keys b{display:inline-block;min-width:22px;padding:0 6px;margin-right:4px;border-radius:5px;background:#fffaf0;color:var(--ink);text-align:center;font-size:13px}.mn-side p{margin:0}
+@media(max-height:720px){#kinds .stat{font-size:12px}}@media(max-height:620px){#kinds .stat{display:none}}
+@media(max-width:620px) and (orientation:portrait){.mn #kinds button{grid-template-columns:1fr!important;padding:9px 14px!important;gap:2px}#kinds .stat{display:none}.mn #paints{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.mn #paints button,.mn #flags button{height:clamp(42px,6vh,50px)}.mn #flags img{height:clamp(39px,5.5vh,46px)}.keys{grid-template-columns:1fr}}
+@media(max-width:620px) and (max-height:620px) and (orientation:portrait){.mn #kinds{gap:4px}.mn #kinds button{padding:4px 12px!important;gap:0}#kinds span{font-size:12px;line-height:1.2}#kinds b{font-size:18px!important}}
+@media(max-height:500px) and (orientation:landscape){.mn #paints{grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}.mn #paints button,.mn #flags button{height:42px}.mn #flags img{height:39px}.mn #kinds button{padding:8px 10px}#kinds span{font-size:12px;line-height:1.25}.keys{font-size:13px;grid-template-columns:1fr 1fr}}@media(max-height:330px){#kinds span{font-size:11px}.mn html:not([lang^=zh]) #kinds b,html:not([lang^=zh]) .mn #kinds b{font-size:16px}.mn #kinds button{padding:6px}}
+
 [data-guide]{--guide-back:var(--ink);--guide-on:var(--y)}
 :root{--set-back:#0b1034;--ink:#141b4d;--box:#141b4de0;--cell:#26307a;--y:#ffd43b;--dim:#c3cdf6;--us:#6fb0ff;--them:#ff6b6b;--ok:#4ade80}
 *{box-sizing:border-box}
@@ -80,46 +92,13 @@ td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
 th{color:var(--dim);font-weight:400}
 tr.mine td{background:var(--y);color:var(--ink);font-weight:800}
 tr.dead:not(.mine){opacity:.55}
-.panel{position:fixed;inset:0;overflow:auto;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:20px;background:#0b1034a6}
-#title{align-content:safe end;background:linear-gradient(#0b103400 0,#0b103400 34%,#0b1034d9 62%);justify-items:center;gap:13px;padding-bottom:26px}
-h1{margin:0;font-size:clamp(40px,8vmin,78px);line-height:1;font-weight:900;text-shadow:0 4px 0 #0b1034,0 6px 24px #0b103499}
-h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 #stars{font-size:46px;line-height:1;color:var(--y)}
-.panel p{margin:0;text-align:center}
-#kinds{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-#kinds button{width:252px;padding:12px 16px;border-radius:12px;background:var(--box);text-align:left}
-#kinds b{display:block;font-size:21px}
-#kinds span{display:block;font-size:14px;color:var(--dim);min-height:3em}
-#kinds .stat{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;align-items:center;font-size:12px;margin-top:7px;min-height:0}
-#kinds .stat i{height:6px;border-radius:3px;background:#0b1034;display:block;overflow:hidden}#kinds .stat i:after{content:"";display:block;height:100%;width:var(--v);background:var(--ok)}
 [aria-pressed=true]{box-shadow:0 0 0 3px var(--y)}
-.set{display:flex;flex-wrap:wrap;gap:9px 24px;justify-content:center}
-.set>div{display:flex;align-items:center;gap:6px}
-.set span{color:var(--dim)}
-.set button,.plain{padding:6px 14px;border-radius:9px;background:var(--cell);font-weight:700;color:#fff;text-decoration:none}
-.set button:hover,.plain:hover{background:#3a46a0}
-.set [aria-pressed=true]{background:var(--y);color:var(--ink);box-shadow:none}
-.go{padding:12px 44px;border-radius:12px;background:var(--y);color:var(--ink);font-size:22px;font-weight:900}
-.go:hover{background:#fff}
-.line{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
-.keys{display:grid;grid-template-columns:repeat(3,auto);gap:5px 26px;font-size:14px;max-width:1080px}
-.keys b{display:inline-block;min-width:22px;padding:0 6px;margin-right:4px;border-radius:5px;background:#fffaf0;color:var(--ink);text-align:center;font-size:13px}
+.plain{padding:6px 14px;border-radius:9px;background:var(--cell);font-weight:700;color:#fff;text-decoration:none}
+.plain:hover{background:#3a46a0}
 #again{margin-top:2px}
-#worn{color:var(--dim)}
-#outfit{background:none;padding:12px;justify-items:end;align-content:stretch}
-#closet{width:min(430px,44vw);height:calc(100vh - 24px);padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:10px}
-#closet h3{margin:0;font-size:17px}
-#flags,#paints{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
-#paints{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
-#flags button,#paints button{padding:4px;border-radius:9px;background:var(--cell);font-size:12px;line-height:1.3;color:#fff}
-#flags img{display:block;height:44px;margin:0 auto;image-rendering:pixelated}
-#paints canvas{width:100%;border-radius:6px}
-#closet .go{position:sticky;bottom:0;flex:none}
-@media(orientation:portrait){#outfit{align-content:end;justify-items:center}#closet{width:100%;height:56vh}}
 @media(max-width:1240px){#me{width:400px}#mini canvas{width:170px;height:170px}#feed{top:210px}}
 @media(max-width:1100px){#top .row{display:none}}
-@media(max-width:900px){.keys{grid-template-columns:repeat(2,auto)}}
-@media(max-height:720px){#kinds span{min-height:0}#title{gap:9px;padding-bottom:12px}#kinds .stat{display:none}}
 .list{padding:12px 16px;max-width:100%;overflow:auto;flex:none}
 #pad{position:absolute;inset:0}
 .tb,#stick,[data-b=map]{display:none}
@@ -153,42 +132,25 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
 .touch #side{right:calc(64px + var(--r));top:calc(8px + var(--t));gap:3px}.touch #did{padding:2px 10px;font-size:12px}.touch #did b{font-size:16px}.touch #ribbons div{font-size:12px;padding:1px 8px}.touch #ribbons div:nth-last-child(n+4){display:none}
 .touch #feed{left:calc(136px + var(--l));top:calc(8px + var(--t));font-size:11px;max-width:26vw}.touch #feed div:nth-last-child(n+3){display:none}
 .touch #seen{top:calc(46px + var(--t));font-size:12px;padding:2px 10px}.touch #news{top:calc(74px + var(--t));font-size:15px;padding:0 140px}.touch #warn{bottom:auto;top:calc(104px + var(--t));padding:0 140px}
-.touch .panel{padding:calc(12px + var(--t)) calc(14px + var(--r)) calc(12px + var(--b)) calc(14px + var(--l));gap:10px;-webkit-overflow-scrolling:touch}
-.touch .set button,.touch .plain{min-height:44px;white-space:nowrap}.touch .set{gap:8px 16px}.touch .set>div{flex-wrap:wrap;justify-content:center}
-.touch .go{min-height:46px;padding:8px 30px;font-size:19px}
-.touch h1{font-size:34px}.touch h2{font-size:28px}.touch p{font-size:14px}
-.touch #title{align-content:safe end}
-.touch #kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:800px}.touch #kinds button{width:auto;min-height:44px;padding:8px 10px}.touch #kinds b{font-size:16px;overflow-wrap:anywhere}.touch #kinds .stat{display:none}.touch #kinds span{min-height:0;font-size:12px}
-.touch .keys{grid-template-columns:repeat(2,1fr);font-size:13px}
-.touch #closet{width:min(430px,56vw)}.touch #flags button,.touch #paints button{min-height:58px}
+.touch .plain{min-height:44px;white-space:nowrap}
 .touch #chart{gap:8px;grid-auto-flow:row}.touch #chart canvas{width:min(76vh,92vw);height:min(76vh,92vw)}
-.touch #paused,.touch #done{background:#0b1034e8}
 .touch td,.touch th{padding:2px 6px;font-size:12px}
-#pick{display:none}
-@media(max-height:500px) and (max-width:760px){.touch #title #kinds{padding-right:34px}}
-@media(max-height:500px){.touch #kinds span{display:none}.touch #pick{display:block}.touch #title{gap:7px}.touch h1{font-size:28px}.touch #kinds b{text-align:center}}
 @media(orientation:portrait){
-.touch #kinds{grid-template-columns:1fr 1fr}
 .touch #top{left:calc(136px + var(--l));transform:none}
 .touch #side{right:calc(10px + var(--r));top:calc(60px + var(--t))}
 .touch #me{bottom:auto;top:calc(196px + var(--t));left:calc(8px + var(--l));transform:none}
 .touch #feed{top:calc(292px + var(--t));left:calc(8px + var(--l));max-width:60vw}
 .touch #seen{left:calc(136px + var(--l));transform:none}.touch #news{top:calc(264px + var(--t));padding:0 16px}.touch #warn{bottom:auto;top:calc(360px + var(--t));padding:0 16px}
-.touch #closet{width:100%;height:56vh}.touch .keys{grid-template-columns:1fr}
 .touch [data-b=zoom]{right:calc(28px + var(--r));bottom:calc(224px + var(--b))}.touch [data-b=lock],.touch [data-b=home]{right:calc(94px + var(--r));bottom:calc(224px + var(--b))}
 }
 /* Phones on their side: all there is to choose is on one screen. */
-@media(orientation:landscape) and (max-height:500px){
-.touch #title{display:flex;flex-wrap:wrap;align-content:safe flex-end;justify-content:center;align-items:center;gap:6px 18px;padding-top:calc(6px + var(--t));padding-bottom:calc(8px + var(--b))}.touch #title>:not(.line){width:100%}.touch #title h1{font-size:24px;text-align:center}
-}
-@media(orientation:landscape) and (max-height:340px){.touch #title :is(h1,#pick,#about){display:none}.touch #title .set{gap:4px 12px}.touch #title :is(.set button,.plain){padding:4px 10px}}
 /* Where the title does not fit, see shared/content/fit.ts. */
-#title[data-tight]{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(10px + var(--b))}#title[data-tight] #kinds span,#title[data-tight] #about{display:none}#title[data-tight] #kinds b{text-align:center}#title[data-tight] h1{font-size:30px}
-#title[data-open]{align-content:safe center;background:#0b1034e6}[data-fold-close]{min-width:120px}
+[data-fold-close]{min-width:120px}
 </style>
 <style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="stage" tabindex="0"></canvas>
 <canvas id="marks"></canvas>
 <div id="hud">
@@ -209,41 +171,23 @@ h2{margin:0;font-size:clamp(34px,6vmin,58px);line-height:1.1;font-weight:900}
   <div id="table" class="box" hidden></div>
 </div>
 <div id="chart" hidden><canvas width="1200" height="1200"></canvas><div id="how"></div><button class="plain" id="shut" data-t="close"></button></div>
-<div id="title" class="panel">
-  <h1 data-t="title"></h1>
-  <div id="kinds"></div>
-  <p id="pick"></p>
-  <div class="set" id="match">
-    <div id="modes"><span data-t="mode"></span><button data-value="duel" data-t="duel"></button><button data-value="few" data-t="few"></button></div>
-    <div id="sizes"></div>
-    <div id="charts"><span data-t="sea"></span></div>
-    <div id="levels"><span data-t="computer"></span><button data-value="0" data-t="levels.0"></button><button data-value="1" data-t="levels.1"></button><button data-value="2" data-t="levels.2"></button></div>
-    <div class="eyes"><span data-t="eyes"></span><button data-eyes="high" data-t="high"></button><button data-eyes="behind" data-t="behind"></button></div>
-  </div>
-  <p id="about"></p>
-  <div class="line"><button class="plain" id="dress" data-t="dress"></button><span id="worn"></span></div>
-  <div class="line"><button class="go" id="start" data-first data-t="start"></button><a class="plain hall" hidden data-t="hall"></a></div>
-</div>
-<div id="outfit" class="panel" hidden>
-  <div id="closet" class="box">
-    <h3 data-t="flag"></h3><div id="flags"></div>
-    <h3 data-t="coat"></h3><div id="paints"></div>
-    <button class="go" id="dressed" data-t="dressed"></button>
-  </div>
-</div>
-<div id="paused" class="panel" hidden>
-  <h2 id="p-title" data-t="paused"></h2>
-  <div class="line"><button class="go" id="on" data-first data-t="resume"></button><button class="plain" id="quit" data-t="quit"></button></div>
-  <div class="set"><div class="eyes"><span data-t="eyes"></span><button data-eyes="high" data-t="high"></button><button data-eyes="behind" data-t="behind"></button></div></div>
-  <div id="keys" class="keys"></div>
-  <p data-t="marks"></p>
-  <div id="so-far" class="box list" tabindex="0"></div>
-</div>
-<div id="done" class="panel" hidden>
-  <div id="stars"></div><h2 id="result"></h2><p id="story"></p>
-  <div class="line order"><button class="go" id="again" data-t="again"></button><button class="plain" id="other" data-t="settings"></button><a class="plain hall" hidden data-t="hall"></a></div>
-  <div id="list" class="box list" tabindex="0"></div>
-</div>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="ship"><div class="mn-lines"><div id="kinds" class="mn-picks" data-follow></div>
+    <div data-line><b data-t="computer"></b><div id="levels"><button data-value="0" data-t="levels.0"></button><button data-value="1" data-t="levels.1"></button><button data-value="2" data-t="levels.2"></button></div></div></div></div>
+  <div data-page="match"><div class="mn-lines">
+    <div data-line><b data-t="mode"></b><div id="modes"><button data-value="duel" data-t="duel"></button><button data-value="few" data-t="few"></button></div><small id="about"></small></div>
+    <div data-line><b data-t="many_"></b><div id="sizes"></div></div>
+    <div data-line><b data-t="sea"></b><div id="charts"></div></div></div></div>
+  <div data-page="flag"><div id="flags" class="mn-cells" data-follow></div></div>
+  <div data-page="coat"><div id="paints" class="mn-cells" data-follow></div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden><div data-setting><b data-t="eyes"></b><div><button data-eyes="high" data-t="high"></button><button data-eyes="behind" data-t="behind"></button></div></div></div>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="resume"></button><button id="anew" data-do-hot="anew" data-sure data-t="anew"></button><button id="quit" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><div id="keys" class="keys"></div><p data-t="marks"></p><div id="so-far" class="box list" tabindex="0"></div></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="other" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><div id="stars"></div><p id="story"></p><div id="list" class="box list" tabindex="0"></div></div></section>
 <script src="blockade.js"></script>
 </body>
 </html>

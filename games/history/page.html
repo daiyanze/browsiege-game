@@ -6,6 +6,17 @@
 <meta name="claude:search" content="清除历史记录是一款恐龙岛生存小游戏。蜜獾漂到一座岛上，白天砍树、采石、找信号塔零件，晚上靠篝火、木墙和弩塔挡住恐龙，修好信号塔等救援，也能玩无尽模式。电脑用键盘或手柄，手机触摸。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#2b1a4a;--mn-plate:#1d1230ec;--mn-key:#4a3570;--mn-cell:#4a3570;--mn-go:#e8506a;--mn-mark:#ffd35c;--mn-veil:.74;--mn-art:url(file:lobby/art/history-en.webp)}
+.keys{display:grid;gap:8px;margin:0;font-size:16px;font-weight:600}
+#show{display:flex;align-items:flex-end;justify-content:center;gap:18px;overflow:hidden}#show canvas{zoom:1.5}
+@media(max-width:900px){#show{gap:4px}#show canvas{zoom:.75}}@media(max-height:620px){#show{display:none}}
+#best,#mark{color:#8ff0c0;font-weight:700}#mark:empty{display:none}#done.won h2{color:#8ff0c0}#story{font-size:18px;font-weight:600}
+/* What to build. */
+.mn #shop{grid-template-rows:auto minmax(0,1fr) auto}.mn-shop{display:grid;gap:12px;align-content:safe center;justify-items:center;min-height:0;overflow:auto;touch-action:pan-y;padding:6px;margin:0 -6px}.mn-shop p{max-width:54em;color:var(--soft)}
+#have{display:flex;gap:18px;margin-left:auto;font-weight:900;font-size:19px}#have span{display:flex;align-items:center;gap:6px}#have canvas{width:28px}
+.mn #things{width:100%;max-width:1160px}@media(max-height:520px){.mn-shop p{display:none}}
+
 [data-guide]{--guide-back:#1d1230;--guide-on:var(--sun)}
 :root{--set-back:#1d1230;--ink:#1d1230;--panel:#1d1230e6;--paper:#fff6df;--soft:#c3b6dd;--sun:#ffd35c;--hot:#e8506a;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *,::before{box-sizing:border-box;min-width:0}
@@ -14,26 +25,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:#2f86ad;overscroll-beh
 body{color:var(--paper);font:16px/1.4 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer}
 i{font-style:normal}a{color:inherit;text-decoration:none}canvas{image-rendering:pixelated}
-button:focus-visible,a:focus-visible,.gamepad .panel :focus{outline:4px solid var(--sun);outline-offset:2px}
-h1,h2,p{margin:0}h1,h2{font-weight:900;line-height:1.05}
+a:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
+p{margin:0}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
-.panel{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:calc(16px + var(--t)) calc(18px + var(--r)) calc(16px + var(--b)) calc(18px + var(--l));display:grid;align-content:safe center;justify-items:center;gap:16px;background:#1d1230d9}
-#title{background:#2b1a4a;text-align:center}
-#show{display:flex;align-items:flex-end;justify-content:center;gap:18px}
-#show canvas{zoom:1.5}
-h1{font-size:clamp(34px,6vw,64px);color:var(--sun)}h2{font-size:clamp(30px,6vmin,54px);text-align:center}
-.won h2{color:#8ff0c0}
-#title p{max-width:34em;color:var(--soft)}
-#set{display:grid;gap:12px;width:min(430px,100%)}
-.picks{display:flex;gap:8px}
-.picks button{flex:1;min-height:48px;padding:2px 6px;border-radius:12px;background:#4a3570;font-weight:700;line-height:1.15}
-.picks [aria-pressed=true]{background:var(--sun);color:var(--ink)}
-#about{min-height:2.8em;font-size:15px}#best:empty,#mark:empty{display:none}#best,#mark{color:#8ff0c0!important;font-weight:700}
-.big{min-height:56px;padding:0 38px;border-radius:14px;background:var(--hot);color:#fff;font-size:21px;font-weight:900}
-.plain{min-height:56px;padding:0 20px;border-radius:14px;background:#4a3570;font-weight:700}
+#mark:empty{display:none}#mark{color:#8ff0c0!important;font-weight:700}
 a.plain{display:grid;place-items:center}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;color:var(--soft);max-width:52em}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:700 .88em/1.6 inherit;font-family:inherit;text-align:center}
 .touch .pc,.touch .gp,.gamepad .pc,.gamepad .ph,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}
 /* ---- on the island ---- */
@@ -80,9 +76,6 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 #bar canvas{max-width:44px;max-height:40px}#bar kbd{position:absolute;left:3px;top:3px;font-size:11px;min-width:1.4em;padding:0 3px}
 #bar small{display:flex;gap:5px;font-size:11px;white-space:nowrap;font-weight:900;line-height:1}#bar small i::before{content:"";display:inline-block;width:7px;height:7px;margin-right:2px;border-radius:2px;background:#d9a468;box-shadow:0 0 0 1px var(--ink)}#bar small .stone::before{background:#bcb8d8}
 /* ---- what to build ---- */
-#shut{position:fixed;right:calc(14px + var(--r));top:calc(12px + var(--t));min-height:46px;padding:0 16px}#shop h2{max-width:calc(100% - 190px);font-size:clamp(22px,5vmin,44px)}
-#have{display:flex;gap:18px;font-weight:900;font-size:19px}#have span{display:flex;align-items:center;gap:6px}#have canvas{width:28px}
-#shop>p{color:var(--soft);text-align:center;max-width:40em}
 #things{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;width:min(900px,100%)}
 #things button{position:relative;display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:10px;min-height:74px;padding:8px 14px 8px 10px;border-radius:14px;background:#4a3570;text-align:left}
 #things button:hover{background:#5d4590}
@@ -92,29 +85,24 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 .cost{display:grid;grid-template-columns:22px auto;gap:2px 4px;align-items:center;font-weight:900}.cost canvas{width:22px}.has{font-weight:700;color:#8ff0c0}
 #things kbd{position:absolute;left:6px;top:4px;font-size:12px;min-width:1.5em;padding:0 4px}
 @media(max-width:900px){
-#shop h2{justify-self:start;text-align:left;font-size:22px;max-width:calc(100% - 128px);min-height:44px;align-content:center}
 #mid{top:calc(64px + var(--t))!important;font-size:15px;padding:5px 14px}#goal{font-size:13px}
 #me{width:148px;padding:7px 9px;font-size:12px}#me u{height:11px}#bag{gap:8px;padding:0 9px;font-size:14px}#bag canvas{width:20px}
 .playing #news:not(:empty){top:calc(122px + var(--t));font-size:16px}.touch #tip,.touch #plan{top:calc(122px + var(--t))}
 .touch.playing #pad{inset:calc(116px + var(--t)) 0 0}
-#show{gap:4px}#show canvas{zoom:.75}
 }
 @media(max-width:480px){#b-raise{right:calc(110px + var(--r));bottom:calc(170px + var(--b))}#me{width:124px}#bag{right:calc(64px + var(--r));gap:5px;padding:0 7px}}
 @media(max-width:380px){#stick{left:calc(12px + var(--l));width:104px;height:104px}#me{width:84px}#me span{display:none}#me p{grid-template-columns:1fr}#me u{height:12px}#bag{font-size:12px}#bag canvas{width:17px}#bag span{gap:2px}}
-@media(max-width:560px) and (max-height:620px){#title .keys{display:none}#title{gap:9px}#show canvas{zoom:.55}}
 @media(max-height:520px){
-.panel{gap:9px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title #show,#title .keys{display:none}h1{font-size:30px}#title p{font-size:14px}#about{min-height:0}#set{gap:8px;width:min(560px,100%)}
-.picks button{min-height:44px}.big,.plain{min-height:46px}#shop>p{display:none}#things{gap:7px;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}#things button{min-height:56px;padding:4px 10px}.pic canvas{max-height:42px}
+#things{gap:7px;grid-template-columns:repeat(auto-fill,minmax(215px,1fr))}#things button{min-height:56px;padding:4px 10px}.pic canvas{max-height:42px}
 .playing #news:not(:empty){top:calc(76px + var(--t));font-size:15px}.touch #tip,.touch #plan{top:calc(110px + var(--t))}
 }
 @media(max-height:520px) and (max-width:900px){.playing #news:not(:empty),.touch #tip,.touch #plan{top:calc(118px + var(--t))!important}.touch #tip,.touch #plan{max-width:42vw;left:45%;font-size:13px;line-height:1.25}}
-@media(max-height:330px){#about{display:none}h1{font-size:26px}}
 /* Where the title does not fit, see shared/content/fit.ts. */
-#show{max-width:100%;overflow:hidden}#title[data-tight]{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:34px}#title[data-tight] #set{gap:8px}
 </style>
 <style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="stage"></canvas>
 <div id="hud">
   <div id="me"><p><span data-t="health"></span><u><i id="hp"></i></u></p><p id="b-full"><span data-t="food"></span><u><i id="full"></i></u></p></div>
@@ -126,37 +114,23 @@ body.playing:not(.touch):not(.gamepad) :is(#tip,#plan){bottom:calc(104px + var(-
 <div id="plan"><b id="p-what"></b> · <span class="pc"><kbd data-t="left"></kbd> <kbd data-key="Space"></kbd> <i data-t="put"></i> · <kbd data-t="right"></kbd> <kbd data-key="X">X</kbd> <i data-t="stop"></i></span><span class="ph" data-t="tap"></span><span class="gp"><kbd data-cap="rstick"></kbd> <kbd data-cap="south"></kbd> <i data-t="put"></i> · <kbd data-cap="east"></kbd> <i data-t="stop"></i></span></div>
 <div id="pad"><div id="stick"><i></i></div><div id="b-hit" data-b="hit" data-i="tool"><span id="l-hit"></span></div><div id="b-shoot" data-b="shoot" data-i="bow"></div><div id="b-eat" data-b="eat" data-i="food"><span id="l-eat"></span></div><div id="b-raise" data-b="raise">↑</div><div id="b-build" data-b="build" data-t="build"></div></div>
 <button id="pause" data-l="pause"></button>
-<main id="title" class="panel">
-  <div id="show"></div>
-  <h1 data-t="title"></h1>
-  <p data-t="intro"></p>
-  <div id="set">
-    <div class="picks" id="modes"><button data-value="rescue" data-t="rescue"></button><button data-value="endless" data-t="endless"></button></div>
-    <p id="about"></p>
-    <div class="picks" id="levels"><button data-value="0" data-t="easy"></button><button data-value="1" data-t="normal"></button><button data-value="2" data-t="hard"></button></div>
-    <p id="best"></p>
-    <div class="row"><button id="start" class="big" data-t="start" data-first></button><a class="hall plain" data-t="hall" hidden></a></div>
-  </div>
-  <p class="keys"><span class="pc"><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd data-key="E">E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd data-key="B">B</kbd> <i data-t="build"></i></span><span class="pc"><kbd data-key="F">F</kbd> <i data-t="raise"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
-</main>
-<section id="shop" class="panel" hidden>
-  <h2 data-t="shop"></h2>
-  <div id="have"><span data-i="wood"><i id="s-wood"></i></span><span data-i="stone"><i id="s-stone"></i></span></div>
-  <p data-t="shopAbout"></p>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="mode"><div class="mn-lines"><div id="show"></div>
+    <div data-line><b data-t="mode"></b><div id="modes"><button data-value="rescue" data-t="rescue"></button><button data-value="endless" data-t="endless"></button></div><small id="about"></small></div>
+    <div data-line><b data-t="level_"></b><div id="levels"><button data-value="0" data-t="easy"></button><button data-value="1" data-t="normal"></button><button data-value="2" data-t="hard"></button></div><small id="best"></small></div></div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<section id="shop" class="mn-panel mn-over" hidden>
+  <div class="mn-top"><h2 data-t="shop"></h2><div id="have"><span data-i="wood"><i id="s-wood"></i></span><span data-i="stone"><i id="s-stone"></i></span></div></div>
+  <div class="mn-shop"><p data-t="shopAbout"></p>
   <div id="things"></div>
-  <button id="shut" class="plain" data-t="close"></button>
+  </div><div class="mn-foot"><button id="shut" data-hot="Escape" data-hot-pad="east" data-t="close"></button></div>
 </section>
-<section id="paused" class="panel" hidden>
-  <h2 data-t="pause"></h2>
-  <p class="keys"><span class="pc"><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd data-key="K">K</kbd> <i data-t="shoot"></i></span><span class="pc"><kbd data-key="E">E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd data-key="B">B</kbd> <kbd data-key="0">0</kbd>–<kbd data-key="9">9</kbd> <i data-t="build"></i></span><span class="pc"><kbd data-key="F">F</kbd> <i data-t="raise"></i></span><span class="pc"><kbd data-key="M">M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="r2"></kbd> <i data-t="shoot"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p>
-  <div class="row"><button id="on" class="big" data-t="resume" data-first></button><button id="anew" class="plain" data-t="anew"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
-</section>
-<section id="done" class="panel" hidden>
-  <h2 id="result"></h2>
-  <p id="story"></p>
-  <p id="mark"></p>
-  <div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="other" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
-</section>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="pause"></h2></div>
+  <div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="resume"></button><button id="anew" data-do-hot="anew" data-sure data-t="anew"></button><button id="leave" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p class="keys"><span class="pc"><kbd data-key="W">W</kbd> <kbd data-key="A">A</kbd> <kbd data-key="S">S</kbd> <kbd data-key="D">D</kbd> <i data-t="walk"></i></span><span class="pc"><kbd data-key="Space"></kbd> <i data-t="hit"></i></span><span class="pc"><kbd data-key="K">K</kbd> <i data-t="shoot"></i></span><span class="pc"><kbd data-key="E">E</kbd> <i data-t="eat"></i></span><span class="pc"><kbd data-key="B">B</kbd> <kbd data-key="0">0</kbd>–<kbd data-key="9">9</kbd> <i data-t="build"></i></span><span class="pc"><kbd data-key="F">F</kbd> <i data-t="raise"></i></span><span class="pc"><kbd data-key="M">M</kbd> <i data-t="mute"></i></span><span class="ph" data-t="phone"></span><span class="gp"><kbd data-cap="lstick"></kbd> <i data-t="walk"></i></span><span class="gp"><kbd data-cap="south"></kbd> <i data-t="hit"></i></span><span class="gp"><kbd data-cap="r2"></kbd> <i data-t="shoot"></i></span><span class="gp"><kbd data-cap="l1"></kbd> <i data-t="eat"></i></span><span class="gp"><kbd data-cap="north"></kbd> <i data-t="build"></i></span><span class="gp"><kbd data-cap="west"></kbd> <i data-t="raise"></i></span></p></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="other" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p id="story"></p><p id="mark"></p></div></section>
 <script src="history.js"></script>
 </body>
 </html>
