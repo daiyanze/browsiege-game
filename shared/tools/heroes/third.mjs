@@ -5,17 +5,20 @@ let cuts = 0;
 /** Draws `s` only where `shape` is. */
 const cut = (shape, s) => { const id = `th${++cuts}`; return `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${s}</g>`; };
 
-// ---- panda: half of it is in dark mode, and so is its switch -------------------------------------
+// ---- panda: as a real one, black and white; the switch for the dark mode is in its paws ---------------
 const panda = (() => {
   const D = '#33313f', D2 = '#5a566e', V = '#6d5cf0', L = '#d9d4e6';
-  const right = '<rect x="250" y="-80" width="330" height="700"/>', left = '<rect x="-80" y="-80" width="330" height="700"/>';
-  const half = (a, b) => fuzz(250, 466, 100, 88, 16, 12, b) + E(250, 484, 58, 52, a) + MIR(E(116, 156, 54, 54, b)) + fuzz(250, 270, 160, 130, 24, 14, a) + MIR(G('translate(172,276) rotate(24)', E(0, 0, 56, 66, b)));
-  const both = (f) => cut(left, f(W, D)) + cut(right, f(D, W));
   const knob = (on, x, y, r) => G(`translate(${x},${y}) rotate(${r})`, R(-120, -46, 240, 92, 46, K) + R(-106, -33, 212, 66, 33, on ? '#ffd23f' : V) + E(on ? -68 : 68, 0, 34, 34, W) + (on ? '' : R(-70, -10, 16, 16, 4, W)));
+  const ear = (x, y) => E(x, y, 48, 46, D), head = (x) => fuzz(x, 284, 156, 120, 24, 12, W);
+  // The dark round the eyes runs down and outwards, and the eyes in it are small.
+  const patch = (x, y, r) => G(`translate(${x},${y}) rotate(${r})`, E(0, 0, 46, 66, D));
+// Small dark eyes with a light in them; the white keeps them from drowning in the patch.
+  const look = (x, y, to) => E(x, y, 24, 25, W) + E(x + to * 0.7, y + 2, 21, 23, '#17151c') + R(x + to - 5, y - 9, 11, 11, 2, W);
+  const coat = fuzz(250, 468, 102, 88, 16, 12, W), yoke = P('M142,446 Q150,370 250,368 Q350,370 358,446 Q310,428 250,430 Q190,428 142,446Z', D);
   return {
-    front: (p) => size(0.86, feet(D, p, W, 184, 316) + bob(p, both(half) + eye(178, 276, 40, -1, { skin: D, iris: '#ffc23d' }) + eye(322, 276, 40, 1, { skin: W, iris: '#6fd3ff' }) + E(250, 322, 28, 19, D2) + (p.act ? E(250, 374, 48, 40, RED) + teeth(212, 288, 348, 24, 3) : R(208, 348, 84, 34, 15, RED) + teeth(214, 286, 350, 20, 3))) + knob(p.act, 250, p.act ? 452 : 478, p.act ? 10 : -8) + E(126, p.act ? 430 : 496, 34, 30, D) + E(374, p.act ? 474 : 458, 34, 30, L)),
-    side: (p) => size(0.86, foot(210, D, p.step === 2) + foot(292, D, p.step === 1) + bob(p, fuzz(238, 466, 96, 88, 16, 12, D) + E(284, 486, 40, 48, W) + E(150, 156, 54, 54, D) + fuzz(256, 270, 152, 128, 24, 14, W) + cut('<rect x="-80" y="-80" width="300" height="700"/>', fuzz(256, 270, 152, 128, 24, 14, D)) + E(384, 318, 56, 42, W) + G('translate(318,268) rotate(-20)', E(0, 0, 52, 62, D)) + eye(326, 268, 40, 1, { skin: D, iris: '#ffc23d', dx: 8, slant: -0.4 }) + E(424, 298, 24, 17, D2) + (p.act ? P('M330,340 L424,334 Q420,392 366,390 Q334,382 330,340Z', RED) + teeth(340, 416, 338, 22, 3) : S('M344,350 Q384,364 416,342', RED, 14))) + knob(p.act, p.act ? 348 : 306, p.act ? 444 : 480, p.act ? 14 : -12) + E(p.act ? 256 : 222, p.act ? 424 : 496, 34, 30, L)),
-    back: (p) => size(0.86, feet(D, p, null, 184, 316) + bob(p, cut(left, fuzz(250, 466, 100, 88, 16, 12, W)) + cut(right, fuzz(250, 466, 100, 88, 16, 12, D)) + cut(left, MIR(E(116, 156, 54, 54, W))) + cut(right, MIR(E(116, 156, 54, 54, D))) + cut(left, fuzz(250, 270, 160, 130, 24, 14, D)) + cut(right, fuzz(250, 270, 160, 130, 24, 14, W)) + E(250, 516, 30, 26, D2)) + E(122, 462, 32, 34, L) + E(378, 462, 32, 34, D)),
+    front: (p) => size(0.86, feet(D, p, L, 184, 316) + bob(p, coat + yoke + MIR(E(152, 462, 36, 52, D)) + MIR(ear(128, 176)) + head(250) + MIR(E(140, 326, 42, 50, W)) + MIR(patch(168, 300, 36)) + look(188, 286, 5) + look(312, 286, -5) + E(250, 334, 29, 19, K) + (p.act ? E(250, 378, 44, 32, RED) + teeth(218, 282, 356, 20, 3) : S('M250,350 V364 M216,366 Q234,384 250,366 Q266,384 284,366', D2, 10))) + knob(p.act, 250, p.act ? 452 : 482, p.act ? 10 : -8) + E(126, p.act ? 430 : 500, 34, 30, D) + E(374, p.act ? 474 : 462, 34, 30, D)),
+    side: (p) => size(0.86, foot(210, D, p.step === 2, L) + foot(292, D, p.step === 1, L) + bob(p, fuzz(238, 468, 98, 88, 16, 12, W) + P('M196,384 Q300,366 344,420 Q352,500 308,520 Q262,516 250,460 Q232,420 196,384Z', D) + E(214, 522, 50, 34, D) + ear(182, 172) + head(250) + E(376, 334, 56, 44, W) + patch(312, 300, 32) + look(326, 286, 6) + E(418, 312, 23, 18, K) + (p.act ? P('M330,352 L420,346 Q414,398 364,396 Q334,388 330,352Z', RED) + teeth(340, 412, 350, 20, 3) : S('M414,332 V344 Q388,368 354,352', D2, 10))) + knob(p.act, p.act ? 348 : 306, p.act ? 444 : 484, p.act ? 14 : -12) + E(p.act ? 256 : 222, p.act ? 424 : 500, 34, 30, D)),
+    back: (p) => size(0.86, feet(D, p, null, 184, 316) + bob(p, coat + yoke + MIR(ear(128, 176)) + head(250) + MIR(E(140, 326, 42, 50, W)) + E(250, 520, 28, 24, L)) + E(126, 462, 34, 46, D) + E(374, 462, 34, 46, D)),
   };
 })();
 

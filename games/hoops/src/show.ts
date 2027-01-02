@@ -1,11 +1,11 @@
 // What the animal beside the lists does with the ball while somebody chooses: every position has its own few things, one after
-// another in no fixed order, with a few bounces between them. The moves are those of the game, only slower; the rest is here.
-import { HERO_OF, type Move, type Role } from './data';
-import { animate, type Motion, type Pose } from './body';
+// another in no fixed order, with a few bounces between them.
+import { HERO_OF, type Role } from './data';
+import { BALL_PX, animate, build, type Motion, type Pose } from './body';
 import { LEVEL, spun, type Turn, type V3 } from './solid';
 import type { Player, Sim } from './sim';
 
-/** Over in one paw, under one arm, on a fingertip, along the arms and shoulders, round the waist, a shot, a hook; and moves of the game. */
+/** Over in one paw, under one arm, on a fingertip, along the arms and shoulders, round the waist, a shot, a hook; between the legs, behind the back and in front from paw to paw. */
 export type Trick = 'palm' | 'hug' | 'finger' | 'arms' | 'waist' | 'shot' | 'hook' | 'under' | 'behind' | 'cross';
 export const SHOWS: Record<Role, readonly Trick[]> = {
   PG: ['under', 'behind', 'finger', 'arms', 'waist', 'cross'],
@@ -15,7 +15,9 @@ export const SHOWS: Record<Role, readonly Trick[]> = {
   C: ['palm', 'hug', 'hook', 'finger'],
 };
 /** How many ticks of 1/60 second each takes, and the bounces between two. */
-const LONG: Record<Trick, number> = { palm: 190, hug: 200, finger: 230, arms: 210, waist: 190, shot: 120, hook: 120, under: 62, behind: 62, cross: 58 }, REST = 95;
+const LONG: Record<Trick, number> = { palm: 190, hug: 200, finger: 230, arms: 210, waist: 190, shot: 120, hook: 120, under: 0, behind: 0, cross: 0 }, REST = 95;
+/** From one paw to the other takes so many ticks, and goes on without a stop, two or three times. */
+export const SWING = 22;
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const to = (a: V3, b: V3, t: number): void => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * t; };
 
@@ -24,8 +26,8 @@ export class Show {
   now: Trick | null = null;
   private t = 0;
   private clock = 0;
-  /** Moves from one paw to the other come in a row. */
-  private again = 0;
+  /** How often the ball still goes from paw to paw, 0 for anything else. */
+  private times = 0;
   private m?: Motion;
   private lies: Turn = LEVEL;
   private last: Trick | null = null;
@@ -37,23 +39,21 @@ export class Show {
   private next(): void {
     const all = SHOWS[HERO_OF[this.player.hero].role].filter((k) => k !== this.last);
     this.last = this.now = all[Math.floor(Math.random() * all.length)];
-    this.again = this.now === 'under' || this.now === 'behind' || this.now === 'cross' ? 3 : 0;
+    this.times = this.now === 'under' || this.now === 'behind' || this.now === 'cross' ? 2 + Math.round(Math.random()) : 0;
   }
   /** A moment later. */
   step(dt: number): { o: Pose; ball: Turn } {
     const p = this.player, ticks = Math.min(0.1, dt) * 60;
     if (!this.still) { this.t += ticks; this.clock += ticks; }
     if (!this.now) { if (this.t > REST) { this.next(); this.t = 0; } }
-    else if (!this.still && this.t > LONG[this.now]) {
-      this.t = 0;
-      if (this.again) p.hand = p.hand > 0 ? -1 : 1;
-      if (!this.again || !--this.again) this.now = null;
+    else if (!this.still && this.t > (this.times * SWING || LONG[this.now])) {
+      if (this.times % 2) p.hand = p.hand > 0 ? -1 : 1;
+      this.t = 0; this.now = null; this.times = 0;
     }
     const k = this.now, t = this.t, a = p.act;
     p.z = 0; p.vz = 0;
     a.do = 'free'; a.t = 0;
-    if (k === 'under' || k === 'behind' || k === 'cross') { a.do = 'drive'; a.how = k as Move; a.long = LONG[k]; a.t = t; }
-    else if ((k === 'shot' || k === 'hook') && t < 70) {
+    if ((k === 'shot' || k === 'hook') && t < 70) {
       a.do = 'shot'; a.kind = k === 'hook' ? 'hook' : 'jump'; a.go = a.best = 26; a.long = 70; a.t = t;
       const up = (t - 12) / 32;
       if (up > 0 && up < 1) { p.z = up * (1 - up) * 1.1; p.vz = 1 - 2 * up; }
@@ -67,7 +67,21 @@ export class Show {
   /** What the game itself has no pose for. */
   private pose(o: Pose, t: number): void {
     const k = this.now, s = this.player.hand;
-    if (!k || k === 'under' || k === 'behind' || k === 'cross') return;
+    if (!k) return;
+    if (this.times) {
+      // The ball swings like a pendulum and hits the floor in the middle of every swing; the paw it comes to takes it along.
+      const way = t / SWING, c = Math.cos(way * Math.PI), x = s * 24 * c, mid = 1 - Math.abs(c), [leg, back] = build(this.player.hero), u = ease(t / 7) * (1 - ease((t - this.times * SWING + 7) / 7));
+      o.hip = 0.9; o.bend = k === 'behind' ? 0.12 : 0.22; o.hx = -x * 0.1; o.roll = x * 0.003; o.twist = (k === 'behind' ? 1 : -1) * x * 0.008;
+      // One foot ahead, so that there is room between the legs.
+      if (k === 'under') { o.f0 = [-10, 0, 13]; o.f1 = [10, 0, -12]; } else { o.f0 = [-12, 0, 0]; o.f1 = [12, 0, 1]; }
+      const floor = BALL_PX - leg * o.hip - back, z = k === 'under' ? 9 * (1 - mid) : k === 'behind' ? 8 - 27 * Math.sin(Math.acos(Math.abs(c))) ** 1.5 : 15;
+      to(o.ball, [x, floor + 25 * Math.abs(c) ** 0.8, z], u);
+      for (const side of [-1, 1]) {
+        const near = ease((side * x + 2) / 16), paw = side < 0 ? o.h0 : o.h1;
+        to(paw, [side * 21, -24, k === 'behind' ? -4 : 9], 1); to(paw, [x, o.ball[1] + 8, z], near);
+      }
+      return;
+    }
     const on = s > 0 ? o.h1 : o.h0, off = s > 0 ? o.h0 : o.h1, long = LONG[k], u = this.still ? 1 : ease(t / 26) * (1 - ease((t - long + 26) / 26));
     if (k === 'shot' || k === 'hook') {
       // It goes up out of sight, and comes back down into both paws.

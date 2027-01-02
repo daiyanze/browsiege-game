@@ -33,7 +33,7 @@ const stand = (): Aim => ({ hip: 1, hx: 0, hz: 0, pitch: 0, roll: 0, bend: 0.08,
 
 /** Legs, back and breadth: the first two by how tall somebody is, the last by position, since those under the hoop are the big ones. */
 const WIDE: Record<Role, number> = { PG: 3.4, SG: 3.8, SF: 4.6, PF: 5.6, C: 6.6 };
-const build = (h: HeroId): [leg: number, back: number, wide: number] => { const all = TALL[h] / 100 / PX - 33 - (NECK[h] ?? 0); return [all * 0.66, all * 0.34, WIDE[HERO_OF[h].role]]; };
+export const build = (h: HeroId): [leg: number, back: number, wide: number] => { const all = TALL[h] / 100 / PX - 33 - (NECK[h] ?? 0); return [all * 0.66, all * 0.34, WIDE[HERO_OF[h].role]]; };
 /** How long the arms are, 1 for somebody of about two metres: as the back and the legs are. */
 export const armsOf = (h: HeroId): number => { const [leg, back] = build(h); return (leg + back) / 62; };
 export const tall = (h: HeroId): number => TALL[h] / 100 / PX;
