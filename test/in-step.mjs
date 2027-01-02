@@ -8,7 +8,8 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const only = process.argv.slice(2), TABLES = ['partners', 'admin', 'maximize', 'hearts', 'mahjong', 'poker', 'blackjack', 'patience'];
 if (process.env.IDS) { console.log('IDS', ...TABLES); process.exit(); }
-const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+// Dot by dot, and a graphics card rounds them a little otherwise each time.
+const browser = await chromium.launch({ soft: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 await Promise.all(TABLES.filter((g) => !only.length || only.includes(g)).map(async (g) => {
   if (!existsSync(`dist/${g}/index.html`)) return check(`${g} is built`, false);
   for (const [width, height] of g === 'patience' ? [[412, 860]] : [[860, 400], [412, 860]]) {

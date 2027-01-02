@@ -8,7 +8,7 @@ import { plug } from './gamepad.mjs';
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = process.env.IDS ? null : await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const only = process.argv[2];
 
 async function game(name, kind, run, size = { width: 1280, height: 760 }) {
@@ -540,6 +540,6 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   await page.focus('#woods [data-v=oak]'); await pad.press('east'); await pad.press('south'); check('where the frame changes', (await hidden('#look')) && (await page.evaluate(() => partners.look.wood)) === 'oak');
   await pad.press('right', 'right', 'east'); check('and the way back', !(await hidden('#title')));
 });
-await browser.close();
+await browser?.close();
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

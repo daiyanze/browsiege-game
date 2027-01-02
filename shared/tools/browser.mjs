@@ -9,19 +9,19 @@ export { _electron, devices } from 'playwright-core';
 /** Where the computers in the cloud have theirs. The first is without windows, and is what Playwright itself takes for that. */
 const CLOUD = ['/opt/pw-browsers/chromium_headless_shell', '/opt/pw-browsers/chromium'];
 /** A Mac or a PC has a graphics card. Without it a page in 3D takes seconds for a picture, so it is used there: with the whole browser, as
- *  the one without windows draws without it, and without the flags by which a test asks for drawing by software. SOFT=1 draws as in the cloud. */
+ *  the one without windows draws without it, and without the flags by which a test asks for drawing by software. SOFT=1 draws as in the cloud, and so does `launch({ soft: true })`, for a test that compares pictures dot by dot. */
 const CARD = process.platform !== 'linux' && !process.env.SOFT;
 const SOFT = /^--(use-gl|use-angle)=(angle|swiftshader)|^--enable-unsafe-swiftshader$/;
 
 /** What to try, one after the other. `whole` is a browser that can have windows and extensions; installed Chrome takes no extensions any more. */
-const ways = (whole) => process.env.CHROME ? [{ executablePath: process.env.CHROME }]
-  : [CARD && !whole ? { channel: 'chromium' } : {}, ...CLOUD.slice(whole ? 1 : 0).filter(existsSync).map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }];
+const ways = (whole, card) => process.env.CHROME ? [{ executablePath: process.env.CHROME }]
+  : [card && !whole ? { channel: 'chromium' } : {}, ...CLOUD.slice(whole ? 1 : 0).filter(existsSync).map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }];
 
-async function first(options, open) {
-  const given = CARD && options.args ? { ...options, args: options.args.filter((a) => !SOFT.test(a)) } : options;
+async function first({ soft, ...options }, open) {
+  const card = CARD && !soft, given = card && options.args ? { ...options, args: options.args.filter((a) => !SOFT.test(a)) } : options;
   let why;
   // Only one that is not there is passed over. One that is there and does not start is worth knowing of.
-  for (const way of ways(options.headless === false)) try { return await open({ ...way, ...given }); } catch (e) { why = e; if (!/executable doesn't exist|is not found at/i.test(e.message)) throw e; }
+  for (const way of ways(options.headless === false, card)) try { return await open({ ...way, ...given }); } catch (e) { why = e; if (!/executable doesn't exist|is not found at/i.test(e.message)) throw e; }
   throw new Error('no browser: run `bunx playwright-core install chromium`, install Google Chrome, or give the path of one with CHROME=', { cause: why });
 }
 
