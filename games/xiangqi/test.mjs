@@ -9,8 +9,8 @@ mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-await build({ stdin: { contents: "export * from './games/xiangqi/src/rules'; export * from './games/xiangqi/src/search'; export * from './games/xiangqi/src/notes'; export { game } from './games/xiangqi/src/game'; export { words } from './games/xiangqi/src/words'; export { Match, edited } from './shared/board/game';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: `dist/out/xiangqi-rules-${process.pid}.mjs` });
-const { Game, HOUSE, Match, edited, game, move, noted, table, think, words } = await import(pathToFileURL(`dist/out/xiangqi-rules-${process.pid}.mjs`).href);
+await build({ stdin: { contents: "export * from './games/xiangqi/src/rules'; export * from './games/xiangqi/src/search'; export * from './games/xiangqi/src/book'; export { Mind } from './games/xiangqi/src/mind'; export * from './games/xiangqi/src/notes'; export { game } from './games/xiangqi/src/game'; export { words } from './games/xiangqi/src/words'; export { Match, edited } from './shared/board/game';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', outfile: `dist/out/xiangqi-rules-${process.pid}.mjs` });
+const { Game, HOUSE, Match, Mind, edited, game, known, lines, move, noted, table, think, words } = await import(pathToFileURL(`dist/out/xiangqi-rules-${process.pid}.mjs`).href);
 rmSync(`dist/out/xiangqi-rules-${process.pid}.mjs`);
 /** Column from the left and row from the top, both from nought. */
 const at = (x, y) => y * 9 + x;
@@ -66,10 +66,16 @@ if (part('rules')) {
   check('every end has a line in every language', Object.values(words).every((w) => ['mate', 'stuck', 'forever', 'repeat', 'slow', 'bare'].every((k) => w.whys[k]) && w.rules.length === 8));
 }
 if (part('bots')) {
-  check('the normal and the hard one see a mate in one', [1, 2].every((l) => think(board('K49 k40 P46 R01 R82'), l, 5, 1) === move(at(8, 2), at(8, 0))));
+  check('every known way to begin can be played, both ways round', lines().length === 34 && lines().every((l) => { const g = new Game(); return l.every((m) => { const may = known(g).includes(m); if (may) g.play(m); return may; }); }));
+  check('and none of them is for a beginning that a mod has changed', (() => { HOUSE.swim = true; const n = known(new Game()).length; HOUSE.swim = false; return !n && known(new Game()).length === 34; })());
+  // What the quick board says against what the rules say, a few hundred positions long.
+  { let wrong = 0, seen = 0; const b = new Mind(), turned = new Mind(), list = []; for (let i = 0; i < 12; i++) { const g = new Game(); for (let k = 0; k < 60 && !g.end; k++) { const may = g.moves(); g.play(may[(i * 31 + k * k * 17) % may.length]); if (g.end) break; for (let c = 0; c < 90; c++) { b.put(c, g.at(c)); turned.put(89 - c, -g.at(c)); } if (b.turn !== g.turn) b.pass(); if (turned.turn === g.turn) turned.pass(); const n = b.list(list), ok = list.slice(0, n).filter((m) => { const from = game.from(m), to = game.to(m), safe = !b.check(b.turn), open = b.opens(from, to), took = b.make(from, to), fine = !b.check(1 - b.turn); if (!fine && safe && !open) wrong++; b.unmake(from, to, took); return fine; }); seen++; if (ok.sort().join() !== g.moves().sort().join() || b.value() !== turned.value()) wrong++; } }
+    check('the board of the computer knows the same rules, and is worth the same from both sides', !wrong && seen > 300, `${wrong} of ${seen}`); }
+  check('taking a guarded soldier with a chariot loses, a loose one wins', (() => { const t = (text, from, to) => { const g = board(text), b = new Mind(); for (let c = 0; c < 90; c++) b.put(c, g.at(c)); return b.trade(from, to); }; return t('K49 k30 R04 p02 b20', at(0, 4), at(0, 2)) < 0 && t('K49 k30 R04 p02', at(0, 4), at(0, 2)) > 0; })());
+  check('the normal one and better see a mate in one', [1, 2, 3].every((l) => think(board('K49 k40 P46 R01 R82'), l, 5, 1) === move(at(8, 2), at(8, 0))));
   // Black has to be left one way out, and that one is mate too.
   const deep = board('K49 k40 a30 a50 P46 R05 R16 p88'), d = new Match(game); d.p = deep;
-  for (let i = 0; i < 9 && !deep.end; i++) deep.play(think(deep, deep.turn ? 1 : 2, i, 1));
+  for (let i = 0; i < 15 && !deep.end; i++) deep.play(think(deep, deep.turn ? 1 : 2, i, 1));
   check('the hard one wins with two chariots against two guards', deep.end?.winner === 0, `${JSON.stringify(deep.end)} after ${deep.log.length}`);
   check('nobody leaves a chariot to be taken for nothing', game.to(think(board('K49 k30 R00 r85 A48 p04'), 1, 3, 1)) !== at(0, 4));
   const g = steps(new Game(), '7747');
@@ -102,6 +108,16 @@ if (pages.length) {
   const jobs = {
     async page() {
       const page = await open(), press = async (x, y) => page.mouse.click(...await spot(page, x, y));
+      // The best computer came later than two at one screen, who keep their number in what was saved.
+      await page.click('#levels button >> nth=3'); await page.reload();
+      check('the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === '高手');
+      await page.click('#start'); await mine(page); await press(1, 9); await press(0, 7); await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 30000 }); await mine(page);
+      await press(0, 9); await press(1, 9); await page.waitForFunction(() => xiangqi.match.count === 4, null, { timeout: 30000 });
+      check('the expert answers, from its worker', await page.evaluate(() => xiangqi.skill === 4 && !xiangqi.thinker.broken));
+      await page.reload(); await page.click('#resume'); check('and a match with it goes on', await page.evaluate(() => xiangqi.skill === 4 && xiangqi.match.count === 4));
+      await page.evaluate(() => localStorage.setItem('xiangqi', JSON.stringify({ level: 3 }))); await page.reload();
+      check('two at one screen are still that after the new level', await page.textContent('#levels [aria-pressed=true]') === '两人同屏');
+      await page.evaluate(() => localStorage.clear()); await page.reload();
       await page.click('#start'); await mine(page);
       await press(7, 7); check('a press picks a piece and shows where it may go', await page.evaluate(() => xiangqi.picked === 70 && xiangqi.view.marks.may.length === 12));
       await page.screenshot({ path: 'dist/out/xiangqi-pick.png' });
@@ -136,7 +152,7 @@ if (pages.length) {
       await page.click('#see'); check('the board can be looked at again', await page.isHidden('#sum')); await page.click('#see');
       await page.click('#home'); check('a match that is over is not offered again', await page.isHidden('#resume'));
       // Two at one screen.
-      await page.click('#levels button >> nth=3'); await page.click('#start'); await mine(page);
+      await page.click('#levels button >> nth=4'); await page.click('#start'); await mine(page);
       await press(7, 7); await press(4, 7); await mine(page); await press(7, 0); await press(6, 2);
       check('two at one screen move in turn', await page.evaluate(() => xiangqi.match.count) === 2 && await page.isHidden('#ask'));
       await page.click('#pause'); check('it can be paused', await page.isVisible('#paused')); await page.click('#p-give'); await done(page);
@@ -151,6 +167,7 @@ if (pages.length) {
     },
     async keys() {
       const page = await open(), key = async (...k) => { for (const x of k) { await page.keyboard.down(x); await page.waitForTimeout(40); await page.keyboard.up(x); await page.waitForTimeout(40); } }, to = async (x, y) => { for (let i = 0; i < 20; i++) { const c = await page.evaluate(() => xiangqi.cursor), dx = x - (c % 9), dy = y - Math.floor(c / 9); if (c >= 0 && !dx && !dy) return; await key(c < 0 ? 'ArrowUp' : dx > 0 ? 'ArrowRight' : dx < 0 ? 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp'); } };
+      await page.focus('#levels button:nth-child(4)'); await key('Enter'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手'); await page.focus('#levels button:nth-child(2)'); await key('Enter');
       await page.focus('#start'); await key('Enter'); await mine(page);
       await to(7, 7); await key('Enter'); check('keys: Enter picks', await page.evaluate(() => xiangqi.picked) === at(7, 7));
       await key('KeyX'); check('keys: X puts it back', await page.evaluate(() => xiangqi.picked) === -1);
@@ -167,7 +184,9 @@ if (pages.length) {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await fresh(), pad = await plug(page, 'xbox'); await page.goto(url);
       const to = async (x, y) => { for (let i = 0; i < 20; i++) { const c = await page.evaluate(() => xiangqi.cursor), dx = x - (c % 9), dy = y - Math.floor(c / 9); if (c >= 0 && !dx && !dy) return; await pad.press(c < 0 ? 'up' : dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'); } };
-      await pad.press('up'); await page.focus('#start'); await pad.press('south'); await mine(page); await pad.frames(3);
+      await pad.press('up'); await page.focus('#levels button:nth-child(3)'); await pad.press('right', 'south'); await pad.frames(3); if (await page.evaluate(() => document.activeElement.textContent) !== '高手') await pad.press('right'); await pad.press('south');
+      check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手', await page.textContent('#levels [aria-pressed=true]')); await page.focus('#levels button:nth-child(2)'); await pad.press('south');
+      await page.focus('#start'); await pad.press('south'); await mine(page); await pad.frames(3);
       check('pad: the button at the bottom begins', await page.evaluate(() => xiangqi.mode) === 'play');
       check('pad: its own names are on the buttons', /X/.test(await page.textContent('#b-hint kbd')) && /LB/.test(await page.textContent('#b-undo kbd')), await page.textContent('#acts'));
       await to(7, 7); await pad.press('south'); check('pad: a piece is picked', await page.evaluate(() => xiangqi.picked) === at(7, 7));
@@ -192,6 +211,9 @@ if (pages.length) {
       const f = page.frames()[1]; await f.waitForSelector('#start');
       const cdp = await page.context().newCDPSession(page), touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
       const tap = async (p) => { await touch('touchStart', p); await touch('touchEnd'); await page.waitForTimeout(60); }, on = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      if (await f.isHidden('#levels')) { await tap(await on('[data-unfold=match]')); await page.waitForTimeout(150); }
+      await tap(await on('#levels button:nth-child(4)')); check(`${name}: a finger chooses the expert`, await f.textContent('#levels [aria-pressed=true]') === '高手'); await tap(await on('#levels button:nth-child(2)'));
+      if (await f.isVisible('[data-fold-close]')) { await tap(await on('[data-fold-close]')); await page.waitForTimeout(150); }
       await tap(await on('#start')); await mine(f);
       check(`${name}: pieces are wide enough for a finger`, await f.evaluate(() => xiangqi.view.u) >= 28, await f.evaluate(() => xiangqi.view.u.toFixed(1)));
       await tap(await spot(f, 7, 7)); check(`${name}: a touch picks`, await f.evaluate(() => xiangqi.picked) === at(7, 7));

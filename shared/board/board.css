@@ -65,6 +65,7 @@ h2{font-size:clamp(30px,7vmin,52px);line-height:1.1;font-weight:900}
 #say{font-size:15px}#acts{gap:6px;width:min(100%,130px)}#acts button{min-height:44px;font-size:14px;padding:0 9px;gap:7px}#acts svg{width:19px;height:19px}
 .page{gap:10px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#front{display:none}h1{font-size:32px}h2{font-size:26px}.lead{font-size:15px}.keys{font-size:13px}.big{min-height:46px;font-size:18px}#heroes img{width:28px;height:33px}#sum{gap:4px}#list{gap:8px 24px;font-size:14px}
 }
+@media(max-width:420px){#levels .plain{padding:0 10px}}
 /* Under the button in the corner. */
 @media(max-width:700px){#front{margin-top:44px}}
 @media(max-height:760px){#front{display:none}}

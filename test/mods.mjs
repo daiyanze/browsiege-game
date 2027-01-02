@@ -15,7 +15,6 @@ const asked = process.argv.slice(2), all = readdirSync('games').filter((id) => e
 /** How a round begins in the frame, where it is not a click on #start. */
 const BEGIN = {
   siege: async (f) => f.click('[data-level=shop]'),
-  unpack: (f) => f.click('[data-look=above]'),
   busyline: async (f) => { await f.click('[data-look=above]'); await f.click('#enter'); },
   /** Without coins there is only the free table. */
   blackjack: (f) => f.click('#practice'),
@@ -25,7 +24,7 @@ const BEGIN = {
   plug: async (f) => { await f.click('#start'); await f.click('#leave'); },
 };
 /** Where the title has another name. */
-const TITLE = { unpack: '#start', busyline: '#start', patience: '#list' };
+const TITLE = { busyline: '#start', patience: '#list' };
 /** Nothing happens in these before the player does something: what that is, again and again. */
 const act = (f) => f.evaluate(() => { const b = [...document.querySelectorAll('#acts button:not([disabled])')].filter((b) => b.getClientRects().length); b[Math.floor(Math.random() * b.length)]?.click(); }).catch(() => 0);
 const ACT = {
@@ -67,10 +66,10 @@ for (const id of games) {
     page.on('pageerror', (e) => page.errors.push(e.message));
     if (init) await init(page);
     await page.goto(url);
-    await page.waitForSelector('#modgo', { timeout: 20000 });
+    await page.waitForSelector('#modgo', { state: 'attached', timeout: 20000 });
     return page;
   };
-  const inside = async (page) => { const f = await (await page.waitForSelector('#modframe iframe')).contentFrame(); await f.waitForSelector('#modgo', { timeout: 20000 }); return f; };
+  const inside = async (page) => { const f = await (await page.waitForSelector('#modframe iframe')).contentFrame(); await f.waitForSelector('#modgo', { state: 'attached', timeout: 20000 }); return f; };
   const gone = (page) => page.waitForFunction(() => !document.querySelector('#modframe iframe') && !document.querySelector('#mods').hidden && document.querySelector('#modbox').hidden);
   const begin = async (f) => { await (BEGIN[id] ?? ((f) => f.click('#start')))(f); await f.waitForFunction(() => ['playing', 'on'].some((c) => document.body.classList.contains(c)), null, { timeout: 20000 }); };
   const bring = (page, name, text) => page.setInputFiles('#modfile', { name, mimeType: 'text/plain', buffer: Buffer.from(text) });
@@ -144,18 +143,20 @@ for (const id of games) {
       await page.addInitScript(() => { Object.defineProperty(navigator, 'userActivation', { value: { isActive: false } }); if (parent !== self) { gamepad.buttons[0] = { pressed: true, value: 1 }; setTimeout(() => { gamepad.buttons[0] = { pressed: false, value: 0 }; }, 500); } });
     });
     const walk = async (p, at, id) => { const ways = ['down', 'down', 'down', 'right', 'down', 'right', 'right', 'up', 'left', 'up', 'left', 'up', 'left', 'down', 'left', 'up', 'up', 'right']; let r = 7; for (let i = 0; i < 260; i++) { if (await at.evaluate((id) => document.activeElement?.matches(id), id)) return true; r = (r * 1103515245 + 12345) % 2147483648; await p.press(i < 54 ? ways[i % ways.length] : ['up', 'down', 'left', 'right'][Math.floor(r / 65536) % 4]); } return false; };
+    // In the shared menus (shared/content/menu.ts) the mods have no button of a gamepad: they are the last tab of the settings.
+    const mn = await page.evaluate(() => document.body.classList.contains('mn')), find = async (p, at) => { if (!mn) return walk(p, at, '#modgo'); await p.press('view'); return at.evaluate(() => !document.querySelector('#settings').hidden && document.querySelector('#settings [role=tab]:last-child')?.dataset.tab === 'mods'); }, press = (p) => p.press(mn ? 'l1' : 'south');
     await pad.press('down');
-    say('a gamepad finds the button', await walk(pad, page, '#modgo'));
-    await pad.press('south'); await page.waitForSelector('#mods:not([hidden])');
+    say('a gamepad finds the button', await find(pad, page));
+    await press(pad); await page.waitForSelector('#mods:not([hidden])');
     await walk(pad, page, '#modopen'); await pad.press('south');
     say('it is told that it cannot choose files', /手柄/.test(await page.innerText('#modbad')));
     await walk(pad, page, `[data-mod="${mods[0].file}"]`); await pad.press('south');
     const f = await inside(page), in2 = padIn(f);
     await page.waitForTimeout(700);
-    say('the button that chose the mod does nothing inside', await f.evaluate(() => document.getElementById('modgo').getClientRects().length > 0 && !document.body.classList.contains('playing')));
+    say('the button that chose the mod does nothing inside', await f.evaluate(() => [...document.querySelectorAll('.mn-go,#modgo')].some((e) => e.getClientRects().length > 0) && !document.body.classList.contains('playing')));
     await in2.press('down');
-    say('a gamepad finds the way out', await walk(in2, f, '#modgo'));
-    await in2.press('south').catch(() => { /* The frame is gone before the button is let go. */ });
+    say('a gamepad finds the way out', await find(in2, f));
+    await press(in2).catch(() => { /* The frame is gone before the button is let go. */ });
     await gone(page);
     await pad.press('east'); await page.waitForTimeout(80);
     say('and is back at the title', await page.isVisible(title) && !(await page.isVisible('#mods')) && !page.errors.length, page.errors.join(' | '));
@@ -165,13 +166,15 @@ for (const id of games) {
     const page = await open({ ...o, defaultBrowserType: undefined }), as = name.replaceAll(' ', '-');
     const fits = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).every((e) => { const r = e.getBoundingClientRect(); return r.width >= 42 && r.height >= 38 && r.left >= 0 && r.right <= innerWidth + 1; }), sel);
     await page.screenshot({ path: `dist/out/mods-${id}-${as}.png` });
-    say(`${name}: the button is big enough and on the screen`, await fits('#modgo'), JSON.stringify(await page.evaluate(() => { const r = document.getElementById('modgo').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })));
-    await page.tap('#modgo');
+    const mn = await page.evaluate(() => document.body.classList.contains('mn')), WAY = mn ? '#settings [data-tab=mods]' : '#modgo', more = (at) => mn && at.tap('.mn-more');
+    await more(page);
+    say(`${name}: the button is big enough and on the screen`, await fits(WAY), JSON.stringify(await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }, WAY)));
+    await page.tap(WAY);
     await page.screenshot({ path: `dist/out/mods-${id}-${as}-list.png` });
     say(`${name}: so are those of the list`, await fits('#mods button'));
     await page.tap(`[data-mod="${mods.at(-1).file}"]`);
     const f = await inside(page);
-    await f.tap('#modgo'); await gone(page);
+    await more(f); await f.tap(WAY); await gone(page);
     await page.tap('#modback');
     say(`${name}: a finger gets in and out`, await page.isVisible(title) && !page.errors.length, page.errors.join(' | '));
     await page.context().close();

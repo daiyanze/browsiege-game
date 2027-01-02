@@ -14,7 +14,7 @@ const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 
 // Long texts and long lists, by the box that scrolls. Of the first two only the text below is out of sight, see READ.
 const LONG = { all: ['rules'], busyline: ['kits'], combo: ['paused'], blockade: ['closet', 'so-far', 'paused'], patch: ['rules'], poker: ['paused'] };
 const READ = '#intro, #marks, #hands, #keys, #garage-title, #garage, .hall, [data-t=intro]';
-const BUILDS = { unpack: '#looks button', busyline: '#looks button', siege: '#levels button', patience: '#games button' };
+const BUILDS = { busyline: '#looks button', siege: '#levels button', patience: '#games button' };
 
 /** What cannot be seen without scrolling, or at all. */
 const hidden = ([long, read]) => {

@@ -64,6 +64,8 @@ export interface Hands<K extends string, B extends string> {
   readonly front: HTMLElement | null;
   /** Closes that. False when there was nothing. */
   close(): boolean;
+  /** More that can lie in front, and what goes back where nothing does, for `gameMenu`. */
+  readonly more: { sheets: { readonly front: HTMLElement | null; close(): void }[]; back?: () => boolean; view?: () => boolean; had: boolean };
   /** Forgets what the player has chosen here and begins with `first`, when that is another set now. */
   begin(): void;
   /** What a hint calls a key or button by its usual name, such as `J`, `Space` or `south`, is the one that does the same now. */
@@ -151,6 +153,8 @@ function plain<K extends string, B extends string>(o: {
   party?: { sheet: HTMLElement | null; back(): boolean } | null;
   around?: Around<string>;
 }): Hands<K, B> & { shell?: Shell<string, any>; look(dt: number): void } {
+  const more: Hands<K, B>['more'] = { sheets: [], had: false };
+  addEventListener('keydown', () => { more.had = ready && !!front(); }, true);
   const { settings, party, around } = o, mute = o.mute ?? (settings && (() => { settings.muted = !settings.muted; }));
   let shell: Shell<string, any> | undefined;
   const on = (): boolean => (shell ? shell.playing : o.on());
@@ -163,7 +167,7 @@ function plain<K extends string, B extends string>(o: {
   // Whoever has no ways of their own has none.
   for (const w of ['up', 'down', 'left', 'right']) act(w);
   acts.pause = { keys: o.pauseKeys ?? ['KeyP'], pad: ['menu'], run: () => { if (front()) { if (reading) guide.close(); } else o.pause(reading); } };
-  if (mute) acts.mute = { keys: ['KeyM'], pad: ['view'], run: mute };
+  if (mute) acts.mute = { keys: ['KeyM'], pad: ['view'], run: () => { if (!reading || !more.view?.()) mute(); } };
   for (const [a, b] of Object.entries(o.runs ?? {})) acts[a] = { keys: b.keys, pad: b.pad, run: () => { if (!guide.front && !settings?.front) b.run(reading); } };
   const before = structuredClone(Object.fromEntries(Object.entries(acts).map(([a, { keys = [], pad = [] }]) => [a, { keys, pad }])));
 
@@ -176,7 +180,7 @@ function plain<K extends string, B extends string>(o: {
     if (around.escape) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && shell!.playing && around.escape!()) e.stopImmediatePropagation(); }, true);
     shell = new Shell<string, any>(around.screens, { ...rest, pause: { keys: pause!.keys, pad: pause!.pad } }, {
       ...kept, during: around.during, alone: around.alone, front: () => (ready ? front() : null), change: around.change,
-      back: () => { if (!close() && !unfolded()) around.back?.(); }, hints: () => change(false),
+      back: () => { if (!close() && !unfolded() && !more.back?.()) around.back?.(); }, hints: () => change(false),
     });
     // Until the game has its pictures and words and shows it.
     around.screens.title.hidden = true;
@@ -208,9 +212,9 @@ function plain<K extends string, B extends string>(o: {
   };
 
   // In a round the upper button of the gamepad belongs to the game, also while a page of the game's own has the gamepad.
-  const guide = gameGuide(shell ?? controls, { rows: (device) => rowsOf(controls, [...o.lines(), ...(o.menu ? [['pause', o.menu, { keys: null, touch: null }] as Line] : [pauses(!!controls.keys('pause').length)]), ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && (o.round ?? on)()) && !settings?.front && !party?.sheet && o.when?.() !== false, stop: o.stop, first: o.first });
-  const front = (): HTMLElement | null => guide.front ?? settings?.front ?? party?.sheet ?? null;
-  const close = (): boolean => { if (guide.close()) return true; if (settings?.front) { settings.close(); return true; } return !!party?.back(); };
+  const guide = gameGuide(shell ?? controls, { rows: (device) => rowsOf(controls, [...o.lines(), ...(o.menu ? [['pause', o.menu, { keys: null, touch: null }] as Line] : [pauses(!!controls.keys('pause').length)]), ...(acts.mute && !o.lines().some(([a]) => a === 'mute') ? [MUTE] : [])], device), when: () => !(reading && (o.round ?? on)()) && !settings?.front && !party?.sheet && !more.sheets.some((x) => x.front) && o.when?.() !== false, stop: o.stop, first: o.first });
+  const front = (): HTMLElement | null => guide.front ?? settings?.front ?? party?.sheet ?? more.sheets.find((x) => x.front)?.front ?? null;
+  const close = (): boolean => { if (guide.close()) return true; if (settings?.front) { settings.close(); return true; } const own = more.sheets.find((x) => x.front); if (own) { own.close(); return true; } return !!party?.back(); };
   const begin = (): void => { controls.reset(); controls.suggest({ ...o.first?.(), ...lobby().keys }); };
   // The way out of everything, which nobody can give away.
   if (!shell) addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !close()) o.pause(false, e); });
@@ -228,7 +232,7 @@ function plain<K extends string, B extends string>(o: {
     shell.read(dt);
     if (waits && buttons('pause').some((b) => pad.pressed(b))) around!.begin?.();
   };
-  return { shell, look: see, settings, get front() { return front(); }, close, controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
+  return { shell, look: see, settings, more, get front() { return front(); }, close, controls, keys, pad, guide, begin, key, button, buttons, named, spelled, hinted, caps };
 }
 
 /** Names every button of the page with `data-settings-open`, in the language of the page, and lets it open the settings. In one with a picture the name goes into its `span`. */

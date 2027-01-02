@@ -351,12 +351,12 @@ export class Figures {
 /** #look with its #sample, a small table in the colours that are chosen, and the buttons in #views, #cloths and #woods. */
 export class LookPage {
   private readonly art: TableArt;
-  private readonly page = document.getElementById('look')!;
+  private readonly page = document.getElementById('look');
   constructor(private readonly look: Style, private readonly dress: (change: Partial<Style>) => void, dashed = false) { this.art = new TableArt(dashed); }
   fill(T: TableWords): void {
     const pick = (id: string, all: [string, string, string, Partial<Style>][]) => document.getElementById(id)!.replaceChildren(...all.map(([v, word, colour, change]) => {
       const b = document.createElement('button'), text = document.createElement('span');
-      b.className = 'plain'; b.dataset.v = v;
+      if (this.page) b.className = 'plain'; b.dataset.v = v;
       if (colour) { const i = document.createElement('i'); i.style.background = colour; b.append(i); }
       text.textContent = word; b.append(text); b.onclick = () => this.dress(change);
       return b;
@@ -368,9 +368,11 @@ export class LookPage {
   /** Shows what is chosen now. */
   mark(): void {
     const look = this.look;
-    for (const b of this.page.querySelectorAll<HTMLElement>('[data-v]')) b.setAttribute('aria-pressed', String([String(look.tilt), look.cloth, look.wood].includes(b.dataset.v!)));
-    if (this.page.hidden) return;
-    const c = document.getElementById('sample') as HTMLCanvasElement, d = picture.scale(), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
+    for (const b of document.querySelectorAll<HTMLElement>(':is(#views,#cloths,#woods) [data-v]')) b.setAttribute('aria-pressed', String([String(look.tilt), look.cloth, look.wood].includes(b.dataset.v!)));
+    const c = document.getElementById('sample') as HTMLCanvasElement;
+    // It is drawn when somebody can see it.
+    if (!c.clientWidth) return;
+    const d = picture.scale(), w = c.clientWidth, h = c.clientHeight, x = c.getContext('2d')!;
     c.width = w * d; c.height = h * d;
     x.setTransform(d, 0, 0, d, 0, 0);
     this.art.draw(x, { x: w * 0.06, y: h * 0.07, w: w * 0.88, h: h * 0.72 }, h * 0.5, Math.max(10, h * 0.12), look, +look.tilt, d);

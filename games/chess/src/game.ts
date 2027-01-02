@@ -18,7 +18,7 @@ export class Chess implements Position {
   set(cell: number, code: number): boolean { return this.g.put(turned(cell), code); }
 }
 export const game: BoardGame<Chess> = {
-  id: 'chess', cols: 8, rows: 8,
+  id: 'chess', cols: 8, rows: 8, expert: true,
   start: () => new Chess(),
   from: (m) => turned(from(m)), to: (m) => turned(to(m)),
   think(p, level, seed, share) { const k = SKILLS[level]; return decide(p.g, { ...k, nodes: Math.max(1500, k.nodes * share) }, seed); },

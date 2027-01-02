@@ -377,11 +377,11 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase, left: u.sim.s.t }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await pad.press('up');
-  check('the list names the buttons', /Ⓛ.*Ⓡ.*R2.*L2.*□.*△.*L1 R1.*✕.*○/.test(await page.textContent('#keys')) && /→/.test(await page.textContent('[data-t=intro]')), await page.textContent('#keys'));
+  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.hint === 'Options' && document.querySelector('.mn-deck [data-opens=guide]').dataset.hint === '△'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
   await shot('title');
-  await pad.press('south');
+  await pad.press('menu');
   let s = await now();
-  check('the first button starts with the eyes', s.state === 'play' && s.look === 'eyes');
+  check('the menu button starts with the eyes', s.state === 'play' && s.look === 'eyes');
   await page.evaluate(() => { unpack.sim.s.people[0].money = 9000; unpack.sim.s.t = 60; });
   await pad.press('right'); await pad.frames(3);
   check('the shop is open and says so', !(await hidden('#shop')) && /✕.*○/.test(await page.textContent('#where')), await page.textContent('#where'));

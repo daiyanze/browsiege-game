@@ -64,6 +64,10 @@ const HTML = `<section id="game" hidden><div id="foe" class="plate"></div><canva
 <section id="done" class="page" hidden><div id="sum"><h2 id="result"></h2><p id="why" class="lead"></p></div><div class="row"><button id="again" class="big" data-first data-t="again"></button><button id="see" class="plain" data-t="see"></button><button id="home" class="plain" data-t="home"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
 <section id="ask" class="page" hidden><h2 id="ask-what"></h2><div class="row" id="ask-how"></div></section>`;
 
+const TWO = 3, TOP = 4;
+/** What `BoardGame.think` calls a level of this page, and the other way round. */
+const mindOf = (level: number): number => (level === TOP ? 3 : level === TWO ? 1 : level), levelOf = (mind: number): number => (mind === 3 ? TOP : mind);
+
 export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const { game } = o, page = document.documentElement, last = kept(game.id);
   const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
@@ -77,8 +81,9 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const el = (tag: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
   // ---- what is chosen ----
-  /** 3 is two people at one screen. */
-  let level = [0, 1, 2, 3].includes(last.level as number) ? (last.level as number) : 1;
+  /** Who is on the other side: 0 to 2 the computer, TWO two people at one screen, and TOP the best computer, which came later. */
+  const levels = game.expert ? [0, 1, 2, TOP, TWO] : [0, 1, 2, TWO];
+  let level = levels.includes(last.level as number) ? (last.level as number) : 1;
   let first = [0, 1, 2].includes(last.first as number) ? (last.first as number) : 0;
   let variant = game.variants?.includes(last.variant as string) ? (last.variant as string) : game.variants?.[0] ?? '';
   let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
@@ -95,7 +100,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
 
   // ---- the match ----
   let match: Match<P> | null = null, me: Side = 0, who: [HeroId, HeroId] = ['badger', 'fox'], secs = 0;
-  /** How good the computer of this match is, 3 for two at one screen. */
+  /** Who is on the other side in this match, as in `level`. */
   let skill = 1;
   let moves: Moves<Match<P>, Act> | null = null, names: [string, string] | null = null;
   const pay = new Pay(), sound = new Synth({ ...NOTES, ...o.sounds } as typeof NOTES, 0.03), thinker = new Thinker(game, o.mod ? '' : SOURCE);
@@ -120,7 +125,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
       document.body.classList.toggle('playing', now === 'play');
       $('game').hidden = now === 'title' || (now === 'rules' && from === 'title');
       if (now === 'title') { $('resume').hidden = !saved || !!party; $('start').classList.toggle('two', !$('resume').hidden); }
-      if (now === 'paused') { drop(); ($('p-draw') as HTMLButtonElement).disabled = !match || skill === 3 || !match.may('draw', me) || !mine(true); ($('p-give') as HTMLButtonElement).disabled = !match || !mine(true); }
+      if (now === 'paused') { drop(); ($('p-draw') as HTMLButtonElement).disabled = !match || skill === TWO || !match.may('draw', me) || !mine(true); ($('p-give') as HTMLButtonElement).disabled = !match || !mine(true); }
       $('done').classList.remove('peek'); $('see').textContent = T.see;
       if (now === 'play') { view.fit(); draw(); }
     },
@@ -148,7 +153,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const puts = game.from(game.start(variant).moves()[0]) < 0;
 
   // ---- what one sees ----
-  const two = () => skill === 3 && !moves;
+  const two = () => skill === TWO && !moves;
   const nameOf = (s: Side): string => (two() ? W.sides[s] : s === me ? T.you : names?.[s] ?? HERO_WORDS[lang][who[s]][0]);
   /** Whether the player at this screen moves now. `held`: also behind the pause. */
   function mine(held = false): boolean {
@@ -370,7 +375,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     if (moves ? !moves.free || match.mover === me : match.mover === me) return;
     rest -= dt;
     if (match.s.asked) { if (rest <= 0) act(match.answer(match.mover as Side)); return; }
-    if (!plan && !thinker.busy) thinker.ask(match, skill === 3 ? 1 : skill, (match.count * 7919 + Math.floor(Math.random() * 1e6)) | 0, (m) => { plan = { do: 'move', m }; });
+    if (!plan && !thinker.busy) thinker.ask(match, mindOf(skill), (match.count * 7919 + Math.floor(Math.random() * 1e6)) | 0, (m) => { plan = { do: 'move', m }; });
     if (plan && rest <= 0) { const a = plan; plan = null; act(a); }
   }
   const loop = new Loop(tick);
@@ -398,33 +403,33 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   }
   function start(): void {
     sound.wake();
-    if (party) { leave(); return party.ready(hero, { level: Math.min(level, 2), variant }); }
+    if (party) { leave(); return party.ready(hero, { level: level === TWO ? 2 : mindOf(level), variant }); }
     leave();
     const others = CAST.filter((h) => h !== hero), foe = others[Math.floor(Math.random() * others.length)];
     skill = level;
     before = first === 2 ? ((1 - before) as Side) : first === 0 ? 0 : 1;
-    me = skill === 3 ? 0 : before;
+    me = skill === TWO ? 0 : before;
     who = me ? [foe, hero] : [hero, foe];
     match = new Match(game, variant); secs = 0;
-    pay.begin(skill === 3 ? 'practice' : EFFORTS[skill]);
+    pay.begin(skill === TWO ? 'practice' : EFFORTS[mindOf(skill)]);
     saved = null; save();
     sit();
   }
   function resume(): void {
     if (!saved) return;
     match = Match.from(game, saved.s); ({ me, who, secs } = saved); skill = saved.level;
-    pay.begin(skill === 3 ? 'practice' : EFFORTS[skill], made(match, me, o.worth));
+    pay.begin(skill === TWO ? 'practice' : EFFORTS[mindOf(skill)], made(match, me, o.worth));
     sit();
   }
   /** With a friend it begins on both devices at once. */
   function joined(deal: Deal<HeroId, Opts>): void {
     moves = party!.playMoves(o.online);
-    match = moves.game; me = moves.mine as Side; skill = o.online.opts(deal.opts).level; secs = 0;
+    match = moves.game; me = moves.mine as Side; skill = levelOf(o.online.opts(deal.opts).level); secs = 0;
     const others = CAST.filter((h) => !deal.who.some((w) => w.pick === h)), rng = new Rng(deal.seed), sides: [HeroId, HeroId] = [others[rng.int(others.length)], others[rng.int(others.length)]];
     names = [HERO_WORDS[lang][sides[0]][0], HERO_WORDS[lang][sides[1]][0]];
     for (const w of deal.who) { const s = moves.seat.get(w.id)!; sides[s] = o.online.pick(w.pick); names[s] = party!.nameOf(w.id); }
     who = sides;
-    pay.begin(EFFORTS[skill]);
+    pay.begin(EFFORTS[mindOf(skill)]);
     sit();
   }
   /** Away from the board. A match against the computer is kept. */
@@ -440,7 +445,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     $('why').textContent = `${why}${lang === 'zh' ? '，' : '. '}${T.moves(m.count)}`;
     $('done').dataset.end = end.winner < 0 ? 'draw' : two() || won ? 'won' : 'lost';
     if (!two()) { pay.made(made(m, me, o.worth)); pay.prize(prize(m, me, o.worth)); pay.show($('why'), lang); }
-    scored({ g: game.id, r: two() ? 'done' : end.winner < 0 ? 'draw' : won ? 'won' : 'lost', u: 'moves', n: [m.count], m: `${variantOf(m)}${two() ? 'two' : ['easy', 'normal', 'hard'][skill]}`, s: Math.round(secs), h });
+    scored({ g: game.id, r: two() ? 'done' : end.winner < 0 ? 'draw' : won ? 'won' : 'lost', u: 'moves', n: [m.count], m: `${variantOf(m)}${two() ? 'two' : EFFORTS[mindOf(skill)]}`, s: Math.round(secs), h });
     sound.play(end.winner < 0 ? 'even' : two() || won ? 'won' : 'lost');
     choose('', []);
     shell.show('done');
@@ -457,7 +462,8 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   for (const id of ['set', 'p-set']) { $(id).textContent = SETTING_WORDS[lang].title; $(id).onclick = () => settings.open(); }
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
   // With others the first move is up to the dice, and nobody shares a screen.
-  choice('levels', T.level, party ? T.levels.slice(0, 3) : T.levels, party ? Math.min(level, 2) : level, (i) => { level = i; });
+  const others = party ? levels.filter((l) => l !== TWO) : levels;
+  choice('levels', T.level, others.map((l) => (l === TOP ? T.expert : T.levels[l])), Math.max(0, others.indexOf(party && level === TWO ? 2 : level)), (i) => { level = others[i]; });
   choice('firsts', T.first, T.firsts, first, (i) => { first = i; });
   $('firsts').hidden = !!party;
   if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
