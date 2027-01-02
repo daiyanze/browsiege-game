@@ -159,7 +159,7 @@ for (const b of all$('.back')) b.onclick = back;
 const ASIDE = '.does .aside, .no, .turns, .leaf button';
 /** What else the buttons below do: the key for each, what is printed on it, and the button of the gamepad. */
 const DEEDS: Record<string, [code: string, cap: string, button: PadButton]> = {
-  about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'], drop: ['Delete', 'Del', 'l3'],
+  about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], one: ['Digit1', '1', 'north'], two: ['Digit2', '2', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'], drop: ['Delete', 'Del', 'l3'],
 };
 /** Presses the button below that has this key. */
 function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
@@ -297,6 +297,8 @@ function arrive(): void {
   closet.go('who', 0);
   $('solo').focus({ preventScroll: true });
 }
+/** From the animals and the clothes back to that question. */
+$('askWay').onclick = () => $('solo').focus({ preventScroll: true });
 /** Whether the wardrobe is what one is at. */
 const robed = (): boolean => !game && (top().id === 'cast' || top().id === 'modes');
 $('shut').onclick = back;
@@ -467,6 +469,7 @@ const near: Near = new Near((r, locked) => {
 });
 $('byList').onclick = () => byNear(true); $('byCode').onclick = () => byNear(false);
 $('multi').hidden = !canMeet;
+if (!canMeet) { $('askWay').lastElementChild!.setAttribute('data-t', 'solo'); $('askWay').querySelector('[data-do=two]')!.remove(); }
 const say = (text: string): void => { $('partySay').textContent = text; };
 let typed = '';
 const code = (): void => all$('#code i').forEach((e, i) => { e.textContent = typed[i] ?? ''; e.classList.toggle('at', i === typed.length); });
@@ -939,7 +942,8 @@ function move(way: [number, number]): void {
     if (pages.turn(way[0], false)) {
       const row2 = pages.shown.slice(row * pages.cols, (row + 1) * pages.cols), line = row2.length ? row2 : pages.shown.slice(-pages.cols);
       to = way[0] > 0 ? line[0] : line[line.length - 1];
-    } else return;
+      // Before the first page there is who one is, and before the hall whether one goes alone.
+    } else if (way[0] < 0 && to?.closest('#mine')) { if (on.id === 'modes') to = $('solo'); } else return;
   }
   if (!to) return;
   to.focus({ preventScroll: true });
