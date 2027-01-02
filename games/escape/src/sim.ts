@@ -33,7 +33,7 @@ export let TIDE = 3;
 /** How much longer teammates wait for their gifts than a player. */
 export let LAG = 2.4;
 /** The most bytes a teammate brings along. */
-const PURSE = 650;
+const PURSE = 65;
 /** A jump: how fast it goes up, what pulls it down, and how fast it goes forward at least, so that
  * nobody is too slow for a hole. That makes 0.6 seconds, 90 across and 40 up. */
 const HOP = 267;
@@ -150,6 +150,8 @@ export interface State {
   /** How often a chapter may still be begun again, and seconds left until that happens. */
   tries: number; wipe: number;
   people: Person[]; popups: Popup[]; walls: FireWall[]; pals: Pal[]; bolts: Bolt[];
+  /** Parts of a byte that have not fallen yet. */
+  crumbs: number;
   /** Bytes on the floor: how many, and seconds left. */
   bytes: { id: number; x: number; y: number; ox: number; oy: number; n: number; t: number }[];
   slime: { x: number; y: number; t: number; net?: boolean }[];
@@ -277,7 +279,7 @@ export class Sim {
     let n = 0;
     for (let i = guns.length - 1; i > 0; i--) { const j = rng.int(i + 1); [guns[i], guns[j]] = [guns[j], guns[i]]; }
     this.s = {
-      tick: 0, seed, map, way, level, tries: this.plan.tries ?? 0, wipe: 0, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], bytes: [], slime: [],
+      tick: 0, seed, map, way, level, tries: this.plan.tries ?? 0, wipe: 0, rng: 0, next: 100, people, popups: [], walls: [], pals: [], bolts: [], bytes: [], crumbs: 0, slime: [],
       // Where which gun lies is different in every round.
       pickups: PICKUPS.map(([kind, c, r]) => ({ kind: kind === 'gun' ? guns[guns.length - 1 - (n++ % guns.length)] : kind, x: c * CELL + 20, y: r * CELL + 20, back: 0 })),
       stage: 0, phase: 'run', done: 0, board: 0, crash: foot, crashTo: foot, crashIn: 0,
@@ -723,8 +725,10 @@ export class Sim {
   }
 
   /** Leaves bytes where somebody went down, on firm ground. */
-  private drop(z: Body, n: number): void {
-    const { s } = this;
+  private drop(z: Body, more: number): void {
+    const { s } = this, n = Math.floor((s.crumbs += more) + 1e-6);
+    if (n < 1) return;
+    s.crumbs -= n;
     const [x, y] = this.cell(z.x, z.y) === VOID ? [z.bx, z.by] : [z.x, z.y];
     s.bytes.push({ id: s.next++, x, y, ox: x, oy: y, n, t: BYTE.secs });
     if (s.bytes.length > BYTE.most) s.bytes.shift();

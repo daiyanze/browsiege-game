@@ -34,7 +34,7 @@ const zh = {
   } as Record<StyleId, string>,
   table: '这一桌的对手', foes: '五种打法', anyone: '每局随机来五只动物，一只一种打法。开局后在菜单的规则里看谁是哪种。',
   book: [
-    { head: '目标', text: '每人 2,000 块 Cookie 开局，输光就离桌，最后剩下的人赢。这 2,000 块从你自己的 Cookie 里出，不够的用字节币 1:1 换，离桌时剩多少带走多少。练习桌的 Cookie 白送，不能带走。Cookie 和字节币不能买，也不能换钱。' },
+    { head: '目标', text: '每人 200 块 Cookie 开局，输光就离桌，最后剩下的人赢。这 200 块从你自己的 Cookie 里出，不够的用字节币 1:1 换，离桌时剩多少带走多少。练习桌的 Cookie 白送，不能带走。Cookie 和字节币不能买，也不能换钱。' },
     { head: '一手牌', text: '每人两张底牌，只有自己看得见。桌上先翻三张，再翻一张，再翻一张。每翻一次，大家轮流下注一次。' },
     { head: '轮到你时', text: '没人下注，可以过牌或者下注。有人下了，要么跟上同样多，要么加注，要么弃牌。弃了牌，之前下的就拿不回来。' },
     { head: '盲注', text: '庄家位（D）后面的两个人必须先下小盲和大盲。每 8 手涨一次，庄家位每手往后挪一位。' },
@@ -68,7 +68,7 @@ const en: Words = {
   },
   table: 'At this table', foes: 'Five ways to play', anyone: 'Every game brings five animals at random, each with its own way to play. Once it has begun, the rules in the menu say who is who.',
   book: [
-    { head: 'The goal', text: 'Everybody starts with 2,000 cookies and leaves when they are gone. The last one at the table wins. Those 2,000 are your own. Missing ones are changed from bytes, one for one, and you take home what is left. At the practice table they are free and stay there. Cookies and bytes cannot be bought or turned into money.' },
+    { head: 'The goal', text: 'Everybody starts with 200 cookies and leaves when they are gone. The last one at the table wins. Those 200 are your own. Missing ones are changed from bytes, one for one, and you take home what is left. At the practice table they are free and stay there. Cookies and bytes cannot be bought or turned into money.' },
     { head: 'A hand', text: 'Everybody gets two cards that only they can see. Three cards are turned up on the table, then one more, then the last. There is a round of betting before the first and after each of these.' },
     { head: 'Your turn', text: 'If nobody has bet, check or bet. If somebody has, call the same amount, raise it, or fold. When you fold, what you have put in is gone.' },
     { head: 'Blinds', text: 'The two players after the dealer button (D) must bet first, the small and the big blind. They go up every 8 hands, and the button moves on after each hand.' },
@@ -101,7 +101,7 @@ const fr: Words = {
   },
   table: 'À cette table', foes: 'Cinq façons de jouer', anyone: 'Chaque partie réunit cinq animaux au hasard, chacun avec sa façon de jouer. Une fois la partie lancée, les règles du menu disent qui joue comment.',
   book: [
-    { head: 'Le but', text: 'Chacun commence avec 2 000 cookies et quitte la table quand il n’en a plus. Le dernier gagne. Ces 2 000 cookies sont les vôtres. S’il en manque, des octets sont changés, un pour un, et vous repartez avec ce qui reste. À la table d’essai, ils sont offerts et y restent. On ne peut ni acheter ni échanger contre de l’argent les cookies et les octets.' },
+    { head: 'Le but', text: 'Chacun commence avec 200 cookies et quitte la table quand il n’en a plus. Le dernier gagne. Ces 200 cookies sont les vôtres. S’il en manque, des octets sont changés, un pour un, et vous repartez avec ce qui reste. À la table d’essai, ils sont offerts et y restent. On ne peut ni acheter ni échanger contre de l’argent les cookies et les octets.' },
     { head: 'Une main', text: 'Chacun reçoit deux cartes qu’il est seul à voir. On retourne trois cartes sur la table, puis une, puis la dernière. On mise avant les premières et après chaque étape.' },
     { head: 'À votre tour', text: 'Si personne n’a misé : parole ou miser. Sinon : suivre le même montant, relancer ou passer. En passant, vous perdez ce que vous avez déjà mis.' },
     { head: 'Les blindes', text: 'Les deux joueurs après le bouton (D) misent d’office la petite et la grosse blinde. Elles montent toutes les 8 mains, et le bouton avance à chaque main.' },
@@ -134,7 +134,7 @@ const de: Words = {
   },
   table: 'An diesem Tisch', foes: 'Fünf Spielweisen', anyone: 'In jedem Spiel kommen fünf zufällige Tiere, jedes mit eigener Spielweise. Sobald es läuft, steht in den Regeln im Menü, wer wie spielt.',
   book: [
-    { head: 'Das Ziel', text: 'Alle beginnen mit 2.000 Cookies und gehen, wenn sie keine mehr haben. Wer übrig bleibt, gewinnt. Die 2.000 bringst du selbst mit. Fehlende werden eins zu eins aus Bytes getauscht, und was übrig ist, nimmst du mit. Am Übungstisch sind sie geschenkt und bleiben dort. Cookies und Bytes kann man nicht kaufen und nicht zu Geld machen.' },
+    { head: 'Das Ziel', text: 'Alle beginnen mit 200 Cookies und gehen, wenn sie keine mehr haben. Wer übrig bleibt, gewinnt. Die 200 bringst du selbst mit. Fehlende werden eins zu eins aus Bytes getauscht, und was übrig ist, nimmst du mit. Am Übungstisch sind sie geschenkt und bleiben dort. Cookies und Bytes kann man nicht kaufen und nicht zu Geld machen.' },
     { head: 'Eine Hand', text: 'Jeder bekommt zwei Karten, die nur er sieht. Auf dem Tisch werden drei Karten aufgedeckt, dann eine, dann die letzte. Gesetzt wird vor den ersten und nach jedem Aufdecken.' },
     { head: 'Wenn du dran bist', text: 'Hat niemand gesetzt, kannst du schieben oder setzen. Sonst gehst du mit, erhöhst oder steigst aus. Beim Aussteigen ist weg, was du schon gesetzt hast.' },
     { head: 'Blinds', text: 'Die beiden nach dem Dealer-Button (D) müssen zuerst setzen, den Small und den Big Blind. Sie steigen alle 8 Hände, und der Button wandert nach jeder Hand weiter.' },
@@ -167,7 +167,7 @@ const pt: Words = {
   },
   table: 'Nesta mesa', foes: 'Cinco jeitos de jogar', anyone: 'Cada partida traz cinco animais ao acaso, cada um com seu jeito de jogar. Depois de começar, as regras no menu dizem quem joga como.',
   book: [
-    { head: 'O objetivo', text: 'Todos começam com 2.000 cookies e saem quando eles acabam. Quem sobra vence. Esses 2.000 são seus. Se faltarem, bytes são trocados, um por um, e você leva o que sobrar. Na mesa de treino, eles são de graça e ficam lá. Não dá para comprar cookies e bytes nem trocar por dinheiro.' },
+    { head: 'O objetivo', text: 'Todos começam com 200 cookies e saem quando eles acabam. Quem sobra vence. Esses 200 são seus. Se faltarem, bytes são trocados, um por um, e você leva o que sobrar. Na mesa de treino, eles são de graça e ficam lá. Não dá para comprar cookies e bytes nem trocar por dinheiro.' },
     { head: 'Uma mão', text: 'Cada um recebe duas cartas que só ele vê. Três cartas são abertas na mesa, depois mais uma, depois a última. Há apostas antes das primeiras e depois de cada abertura.' },
     { head: 'Na sua vez', text: 'Se ninguém apostou, passe ou aposte. Se alguém apostou, pague o mesmo valor, aumente ou desista. Quem desiste perde o que já colocou.' },
     { head: 'Blinds', text: 'Os dois depois do botão (D) são obrigados a apostar primeiro, o small e o big blind. Eles sobem a cada 8 mãos, e o botão anda depois de cada mão.' },

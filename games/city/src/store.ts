@@ -1,7 +1,7 @@
 // Save data and messaging. Inside the extension this uses chrome.storage and the service
 // worker. In the plain-page test harness (no extension APIs) it falls back to memory.
 import { keep, kept } from '../../../shared/engine';
-import { purseIn } from '../../../shared/content/coins';
+import { lighten, purseIn } from '../../../shared/content/coins';
 import { Profile } from './types';
 import { KeySet, readKeys } from './keys';
 
@@ -62,7 +62,8 @@ export const saveKeysHere = (now: KeySet | null, mod = ''): void => keep(KEYS_KE
 
 // ---- byte coins ------------------------------------------------------------------
 
-const PURSE_KEY = 'byte-coins';
+/** `HEAVY_KEY`: from when everything cost ten times as much. */
+const PURSE_KEY = 'byte-purse', HEAVY_KEY = 'byte-coins';
 
 /**
  * On a page of somebody else the purse is kept by the extension, never in the storage of that page. It is not the purse of our
@@ -71,7 +72,7 @@ const PURSE_KEY = 'byte-coins';
 export async function openPurse(): Promise<() => void> {
   if (!ext()) { purseIn(null, () => {}); return () => {}; }
   let text: string | null = null;
-  try { const v = (await chrome.storage.local.get(PURSE_KEY))[PURSE_KEY]; if (typeof v === 'string') text = v; } catch { /* starts over */ }
+  try { const all = await chrome.storage.local.get([PURSE_KEY, HEAVY_KEY]), v = all[PURSE_KEY], old = all[HEAVY_KEY]; text = typeof v === 'string' ? v : typeof old === 'string' ? lighten(old) : null; } catch { /* starts over */ }
   const fresh = purseIn(text, (now) => { try { chrome.storage.local.set({ [PURSE_KEY]: now }).catch(() => {}); } catch { /* the extension was reloaded under us */ } });
   // Another tab has earned some.
   const on = (all: Record<string, chrome.storage.StorageChange>, area: string) => { const v = area === 'local' ? all[PURSE_KEY]?.newValue : null; if (typeof v === 'string') fresh(v); };

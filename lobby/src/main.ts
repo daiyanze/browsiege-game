@@ -4,7 +4,7 @@
 import { CAST, GAMES, MODS } from 'virtual:cast';
 import { Keys, Nudges, Pad, Thumbs, ahead, picture as pace, type PadButton, type PadCap } from '../../shared/engine';
 import { coins, cookies } from '../../shared/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
+import { COIN_SVG, COIN_WORDS, short } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Ask } from './ask';
@@ -338,7 +338,7 @@ const bank = new Bank({ say: toast, sing, shown: () => purse() });
 /** Next to one's face. */
 function purse(): void {
   const all = [coins(), cookies()], text = COIN_WORDS[prefs.lang].owned(all[0], all[1]);
-  all$('.bytes i').forEach((e, i) => { e.textContent = new Intl.NumberFormat(LANGS[prefs.lang][0], all[i % 2] < 1e6 ? {} : { notation: 'compact', maximumFractionDigits: 1 }).format(all[i % 2]); });
+  all$('.bytes i').forEach((e, i) => { e.textContent = short(all[i % 2]); });
   for (const e of all$('.card')) { e.setAttribute('aria-label', `${prefs.name}. ${text}. ${t().trade}`); e.title = text; }
 }
 function money(): void { lay('bank'); bank.open(); }

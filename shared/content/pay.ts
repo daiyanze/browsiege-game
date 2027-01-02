@@ -1,7 +1,7 @@
 // What a round pays into the purse, and what the player sees of it. Only for pages: the rules of a game know nothing of coins.
-// Each game says in its own src/coins.ts what its rounds are worth, as sums over the state, so that `bun run auto` can count too.
+// Each game says in its own src/coins.ts what its rounds are worth, as sums over the state, so that `bun run auto` can count too. Those figures are tenths of a coin.
 import { picture } from '../engine';
-import { coins, earn, TIMES, type Effort } from './coins';
+import { coins, earn, TENTH, TIMES, type Effort } from './coins';
 import { COIN_SVG, COIN_WORDS, drawCoin } from './coin-words';
 
 /** The steps of difficulty: three, as most games have them, and a fourth for computers that are better still. */
@@ -24,7 +24,7 @@ export class Pay {
   got = 0;
 
   /** A new round. `made` is what one that goes on from an earlier visit has already been paid for. */
-  begin(effort: Effort, made = 0): void { this.times = TIMES[effort]; this.most = made; this.paid = Math.floor(made * this.times); this.got = 0; this.won = false; }
+  begin(effort: Effort, made = 0): void { this.times = TIMES[effort] * TENTH; this.most = made; this.paid = Math.floor(made * this.times + 1e-6); this.got = 0; this.won = false; }
   /**
    * What the player has made so far, all of the round together. Can be called as often as one likes: only what is new is paid, at
    * once, so that it stays with whoever leaves early. Going back to an earlier save pays nothing twice. Returns the new coins.
@@ -91,7 +91,7 @@ export class Drops {
     if (n <= 0) return;
     this.owed = 0;
     this.sums.push({ n, t: this.still || !at ? 0 : -LIE - FLY });
-    if (at && !this.still) for (let i = Math.min(8, 1 + Math.floor(n / 5)); i > 0 && this.bits.length < 60; i--) {
+    if (at && !this.still) for (let i = Math.min(8, 1 + n * 2); i > 0 && this.bits.length < 60; i--) {
       this.bits.push({ x: at[0], y: at[1], vx: (Math.random() - 0.5) * 220, vy: -160 - Math.random() * 180, floor: at[1] + 14 + Math.random() * 16, t: -Math.random() * 0.12, turn: Math.random() });
     }
     if (this.on) return;
