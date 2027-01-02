@@ -447,6 +447,24 @@ async function rules() {
     for (let t = 0; t < 60 * 120; t++) { const { o } = show.step(1 / 60); fine &&= [o.hip, ...o.ball, ...o.h0, ...o.h1].every(Number.isFinite); if (show.now && show.now !== was) seen.push(show.now); was = show.now; }
     check(`${role} shows all it can do with the ball`, fine && seen.length > 15 && SHOWS[role].every((k) => seen.includes(k)) && seen.every((k, i) => SHOWS[role].includes(k) && k !== seen[i - 1]), [...new Set(seen)].join());
   }
+  // Between the legs, behind the back and in front: two or three times from paw to paw without a stop, each in well under half a second.
+  {
+    const { sim } = alone(HEROES.find((h) => HERO_OF[h].role === 'PG')), show = new Show(sim), runs = {}; let run = null, was = null, jump = 0, rest = 0;
+    for (let t = 0; t < 60 * 240; t++) {
+      const { o } = show.step(1 / 60), b = o.ball;
+      if (show.now !== run?.k) { if (run?.k) (runs[run.k] ??= []).push(run); run = show.now ? { k: show.now, ticks: 0, over: 0, side: 0, still: 0 } : null; }
+      if (run && ['under', 'behind', 'cross'].includes(run.k)) {
+        run.ticks++;
+        const side = Math.abs(b[0]) < 4 ? run.side : Math.sign(b[0]);
+        if (run.side && side !== run.side) run.over++;
+        run.side = side;
+        if (was && run.ticks > 1) { const far = Math.hypot(b[0] - was[0], b[1] - was[1], b[2] - was[2]); jump = Math.max(jump, far); run.still = far < 0.4 ? run.still + 1 : 0; rest = Math.max(rest, run.still); }
+      }
+      was = [...b];
+    }
+    const all = ['under', 'behind', 'cross'].flatMap((k) => runs[k] ?? []), counts = [...new Set(all.map((r) => r.over))].sort();
+    check('between the legs and behind the back go over two or three times in one quick flow', all.length > 8 && ['under', 'behind'].every((k) => runs[k]?.length) && counts.join() === '2,3' && all.every((r) => r.ticks / r.over < 26) && rest < 5 && jump < 9, `${all.length} runs, ${counts.join('/')} times, ${Math.max(...all.map((r) => r.ticks / r.over)).toFixed(1)} ticks each, at most ${jump.toFixed(1)} a tick, ${rest} ticks still`);
+  }
   // Practice: nobody in the way, one to get past, one to stop; always the same side again, without a clock.
   for (const drill of DRILLS) {
     const teams = lineup('badger', new Rng(4), 2), sim = new Sim(4, teams, [teams[0].indexOf('badger')], [0.6, 0.6], { drill }), me = sim.s.humans[0], p = sim.s.players[me], side = drill === 'defend' ? 1 : 0;

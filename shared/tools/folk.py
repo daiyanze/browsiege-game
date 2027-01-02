@@ -136,7 +136,8 @@ def main():
         for i, leg in enumerate(legs[k]):
             at = k * 15 + i
             out[below + at // 20 * tall:below + (at // 20 + 1) * tall, at % 20 * W:(at % 20 + 1) * W] = leg
-        out[-1, k] = (*fur(sheet, k), 255)
+        # A panda is white, but its arms are black, and arms are what this colour is for.
+        out[-1, k] = (*((44, 42, 54) if k == 24 else fur(sheet, k)), 255)
     img = Image.fromarray(out)
     img.save('shared/assets/folk.png', optimize=True)
     if len(sys.argv) > 1:
