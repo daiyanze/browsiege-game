@@ -63,6 +63,10 @@ export function replay<P extends Position>(game: BoardGame<P>, variant: string |
   for (const m of log) if (m >= 0) p.play(m); else { const e = -1 - m; p.set?.(Math.floor(e / EDIT), (e % EDIT) - EDIT / 2); }
   return p;
 }
+/** What the computer is asked: a position as the way there, how good it is, and its luck. */
+export interface Question { variant: string | undefined; log: number[]; level: number; seed: number }
+/** The move it makes, after `share` of its usual work. */
+export const answer = <P extends Position>(game: BoardGame<P>, q: Question, share: number): number => game.think(replay(game, q.variant, q.log), q.level, q.seed, share);
 
 export type Act = { do: 'move'; m: number } | { do: 'give' } | { do: 'back' } | { do: 'draw' } | { do: 'yes' } | { do: 'no' };
 export interface MatchState {

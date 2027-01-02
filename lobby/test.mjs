@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `steady`, `title`, `keys`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `steady`, `title`, `keys`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `crowd`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -9,10 +9,10 @@ import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
-import { plug } from '../test/gamepad.mjs';
+import { padIn, plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
 import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, part as partOf } from './src/hall/plan.ts';
-import { ROOM } from '../shared/online/room.ts';
+import { ROOM, SERVED } from '../shared/online/room.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -759,6 +759,93 @@ if (part('server')) {
   await a.context().close(); await c.context().close();
 }
 
+// As many as a server lets in. Two of them have the page, the others are only their side of the line: 64 pages do not fit on one machine.
+if (part('crowd')) {
+  // What a room asks of a page.
+  const quiet = { addEventListener() {}, removeEventListener() {} };
+  globalThis.document ??= { ...quiet, visibilityState: 'visible', hidden: false }; globalThis.window ??= { ...quiet };
+  globalThis.addEventListener ??= quiet.addEventListener; globalThis.removeEventListener ??= quiet.addEventListener;
+  const { Room } = await import('syndroo/lan'), { meetWires } = await import('../shared/online/wires.ts');
+  const { start: begin } = await import('../games/busyline/online.test.mjs'), { online } = await import('../games/busyline/src/online.ts'), own = addresses().length ? undefined : () => ['127.0.0.1'];
+  const line = () => { const ears = new Set(), w = makeWires((e) => { for (const f of [...ears]) f(e); }, own); return { ...w, on: (f) => { ears.add(f); return () => ears.delete(f); } }; };
+  const door = line(), house = await openHouse(door, { busyline: online }, () => {}), { code } = house.now;
+  let pad = null;
+  const enter = async (device, locale, kept, plugs = false) => {
+    const page = await (await browser.newContext({ ...device, locale })).newPage();
+    if (plugs) pad = await plug(page, 'xbox');
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (e) => check('crowd: no errors', false, e.message));
+    await page.addInitScript((k) => { if (window.top === window) localStorage.lobby = JSON.stringify({ shadows: false, look: 'low', ...k }); }, kept);
+    await wired(page);
+    await page.goto(URL); await ready(page); await press(page, '#enter', '#multi');
+    await page.evaluate((c) => { for (const k of c) window.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: `Key${k}`, bubbles: true })); }, code);
+    await page.waitForSelector('#room:not([hidden])');
+    return page;
+  };
+  const a = await enter({ viewport: { width: 1100, height: 700 } }, 'en-US', { hero: 'fox', tint: 1, name: 'Ann' }, true), b = await enter(devices[PHONE], 'zh-CN', { hero: 'croc', tint: 2, name: 'Bob' });
+  const rooms = [], heroes = ['badger', 'fox', 'croc', 'squirrel'], me = (i, more = {}) => ({ t: 'me', name: `N${i}`, hero: heroes[i % 4], tint: i % 8, in: '', sat: 0, cup: 0, on: {}, has: [], den: false, wish: '', lock: false, ...more });
+  let bytes = 0, texts = 0;
+  for (let i = 0; i < SERVED - 2; i++) {
+    const w = line(), on = w.on; w.on = (f) => on((e) => { if (i === 5 && e.what === 'heard') { bytes += e.line.length; texts++; } f(e); });
+    const r = await Room.join(code, { ...ROOM, meet: meetWires(w), name: `N${i}` });
+    r.say(me(i)); rooms.push(r);
+  }
+  check('crowd: a server takes 64', house.now.people === SERVED, house.now.people);
+  check('crowd: and then it is full', await Room.join(code, { ...ROOM, meet: meetWires(line()), name: 'late' }).then(() => '', (e) => e.why) === 'full');
+  const start = performance.now(), last = new Map(), mid = await a.evaluate(() => [window.__hall.me.x * 100, window.__hall.me.z * 100 - 1000]);
+  const walk = setInterval(() => { const t = (performance.now() - start) / 1000; rooms.forEach((r, i) => { const p = [Math.round(mid[0] + (300 + i * 15) * Math.sin(i + t / 4)), Math.round(mid[1] + (200 + i * 10) * Math.cos(i + t / 4)), 0, i % 4, 1]; last.set(r.me, p); r.say({ t: 'at', p }, { to: -1 }); }); }, 160);
+  const all = (page) => page.waitForFunction((n) => window.__hall.friends.size === n && document.querySelectorAll('#heads span').length === n + 1, SERVED - 1).then(() => true, () => false);
+  check('crowd: everybody is seen by both', (await Promise.all([a, b].map(all))).every(Boolean), `${await a.evaluate(() => window.__hall.friends.size)} ${await b.evaluate(() => window.__hall.friends.size)}`);
+  bytes = texts = 0; await a.waitForTimeout(4000);
+  check('crowd: with few messages for each of them', texts / 4 < 20 && bytes / 4 < 20000, `${Math.round(texts / 4)} a second, ${(bytes / 4000).toFixed(1)} KB a second`);
+  clearInterval(walk); await a.waitForTimeout(900);
+  const off = await a.evaluate((l) => Math.max(...l.map(([id, [x, z]]) => { const f = window.__hall.friends.get(id); return f ? Math.hypot(f.x - x / 100, f.z - z / 100) : 99; })), [...last]);
+  check('crowd: and everybody stands where they are', off < 0.5, off.toFixed(2));
+  const named = await a.evaluate(() => [...document.querySelectorAll('#heads span')].filter((e) => getComputedStyle(e).visibility !== 'hidden').length);
+  check('crowd: only those close by have their name over them', named >= 5 && named <= 12, named);
+  await a.screenshot({ path: 'dist/lobby-crowd-hall.png' });
+  // The list of everybody: by keys, by touch and by gamepad it turns its pages.
+  const names = (page, list) => page.evaluate((l) => [...document.querySelectorAll(`#${l} b`)].map((e) => e.textContent).filter(Boolean), list);
+  const cut = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1; }).map((e) => e.id || e.textContent.slice(0, 20)).join(), sel);
+  const through = async (page, list, next) => { const seen = new Set(); for (let i = 0; i < 8; i++) { for (const n of await names(page, list)) seen.add(n); await next(); await page.waitForTimeout(60); } return seen.size; };
+  await press(a, '#room'); await shows(a, '#mates');
+  check('crowd: keys leaf through everybody', await through(a, 'mateList', () => a.keyboard.press('x')) === SERVED); await a.screenshot({ path: 'dist/lobby-crowd-mates.png' });
+  await a.bringToFront(); const leaf1 = await a.locator('#matePage').innerText(); await pad.press('l2'); check('crowd: and a gamepad', leaf1 === '8 / 8' && await a.locator('#matePage').innerText() === '7 / 8', leaf1);
+  await press(b, '#room'); await shows(b, '#mates');
+  const inList = await cut(b, '#mates *'); check('crowd: and so do fingers', await through(b, 'mateList', () => b.locator('#talkNew').tap({ timeout: 1500 }).catch(() => {})) === SERVED && !inList, inList); await b.screenshot({ path: 'dist/lobby-crowd-mates-phone.png' });
+  for (const p of [a, b]) { await press(p, '#talkDen'); await shows(p, '#den'); }
+  rooms.forEach((r, i) => r.say(me(i, { den: true, wish: 'busyline' })));
+  check('crowd: in the room without a hall too, all want the same', await a.waitForFunction(() => /62/.test(document.getElementById('denLine').textContent)).then(() => true, () => false), await a.locator('#denLine').innerText());
+  check('crowd: keys leaf there', await through(a, 'denList', () => a.keyboard.press('e')) === SERVED);
+  await a.bringToFront(); await pad.press('l1'); check('crowd: a gamepad there too', await a.locator('#denLeaf b').innerText() === '7 / 8', await a.locator('#denLeaf b').innerText());
+  let bad = ''; for (const [page, sizes] of [[a, [[1100, 700], [800, 470], [480, 480]]], [b, [[390, 664], [320, 568], [750, 342]]]]) for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); const c = await cut(page, '#den :is(button,b,p,h2)'); if (c) bad += `${width}x${height} ${c}; `; await page.screenshot({ path: `dist/lobby-crowd-den-${width}.png` }); }
+  await b.setViewportSize({ width: 390, height: 664 }); await a.setViewportSize({ width: 1100, height: 700 });
+  check('crowd: nothing is cut off', !bad, bad);
+  for (let i = 0; i < 8; i++) await b.locator('#denLeaf button').first().tap({ timeout: 500 }).catch(() => {});
+  check('crowd: and fingers', await through(b, 'denList', () => b.locator('#denLeaf button').last().tap({ timeout: 500 }).catch(() => {})) === SERVED);
+  // All at one table.
+  const party = (p, fn) => p.frames().find((f) => /games\/busyline/.test(f.url())).waitForFunction(fn, null, { timeout: 20000 }).then(() => true, () => false), inside = (p) => p.frames().find((f) => /games\/busyline/.test(f.url()));
+  for (const p of [a, b]) { await p.evaluate(() => { location.hash = 'busyline'; }); await p.waitForFunction(() => document.getElementById('wait').hidden && document.querySelector('#stage iframe')?.contentWindow.__party, null, { timeout: 30000 }); }
+  rooms.forEach((r, i) => { r.say(me(i, { in: 'busyline', sat: 1000 + i })); r.say({ t: 'table', g: 'busyline', d: { p: 'party', d: { k: 'card', ready: true, round: 0, pick: i % 4, versus: false, last: 0 } } }); });
+  for (const p of [a, b]) await begin(inside(p));
+  check('crowd: 64 sit at one table, in two teams', await party(a, () => window.__party.table.people.length === 64 && window.__party.teams.all.every((t) => t.length === 32)), await inside(a).evaluate(() => JSON.stringify([window.__party.table.people.length, window.__party.teams.size, window.__party.teams.all.map((t) => t.length)])));
+  bad = ''; for (const [page, sizes] of [[a, [[1100, 700], [800, 470], [480, 480]]], [b, [[390, 664], [320, 568], [750, 342]]]]) for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(150); await inside(page).evaluate(() => window.__party.draw()); await page.waitForTimeout(150);
+    const c = await inside(page).evaluate(() => { const out = [...document.querySelectorAll('.party :is(button,li,p)')].filter((e) => { const r = e.getBoundingClientRect(), s = (e.closest('.teams') ?? e.closest('.party')).getBoundingClientRect(); return r.top < s.top - 1 || r.bottom > s.bottom + 1 || r.right > innerWidth; }).map((e) => e.textContent.slice(0, 12)); return out.join(); });
+    if (c) bad += `${width}x${height} ${c}; `; await page.screenshot({ path: `dist/lobby-crowd-party-${width}.png` });
+  }
+  await b.setViewportSize({ width: 390, height: 664 }); await a.setViewportSize({ width: 1100, height: 700 });
+  check('crowd: the panel fits without scrolling', !bad, bad);
+  await a.bringToFront(); await inside(a).evaluate(() => { window.__party.draw(); document.querySelector('.party [data-key=more]').focus(); }); await a.keyboard.press('Enter');
+  check('crowd: keys turn its pages', await inside(a).evaluate(() => window.__party.page) === 1);
+  await padIn(inside(a)).press('south'); check('crowd: and a gamepad', await inside(a).evaluate(() => window.__party.page) === 2, await inside(a).evaluate(() => `${window.__party.page} ${document.activeElement.dataset.key}`));
+  await inside(b).locator('.party [data-key=more]').tap(); check('crowd: and fingers', await inside(b).evaluate(() => window.__party.page) === 1);
+  await inside(a).locator('.party .go').click();
+  const goes = () => { const { live, deal } = window.__party; return live && live.lead === -1 && !live.waiting && deal.who.length === 64; };
+  check('crowd: and all play one round that the server leads', await party(a, goes) && await party(b, goes)); await a.waitForTimeout(1500); await a.screenshot({ path: 'dist/lobby-crowd-round.png' });
+  for (const r of rooms) r.leave(); house.close(); await a.context().close(); await b.context().close();
+}
+
 // Writing and talking: somebody at a computer who was alone in the hall, a phone, and somebody with a gamepad. 0 is that, 1 the rooms on every screen.
 if (part('talk') && +from === 0) {
   const come = async (device, name, tint, more = async () => {}) => (await open(device, name === 'Bea' ? 'de-DE' : 'en-US', async (p) => { await wired(p); return more(p); }, { to: 'title', together: false, kept: { hero: 'fox', name, tint, shadows: false, look: 'low' } }));
@@ -978,7 +1065,7 @@ if (part('near')) {
   const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: ROOM.version, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
   put(0, { p: 8 }); put(1, { l: 1 }); put(2, { v: 7 }); put(3, { n: '<b id=evil>x</b>WWWWWWW', b: 1, d: { in: '<i>' } }); put(4, { d: { in: 'pool' } }); put(5, { d: 7 });
   check('rooms one cannot go into are there too, with the reason', await rooms(a, 6) && await says(a, 'full · .*closed · .*other version · .*server · ') && await a.locator('#evil').count() === 0, await text(a, '#nearList'));
-  for (const [n, want] of [[0, /8/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }
+  for (const [n, want] of [[0, /full/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }
   await a.evaluate(() => document.querySelector('#nearList button').focus()); for (let i = 0; i < 5; i++) await a.keyboard.press('ArrowDown');
   check('keys: one gets to the last of many, and sees it', await a.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), l = document.getElementById('near').getBoundingClientRect(); return e === document.querySelector('#nearList').lastChild && r.top >= l.top - 4 && r.bottom <= l.bottom + 4; }), await focus(a));
   for (const p of [b, c, d]) await p.context().close();

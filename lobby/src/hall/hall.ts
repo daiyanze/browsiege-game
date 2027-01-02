@@ -28,7 +28,9 @@ interface Friend extends Body { row: number; face: number; tint: number; y: numb
 /** The colours of the players, which tell them apart. */
 export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#ff9a3c', '#ff8fc7', '#45d9d9'];
 /** So many can be here besides oneself. */
-const FRIENDS = 7;
+/** As many others as a server lets in, and how many different looks they can have at once besides those of the guests. */
+const FRIENDS = 63;
+const LOOKS = 31;
 /** How high what stands at a place is, for whoever points at it, and how high the arrow over it is. */
 const HIGH: Record<string, [high: number, arrow: number]> = {
   spring: [3, 4.2], till: [3.4, 4.1], snack: [3.4, 4.1],
@@ -97,6 +99,9 @@ export class Hall {
   private stale = new Set<number>();
   private folk: Atlas;
   private faces: Spot[] = [];
+  /** Where an animal without anything on is already, and what the places for others show. */
+  private plain = new Map<number, number>();
+  private looks: string[] = [];
   private people: Cards;
   private behind: Cards;
   private marks: Atlas;
@@ -232,10 +237,11 @@ export class Hall {
     this.sat();
     const guests = 30, room = this.sitters.length + (loose ? 400 : ROOM ? MOB - 20 : 0), all = Math.round(cast.height / CELL.h);
     // Two columns, so that it stays far below what any phone can take.
-    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + FRIENDS) / 2) + 8, true, 2);
+    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + LOOKS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
     // There are more of them than animals, so some come twice.
-    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
+    for (let i = 0; i <= guests + SEATS.length + LOOKS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
+    for (let i = 1; i <= guests + SEATS.length; i++) this.plain.set(rest[(i - 1) % rest.length], i);
     const extra = this.folk.add(extras());
     this.people = new Cards(stage, this.folk, guests + 12 + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
@@ -251,9 +257,9 @@ export class Hall {
     add('shade', art.glow('#1b0d22b0')); TINTS.forEach((c, i) => add(`ring${i}`, art.ring(c))); add('arrow', art.arrow()); add('bubble', art.bubble()); add('hoop', art.ball('hoop')); add('foot', art.ball('foot'));
     add('warm', art.glow('#ffd9a066')); add('letter', art.letter()); for (let i = 1; i <= 3; i++) add(`cup${i}`, art.cup(i)); for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
     this.names = new Cards(stage, this.room.signs, PLACES.length + (loose ? 200 : 4), 'lie');
-    this.glows = new Cards(stage, a, 92 + room, 'lie');
-    this.flat = new Cards(stage, a, 80 + room, 'lie');
-    this.things = new Cards(stage, a, 200 + room, 'stand');
+    this.glows = new Cards(stage, a, 92 + FRIENDS + room, 'lie');
+    this.flat = new Cards(stage, a, 80 + FRIENDS * 2 + room, 'lie');
+    this.things = new Cards(stage, a, 200 + FRIENDS + room, 'stand');
     this.icons = new Cards(stage, a, 4, 'face', false, true);
     this.lights = new Blocks(stage, Math.max(3200, this.room.bulbs.length + 900) + (loose ? 6000 : 0), false);
     this.bits = new Blocks(stage, 540 + room * 4);
@@ -296,15 +302,26 @@ export class Hall {
     let f = this.friends.get(id);
     const fresh = !f;
     if (!f) {
-      const used = new Set([...this.friends.values()].map((o) => o.face)), face = Array.from({ length: FRIENDS }, (_, i) => this.guests.length + SEATS.length + 1 + i).find((i) => !used.has(i));
-      if (face === undefined) return;
-      f = { ...DOOR, y: 0, way: 2, step: 0, moves: false, row, face, tint, away, cup, on, has, to: { ...DOOR, y: 0 } };
+      if (this.friends.size >= FRIENDS) return;
+      f = { ...DOOR, y: 0, way: 2, step: 0, moves: false, row, face: 0, tint, away, cup, on, has, to: { ...DOOR, y: 0 } };
       this.friends.set(id, f);
     }
     const other = JSON.stringify(on) !== JSON.stringify(f.on);
     f.tint = tint; f.away = away; f.cup = cup; f.on = on; f.has = has;
-    if (fresh || other || row !== f.row) this.folk.swap(this.faces[f.face], this.strip(row, on));
+    if (fresh || other || row !== f.row) { f.face = 0; f.face = this.faceOf(row, on); }
     f.row = row;
+  }
+  /** Those who look the same share one picture. With too many different ones somebody is seen without what they have on. */
+  private faceOf(row: number, on: Outfit): number {
+    const look = JSON.stringify([row, on]), first = this.guests.length + SEATS.length + 1, used = new Set([...this.friends.values()].map((o) => o.face));
+    let i = this.looks.indexOf(look);
+    if (i >= 0) return first + i;
+    if (this.friends.size >= 8 && !Object.keys(on).length && this.plain.has(row)) return this.plain.get(row)!;
+    i = Array.from({ length: LOOKS }, (_, n) => n).findIndex((n) => !used.has(first + n));
+    if (i < 0) return this.plain.get(row) ?? 1;
+    this.looks[i] = look;
+    this.folk.swap(this.faces[first + i], this.strip(row, on));
+    return first + i;
   }
   unfriend(id: number): void { this.friends.delete(id); this.fx.forget(id); }
   /** Something that somebody has just let off. Oneself has the number -1. */

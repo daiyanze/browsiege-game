@@ -11,6 +11,7 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",
+    "assemblyscript": "0.28.22",
     "esbuild": "^0.28.2",
     "multicast-dns": "7.2.5",
     "playwright-core": "^1.63.0",
@@ -18,6 +19,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "syndroo": "0.8.0"
+    "syndroo": "0.9.0"
   }
 }

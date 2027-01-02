@@ -3,7 +3,7 @@
 四个人各拿 13 张，2 最大，用同样张数的更大的牌压过别人，最先出完就赢。你对三个电脑，三档难度，五种语言。只记分，不下注。游戏里不写“大老二”和 Big Two。官网用 `<html data-hall>` 写“返回列表”去的地址。规则和出处见方案文档：https://claude.ai/artifact/LddmVydxSZFyRyQsZmAkZd 。
 
 - `bun build.mjs --maximize` 只生成 `dist/maximize/`（`index.html` 和 `maximize.js`），直接打开就能玩。
-- `src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
+- `src/rules.ts` 是规则，`bots.ts` 是电脑，`mind.ts` 是电脑怎么看一手牌、怎么在心里把一局打到底，编译成 WebAssembly（`mind.wasm.ts`），改完要重新编译，见根目录 README“电脑的重活用 WebAssembly”，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
 - 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“红十”也会变，两款的测试都要跑。这一款自己的样式在 `page.html` 的第二个 `<style>`。
 
 ## 规则
@@ -17,7 +17,7 @@
 ## 电脑
 
 - 电脑只拿 `view()` 给的内容，看不到别人的牌，测试里换掉别人的牌查过。以后联机也只发这个。
-- 三档在 `SKILLS`：轻松看不准，也不留牌；普通会算剩下的牌还要几轮；难的按看到的牌猜几种发法，把每种打到底再选。
+- 三档在 `SKILLS`：轻松看不准，也不留牌；普通会算剩下的牌还要几轮；难的按看到的牌猜 60 种发法，把每种打到底再选（换成 WebAssembly 前是 12 种，现在每局平均多赢约 0.5 分，想得还更快）。
 - 调平衡：`bun games/maximize/tools/balance.mjs [局数] [水平] [水平]`；`bun run auto maximize` 一起跑完并给结论。
 - 用上面的分数打到 30 分，电脑互打平均 5.3 局。一个难的对三个普通的，3600 局里赢 38%，每局少罚约 0.5 分（误差 ±0.22）；默认局数少，`bun run auto` 会说看不准，要看准用 `--long`。
 
@@ -34,7 +34,7 @@
 
 ## 测试
 
-`bun games/maximize/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，`words fr` 只查一种语言。要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
+`bun games/maximize/test.mjs`，加 `rules`、`wasm`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，`words fr` 只查一种语言。要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
 
 ## Mod
 

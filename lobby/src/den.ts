@@ -8,6 +8,7 @@ import { prefs } from './prefs';
 import { WORDS } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+/** As many on one page. A server has room for more. */
 const SEATS = 8;
 const put = (text: string, what: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k) => String(what[k] ?? all));
 const titleOf = (id: string): string => GAMES.find((g) => g.id === id)?.name[prefs.lang] ?? '';
@@ -47,6 +48,7 @@ interface Asks {
 export class Den {
   /** They stay, so that a press is not lost when somebody says something meanwhile. */
   private cards: HTMLButtonElement[];
+  private page = 0;
   private now: Choice = { game: '', votes: 0, lead: -1, on: 0 };
   constructor(private asks: Asks) {
     this.cards = Array.from({ length: SEATS }, () => {
@@ -57,8 +59,20 @@ export class Den {
       $('denList').append(e);
       return e;
     });
+    for (const b of this.turns) b.onclick = () => this.by(Number(b.dataset.by));
     $('denPick').onclick = () => asks.browse();
     $('denGo').onclick = () => this.go();
+  }
+  private get turns(): HTMLButtonElement[] { return [...$('denLeaf').querySelectorAll('button')]; }
+  /** To another page of people. False when there is none. */
+  by(way: number): boolean {
+    const to = this.page + way;
+    if (to < 0 || to * SEATS >= (this.asks.company()?.all.length ?? 0)) return false;
+    this.page = to;
+    this.show();
+    // Whatever had the focus may be nobody now, or the button at the end.
+    if ((document.activeElement as HTMLButtonElement | null)?.disabled) $('denGo').focus({ preventScroll: true });
+    return true;
   }
   private mate(id: number): Mate | undefined { return this.asks.company()?.all.find((m) => m.id === id); }
   private called(m?: Mate): string { return m ? `P${m.id + 1} ${m.name}` : ''; }
@@ -82,8 +96,12 @@ export class Den {
     $('denCode').textContent = c.code;
     $('denWho').textContent = c.served || !canSee ? t.sameNet : c.locked ? t.lockOn : t.lockOff;
     const bolt = $('denLock'), says = c.locked ? t.unlock : t.lock; bolt.hidden = !c.locks; bolt.setAttribute('aria-pressed', String(c.locked)); bolt.setAttribute('aria-label', says); bolt.querySelector('span')!.textContent = says;
+    const pages = Math.max(1, Math.ceil(all.length / SEATS));
+    this.page = Math.min(this.page, pages - 1);
+    $('denLeaf').hidden = pages < 2; $('denLeaf').querySelector('b')!.textContent = `${this.page + 1} / ${pages}`;
+    this.turns.forEach((b, i) => { b.disabled = i ? this.page >= pages - 1 : !this.page; });
     this.cards.forEach((e, i) => {
-      const m = all[i];
+      const m = all[this.page * SEATS + i];
       e.classList.toggle('free', !m);
       e.disabled = !m;
       const [who, text, img] = Array.from(e.children) as [HTMLElement, HTMLElement, HTMLImageElement], [name, line] = Array.from(text.children) as HTMLElement[];
