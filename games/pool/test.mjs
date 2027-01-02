@@ -125,7 +125,7 @@ if (only !== 'rules') {
     const [c, page] = await open({ viewport: { width: 1280, height: 800 } });
     await page.addInitScript(() => { globalThis.heard = []; const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { heard.push(this.buffer.duration); return s.apply(this, a); }; });
     await page.goto(url); await start(page);
-    await page.click('#kinds [data-value=eight]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
+    await page.click('#kinds [data-value=eight]'); await page.click('[data-tab=hero]'); await page.click('#foe button:nth-child(2)'); await page.click('#start');
     await page.waitForFunction(() => pool.step === 'aim'); await page.waitForTimeout(300);
     let s = await get(page);
     await page.mouse.move(...s.white); await page.mouse.down(); await page.mouse.move(s.white[0] - 60, s.white[1] + 50, { steps: 4 }); await page.mouse.up();
@@ -211,7 +211,7 @@ if (only !== 'rules') {
         if (pool.step === 'aim' && s.turn === 0 && s.shots <= 3) pool.strike(s.isBreak ? 0.9 : 0.35);
         const b = document.querySelector('#ask:not([hidden]) button'); if (b) b.click();
         // Nobody has to watch all of it.
-        if (s.shots > 3 && bot && ['aim', 'think'].includes(pool.step)) { document.querySelector('#hold').click(); document.querySelector('#give').click(); }
+        if (s.shots > 3 && bot && ['aim', 'think'].includes(pool.step)) { document.querySelector('#hold').click(); document.querySelector('#give').click(); document.querySelector('#give').click(); }
       }
       return { mode: pool.mode, bot, text: document.querySelector('#result').textContent, story: document.querySelector('#story').textContent };
     });
@@ -303,7 +303,7 @@ if (only !== 'rules') {
           await page.evaluate(() => { globalThis.paints = 2; }); await page.waitForFunction(() => !globalThis.paints);
           for (const l of await page.evaluate(() => { const v = pool.view, t = pool.match.table, bars = ['#hud', '#power', '#views', '#fine'].map((q) => document.querySelector(q).getBoundingClientRect()), out = []; for (const h of t.holes) { const [x, y] = v.spot(h.x, h.y); if (bars.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || x < 0 || y < 0 || x > innerWidth || y > innerHeight) out.push(`${innerWidth} a pocket is hidden`); } return out; })) cut.add(l);
           if (process.argv[3]) await page.screenshot({ path: `dist/out/pool-${lang}-${width}-game.png` });
-          await page.click('#hold'); await see('pause', '#pause button,#pause a,#pause p');
+          await page.click('#hold'); await see('pause', '#pause button,#pause a');
           await page.click('#on'); await page.evaluate(() => { pool.match.s.winner = 1; pool.finish(); }); await see('done', '#done button,#done a,#story,#result');
           if (process.argv[3]) await page.screenshot({ path: `dist/out/pool-${lang}-${width}-done.png` });
           await page.click('#other'); if (process.argv[3]) await page.screenshot({ path: `dist/out/pool-${lang}-${width}.png` });

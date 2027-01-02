@@ -17,7 +17,7 @@ import { seedOf } from './hall/seed';
 import { Keeps, USUAL } from './keeps';
 import { Own } from './own/own';
 import { Books, fine, time as clockOf } from './own/page';
-import { DAY, ZONES, taken } from './own/sim';
+import { DAY, STAGES, ZONES, taken } from './own/sim';
 import { own as tells } from './own/words';
 import { HallMap } from './map';
 import { Den, choice } from './den';
@@ -98,6 +98,7 @@ function layers(): void {
   for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = (!!game && o !== 'talk') || over[over.length - 1] !== o; }
   if (!over.includes('facts')) reel('');
   document.body.classList.toggle('pops', over.some((o) => THIN.includes(o)));
+  queueMicrotask(marks);
   $('view').hidden = now === 'shelf' || now === 'bye' || now === 'modes' || now === 'den';
   document.body.classList.toggle('in', !!game);
   beside();
@@ -164,17 +165,32 @@ for (const b of all$('.back')) b.onclick = back;
 /** The rows of buttons at the bottom go by pointer. With keys and with a gamepad one presses what they show. */
 const ASIDE = '.does .aside, .no, .turns, .leaf button';
 /** What else the buttons below do: the key for each, what is printed on it, and the button of the gamepad. */
-const DEEDS: Record<string, [code: string, cap: string, button: PadButton]> = {
+const DEEDS: Record<string, [code: string, cap: string, button: PadButton | null]> = {
   about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], one: ['Digit1', '1', 'north'], two: ['Digit2', '2', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'], drop: ['Delete', 'Del', 'l3'],
+  // The same as in the menus of the games where they do the same, see shared/content/menu.ts.
+  go: ['KeyF', 'F', 'menu'], set: ['KeyU', 'U', 'view'], mods: ['KeyY', 'Y', 'north'],
+  meet: ['KeyT', 'T', 'l2'], make: ['KeyH', 'H', 'l1'], games: ['KeyL', 'L', 'west'], scores: ['KeyR', 'R', 'r1'], bank: ['KeyB', 'B', 'r2'], own: ['KeyO', 'O', 'l3'],
+  // Where one types the code of a room only letters that are in none do anything else.
+  serve: ['KeyU', 'U', 'west'], lock: ['KeyL', 'L', 'l2'], list: ['KeyI', 'I', null], code: ['KeyO', 'O', null],
+  play: ['KeyG', 'G', 'menu'], pick: ['KeyP', 'P', 'l1'], left: ['Digit1', '1', 'l2'], right: ['Digit2', '2', 'r2'],
+  dice: ['KeyV', 'V', 'l3'], tint: ['KeyB', 'B', 'r3'], line1: ['Digit1', '1', 'l2'], line2: ['Digit2', '2', 'r2'], line3: ['Digit3', '3', 'r3'],
 };
 /** Presses the button below that has this key. */
 function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
   for (const [k, d] of Object.entries(DEEDS)) {
     if (!is(d)) continue;
     // Several pages of one window may have one of their own, of which one is there.
-    for (const e of all$(`[data-do=${k}]`, top())) { const b = e.closest('button'); if (b && b.getClientRects().length && !b.disabled) { b.click(); return true; } }
+    for (const e of all$(`[data-do=${k}],[data-deed=${k}]`, top())) { const b = e.closest('button') ?? e; if (b.getClientRects().length && !(b as HTMLButtonElement).disabled) { if (b === e && b.tagName !== 'BUTTON') onLine(b); else b.click(); return true; } }
   }
   return false;
+}
+/** What the key of a whole line does: the next of several, or its only button. */
+function onLine(line: HTMLElement): void {
+  const input = line.querySelector<HTMLInputElement>('input[type=text]');
+  if (input && !pad.active) return input.select();
+  const of = all$<HTMLButtonElement>('button', line).filter((b) => b.getClientRects().length && !b.disabled), at = of.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  const b = at >= 0 ? of[(at + 1) % of.length] : line.querySelector('.pick') ? of[of.length - 1] : of.find((e) => e.classList.contains('pad') === pad.active) ?? of[0];
+  b?.focus({ preventScroll: true }); b?.click();
 }
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
@@ -459,7 +475,7 @@ function starts(from: number, id: string): void {
   location.hash = id;
 }
 let company: Company | null = null, busy = false;
-nameField(document.querySelector('#robe .name')!); tintRow(document.querySelector('#robe .tints')!);
+nameField(document.querySelector('#robe .name')!).querySelector('button')!.dataset.deed = 'dice'; tintRow(document.querySelector('#robe .tints')!).dataset.deed = 'tint';
 $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
 $('multi').onclick = () => { closet.drop(); meet('modes'); };
 /** Where one was before one looked for friends. One can also do that when one is in the hall already. */
@@ -894,7 +910,7 @@ function unveil(text = t().returning): void {
     });
   };
   // Where it goes is known only now.
-  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(arcade.stage ? 'front' : 'nook') : t().title; });
+  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(STAGES[arcade.stage].id) : t().title; });
   requestAnimationFrame(see);
 }
 $('again').onclick = () => game && open(game);
@@ -947,12 +963,27 @@ function hint(): void {
   for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
   // The rows at the bottom and beside the categories: what is in one's hands. A finger needs none of it.
   document.body.classList.toggle('finger', !by && touch.matches);
-  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? pad.cap(button) : key;
+  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? (button ? pad.cap(button) : '') : key;
   for (const [k, [, cap, button]] of Object.entries(MAKE)) for (const e of all$(`[data-mk=${k}]`)) e.textContent = by ? pad.cap(button) : cap;
   keyed($('makeHelp'), maker(by ? 'help_pad' : touch.matches ? 'help_touch' : 'help_keys', Object.fromEntries(['move', 'yes', 'tray', 'zoom', 'lstick'].map((k) => [k, `{${k}}`]))), { move: '↑↓←→', yes: by ? pad.cap(pad.yes) : '↵', tray: by ? [pad.cap('l1'), pad.cap('r1')] : ['Q', 'E'], zoom: [pad.cap('l2'), pad.cap('r2')], lstick: pad.cap('lstick') });
+  marks();
   if (over.includes('facts')) facts();
 }
+/** The same for what has no room for a key of its own in the page, and for what is made anew each time. */
+function marks(): void {
+  for (const [rows, on] of [['#rows', 'set'], ['#askRows', 'ask']]) if (over[over.length - 1] === on) all$(`${rows}>*`).forEach((e, i) => { if (i < 3) e.dataset.deed = `line${i + 1}`; });
+  const by = pad.active, bare = !by && touch.matches, hallway = now === 'hallway';
+  for (const e of all$('[data-deed]')) {
+    const d = e.dataset.deed!, in2 = hallway && e.closest('#hallway');
+    const [key, button]: [string, Parameters<typeof pad.cap>[0] | null] = d === 'no' ? ['Esc', 'no'] : d === 'menu' ? ['Esc', 'menu'] : in2 ? [moneyKey() ? capOf(moneyKey()) : '', 'view'] : [DEEDS[d][1], DEEDS[d][2]];
+    const cap = bare ? '' : by ? (button ? pad.cap(button) : '') : key;
+    if (!cap) delete e.dataset.cap; else if (e.dataset.cap !== cap) e.dataset.cap = cap;
+  }
+}
+/** In the hall the keys are one's own, and this one is for the coins while it does nothing else. */
+const moneyKey = (): string => (Object.values(prefs.keys).includes('KeyR') ? '' : 'KeyR');
 touch.addEventListener('change', hint);
+for (const rows of ['rows', 'askRows']) new MutationObserver(marks).observe($(rows), { childList: true });
 
 // ---- keys and the gamepad ------------------------------------------------------------------------
 const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -985,6 +1016,7 @@ addEventListener('keydown', (e) => {
   if (writes) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(WAYS[e.key]); } return; }
   if (strolls()) { // A key that walks takes the focus off a button first.
     if (e.code !== 'Tab' && at instanceof HTMLButtonElement && e.code !== 'Enter') at.blur();
+    if (e.code === moneyKey() && !e.repeat) $('self').click();
     return;
   }
   if (now === 'party' && !over.length && !game) { const c = e.key.toUpperCase(); if (e.key === 'Backspace') return type('⌫'); if (c.length === 1 && 'BCDFGHJKMNPQRSTVWXZ23456789'.includes(c)) return type(c); }
@@ -1057,7 +1089,7 @@ const step = (time: number): void => {
   if (!game || talking()) {
     const by = +pad.pressed('r1') - +pad.pressed('l1');
     if (by && turnTab(by)) return;
-    if (deed(([, , b]) => pad.pressed(b))) return;
+    if (deed(([, , b]) => !!b && pad.pressed(b))) return;
     if (over[over.length - 1] === 'set' && pad.pressed('menu')) return back();
     if ((now === 'shelf' || now === 'den') && !over.length && pad.pressed('north')) return dress();
   }
@@ -1115,7 +1147,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, ...(shopIn ? { till: { name: tells('till'), paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, snack: { name: tells('snack'), paint: '#c2406f', ink: '#fff6e2', cover: null } } : {}), sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
+  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, ...(shopIn ? { till: { name: tells('till'), paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, snack: { name: tells('snack'), paint: '#c2406f', ink: '#fff6e2', cover: null }, spring: { name: tells('spring'), paint: '#2f6f8f', ink: '#ffffff', cover: null } } : {}), sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -1163,8 +1195,8 @@ const books: Books = new Books(arcade, {
   founded() { over = []; before.length = 0; toShop(); toast(tells('founded')); },
   hall() { over = []; before.length = 0; layers(); enter(); },
   open() { lift(); paces(); }, arrange() { lift(); toShopMake(); },
-  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(arcade.stage ? 'front' : 'nook') })); hud(); },
-  changed() { looked = 9; hud(); },
+  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(STAGES[arcade.stage].id) })); hud(); },
+  changed() { looked = 9; hud(); }, named: (of) => GAMES.find((g) => g.id === of)?.name[prefs.lang] ?? '',
 });
 function ledger(tab?: 'today' | 'bills' | 'shop' | 'money'): void { arcade.save(); lay('books'); books.open(tab); }
 /** Goes to one's own shop, or to what it takes to have one. */
@@ -1313,7 +1345,7 @@ function sign(anew = false): void {
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.of);
   const broke = shopIn && arcade.today?.down[p.id];
-  const [name, line, act] = broke ? [g!.name[prefs.lang], tells('broken'), tells('fix')] : p.of === 'till' ? [...told(p.of), tells('tillAct')] : p.of === 'snack' ? [...told(p.of), tells('snackAct')] : g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  const [name, line, act] = broke ? [g!.name[prefs.lang], tells('broken'), tells('fix')] : p.of === 'till' ? [...told(p.of), tells('tillAct')] : p.of === 'snack' ? [...told(p.of), tells('snackAct')] : p.of === 'spring' ? [...told(p.of), tells('springAct')] : p.of === 'gifts' && shopIn ? [...told(p.of), tells('giftsAct')] : g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -1327,6 +1359,8 @@ function play(by?: [number, number]): void {
   sing('pick');
   if (p.of === 'till') return ledger('today');
   if (p.of === 'snack') return toast(tells('yum'));
+  if (p.of === 'spring') return toast(tells('springYes'));
+  if (p.of === 'gifts' && shopIn) return toast(tells('giftsYes'));
   if (shopIn && arcade.fix(p.id)) { sing('land'); toast(tells('fixed')); looked = 9; return sign(true); }
   lastAt = p.id;
   if (p.of === 'mirror') return dress();
@@ -1376,7 +1410,7 @@ function chosen(): void {
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').lastElementChild!.textContent = w.goThere; late = 1;
 }
-function told(id: string): [string, string] { const w = t(); return id === 'till' ? [tells('till'), tells('tillLine')] : id === 'snack' ? [tells('snack'), tells('snackLine')] : id === 'exit' && shopIn ? [w.exit, tells('exitLine')] : id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function told(id: string): [string, string] { const w = t(); return id === 'till' ? [tells('till'), tells('tillLine')] : id === 'snack' ? [tells('snack'), tells('snackLine')] : id === 'spring' ? [tells('spring'), tells('springLine')] : id === 'gifts' && shopIn ? [w.gifts, tells('giftsLine')] : id === 'exit' && shopIn ? [w.exit, tells('exitLine')] : id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
 function large(): void {
   if (!hall) return;
   sing('pick');
@@ -1401,7 +1435,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')), coins = pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
@@ -1414,6 +1448,7 @@ function stroll(dt: number): void {
   if (!strolls()) return;
   sign();
   if (menu) return settings();
+  if (coins) return $('self').click();
   if (shopIn) { if (says) paces(); if (all) return ledger(); if (mic) return toShopMake(); if (act) return play(); if (who) return dress(); if (plan) return large(); }
   if (says && canMeet && !shopIn) return company ? chat() : meet('hallway');
   if (mic && company) void talk.mic();

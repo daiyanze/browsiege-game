@@ -1,6 +1,7 @@
 // Gomoku: the rules and the computer on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --gomoku` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `sizes` runs one part, and they can run at the same time.
 import { spawnSync } from 'node:child_process';
+import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
@@ -130,10 +131,10 @@ if (part('page')) {
   const front = () => page.evaluate(() => document.querySelector('#front canvas').toDataURL());
   await page.waitForTimeout(200);
   const faced = await front();
-  await page.click('#skins button:nth-child(2)'); const plain = await front();
+  await pick(page, '#skins button:nth-child(2)'); const plain = await front();
   await page.reload(); await page.waitForFunction(() => window.gomoku?.mode === 'title'); await page.waitForTimeout(200);
   check('the faces can be left away, and it stays so', plain !== faced && await front() === plain);
-  await page.click('#skins button:nth-child(1)'); check('and they come back', await front() === faced);
+  await pick(page, '#skins button:nth-child(1)'); check('and they come back', await front() === faced);
   await page.click('#start'); await mine(page, 0);
   await page.mouse.click(...await spot(page, 112)); await mine(page, 2);
   check('a click puts a plug there, and the computer answers', await page.evaluate(() => gomoku.match.p.at(112) === 1 && gomoku.match.count === 2));
@@ -153,7 +154,7 @@ if (part('page')) {
   check('it goes on the scoreboard and pays', await page.evaluate(() => JSON.parse(localStorage.scores).totals.gomoku.w === 1 && JSON.parse(localStorage['byte-purse']).n > 0));
   await page.click('#see'); await page.waitForTimeout(400); await page.screenshot({ path: 'dist/out/gomoku-won.png' });
   // Two at one screen, with the strict rules.
-  await page.click('#see'); await page.click('#home'); await page.click('#levels button:nth-child(4)'); await page.click('#variants button:nth-child(2)'); await page.click('#start');
+  await page.click('#see'); await page.click('#home'); await pick(page, '#levels button:nth-child(4)'); await pick(page, '#variants button:nth-child(2)'); await page.click('#start');
   await page.evaluate(() => gomoku.set({ variant: 'renju', log: [111, 0, 110, 14, 82, 210, 97, 224] }, 0)); await mine(page, 8);
   check('a place that is not allowed gets a cross', await page.evaluate(() => gomoku.view.marks.barred.includes(112)), await page.evaluate(() => gomoku.view.marks.barred.join()));
   await page.mouse.click(...await spot(page, 112)); await page.waitForTimeout(100);
@@ -165,8 +166,8 @@ if (part('page')) {
 }
 if (part('keys')) {
   const { page } = await open();
-  // The first arrow goes to the button for beginning.
-  await page.keyboard.press('ArrowDown'); await page.waitForFunction(() => document.activeElement.id === 'start'); await page.keyboard.press('Enter'); await page.waitForFunction(() => gomoku.mode === 'play'); await mine(page, 0);
+  // Enter leads through both pages, and begins.
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); await page.waitForFunction(() => gomoku.mode === 'play'); await mine(page, 0);
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(80); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
   const at = await page.evaluate(() => gomoku.cursor);
   await page.keyboard.press('Enter'); await mine(page, 2);
@@ -186,7 +187,7 @@ if (part('keys')) {
 }
 if (part('pad')) {
   const { page, pad } = await open({}, (p) => plug(p));
-  await pad.press('down'); await page.waitForFunction(() => document.activeElement.id === 'start'); await pad.press('south'); await page.waitForFunction(() => gomoku.mode === 'play'); await mine(page, 0);
+  await pad.press('menu'); await page.waitForFunction(() => gomoku.mode === 'play'); await mine(page, 0);
   await pad.press('left', 'down');
   await pad.stick(1, 0); await pad.stick(0, 0);
   const at = await page.evaluate(() => gomoku.cursor);

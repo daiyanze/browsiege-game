@@ -1,5 +1,6 @@
 // Chess: the rules against known counts, the computer player, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --chess` first. `rules`, `bots`, `wasm`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -117,18 +118,18 @@ if (pages.length) {
   const run = {
     async page() {
       const [page] = await open();
-      await page.click('#levels button:nth-child(4)'); await page.reload(); await page.waitForFunction(() => window.chess);
+      await pick(page, '#levels button:nth-child(4)'); await page.reload(); await page.waitForFunction(() => window.chess);
       check('mouse: the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === 'Expert');
       await page.click('#start'); await still(page); await page.evaluate(() => { chess.tap(48, true); chess.tap(40, true); }); await page.waitForFunction(() => chess.match.count === 2, null, { timeout: 30000 });
       check('mouse: the expert answers, from its worker', await page.evaluate(() => chess.skill === 4 && chess.thinker.apart)); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForFunction(() => window.chess);
       /** Every piece as it is drawn now. */
       const drawn = () => page.evaluate(() => [1, 2, 3, 4, 5, 6].flatMap((p) => [p, -p]).map((p) => chess.view.icon(p, 64).toDataURL()));
       const badger = await drawn(); check('all twelve pieces look different', new Set(badger).size === 12);
-      await page.click('#heroes button:nth-child(23)'); await page.waitForTimeout(200); const squirrel = await drawn();
+      await pick(page, '#heroes button:nth-child(23)'); await page.waitForTimeout(200); const squirrel = await drawn();
       check('the king is the animal that was chosen, and then no other piece is', squirrel[10] !== badger[10] && squirrel[8] !== badger[8] && squirrel[0] === badger[0]);
-      await page.click('#skins button:nth-child(2)'); const old = await drawn(); check('the old shapes can be chosen', old.every((x, i) => x !== squirrel[i]) && new Set(old).size === 12); await page.click('#skins button:nth-child(1)');
+      await pick(page, '#skins button:nth-child(2)'); const old = await drawn(); check('the old shapes can be chosen', old.every((x, i) => x !== squirrel[i]) && new Set(old).size === 12); await pick(page, '#skins button:nth-child(1)');
       check('no hand unless it is turned on', await page.evaluate(() => !chess.hands && !chess.view.hand));
-      await page.click('#set'); await page.click('#hands'); await page.screenshot({ path: 'dist/out/chess-settings.png' }); check('the settings turn it on', await page.evaluate(() => chess.hands)); await page.keyboard.press('Escape');
+      await settings(page); await page.click('#hands'); await page.screenshot({ path: 'dist/out/chess-settings.png' }); check('the settings turn it on', await page.evaluate(() => chess.hands)); await page.keyboard.press('Escape');
       await page.click('#start'); await still(page);
       check('the board fills the window', await page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return !r.left && !r.top && r.width === innerWidth && r.height === innerHeight && chess.view.u * 8 > innerHeight * 0.93; }));
       await page.mouse.click(...await spot(page, 52));
@@ -145,48 +146,48 @@ if (pages.length) {
       await stand(page, PAWN); await still(page);
       await page.mouse.click(...await spot(page, 8)); await page.mouse.click(...await spot(page, 0)); check('mouse: a pawn at the end asks for one of four', await page.locator('#ask button').count() === 5 && (await page.locator('#ask button span').allTextContents()).join() === 'Queen,Rook,Bishop,Knight,×');
       await page.screenshot({ path: 'dist/out/chess-turns.png' });
-      await page.locator('#ask button').nth(3).click(); check('mouse: and becomes a knight', await page.evaluate(() => chess.match.p.at(0)) === 2);
+      await page.waitForTimeout(350); await page.locator('#ask button').nth(3).click(); check('mouse: and becomes a knight', await page.evaluate(() => chess.match.p.at(0)) === 2);
       await stand(page, played(MATE)); await still(page);
       await page.mouse.click(...await spot(page, 31)); await page.mouse.click(...await spot(page, 13)); await page.waitForSelector('#done:not([hidden])');
       check('mouse: mate ends it', /win/i.test(await page.textContent('#result')) && /not responding/i.test(await page.textContent('#why')), await page.textContent('#why'));
       await page.screenshot({ path: 'dist/out/chess-done.png' });
       check('mouse: it is written into the scores', await page.evaluate(() => JSON.stringify(localStorage).includes('chess')));
-      await page.click('#home'); await page.click('#firsts button:nth-child(2)'); await page.click('#start');
+      await page.click('#home'); await pick(page, '#firsts button:nth-child(2)'); await page.click('#start');
       await mine(page); check('mouse: with black the board is turned round and white has begun', await count(page) === 1 && await page.evaluate(() => chess.me === 1 && chess.view.flip)); await page.screenshot({ path: 'dist/out/chess-black.png' });
       check('mouse: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async keys() {
-      const [page] = await open(); await page.focus('#levels button:nth-child(4)'); await page.keyboard.press('Enter'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.focus('#levels button:nth-child(2)'); await page.keyboard.press('Enter'); await page.focus('#start'); await page.keyboard.press('Enter'); check('keys: Enter begins', await page.evaluate(() => chess.mode) === 'play');
+      const [page] = await open(); await page.keyboard.press('Digit1'); await page.keyboard.press('Digit1'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); check('keys: Enter leads through both pages and begins', await page.evaluate(() => chess.mode) === 'play');
       const key = async (...all) => { for (const k of all) { await page.keyboard.down(k); await page.waitForTimeout(45); await page.keyboard.up(k); await page.waitForTimeout(30); } };
       await still(page); await key('ArrowUp'); const c = await page.evaluate(() => chess.cursor);
       check('keys: the cursor begins at one’s own', await page.evaluate((c) => chess.match.p.at(c) > 0, c), `${c}`);
       await key(...Array(Math.max(0, 4 - (c & 7))).fill('ArrowRight'), ...Array(Math.max(0, (c & 7) - 4)).fill('ArrowLeft')); await key('Enter', 'ArrowUp', 'ArrowUp', 'Enter');
       check('keys: a pawn goes two squares', await page.evaluate(() => chess.match.p.at(36)) === 1 , await page.evaluate(() => chess.match.p.g.s.now));
       await mine(page); await key('KeyU'); check('keys: taken back', await count(page) === 0);
-      await stand(page, PAWN); await still(page); await page.evaluate(() => { chess.tap(8, true); chess.tap(0, true); }); await page.waitForTimeout(60); await key('ArrowRight', 'Enter'); check('keys: what a pawn becomes is chosen', await page.evaluate(() => chess.match.p.at(0)) === 4, `${await page.evaluate(() => chess.match.p.at(0))}`);
+      await stand(page, PAWN); await still(page); await page.evaluate(() => { chess.tap(8, true); chess.tap(0, true); }); await page.waitForTimeout(60); await key('ArrowDown', 'Enter'); check('keys: what a pawn becomes is chosen', await page.evaluate(() => chess.match.p.at(0)) === 4, `${await page.evaluate(() => chess.match.p.at(0))}`);
       await key('Escape'); check('keys: a pause', await page.evaluate(() => chess.mode) === 'paused'); await page.screenshot({ path: 'dist/out/chess-paused.png' }); await key('Escape'); check('keys: and on', await page.evaluate(() => chess.mode) === 'play');
       check('keys: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async pad() {
       const [page, pad] = await open({}, (p) => plug(p));
-      await pad.press('up'); await page.focus('#levels button:nth-child(3)'); await pad.press('right', 'south'); check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert', await page.textContent('#levels [aria-pressed=true]')); await page.focus('#levels button:nth-child(2)'); await pad.press('south');
-      await pad.press('up'); await pad.press('menu'); if (await page.evaluate(() => chess.mode) !== 'play') { await page.focus('#start'); await pad.press('south'); }
+      await pad.press('west', 'west'); check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert', await page.textContent('#levels [aria-pressed=true]')); await pad.press('left', 'left');
+      await pad.press('menu');
       check('pad: it begins', await page.evaluate(() => chess.mode) === 'play'); await still(page); await pad.frames(3);
       await pad.press('up'); const c = await page.evaluate(() => chess.cursor); for (let x = c & 7; x !== 4; x += x < 4 ? 1 : -1) await pad.press(x < 4 ? 'right' : 'left');
       await pad.press('south', 'up', 'up', 'south'); check('pad: a pawn goes two squares', await page.evaluate(() => chess.match.p.at(36)) === 1, await page.evaluate(() => chess.match.p.g.s.now));
       await mine(page); await page.screenshot({ path: 'dist/out/chess-pad.png' }); await pad.press('l1'); check('pad: taken back', await count(page) === 0);
       await pad.press('west'); await page.waitForFunction(() => chess.picked >= 0, null, { timeout: 15000 }); check('pad: a hint', true); await pad.press('east'); check('pad: put back', await page.evaluate(() => chess.picked) === -1);
-      await stand(page, PAWN); await still(page); await page.evaluate(() => { chess.tap(8, true); chess.tap(0, true); }); await pad.frames(4); await pad.press('right', 'south'); check('pad: what a pawn becomes is chosen', [2, 3, 4, 5].includes(await page.evaluate(() => chess.match.p.at(0))));
+      await stand(page, PAWN); await still(page); await page.evaluate(() => { chess.tap(8, true); chess.tap(0, true); }); await pad.frames(4); await pad.press('down', 'south'); check('pad: what a pawn becomes is chosen', [2, 3, 4, 5].includes(await page.evaluate(() => chess.match.p.at(0))));
       await pad.press('menu'); check('pad: a pause', await page.evaluate(() => chess.mode) === 'paused'); check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async touch() {
       for (const [w, h] of [[390, 844], [844, 390]]) {
         const [page] = await open({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), at = `touch ${w}×${h}`;
-        if (await page.isHidden('#levels')) await page.tap('[data-unfold=match]'); await page.tap('#levels button:nth-child(4)'); check(`${at}: a finger chooses the expert`, await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.tap('#levels button:nth-child(2)'); if (await page.isVisible('[data-fold-close]')) await page.tap('[data-fold-close]');
+        await page.tap('#levels button:nth-child(4)'); check(`${at}: a finger chooses the expert`, await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.tap('#levels button:nth-child(2)');
         await page.tap('#start'); await still(page); await page.touchscreen.tap(...await spot(page, 52)); await page.touchscreen.tap(...await spot(page, 36)); check(`${at}: a pawn goes where the finger says`, await page.evaluate(() => chess.match.p.at(36)) === 1);
         await mine(page); check(`${at}: the computer answers`, await count(page) === 2); check(`${at}: a square is wide enough for a finger`, await page.evaluate(() => chess.view.u) >= 42, `${await page.evaluate(() => chess.view.u)}`);
         await page.screenshot({ path: `dist/out/chess-touch-${w}.png` });
-        await stand(page, PAWN); await still(page); await page.touchscreen.tap(...await spot(page, 8)); await page.touchscreen.tap(...await spot(page, 0)); await page.tap('#ask button'); check(`${at}: a queen is chosen`, await page.evaluate(() => chess.match.p.at(0)) === 5);
+        await stand(page, PAWN); await still(page); await page.touchscreen.tap(...await spot(page, 8)); await page.touchscreen.tap(...await spot(page, 0)); await page.waitForTimeout(350); await page.tap('#ask button'); check(`${at}: a queen is chosen`, await page.evaluate(() => chess.match.p.at(0)) === 5);
         await page.tap('#pause'); check(`${at}: a pause`, await page.isVisible('#paused')); check(`${at}: nothing went wrong`, !page.wrong.length, page.wrong.join()); await page.context().close();
       }
     },
@@ -195,7 +196,7 @@ if (pages.length) {
         const [page] = await open({ viewport: { width: w, height: h }, locale: lang, hasTouch: w < 1000, isMobile: w < 1000 }), bad = [];
         const look = async (what) => { const b = await page.evaluate(() => [...document.querySelectorAll('h1,h2,p,button,a,.plate b,.side')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -0.5 || r.right > innerWidth + 0.5 || (e.matches('button,a,h1,h2') && e.scrollWidth > e.clientWidth + 1)); }).map((e) => e.id || e.textContent.slice(0, 20))); if (b.length) bad.push(`${what}: ${b.join()}`); };
         await look('title'); if (w === 390) await page.screenshot({ path: `dist/out/chess-title-${lang}.png` });
-        await page.evaluate(() => document.getElementById('read').click()); await look('rules'); if (w === 390 && lang === 'de') await page.screenshot({ path: 'dist/out/chess-rules.png' }); await page.evaluate(() => document.getElementById('close').click());
+        await rules(page); await look('rules'); if (w === 390 && lang === 'de') await page.screenshot({ path: 'dist/out/chess-rules.png' }); await shut(page);
         await page.evaluate(() => document.getElementById('start').click()); await still(page); await look('game');
         await stand(page, PAWN); await page.evaluate(() => { chess.tap(8, true); chess.tap(0, true); }); await look('ask'); await page.evaluate(() => document.querySelector('#ask button').click());
         await stand(page, played(MATE)); await still(page); await page.evaluate(() => { chess.tap(31, true); chess.tap(13, true); }); await page.waitForSelector('#done:not([hidden])'); await look('done');

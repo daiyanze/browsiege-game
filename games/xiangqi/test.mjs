@@ -1,5 +1,6 @@
 // Chinese Chess: the rules and the computer player on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --xiangqi` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -121,7 +122,7 @@ if (pages.length) {
     async page() {
       const page = await open(), press = async (x, y) => page.mouse.click(...await spot(page, x, y));
       // The best computer came later than two at one screen, who keep their number in what was saved.
-      await page.click('#levels button >> nth=3'); await page.reload();
+      await pick(page, '#levels button:nth-child(4)'); await page.reload();
       check('the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === '高手');
       await page.click('#start'); await mine(page); await press(1, 9); await press(0, 7); await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 30000 }); await mine(page);
       await press(0, 9); await press(1, 9); await page.waitForFunction(() => xiangqi.match.count === 4, null, { timeout: 30000 });
@@ -144,7 +145,7 @@ if (pages.length) {
       await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 9000 }); await mine(page);
       check('the computer answers and its move is written down', /[车马炮象士卒将前后][1-9]?.*[进退平]/.test(await page.textContent('#say')), await page.textContent('#say'));
       await page.click('#b-undo'); check('a move is taken back with its answer', (await log(page)) === '');
-      await page.click('#pause'); await page.click('#p-set'); await page.screenshot({ path: 'dist/out/xiangqi-settings.png' }); await page.click('#hands'); await page.click('#settings [data-do=close]'); await page.click('#on'); await mine(page);
+      await page.click('#pause'); await settings(page); await page.screenshot({ path: 'dist/out/xiangqi-settings.png' }); await page.click('#hands'); await page.click('#settings [data-do=close]'); await page.click('#on'); await mine(page);
       await press(7, 7); await press(4, 7); check('switched on in the settings, the hand of each animal moves its pieces', await reached(0) && await reached(1));
       await page.waitForFunction(() => xiangqi.match.count === 2 && !xiangqi.view.moving, null, { timeout: 9000 }); await mine(page); await page.click('#b-undo');
       const [fx, fy] = await spot(page, 1, 9), [tx, ty] = await spot(page, 2, 7);
@@ -164,13 +165,13 @@ if (pages.length) {
       await page.click('#see'); check('the board can be looked at again', await page.isHidden('#sum')); await page.click('#see');
       await page.click('#home'); check('a match that is over is not offered again', await page.isHidden('#resume'));
       // Two at one screen.
-      await page.click('#levels button >> nth=4'); await page.click('#start'); await mine(page);
+      await pick(page, '#levels button:nth-child(5)'); await page.click('#start'); await mine(page);
       await press(7, 7); await press(4, 7); await mine(page); await press(7, 0); await press(6, 2);
       check('two at one screen move in turn', await page.evaluate(() => xiangqi.match.count) === 2 && await page.isHidden('#ask'));
-      await page.click('#pause'); check('it can be paused', await page.isVisible('#paused')); await page.click('#p-give'); await done(page);
+      await page.click('#pause'); check('it can be paused', await page.isVisible('#paused')); await page.click('#p-give'); await page.click('#p-give'); await done(page);
       check('and given up', /黑/.test(await page.textContent('#result')), await page.textContent('#result'));
       // Black sits at the bottom when the other one goes first, and a draw can be asked for.
-      await page.click('#home'); await page.click('#levels button >> nth=0'); await page.click('#firsts button >> nth=1'); await page.click('#skins button >> nth=1'); await page.click('#start'); await mine(page);
+      await page.click('#home'); await pick(page, '#levels button:nth-child(1)'); await pick(page, '#firsts button:nth-child(2)'); await pick(page, '#skins button:nth-child(2)'); await page.click('#start'); await mine(page);
       check('whoever goes second has black at the bottom', await page.evaluate(() => xiangqi.me === 1 && xiangqi.match.count === 1 && xiangqi.view.spot(4)[1] > xiangqi.view.spot(85)[1]));
       await page.screenshot({ path: 'dist/out/xiangqi-black.png' });
       await page.click('#pause'); await page.click('#p-draw'); await page.waitForFunction(() => xiangqi.mine, null, { timeout: 5000 });
@@ -179,7 +180,7 @@ if (pages.length) {
     },
     async keys() {
       const page = await open(), key = async (...k) => { for (const x of k) { await page.keyboard.down(x); await page.waitForTimeout(40); await page.keyboard.up(x); await page.waitForTimeout(40); } }, to = async (x, y) => { for (let i = 0; i < 20; i++) { const c = await page.evaluate(() => xiangqi.cursor), dx = x - (c % 9), dy = y - Math.floor(c / 9); if (c >= 0 && !dx && !dy) return; await key(c < 0 ? 'ArrowUp' : dx > 0 ? 'ArrowRight' : dx < 0 ? 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp'); } };
-      await page.focus('#levels button:nth-child(4)'); await key('Enter'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手'); await page.focus('#levels button:nth-child(2)'); await key('Enter');
+      await key('Digit1', 'Digit1'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手'); await key('ArrowLeft', 'ArrowLeft');
       await page.focus('#start'); await key('Enter'); await mine(page);
       await to(7, 7); await key('Enter'); check('keys: Enter picks', await page.evaluate(() => xiangqi.picked) === at(7, 7));
       await key('KeyX'); check('keys: X puts it back', await page.evaluate(() => xiangqi.picked) === -1);
@@ -189,16 +190,16 @@ if (pages.length) {
       await key('KeyU'); check('keys: U takes it back', (await log(page)) === '');
       await key('KeyH'); await page.waitForFunction(() => xiangqi.picked >= 0, null, { timeout: 9000 }); check('keys: H gives a hint, and Enter does it', true);
       await key('Enter'); check('keys: the cursor waits where the hint goes', await page.evaluate(() => xiangqi.match.count) >= 1);
-      await key('Escape'); check('keys: Escape pauses', await page.isVisible('#paused')); check('keys: and says what the keys do', /H/.test(await page.textContent('#paused .keys')), await page.textContent('#paused .keys')); await key('Escape'); check('keys: and goes on', await page.isHidden('#paused'));
+      await key('Escape'); check('keys: Escape pauses', await page.isVisible('#paused')); await key('Escape'); check('keys: and goes on', await page.isHidden('#paused'));
       check('keys: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async pad() {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await fresh(), pad = await plug(page, 'xbox'); await page.goto(url);
       const to = async (x, y) => { for (let i = 0; i < 20; i++) { const c = await page.evaluate(() => xiangqi.cursor), dx = x - (c % 9), dy = y - Math.floor(c / 9); if (c >= 0 && !dx && !dy) return; await pad.press(c < 0 ? 'up' : dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up'); } };
-      await pad.press('up'); await page.focus('#levels button:nth-child(3)'); await pad.press('right', 'south'); await pad.frames(3); if (await page.evaluate(() => document.activeElement.textContent) !== '高手') await pad.press('right'); await pad.press('south');
-      check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手', await page.textContent('#levels [aria-pressed=true]')); await page.focus('#levels button:nth-child(2)'); await pad.press('south');
-      await page.focus('#start'); await pad.press('south'); await mine(page); await pad.frames(3);
+      await pad.press('west', 'west');
+      check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === '高手', await page.textContent('#levels [aria-pressed=true]')); await pad.press('left', 'left');
+      await pad.press('menu'); await mine(page); await pad.frames(3);
       check('pad: the button at the bottom begins', await page.evaluate(() => xiangqi.mode) === 'play');
       check('pad: its own names are on the buttons', /X/.test(await page.textContent('#b-hint kbd')) && /LB/.test(await page.textContent('#b-undo kbd')), await page.textContent('#acts'));
       await to(7, 7); await pad.press('south'); check('pad: a piece is picked', await page.evaluate(() => xiangqi.picked) === at(7, 7));
@@ -209,7 +210,7 @@ if (pages.length) {
       await pad.press('l1'); check('pad: LB takes it back', (await log(page)) === '');
       await pad.press('west'); await page.waitForFunction(() => xiangqi.picked >= 0, null, { timeout: 9000 }); check('pad: X gives a hint', true);
       await pad.stick(1, 0, false, 3); await pad.stick(0, 0); check('pad: the stick moves the cursor too', await page.evaluate(() => xiangqi.cursor) >= 0);
-      await pad.press('menu'); check('pad: the menu button pauses', await page.isVisible('#paused')); await pad.frames(3); await page.focus('#p-set'); await pad.press('south'); await pad.frames(3); for (let i = 0; i < 14 && await pad.focus() !== 'hands'; i++) await pad.press('up'); await pad.press('south'); check('pad: the hands are switched on', await page.evaluate(() => xiangqi.hands), await pad.focus()); await pad.press('east'); await page.focus('#on'); await pad.frames(3); await pad.press('south'); check('pad: and goes on', await page.isHidden('#paused'));
+      await pad.press('menu'); check('pad: the menu button pauses', await page.isVisible('#paused')); await pad.frames(3); await pad.press('view'); await pad.frames(3); for (let i = 0; i < 14 && !await page.evaluate(() => document.activeElement.contains(document.querySelector('#hands'))); i++) await pad.press('down'); await pad.press('south'); check('pad: the hands are switched on', await page.evaluate(() => xiangqi.hands), await pad.focus()); await pad.press('east'); await page.focus('#on'); await pad.frames(3); await pad.press('south'); check('pad: and goes on', await page.isHidden('#paused'));
       await set(page, nearly); await mine(page); await pad.frames(3); await to(8, 2); await pad.press('south'); await to(8, 0); await pad.press('south'); await done(page); await pad.frames(3); await pad.press('south');
       check('pad: the next match begins from the last page', await page.isHidden('#done') && await page.evaluate(() => xiangqi.match.count) <= 1);
       check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
@@ -223,9 +224,7 @@ if (pages.length) {
       const f = page.frames()[1]; await f.waitForSelector('#start');
       const cdp = await page.context().newCDPSession(page), touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
       const tap = async (p) => { await touch('touchStart', p); await touch('touchEnd'); await page.waitForTimeout(60); }, on = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
-      if (await f.isHidden('#levels')) { await tap(await on('[data-unfold=match]')); await page.waitForTimeout(150); }
       await tap(await on('#levels button:nth-child(4)')); check(`${name}: a finger chooses the expert`, await f.textContent('#levels [aria-pressed=true]') === '高手'); await tap(await on('#levels button:nth-child(2)'));
-      if (await f.isVisible('[data-fold-close]')) { await tap(await on('[data-fold-close]')); await page.waitForTimeout(150); }
       await tap(await on('#start')); await mine(f);
       check(`${name}: pieces are wide enough for a finger`, await f.evaluate(() => xiangqi.view.u) >= 28, await f.evaluate(() => xiangqi.view.u.toFixed(1)));
       await tap(await spot(f, 7, 7)); check(`${name}: a touch picks`, await f.evaluate(() => xiangqi.picked) === at(7, 7));
@@ -249,14 +248,14 @@ if (pages.length) {
         const file = `dist/xiangqi/test-${lang}.html`, bad = [];
         writeFileSync(file, readFileSync('dist/xiangqi/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
         const page = await open({ locale: 'ja-JP', reducedMotion: 'reduce' }, pathToFileURL(file).href);
-        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && document.getElementById('lang').hidden && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
+        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && !document.getElementById('lang').checkVisibility() && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
         for (const [name, [width, height]] of Object.entries(screens)) {
           await page.setViewportSize({ width, height });
           const look = async (what) => {
             await page.waitForTimeout(60);
             bad.push(...(await page.evaluate(() => {
               const out = [], box = (e) => e.getBoundingClientRect(), seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = box(e); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), say = (e) => `${e.id || e.className || e.tagName} "${e.textContent.slice(0, 24)}"`;
-              const page = document.querySelector('#settings:not([hidden])') ?? document.querySelector('.page:not([hidden])');
+              const page = document.querySelector('#settings:not([hidden])') ?? [...document.querySelectorAll('.mn-panel,.mn-sheet')].find((e) => e.checkVisibility());
               if (page) { if (page.scrollWidth > page.clientWidth + 1) out.push('scrolls sideways'); for (const e of page.querySelectorAll('button, h1, h2, h3, p, b')) if (e.textContent && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') out.push(`cut: ${say(e)}`); return out; }
               for (const e of seen('#game > *, #acts button')) { const r = box(e); if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`outside: ${say(e)}`); }
               for (const e of seen('#acts button, .plate, #say')) if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`cut: ${say(e)}`);
@@ -268,8 +267,8 @@ if (pages.length) {
             })).map((x) => `${name} ${what}: ${x}`));
             if (process.env.SHOTS || ['tiny', 'low'].includes(name)) await page.screenshot({ path: `dist/out/xiangqi-${lang}-${name}-${what}.png` });
           };
-          await page.reload(); await look('title'); await page.click('#set'); await look('settings'); await page.click('#settings [data-do=close]');
-          await page.click('#read'); await look('rules'); await page.click('#close');
+          await page.reload(); await look('title'); await settings(page); await look('settings'); await page.click('#settings [data-do=close]');
+          await rules(page); await look('rules'); await shut(page);
           await page.evaluate(() => { xiangqi.film(); xiangqi.start(); xiangqi.frame(0.1); }); await look('begin');
           // Late in a match, with nearly everything taken and red in check: as much as there can be to say.
           await page.evaluate((log) => { xiangqi.set({ log: [...log, 26 * 90 + 17, 4 * 90 + 3] }, 0); xiangqi.frame(1); xiangqi.frame(1); xiangqi.frame(0.01); }, nearly); await look('late');

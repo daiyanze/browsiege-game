@@ -4,7 +4,8 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:plug';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Thumbs, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { image } from '../../../shared/content/image';
@@ -36,7 +37,7 @@ let endIn = 0;
 let beaten = 0;
 let ME = 0;
 /** Everybody else at the table, where there are others. */
-const party = Party.here<HeroId, Opts>({ game: online, sides: () => SIDE, begin: together, back: pickAgain });
+const party = Party.here<HeroId, Opts>({ game: online, sides: () => SIDE, begin: together, back: toTitle });
 let live: Live<Sim, Input> | null = null;
 /** What the other people are called, and what has happened since the last picture. */
 let names = new Map<number, string>(), news: Ev[] = [];
@@ -61,7 +62,7 @@ const save = () => keep('plug', chosen());
 // ---- what the player does --------------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'hit' | 's0' | 's1' | 's2' | 'm0' | 'm1' | 'm2' | 'home' | 'shop' | 'one' | 'two' | 'come' | 'back' | 'boss';
 const thumbs = new Thumbs<'s0' | 's1' | 's2' | 'hit'>($('pad'), $('stick'), () => sound.wake(), 46, 0.5);
-const io = inputs<Act, Act, 'cast' | 'shop'>({
+const io = inputs<Act, Act, 'shop'>({
   id: 'plug', lines: () => lines,
   keys: {
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyJ: 'hit', Space: 'hit',
@@ -76,7 +77,7 @@ const io = inputs<Act, Act, 'cast' | 'shop'>({
   when: (): boolean => shell.now !== 'shop',
   settings: gameSettings('plug', [sound], () => { sound.wake(); sound.play('pick'); }), party,
   around: {
-    screens: { title: $('title'), cast: $('cast'), shop: $('shop'), paused: $('paused'), done: $('done') },
+    screens: { title: $('title'), shop: $('shop'), paused: $('paused'), done: $('done') },
     alone: () => !live,
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
@@ -86,8 +87,8 @@ const io = inputs<Act, Act, 'cast' | 'shop'>({
       if (now === 'play') loop.rest();
       if (now === 'title' && !demo) begin(true);
     },
-    back: () => { if (shell.now === 'shop') shell.show('play'); else if (shell.now === 'cast') toTitle(); },
-    begin: () => { if (shell.now === 'shop') shell.show('play'); },
+    back: () => { if (shell.now === 'shop') shell.show('play'); },
+    begin: () => { if (shell.now === 'shop') shell.show('play'); else start(); },
   },
 });
 const { controls, keys, pad, guide, shell } = io;
@@ -163,7 +164,6 @@ let wantShop = false;
 
 // ---- screens --------------------------------------------------------------------------------------------
 function toTitle(): void { away(); shell.show('title'); }
-function pickAgain(): void { away(); shell.show('cast'); choose(); ($('grid').children[CAST.indexOf(hero.value)] as HTMLElement).focus({ preventScroll: true }); }
 function begin(demoed: boolean, seed = (Math.random() * 2 ** 31) | 0): void {
   demo = demoed;
   sim = new Sim(demoed ? { seed, hero: hero.value, level: 1, bots: [1, 1] } : { seed, hero: hero.value, level: level.value });
@@ -434,7 +434,6 @@ const loop = new Loop(frame, HZ);
 for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
 for (const e of document.querySelectorAll<HTMLElement>('[data-l]')) e.setAttribute('aria-label', T[e.dataset.l as 'title']);
 document.title = T.title;
-$('how').replaceChildren(...T.how.map((v) => el('li', v)));
 // On the website, <html data-hall> says where the list of games is.
 { const { hall } = document.documentElement.dataset; for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; } }
 /** The keys of each kind of input, for the pause. */
@@ -450,14 +449,14 @@ void image(TEAM).then((img) => {
   sheet = img;
   art = new Renderer($<HTMLCanvasElement>('stage'), img);
   const click = (e: Element, fn: () => void, note: 'pick' | '' = 'pick') => e.addEventListener('click', () => { sound.wake(); if (note) sound.play(note); fn(); });
-  hero = new Choice<HeroId>($('grid'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => [portrait(sheet, h), el('span', T.names[h]), el('small', T.roles[HEROES[h].role])], ...settled });
+  hero = new Choice<HeroId>($('grid'), { of: CAST, usual: 'badger', was: last.hero, name: (h) => T.names[h], draw: (h) => [portrait(sheet, h)], ...settled });
+  choose();
   $('shelves').replaceChildren(...PLUGIN_IDS.map((id) => { const b = el('button'); b.append(el('em'), signOf(id, 46), el('span', T.plugins[id][0]), el('b')); click(b, () => { if (picked === id && (pad.active || document.body.classList.contains('keyed'))) return trade(`buy:${id}`); picked = id; stock(); }); b.addEventListener('focus', () => { if (picked !== id) { picked = id; stock(); } }); return b; }));
   $('calls').replaceChildren(...(['come', 'back', 'boss'] as const).map((k, n) => { const b = el('button', T.calls[k]); b.append(' '); b.append(keyed('ZXC'[n]), padded(['left', 'right', 'l1'][n])); click(b, () => say(k), ''); return b; }));
   $('home-b').prepend(signOf('home', 27)); $('shop-b').prepend(signOf('shop', 27)); $('call-b').append(signOf('call', 27)); $('b-hit').append(signOf('hit', 60));
   byteIcon($<HTMLCanvasElement>('coin').getContext('2d')!, 16, 16, 30, true);
-  click($('start'), pickAgain);
-  click($('leave'), () => start()); click($('again'), () => start()); click($('anew'), () => start());
-  click($('change'), pickAgain); click($('other'), pickAgain); click($('resume'), () => shell.resume()); click($('shut'), () => shell.show('play')); click($('pause'), () => shell.pause());
+  click($('start'), () => start()); click($('again'), () => start()); click($('anew'), () => start());
+  click($('change'), toTitle); click($('other'), toTitle); click($('resume'), () => shell.resume()); click($('shut'), () => shell.show('play')); click($('pause'), () => shell.pause());
   click($('buy'), () => trade(`buy:${picked}`), ''); click($('sell'), () => trade(`sell:${picked}`), '');
   click($('shop-b'), () => { wantShop = true; }); click($('home-b'), () => { goHome = true; ($('home-b') as HTMLButtonElement).blur(); }); click($('call-b'), () => document.body.classList.toggle('calling'));
   // Whether keys are in use, so that Enter on a chosen thing in the shop buys it.
@@ -469,6 +468,11 @@ void image(TEAM).then((img) => {
   Object.assign(globalThis, { plug: { party, get live() { return live; }, get sim() { return sim; }, get mode() { return shell.now; }, get me() { return me(); }, get aiming() { return aiming; }, art, frame, hud, start, end: finish, stop() { loop.stop(); }, sign, CHANGE, PERKS_AT, PULL } });
   ruled(mod, Sim, RULES);
   mods({ id: 'plug', samples, mod, party, loop, sound: io.settings, keys: ['plug', 'plug-keys', 'plug-settings'], set: () => ({ plug: chosen() }) });
-  guideButtons(io, '#resume');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.names[hero.value], T.levels[level.value]!],
+    rules: () => [T.intro, ...T.how, T.pickSub],
+  });
   loop.start();
 });

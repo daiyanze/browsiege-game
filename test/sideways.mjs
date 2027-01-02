@@ -11,17 +11,16 @@ if (pics) mkdirSync(pics, { recursive: true });
 const list = (asked.length ? asked : readdirSync('games')).filter((id) => existsSync(`dist/${id}/index.html`));
 let fails = 0;
 const check = (name, ok, extra = '') => { if (!ok) fails++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
-// Long texts and long lists, by the box that scrolls. Of the first two only the text below is out of sight, see READ.
+// Long texts and long lists, by the box that scrolls. So may what there is to read beside the list of a pause. Of the first two only the text below is out of sight, see READ.
 const LONG = { all: ['rules'], busyline: ['kits'], combo: ['paused'], blockade: ['closet', 'so-far', 'paused'], patch: ['rules'], poker: ['paused'] };
 const READ = '#intro, #marks, #hands, #keys, #garage-title, #garage, .hall, [data-t=intro]';
-const BUILDS = { busyline: '#looks button', siege: '#levels button', patience: '#games button' };
 
 /** What cannot be seen without scrolling, or at all. */
 const hidden = ([long, read]) => {
   const out = [], all = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
   for (const e of all) {
     const s = getComputedStyle(e), more = e.scrollHeight - e.clientHeight;
-    if (/auto|scroll/.test(s.overflowY) && e.clientHeight && more > 2 && !long.includes(e.id)) out.push(`#${e.id} scrolls ${more}`);
+    if (/auto|scroll/.test(s.overflowY) && e.clientHeight && more > 2 && !long.includes(e.id) && !e.matches('.mn-side')) out.push(`#${e.id} scrolls ${more}`);
     if (!e.matches('button, a, input, h1, h2') || e.closest(read)) continue;
     const box = e.closest(long.filter((x) => x !== 'start').map((x) => `#${x}`).join()), r = e.getBoundingClientRect();
     if (!box && r.width && (r.left < -4 || r.top < -4 || r.right > innerWidth + 4 || r.bottom > innerHeight + 4)) out.push(`${e.id || e.textContent.trim().slice(0, 16) || e.tagName} is off the screen`);
@@ -43,9 +42,8 @@ async function look(id) {
   await open(); await see('title');
   const more = await page.evaluate(() => [...document.querySelectorAll('#who, #kit, #swap, #t-look, #read, #dress, #help')].filter((e) => e.tagName === 'BUTTON' && e.checkVisibility({ visibilityProperty: true })).map((e) => e.id));
   for (const b of more) { await page.tap(`#${b}`); await page.waitForTimeout(250); await see(b); await open(); }
-  await page.locator(BUILDS[id] ?? (await page.locator('#practice:visible').count() ? '#practice' : '#start')).first().tap();
+  await page.locator(await page.locator('#practice:visible').count() ? '#practice' : '#start').first().tap();
   await page.waitForTimeout(600);
-  if (id === 'patience') { await see('one'); await page.tap('#start'); }
   await page.waitForTimeout(2500); await see('game');
   if (id === 'unpack') for (const n of [6, 0]) {
     await page.tap(`#goods button >> nth=${n}`); await page.waitForTimeout(150); await see(`shelf ${n + 1}`);

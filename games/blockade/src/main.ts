@@ -1,11 +1,11 @@
 // The page of the sea battle: the bridge, what one points at, the panels and the clock.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:blockade';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Thumbs, keep, kept, onPress, picture } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -73,7 +73,7 @@ function other(step: number): void {
 }
 const helm = (by: number): void => { if (playing()) { want.helm = clamp(want.helm + by, -1, 1); pilot = null; } };
 const tuned = gameSettings('blockade', [sound], () => { sound.wake(); sound.play('pick'); });
-const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' | 'up' | 'down', 'dress'>({
+const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' | 'up' | 'down'>({
   id: 'blockade', lines: () => lines,
   keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Tab: 'score' },
   pad: { r2: 'fire', l1: 'score', up: 'up', down: 'down' },
@@ -101,7 +101,7 @@ const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' |
   },
   settings: tuned, party,
   around: {
-    screens: { title: $('title'), dress: $('outfit'), paused: $('paused'), done: $('done') },
+    screens: { title: $('title'), paused: $('paused'), done: $('done') },
     alone: () => !live || party!.alone,
     change(now, was) {
       if (now === 'title' && (was === 'paused' || was === 'done')) greet();
@@ -112,7 +112,7 @@ const io = inputs<'left' | 'right' | 'up' | 'down' | 'score', 'fire' | 'score' |
       thumbs.clear();
       if (now === 'play') { grab(); loop.rest(); }
     },
-    back: () => { if (shell.now === 'dress') $('dressed').click(); },
+    begin: () => start(),
     // First the chart is closed.
     escape: () => { if ($('chart').hidden) return false; chart(false); return true; },
   },
@@ -142,7 +142,7 @@ const want = { bell: FULL, helm: 0, ammo: 'he' as Ammo, torp: false, wide: false
 /** The player's planes, while they are out. Then the view goes with them and the ship keeps its course. */
 /** What the stick, the left thumb and the buttons ask for: which way to go on the map, and faster. */
 const hand = { head: null as number | null, side: 0, push: 0, down: new Set<Button>(), next: 0, plane: 0, x: 0, z: 0 };
-const wing = (): Squad | null => (shell.now !== 'title' && shell.now !== 'dress' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
+const wing = (): Squad | null => (shell.now !== 'title' && me()?.alive && me().kind === 'cv' ? sim.air.of(me()) : null);
 /** After the last ones have let go one still sees what comes of it. */
 let after = { x: 0, z: 0, left: 0 };
 /** They were called back: then there is nothing more to watch. */
@@ -845,17 +845,18 @@ function frame(dt: number): void {
   music.page('game');
   hands(dt);
   if (shell.now === 'paused' && !runs()) return;
-  if (shell.now === 'title' || shell.now === 'dress' || shell.now === 'done') {
+  if (shell.now === 'title' || shell.now === 'done') {
     const runs = shell.now !== 'done';
     if (runs) loop.steps(dt, () => { view.remember(sim); sim.step({}); view.events(sim, -1); });
     if (sim.over && runs) { demo(); wear(); }
     view.place(sim, runs ? loop.between : 1, dt);
     // Around the ship that is picked. When one dresses it, it is seen from the side and from near.
-    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = shell.now === 'dress';
+    const s = model(), p = view.poses[s.id], l = HULL[s.kind].long, near = shell.now === 'title' && ['flag', 'coat'].some((n) => !dressing[n as 'flag'].hidden);
+    if (near !== $('title').hasAttribute('data-near')) $('title').toggleAttribute('data-near', near);
     spin += dt * (near ? 0.16 : 0.09);
     if (s.id !== shownShip) { shownShip = s.id; if (runs) wear(); }
-    const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = near ? Math.tan(0.4) * far * Math.min(0.62, (W / H) * 0.34) : 0;
-    Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far + Math.cos(yaw) * slide, y: near ? l * 0.13 + 2 : l * 0.3 + 3, z: p.z + Math.cos(yaw) * far + Math.sin(yaw) * slide, yaw, pitch: near ? -0.1 : -0.36, fov: 46 });
+    const yaw = near ? p.yaw - Math.PI / 2 + Math.sin(spin) * 0.75 : p.yaw + spin, far = near ? l * 1.3 + 4 : l * 1.05 + 9, slide = 0;
+    Object.assign(view.eye, { x: p.x - Math.sin(yaw) * far + Math.cos(yaw) * slide, y: near ? l * 0.13 + 2 : l * 0.3 + 3, z: p.z + Math.cos(yaw) * far + Math.sin(yaw) * slide, yaw, pitch: near ? -0.24 : -0.36, fov: 46 });
     view.eye.y = Math.max(view.eye.y, sim.chart.height(view.eye.x, view.eye.z) + 3);
     view.draw(sim, s.id, runs ? loop.between : 1, dt);
     g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
@@ -894,12 +895,12 @@ function fit(): void { W = innerWidth; H = innerHeight; R = picture.scale(); ove
 
 // ---- the title ----------------------------------------------------------------------------------------------------
 const press = (el: HTMLElement, on: boolean): void => el.setAttribute('aria-pressed', String(on));
+const dressing = { flag: $('flags').parentElement!, coat: $('paints').parentElement! };
 /** The ship behind the title: one of the picked kind, and it wears what was picked. */
 function model(): Ship { return sim.ships.find((q) => !foe(q) && q.alive && q.kind === set.kind) ?? sim.ships.find((q) => q.alive) ?? sim.ships[0]; }
 function wear(): void {
   const m = model();
   for (const s of sim.ships) view.dress(s, s === m ? { flag: set.flag, paint: set.paint } : wears(s.hero, s.id));
-  $('worn').textContent = T.worn(heroName(set.flag), set.paint === 'plain' ? T.plain : heroName(set.paint));
 }
 function choices(): void { for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) press(b, b.dataset.eyes === set.eyes); }
 function settings(): void {
@@ -909,7 +910,6 @@ function settings(): void {
   sizes.show();
   sizes.value = duel ? set.duel : set.few;
   const stars = best[`${set.few}-${set.level}`] ?? 0;
-  $('pick').textContent = T.about[set.kind];
   $('about').textContent = duel ? T.aboutDuel : `${T.aboutFew}${stars ? ` ${T.bestFew(score(stars))}` : ''}`;
 }
 for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) { const [k, i] = e.dataset.t!.split('.'), v = (T as unknown as Record<string, string | string[]>)[k]; e.textContent = i ? v[+i] : (v as string); }
@@ -932,18 +932,15 @@ new Choice<ChartId>($('charts'), { of: CHARTS, was: set.chart, draw: (c) => T.ch
 new Choice<number>($('levels'), { of: [0, 1, 2], was: set.level, press: click, change(n) { set.level = n; settings(); save(); } });
 {
   // Each flag and coat is a button, so a mouse, a finger and the keyboard can all pick.
-  const worn = (art: HTMLElement, name: string): HTMLElement[] => { const t = document.createElement('span'); t.textContent = name; return [art, t]; };
-  new Choice<HeroId>($('flags'), { of: CAST, was: set.flag, press: click, draw(h) { const i = new Image(); i.src = portrait(h); i.alt = ''; return worn(i, heroName(h)); }, change(h) { set.flag = h; wear(); save(); } });
+  new Choice<HeroId>($('flags'), { of: CAST, was: set.flag, press: click, draw(h) { const i = new Image(); i.src = portrait(h); i.alt = ''; return [i]; }, name: heroName, change(h) { set.flag = h; wear(); save(); } });
   new Choice<Paint>($('paints'), {
     of: PAINTS, was: set.paint, press: click, change(p) { set.paint = p; wear(); save(); },
-    draw(p) { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return worn(c, p === 'plain' ? T.plain : heroName(p)); },
+    draw(p) { const c = document.createElement('canvas'), from = coat(p); c.width = 200; c.height = 44; c.getContext('2d')!.drawImage(from, from.width - 291, 0, 291, 64, 0, 0, 200, 44); return [c]; }, name: (p) => (p === 'plain' ? T.plain : heroName(p)),
   });
-  $('dress').onclick = () => { wear(); shell.show('dress'); $('flags').querySelector<HTMLElement>('[aria-pressed=true]')?.focus(); };
-  $('dressed').onclick = () => { shell.show('title'); wear(); settings(); $('dress').focus(); };
 }
 for (const b of document.querySelectorAll<HTMLElement>('[data-eyes]')) b.onclick = () => { sound.wake(); sound.play('pick'); eyes(b.dataset.eyes as Eyes); };
 $('start').onclick = () => start();
-$('again').onclick = () => start();
+$('again').onclick = $('anew').onclick = () => start();
 $('on').onclick = () => shell.resume();
 /** What the title shows, however one got there. */
 function greet(): void { away(); started = false; settings(); demo(); wear(); }
@@ -955,7 +952,7 @@ $('pause').onclick = () => shell.pause();
 $('shut').onclick = (e) => { e.stopPropagation(); chart(false); };
 addEventListener('resize', fit);
 // For the tests and for pictures.
-Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show: (s: 'title' | 'dress' | 'play' | 'paused' | 'done') => shell.show(s), get sim() { return sim; }, get mode() { return shell.now; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
+Object.assign(globalThis, { blockade: { guide, party, look, get live() { return live; }, thumbs, hand, sound, wear, show: (s: 'title' | 'play' | 'paused' | 'done') => shell.show(s), get sim() { return sim; }, get mode() { return shell.now; }, get aim() { return aim; }, view, cam, want, frame, start, eyes, pointed, towards, stop() { loop.stop(); }, set, half, speed: { dd: HULL.dd.guns.speed, ca: HULL.ca.guns.speed, bb: HULL.bb.guns.speed, cv: 90 } } });
 fit(); settings(); hints();
 if (touch) view.stage.sharp = 0.8;
 // Without the animals the flags are only blank, so a picture that fails stops nothing.
@@ -964,7 +961,11 @@ void loadAnimals().catch(() => {}).then(() => {
   if (started) for (const s of sim.ships) view.dress(s, suit(s)); else { demo(); wear(); shell.show('title'); }
   ruled(mod, Sim, RULES);
   mods({ id: 'blockade', samples, mod, party, loop, sound: tuned, keys: ['blockade', 'blockade-keys', 'blockade-settings'], set: () => ({ blockade: set }) });
-  guideButtons(io, '#on');
-  fitted('title', { match: 'match' });
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { ship: ['战舰', 'Ship', 'Navire', 'Schiff', 'Navio'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'], flag: ['旗帜', 'Flag', 'Pavillon', 'Flagge', 'Bandeira'], coat: ['涂漆', 'Paint', 'Peinture', 'Anstrich', 'Pintura'] },
+    sum: () => [T.kinds[set.kind], T.levels[set.level]!, set.mode === 'duel' ? T.duel : T.few, T.charts[set.chart]],
+    rules: () => [...Object.values(T.about), T.aboutDuel, T.aboutFew, T.marks],
+  });
   loop.start(); Object.assign(globalThis, { ready: true });
 });

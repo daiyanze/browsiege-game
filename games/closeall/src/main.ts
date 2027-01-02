@@ -4,7 +4,8 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:closeall';
 import '../../../shared/content/saving';
 import { Choice, FONT, Loop, Synth, Thumbs, keep, kept, type Hiss, type Note } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines as told } from './guide';
 import { Drops, EFFORTS, Pay, onScreen } from '../../../shared/content/pay';
@@ -287,7 +288,6 @@ function draw(between: number, dt: number): void {
 function about(): void {
   const w = T.heroes[hero.value];
   const st = STATS[hero.value];
-  $('about').textContent = T.about(w.name, w.about);
   $('trick').textContent = [w.forward, w.up, w.down].join(' · ');
   const share: [string, number][] = [[T.meters[0], st.hp / 160], [T.meters[1], st.dmg / 1.45], [T.meters[2], st.walk / 330], [T.meters[3], 0.82 / st.slow]];
   $('meters').replaceChildren(...share.map(([name, v]) => { const el = document.createElement('div'); el.append(name); const bar = document.createElement('i'); bar.style.setProperty('--v', `${Math.min(100, v * 100)}%`); el.append(bar); return el; }));
@@ -320,12 +320,12 @@ function write(): void {
 void load().then(() => {
   hero = new Choice<HeroId>($('heroes'), {
     of: HEROES, usual: 'badger', was: old.hero, change() { about(); save(); },
-    draw(h) { const name = document.createElement('b'); name.textContent = T.heroes[h].name; return [picture(h).cloneNode(), name]; },
+    draw(h) { const name = document.createElement('b'); name.textContent = T.heroes[h].name; const what = document.createElement('small'); what.textContent = T.heroes[h].about; return [picture(h).cloneNode(), name, what]; },
   });
   write();
   document.documentElement.style.setProperty('--font', FONT);
   setTouch(touch);
-  $('start').onclick = $('again').onclick = () => begin();
+  $('start').onclick = $('again').onclick = $('anew').onclick = () => begin();
   $('on').onclick = () => { sound.wake(); shell.resume(); };
   $('leave').onclick = $('other').onclick = () => { away(); shell.show('title'); };
   $('hold').onclick = () => shell.pause();
@@ -337,7 +337,12 @@ void load().then(() => {
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'closeall', samples, mod, party, loop, sound: io.settings, keys: ['closeall', 'closeall-keys', 'closeall-settings'], set: () => ({ closeall: { hero: hero.value, level: level.value } }) });
-  guideButtons(io, '#on');
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.heroes[hero.value].name, T.levels[level.value]!],
+    rules: () => [T.intro],
+  });
   loop.start();
   // For the test and the film: look inside, turn the clock by hand, and start a round that is always the same.
   (window as unknown as { closeall: unknown }).closeall = { guide, get sim() { return sim; }, get mode() { return shell.now; }, get live() { return live; }, get mine() { return ME; }, party, begin, tick, stop: () => loop.stop(), go: () => loop.start(), frame: (dt: number) => { stage.byHand = true; loop.steps(dt, () => { if (shell.now === 'play') tick(); }); draw(loop.between, dt); } };

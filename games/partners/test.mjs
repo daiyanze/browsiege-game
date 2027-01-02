@@ -1,6 +1,7 @@
 // The card game with hidden partners: the rules on their own, then the page.
 // Needs `bun build.mjs --partners` first. `rules`, `wasm` or `page` runs one part.
 import { spawnSync } from 'node:child_process';
+import { to, pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -199,9 +200,9 @@ if (part('page')) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url);
     await page.screenshot({ path: `dist/out/partners-${name}-title.png` });
-    await page.click('#read');
+    await rules(page);
     await page.screenshot({ path: `dist/out/partners-${name}-rules.png` });
-    await page.click('#close');
+    await shut(page);
     await page.click('#start');
     const ready = () => page.waitForFunction(() => partners.game?.s.end || (partners.resting && partners.game.s.ask === 0 && !document.querySelector('#hand.dealt')), null, { timeout: 60000 });
     const outside = () => page.evaluate(() => [...document.querySelectorAll('#hand .card, #acts button, #bar > *, .who, .did .card, .did em, #pile .card, #pile em')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || (e.closest('#table') && r.bottom > document.getElementById('table').getBoundingClientRect().bottom + 1)); }).length);
@@ -248,7 +249,7 @@ if (part('page')) {
     await page.waitForSelector('#done:not([hidden])', { timeout: 5000 });
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'partners' && ['won', 'lost', 'draw', 'done'].includes(r.r), JSON.stringify(r)); }
     await page.screenshot({ path: `dist/out/partners-${name}-end.png` });
-    const wide = await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth + 1));
+    const wide = await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth + 1));
     check(`${name}: the end shows, no sideways scrolling, no errors`, !wide && !errors.length, errors.join('; '));
     await page.click('#again');
     check(`${name}: another hand begins`, await page.evaluate(() => partners.game.s.hands.flat().length === 52 && partners.game.s.first === 1));
@@ -258,15 +259,15 @@ if (part('page')) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 } })).newPage();
     await page.goto(url);
     // The rules: chosen with the mouse and the keyboard, kept, told on the page of rules, and played by.
-    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.value, document.activeElement.dataset.value ?? '', document.getElementById('about').textContent].join('|'));
+    const now = () => page.evaluate(() => [document.querySelector('#ruleset [aria-pressed=true]').dataset.value, document.getElementById('about').textContent].join('|'));
     const first = await now();
-    await page.click('#ruleset [data-value=bounty]'); const second = await now();
-    await page.focus('#ruleset [data-value=even]'); await page.keyboard.press('Enter'); const third = await now();
-    check('mouse and keys: the rules', first.startsWith('classic|') && second.startsWith('bounty|bounty|') && third.startsWith('even|even|') && new Set([first, second, third].map((x) => x.split('|')[2])).size === 3, [first, second, third].join(' / '));
+    await pick(page, '#ruleset [data-value=bounty]'); const second = await now();
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); const third = await now();
+    check('mouse and keys: the rules', first.startsWith('classic|') && second.startsWith('bounty|') && third.startsWith('even|') && new Set([first, second, third].map((x) => x.split('|')[1])).size === 3, [first, second, third].join(' / '));
     await page.reload(); check('and they are kept', (await now()).startsWith('even|'));
-    await page.click('#read'); check('the page of rules tells those that are chosen', /less than 5/i.test(await page.textContent('#list'))); await page.click('#close');
+    await rules(page); check('the page of rules tells those that are chosen', /less than 5/i.test(await page.textContent('#list'))); await shut(page);
     const level = () => page.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value);
-    await page.click('#levels [data-value="2"]'); const clicked = await level(); await page.focus('#levels [data-value="3"]'); await page.keyboard.press('Enter');
+    await pick(page, '#levels [data-value="2"]'); const clicked = await level(); await page.keyboard.press('ArrowRight');
     check('mouse and keys: the level, up to the expert', clicked === '2' && (await level()) === '3', `${clicked} ${await level()}`);
     await page.click('#start');
     check('and the hand is played by them', await page.evaluate(() => partners.game.s.rule === 'even'));
@@ -283,12 +284,12 @@ if (part('page')) {
     check('and no arm gets very long', acts.longest > 5 && acts.longest < 42, acts.longest.toFixed(1));
     const steady = await page.evaluate(() => { const at = () => [...document.querySelectorAll('#hand .card')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y].join(); }).join(' '), was = at(); partners.frame(5); partners.scene.move(0, 'pass'); partners.scene.tick(0.2); return was === at(); });
     check('my cards keep still while others play', steady);
-    await page.click('#b-look'); await page.click('#cloths [data-v=red]'); await page.click('#views [data-v=false]');
+    await page.click('#pause'); await settings(page); await pick(page, '#cloths [data-v=red]'); await pick(page, '#views [data-v=false]');
     await page.screenshot({ path: 'dist/out/partners-look.png' });
-    await page.click('#l-close');
-    const look = () => page.evaluate(() => [partners.look.cloth, partners.look.wood, partners.look.tilt, document.getElementById('look').hidden].join());
+    await shut(page); await page.click('#back');
+    const look = () => page.evaluate(() => [partners.look.cloth, partners.look.wood, partners.look.tilt, document.getElementById('settings').hidden].join());
     check('mouse: the look of the table', (await look()) === 'red,walnut,false,true', await look());
-    await page.focus('#b-look'); await page.keyboard.press('Enter'); await page.focus('#woods [data-v=maple]'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape'); await page.keyboard.press('u'); await page.evaluate(() => document.querySelector('#woods').closest('[data-line]').focus()); for (let i = 0; i < 9 && !(await look()).includes('maple'); i++) await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
     check('keys: the look of the table', (await look()) === 'red,maple,false,true', await look());
     await page.reload();
     check('and it is kept', (await look()) === 'red,maple,false,true', await look());
@@ -308,9 +309,9 @@ if (part('page')) {
     const tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
     const spot = async (sel) => { const b = await f.locator(sel).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
     const up = () => f.evaluate(() => [...document.querySelectorAll('#hand .up')].map((e) => +e.dataset.c));
-    await tap(await spot('#ruleset [data-value=bounty]'));
+    await f.evaluate(() => document.querySelector('.mn-tabs [data-tab=match]').click()); await tap(await spot('#ruleset [data-value=bounty]'));
     check(`${name}: a finger chooses the rules`, await f.evaluate(() => document.querySelector('#ruleset [aria-pressed=true]').dataset.value === 'bounty'));
-    await tap(await spot('#levels [data-value="3"]'));
+    await f.evaluate(() => document.querySelector('.mn-tabs [data-tab=hero]').click()); await tap(await spot('#levels [data-value="3"]'));
     check(`${name}: and the expert`, await f.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value === '3'));
     await tap(await spot('#start'));
     await f.evaluate(() => { const g = partners.Game.of([[28, 24, 20, 16, 12, 5, 49, 8, 0], [29, 25, 21], [30, 26, 22], [31, 27, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); partners.set(g, ['badger', 'fox', 'owl', 'pig']); });
@@ -325,15 +326,15 @@ if (part('page')) {
     // At once: Chrome gives no click this soon after a drag.
     await tap(await spot('#acts .go'));
     check(`${name}: a touch plays them straight away`, await f.waitForFunction(() => partners.game.s.played.length >= 3, null, { timeout: 5000 }).then(() => true, () => false));
-    await tap(await spot('#b-look')); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#l-close'));
-    check(`${name}: a finger changes the cloth`, await f.evaluate(() => partners.look.cloth === 'blue' && document.getElementById('look').hidden));
+    await tap(await spot('#pause')); await tap(await spot('#paused [data-opens=settings]')); await to(f, '#cloths [data-v=blue]'); await tap(await spot('#cloths [data-v=blue]')); await tap(await spot('#settings [data-do=close]')); await tap(await spot('#back'));
+    check(`${name}: a finger changes the cloth`, await f.evaluate(() => partners.look.cloth === 'blue' && document.getElementById('paused').hidden));
     await page.context().close();
   }));
   // The expert thinks while the picture goes on, also on a phone six times as slow as this computer.
   {
     const page = await (await browser.newContext({ ...devices['iPhone 13'], locale: 'zh-CN' })).newPage();
     await page.goto(url);
-    await page.click('#levels [data-value="3"]');
+    await pick(page, '#levels [data-value="3"]');
     await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
     await page.click('#start');
     const r = await page.evaluate(() => new Promise((done) => {
@@ -359,13 +360,13 @@ if (part('page')) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(pathToFileURL(file).href);
-    await page.click('#ruleset [data-value=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
-    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), document.getElementById('lang').hidden, document.body.innerText.includes('undefined')]);
-    await page.click('#read');
-    const wide = () => page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth));
+    await pick(page, '#ruleset [data-value=even]'); await page.screenshot({ path: `dist/out/partners-${lang}-title.png` });
+    const said = await page.evaluate(() => [document.documentElement.lang, document.querySelector('a.hall').getAttribute('href'), !document.getElementById('lang').checkVisibility(), document.body.innerText.includes('undefined')]);
+    await rules(page);
+    const wide = () => page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth));
     let over = await wide();
     await page.screenshot({ path: `dist/out/partners-${lang}-rules.png` });
-    await page.click('#close');
+    await shut(page);
     await page.click('#start');
     await page.evaluate(() => { partners.set(partners.game, ['badger', 'flamingo', 'capybara', 'chameleon']); }); const tight = [...await uprightWrong(page, 'partners'), ...await steadyWrong(page, 'partners', lang)]; await page.screenshot({ path: `dist/out/partners-${lang}-upright.png` });
     await page.evaluate(() => { const g = partners.Game.of([[28], [21, 22, 23, 5, 9], [29, 18], [41, 45, 46]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [28] }); while (!g.s.end) { const c = g.s.top ? null : g.s.hands[g.s.ask][0]; g.act(g.s.ask, c === null || g.s.phase !== 'play' ? { do: 'no' } : { do: 'play', cards: [c] }); } partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); });
