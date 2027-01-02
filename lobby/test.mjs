@@ -1182,8 +1182,8 @@ if (part('walk')) {
       await page.evaluate(() => { window.old = document.getElementById('view'); });
     }
     const z = await page.evaluate(() => window.__hall.me.z);
-    await page.keyboard.down('KeyS'); await page.waitForTimeout(500); await page.keyboard.up('KeyS');
-    check('and can walk on', (await page.evaluate(() => window.__hall.me.z)) > z + 0.5);
+    await page.keyboard.down('KeyS'); const went = await page.waitForFunction((z) => window.__hall.me.z > z + 0.5, z, { timeout: 5000 }).then(() => true, () => false); await page.keyboard.up('KeyS');
+    check('and can walk on', went);
     check('the hall is the same each time', await way() === steps);
     await page.context().close();
   });
