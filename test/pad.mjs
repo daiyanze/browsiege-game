@@ -426,10 +426,14 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   await pad.press('menu');
   check('the menu button starts with the eyes', (await now()).state === 'play' && (await now()).look === 'eyes' && !(await hidden('#deploy')));
   await pad.frames(3);
-  check('the way in is marked', (await pad.focus()) === 'enter' && /\(Y\)/.test(await page.textContent('#enter')), `${await pad.focus()} ${await page.textContent('#enter')}`);
-  await page.focus('#kit-job button:nth-child(3)'); await pad.press('right'); await pad.press('south');
+  check('the way in is marked', (await pad.focus()) === 'enter' && (await page.getAttribute('#enter', 'data-mn-hint')) === 'Y', `${await pad.focus()} ${await page.getAttribute('#enter', 'data-mn-hint')}`);
+  await page.focus('#kit-job button:nth-child(3)'); await pad.press('right');
   check('a class is chosen there', /\bY\b/.test(await page.textContent('#about')) && (await page.getAttribute('#kit-job button:nth-child(4)', 'aria-pressed')) === 'true', await page.textContent('#about'));
   await shot('deploy');
+  const leaf = () => page.evaluate(() => document.querySelector('[data-deploy]:not([hidden])').dataset.deploy), gun = () => page.textContent('#kit-main [aria-pressed=true]');
+  await pad.press('r1'); await pad.frames(2); const g1 = [await leaf(), await gun()]; await pad.press('right'); const g2 = await gun(); await pad.press('r1'); const g3 = await leaf(); await pad.press('l1'); await pad.press('l1'); const g4 = await leaf();
+  check('the shoulder buttons turn the pages, and the cross takes another gun', g1[0] === 'main' && g2 !== g1[1] && g3 === 'gear' && g4 === 'job', JSON.stringify([g1, g2, g3, g4]));
+  const looks = (await now()).look; await pad.press('r2'); await pad.frames(2); check('the right trigger turns the view over', (await now()).look !== looks); await pad.press('r2'); await pad.frames(2);
   // Nobody else acts, and nobody can be hurt.
   await page.evaluate(() => { const f = busyline.sim.step; busyline.sim.step = function (all) { this.s.people[0].hp &&= 100; return f.call(this, { 0: all[0] }); }; });
   await pad.press('north'); await pad.frames(5);

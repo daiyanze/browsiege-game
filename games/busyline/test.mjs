@@ -1,14 +1,15 @@
 // "占线": its rules, its computer's players, and the page in a real browser.
-//   bun games/busyline/test.mjs [rules|page]     (the page needs dist/busyline: bun build.mjs --busyline)
+//   bun games/busyline/test.mjs [rules|page|desk|phone|pages [fr,de]]     (all but the rules need dist/busyline: bun build.mjs --busyline)
 import { controls, pick } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? `  (${extra})` : ''}`); if (!ok) failures++; };
 const only = process.argv[2];
 
-if (!['page', 'desk', 'phone'].includes(only)) {
+if (!['page', 'desk', 'phone', 'pages'].includes(only)) {
   const res = await build({ stdin: { contents: "export * from './games/busyline/src/sim'; export * from './games/busyline/src/bots'; export * from './games/busyline/src/world'; export * from './games/busyline/src/data';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
   const { Sim, Bots, World, idle, HOME, W, H, RULES, HZ, GUNS, MAINS, PISTOLS, TOSSES, KIT, TRAFFIC, JOBS, SHELF, CAR, CARS, FLOOR, FLOORS, GARAGE, inside, ITEM, ITEMS, DOWN, FALL, HAUL, spareOf, dents } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   /** A match in which nobody acts but those the test moves. */
@@ -314,7 +315,52 @@ if (!['page', 'desk', 'phone'].includes(only)) {
   }
 }
 
-if (only !== 'rules') {
+// The pages before one comes in, in every language and on small screens: nothing scrolls, sticks out or lacks a letter.
+if (!only || only === 'pages') {
+  const { chromium } = createRequire(import.meta.url)('playwright'), here = new URL('../../dist/busyline/', import.meta.url), letters = new Set(readFileSync(new URL('../../shared/assets/fonts/menu.txt', import.meta.url), 'utf8'));
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const FINGER = [[667, 325], [844, 340], [375, 547], [390, 664], [360, 560], [1024, 698]], MOUSE = [[1280, 760], [1366, 650], [900, 600]];
+  await Promise.all((process.argv[3]?.split(',') ?? ['zh-CN', 'en', 'fr', 'de', 'pt']).map(async (lang) => {
+    const own = new URL(`deploy-${lang}.html`, here), bad = [];
+    writeFileSync(own, readFileSync(new URL('index.html', here), 'utf8').replace('<html lang="zh-CN"', `<html lang="${lang}"`));
+    for (const touch of [true, false]) {
+      const sizes = touch ? FINGER : MOUSE, view = ([width, height]) => ({ width, height });
+      const context = await browser.newContext({ viewport: view(sizes[0]), hasTouch: touch, isMobile: touch }), page = await context.newPage();
+      await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+      await page.goto(own.href); await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
+      await page.evaluate(() => { document.querySelector('#set-size button').click(); document.getElementById('start').click(); });
+      await page.waitForSelector('#deploy:not([hidden])', { timeout: 30000 });
+      for (const size of sizes) {
+        await page.setViewportSize(view(size)); await page.waitForTimeout(150);
+        for (let n = 0; n < 5; n++) {
+          const found = await page.evaluate(async (n) => {
+            const $ = (s) => [...document.querySelectorAll(s)], out = new Set(), next = () => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)));
+            const see = () => { for (const e of $('#deploy *')) {
+              const r = e.getBoundingClientRect(); if (!r.width || e.closest('#where')) continue;
+              if (r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 || (e.matches('.mn-page,button,.tell,.mn-deck,.mn-top,h2') && (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2))) out.add(`${e.id || e.className || e.tagName}: ${e.textContent.trim().slice(0, 24)} ${e.scrollWidth - e.clientWidth},${e.scrollHeight - e.clientHeight}`);
+            } const map = $('#where')[0].getBoundingClientRect(); if (map.width && map.width < 150) out.add(`map ${map.width}`);
+              const [a, b, c] = ['#deploy h2', '#tally', '.mn-tabs'].map((s) => $(s.startsWith('#d') || s === '#tally' ? s : `#deploy ${s}`)[0].getBoundingClientRect()); if ((b.width && (a.right > b.left || b.right > c.left)) || (a.bottom > c.top + 2 && a.right > c.left)) out.add('the heading'); };
+            if (n === 4) { document.getElementById('deploy-list').click(); await next(); await next(); see(); document.getElementById('deploy-list').click(); await next(); return [...out]; }
+            $('#deploy-tabs button')[n].click();
+            if (n === 0) { const T = $('#kit-job button')[3].textContent; $('#fell')[0].textContent = `${T} ${$('#kit-main button')[3].textContent} ${$('#about')[0].textContent.slice(0, 30)}`; $('#rescue')[0].hidden = false; $('#rescue')[0].textContent = $('#about')[0].textContent.slice(0, document.documentElement.lang === 'zh-CN' ? 28 : 68); see(); }
+            const each = { 1: '#kit-job button', 2: '#kit-shelf button', 3: '#kit-pistol button,#kit-toss button,#kit-gear button' }[n];
+            for (const b of each ? $(each) : []) { b.click(); see(); if (n === 2) for (const g of $('#kit-main button:not([hidden])')) { g.click(); see(); } }
+            return [...out];
+          }, n);
+          bad.push(...found.map((f) => `${size.join('x')} page ${n} ${f}`));
+          if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deploy-${lang}-${size.join('x')}-${n}.png` });
+        }
+      }
+      const lacks = await page.evaluate(() => [...document.querySelectorAll('#deploy h2,#deploy h3,#deploy-tabs button,#kit-job button,#enter')].map((e) => e.textContent).join('')); for (const c of lacks) if (c > '\u2e80' && !letters.has(c)) bad.push(`the letter ${c}`);
+      await context.close();
+    }
+    check(`${lang}: every page before one comes in fits without scrolling`, !bad.length, [...new Set(bad)].slice(0, 14).join(' | '));
+    rmSync(own);
+  }));
+  await browser.close();
+}
+
+if (only !== 'rules' && only !== 'pages') {
   const { chromium } = await (async () => { try { return createRequire(import.meta.url)('playwright'); } catch { return import('/opt/node22/lib/node_modules/playwright/index.mjs'); } })();
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [], asked = [];
@@ -336,11 +382,21 @@ if (only !== 'rules') {
   await pick(page, '#set-vehicles [data-value=true]');
   await pick(page, '#set-view [data-value=eyes]'); await page.click('#start');
   await until(() => !document.getElementById('enter').disabled);
-  await page.click('#kit-job button:nth-child(4)'); await page.click('#kit-main button:nth-child(5)'); await page.click('#kit-more button:nth-child(4)');
+  // Four pages: of the place, the class, the gun and the rest. Keys do all of it: Q and E turn, arrows choose, numbers too.
+  const on = () => get(() => ({ page: document.querySelector('[data-deploy]:not([hidden])')?.dataset.deploy, job: document.querySelector('#kit-job [aria-pressed=true]').textContent, main: document.querySelector('#kit-main [aria-pressed=true]').textContent, guns: document.querySelectorAll('#kit-main button:not([hidden])').length, pistol: [...document.querySelectorAll('#kit-pistol button')].findIndex((b) => b.ariaPressed === 'true') }));
+  const o1 = await on(); await page.keyboard.press('Digit2'); const o2 = await on(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); const o3 = await on();
+  check('a match begins with the page of classes, a number and the arrows choose one', o1.page === 'job' && o2.job === '医疗兵' && o3.job === '支援兵' && o3.main !== o1.main, JSON.stringify([o1, o2, o3]));
+  await page.keyboard.press('KeyE'); const o4 = await on(); await page.keyboard.press('ArrowRight'); const o5 = await on();
+  check('E turns to the guns, of the kind the class is best with, and the arrows choose there', o4.page === 'main' && o4.guns >= 4 && /★/.test(await page.textContent('#about-main')) && o5.main !== o4.main && /★/.test(await page.textContent('#kit-shelf [aria-pressed=true]')), JSON.stringify([o4, o5]));
+  await page.keyboard.press('KeyE'); await page.keyboard.press('Digit6'); const o6 = await on(); await page.keyboard.press('KeyE'); const o7 = await on(); await page.keyboard.press('KeyQ'); const o8 = await on();
+  check('then the rest and around to the places, and Q turns back', o6.page === 'gear' && o6.pistol === 5 && o7.page === 'spawn' && o8.page === 'gear', JSON.stringify([o6, o7, o8]));
+  check('the keys that turn and begin are written there', await get(() => ['deploy-prev', 'deploy-next', 'deploy-list', 'deploy-flip', 'enter'].map((i) => document.getElementById(i).dataset.mnHint).join()) === 'Q,E,Tab,V,空格');
+  const tab = (n) => page.click(`#deploy-tabs button:nth-child(${n})`);
+  await tab(2); await page.click('#kit-job button:nth-child(4)'); await tab(3); await page.click('#kit-shelf button:nth-child(2)'); await page.locator('#kit-main button:visible').filter({ hasText: '刷新冲锋枪' }).click(); await page.click('#kit-now button:nth-child(3)'); await page.click('#kit-toss button:nth-child(4)'); await tab(1);
   await page.waitForSelector('#deploy', { state: 'visible' }); await page.click('#deploy-list'); const listed = await page.waitForSelector('#ranks table', { timeout: 5000 }).then(() => true, () => false); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/deploy-list.png` });
   check('while choosing one can read the ranking', listed && await page.isHidden('#where')); await page.click('#deploy-list'); await page.waitForTimeout(200); check('and go back to the map', await page.isVisible('#where') && await page.isHidden('#ranks'));
   await page.keyboard.down('Tab'); await page.waitForTimeout(250); const tabbed = await page.isVisible('#ranks'); await page.keyboard.up('Tab'); await page.waitForTimeout(250); check('Tab shows it as long as it is down', tabbed && await page.isHidden('#ranks'));
-  check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 40 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
+  check('the panel to choose from is there', await page.isVisible('#deploy') && await page.locator('.kit button').count() === 51 && await page.locator('#kit-job button').count() === 5, await page.locator('.kit button').count());
   // The page of controls, before the fight: every key is on it, and the round waits.
   const sheet = () => get(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, text: g.textContent, state: busyline.state, tick: busyline.sim.s.tick, rows: Object.fromEntries([...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent])) }; });
   await page.keyboard.press('KeyO'); const g0 = await sheet(); await page.waitForTimeout(300); const g1 = await sheet();
@@ -500,7 +556,9 @@ if (only !== 'rules') {
   check('a phone explains thumbs and buttons, and no key', said.open && said.wide && !said.asks && /左手/.test(said.text) && /蹲/.test(said.text) && /暂停/.test(said.text) && !/Shift|空格|WASD|Tab|Esc/.test(said.text), said.text);
   await phone.tap('[data-guide-foot] button:last-child'); check('and a button leads back', !(await told()).open && await phone.isVisible('#start'));
   await pick(phone, '#set-view [data-value=eyes]'); await phone.tap('#start'); await phone.waitForTimeout(100);
-  check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')));
+  check('a phone starts with half the people and says nothing of keys', await ask(() => window.busyline.sim.s.people.length) === 32 && !/右键|空格/.test(await phone.innerText('#deploy')) && await phone.locator('#deploy [data-mn-hint]').count() === 0);
+  await phone.tap('#deploy-tabs button:nth-child(3)'); await phone.tap('#kit-shelf button:nth-child(5)'); await phone.locator('#kit-main button:visible').first().tap();
+  check('a finger turns the pages and takes a gun of another kind', await ask(() => !document.querySelector('[data-deploy=main]').hidden && document.querySelector('#kit-main [aria-pressed=true]:not([hidden])') !== null)); await phone.tap('#deploy-tabs button:nth-child(1)');
   await wait(() => !document.getElementById('enter').disabled); await phone.tap('#enter');
   await wait(() => window.busyline.sim.s.people[0].hp > 0 && document.body.classList.contains('fighting'));
   await ask(() => { const g = window.busyline; g.bots.think = () => ({}); });
