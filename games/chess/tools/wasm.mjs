@@ -1,5 +1,7 @@
 // Is the chess search better as WebAssembly? The language stays TypeScript: wasm/search.ts is compiled by AssemblyScript, and runs as
 // plain JavaScript as well. Run it with node for the engine of Chrome, with bun for that of Safari, or with `chrome` in a real one.
+// On 2027-01-02, from the same position the same moves, 1.85 times as many positions a second in Chrome, 1.3 times in bun. 442000 positions
+// against 250000, which is what Chrome does in the same time, won 52 games, drew 43 and lost 19.
 //   node games/chess/tools/wasm.mjs speed [positions] [nodes]   the same moves? how many positions a second?
 //   node games/chess/tools/wasm.mjs match [games] [nodes of one] [nodes of the other]   how much does looking further win?
 import { build } from 'esbuild';
