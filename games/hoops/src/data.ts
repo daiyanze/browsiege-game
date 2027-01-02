@@ -107,9 +107,15 @@ export let GRAVITY = 9.8;
 /** What pulls the players down. More than the ball, so that they go up high and still come down in time. */
 export let FALL = 14;
 /** How many times quicker than that a jump for the ball and a jump shot are over, as high as ever. */
-export const QUICK = { leap: 1.5, shot: 1.13 } as const;
+export const QUICK = { leap: 1.72, shot: 1.13 } as const;
+/** A jump for the ball or at a shot goes this much less hard than the legs could: one still sees who gets up higher, but nobody flies. */
+export const SPRING = 0.82;
 /** Seconds to the top of a jump for the ball. */
-export const riseOf = (s: Stats): number => leapOf(s) / (FALL * QUICK.leap);
+export const riseOf = (s: Stats): number => (leapOf(s) * SPRING) / (FALL * QUICK.leap);
+/** Ticks after the ball has hit the iron or the board until paws may reach for it. */
+export const RING = 9;
+/** Somebody who guards closely can knock over who has the ball: every so many ticks that they touch it may happen, how likely that is between two who are equal, for each point of power between them and for each of the handle, and the least and the most. */
+export const KNOCK = { every: 12, base: 0.055, power: 0.013, handle: 0.004, least: 0.004, most: 0.16 } as const;
 /** How high the paws reach from the ground, standing with arms up. */
 export const REACH = 2.3;
 /** The same for one of them: the tall ones get a little further up. */

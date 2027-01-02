@@ -339,7 +339,7 @@ function defend(sim: Sim, p: Player, h: Player | null): Input {
   const ball = man === h, shooting = ball && h && (h.act.do === 'aim' || h.act.do === 'shot' || (h.act.do === 'fake' && h.act.kind !== 'pass'));
   if (shooting || (h && h.act.do === 'rush' && h.act.t > 0 && apart(p, h) < 2.4)) {
     if (m.how === 0) {
-      const near = apart(p, h!) < 1.5;
+      const near = apart(p, h!) < (h!.act.do === 'rush' ? 1.8 : 1.5);
       // Up so that the paw is highest when the ball is about to leave, the better the closer to it.
       m.react = Math.round(h!.act.do === 'rush' ? Math.max(3, h!.act.go - 15 - h!.act.t + (sim.chance() - 0.5) * (46 - skill * 36)) : 15 + (1 - skill) * 22 * sim.chance() + sim.chance() * 8);
       m.how = near && sim.chance() < 0.24 + skill * 0.22 + statsOf(p).block * 0.04 ? 2 : 1;
@@ -388,7 +388,7 @@ function forBall(sim: Sim, p: Player): Input {
   // Up, if the ball will be within reach at the top of the jump.
   if (s.fly.touched && flat < 1.3 && b.vz < 1 && b.z > 1.9) {
     const z = b.z + b.vz * rise * 0.7 - 4.9 * (rise * 0.7) ** 2;
-    if (z < reachOf(p.hero) + rise * QUICK.leap * 3.2 && sim.chance() < 0.1 + skill * 0.16 + st.board * 0.012) return { ...to(p, b.x, b.y, 0.1), shoot: !p.was.shoot };
+    if (z < reachOf(p.hero) + rise * QUICK.leap * 2.6 && sim.chance() < 0.1 + skill * 0.16 + st.board * 0.012) return { ...to(p, b.x, b.y, 0.1), shoot: !p.was.shoot };
   }
   if (first || (big && toRim(near) < 4.5) || flat < 1.6) {
     const i = to(p, m.x, m.y, 0.15);

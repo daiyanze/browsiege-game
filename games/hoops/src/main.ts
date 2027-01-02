@@ -12,6 +12,7 @@ import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { CUPS, enter, foeOf, report, resumed, squad, toGo, type Run } from './cups';
 import { GROUNDS, HEROES, HERO_OF, HZ, isTrick, LENGTHS, ROLES, SIZES, TALL, easeOf, type Ground, type HeroId, type Size } from './data';
 import { Stage, TEAMS, load, picture, portrait, type Look } from './render';
+import { Show } from './show';
 import { DRILLS, Sim, beyond, canDo, idle, isDunk, lineup, type Input, type Drill, type Player } from './sim';
 import { BONUS, MOST, ODDS, SKILLS, allowed, canOf, raised, type SkillId } from './skills';
 import { music } from './music';
@@ -221,12 +222,14 @@ function fresh(): void {
 }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 /** The animal beside the lists: it stands there and bounces the ball. */
-let model: Sim;
+let model: Show;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function choose(h: HeroId): void {
   hero = h;
-  model = new Sim(1, lineup(h, new Rng(1)));
-  Object.assign(model.s.players[0], { hero: h, role: HERO_OF[h].role, dribble: 1, hand: 1, face: 0 });
-  model.s.phase = 'live'; model.s.ball.held = 0;
+  const sim = new Sim(1, lineup(h, new Rng(1)));
+  Object.assign(sim.s.players[0], { hero: h, role: HERO_OF[h].role, dribble: 1, hand: 1, face: 0 });
+  sim.s.phase = 'live'; sim.s.ball.held = sim.s.players[0].id;
+  model = new Show(sim, calm);
   const { role, stats } = HERO_OF[h], best = [...STATS].sort((a, b) => stats[b] - stats[a]);
   $('name').textContent = nameOf(h);
   $('role').textContent = `${T.roles[role][0]} ${role}`;
@@ -432,6 +435,7 @@ function tell(): void {
       case 'bump': sound.play('bump', 0.7); stage.dust(p!.x, p!.y, 1, 5, '#ffffff', 1); break;
       case 'dive': sound.play('drive', loud); stage.dust(p!.x, p!.y, 0.05, 8, '#cbb98f', 1.6); break;
       case 'fall': if (e.by >= 0) beaten(e.by, T.fell); sound.play('bump', 0.8); stage.dust(p!.x, p!.y, 0.05, 8, '#b8a273', 1.6, 0.5); break;
+      case 'knock': beaten(e.by, T.knocked); sound.play('bump', 1); stage.dust(p!.x, p!.y, 0.8, 7, '#ffffff', 1.6, 0.6); break;
       case 'skill': skillShown(e.id, e.skill); break;
       case 'fooled': beaten(e.by, T.past); break;
       case 'ready': if (mine) { sound.play('call'); stage.word(p!, T.ready); } break;
@@ -516,7 +520,7 @@ let clock = 0;
 function frame(dt: number): void {
   music.page('game');
   io.look(dt);
-  if (shell.now === 'title' && model) { clock += dt * 60; portrait(body, model, 0.5 + Math.sin(clock * 0.012) * 0.7, clock); }
+  if (shell.now === 'title' && model) { if (!calm) clock += dt * 60; portrait(body, model, 0.5 + Math.sin(clock * 0.012) * 0.7, dt); }
   if (shell.now !== 'play' && shell.now !== 'done' && !live) return;
   let between = 1;
   // With friends the game goes on while one looks at the pause page.
@@ -608,7 +612,7 @@ void load().then(() => {
   for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; playing = null; party?.done(); shell.show('title'); });
   addEventListener('resize', () => stage.fit());
   // For the tests, which look at the state and cannot wait for a whole game, and for the film.
-  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return shell.now; }, get me() { return me; }, get live() { return live; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
+  Object.assign(globalThis, { hoops: { get sim() { return sim; }, get mode() { return shell.now; }, get me() { return me; }, get live() { return live; }, get model() { return model; }, party, stage, film() { filmed = true; loop.stop(); }, frame } });
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'hoops', samples, mod, party, loop, sound: io.settings, keys: ['hoops', 'hoops-keys', 'hoops-settings'], set: () => ({ hoops: kept2() }) });

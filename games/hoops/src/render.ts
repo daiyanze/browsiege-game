@@ -5,8 +5,9 @@ import { image } from '../../../shared/content/image';
 import SHEET from 'virtual:heads';
 import { FONT, GroundView, fillWindow, foresee, words, type Ball } from '../../../shared/engine';
 import { ARC, BALL_R, HZ, BOARD, BEAT, COURTS, HEROES, PAINT, RIM, SPRINT, TIMING, easeOf, type HeroId } from './data';
-import { BALL_PX, PX, aim, animate, cut, paint, tall, type Head, type Motion } from './body';
+import { BALL_PX, PX, animate, cut, paint, tall, type Head, type Motion } from './body';
 import { backspin, FOOT, H, LEVEL, MID, Solid, W, spun, type Turn, type V3 } from './solid';
+import type { Show } from './show';
 import { RULES, SOLIDS, isDunk, type Input, type Player, type Sim } from './sim';
 import { hyp } from '../../../shared/content/hyp';
 
@@ -32,15 +33,16 @@ export async function load(): Promise<void> {
 }
 /** The head alone, for the list. */
 export function picture(h: HeroId): HTMLCanvasElement {
-  const v = heads.get(h)!.views[1], [c, g] = sheet(v.w, v.h);
-  g.putImageData(new ImageData(v.px as Uint8ClampedArray<ArrayBuffer>, v.w, v.h), 0, 0);
+  // All on the same ground, so that none looks bigger than the others; what is too tall loses a bit of its neck.
+  const v = heads.get(h)!.views[1], [c, g] = sheet(28, 33);
+  g.putImageData(new ImageData(v.px as Uint8ClampedArray<ArrayBuffer>, v.w, v.h), Math.round((28 - v.w) / 2), Math.max(0, Math.round((33 - v.h) / 2)));
   return c;
 }
-/** The whole animal with a ball, turned by `turn`, for the title. `t` are ticks. */
-export function portrait(g: CanvasRenderingContext2D, sim: Sim, turn: number, t: number): void {
-  const p = sim.s.players[0], o = aim(p, sim.s, t, 0);
-  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, spun(LEVEL, [1, 0, 0.5], t * 0.08));
-  g.putImageData(new ImageData(solid.px, W, H), -8, -30);
+/** The whole animal with a ball, turned by `turn`, for the title. */
+export function portrait(g: CanvasRenderingContext2D, show: Show, turn: number, dt: number): void {
+  const p = show.player, { o, ball } = show.step(dt);
+  paint(solid, p.hero, heads.get(p.hero)!, 0, HEROES.indexOf(p.hero) + 1, o, turn, ball);
+  g.putImageData(new ImageData(solid.px, W, H), -8, -4 + Math.round(-p.z / PX));
 }
 
 type P3 = [number, number, number];
