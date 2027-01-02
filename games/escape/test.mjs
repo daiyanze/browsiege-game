@@ -605,9 +605,10 @@ try {
     check('space jumps', (await game.evaluate(() => window.__escape.sim.s.people[0].up)) > 5);
     await page.screenshot({ path: 'dist/out/90-escape-play.png' });
     // The first hole on the way comes with a warning.
-    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
     await page.keyboard.down('w');
-    await sleep(250);
+    await sleep(100);
+    await game.evaluate(() => Object.assign(window.__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }));
+    await game.waitForFunction(() => document.getElementById('small').textContent.includes('掉进缺口'), null, { timeout: 2000 }).catch(() => {});
     await page.keyboard.up('w');
     const said = await game.evaluate(() => [document.getElementById('big').textContent, document.getElementById('small').textContent].join(' '));
     check('the first hole says what falling in does', said === '按空格跳 掉进缺口会直接变成丧尸', said);
@@ -687,9 +688,11 @@ try {
     const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
     // Whatever was said since, as the next hold may begin at any time and say something else.
     await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
-    await jumped(600, 149 * 40 + 30);
+    // Under way already when put before it: where a picture takes long, the hole is behind before the next look ahead.
     await touch('touchStart', [[150, 300, 3]]);
     await touch('touchMove', [[150, 240, 3]]);
+    await sleep(100);
+    await jumped(600, 149 * 40 + 30);
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));

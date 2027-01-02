@@ -108,8 +108,9 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
     await pad.hold('r2', false); await pad.stick(0, 0, true);
     const yaw = (await now()).yaw; await pad.frames(10); check(`${view}: let go, the view rests`, (await now()).yaw === yaw && !(await now()).input.fire);
     await pad.hold('south', true, 6); check(`${view}: the lower button jumps`, (await now()).up > 0 || await page.evaluate(() => __escape.input.jump)); await pad.hold('south', false);
+    await pad.stick(0, -1, false, 3);
     await page.evaluate(() => { Object.assign(__escape.sim.s.people[0], { x: 600, ox: 600, y: 149 * 40 + 20, oy: 149 * 40 + 20, up: 0, vup: 0, off: false }); if (__escape.deep) __escape.deep.yaw = -Math.PI / 2; });
-    await pad.stick(0, -1, false, 12); await pad.stick(0, 0);
+    await page.waitForFunction(() => document.getElementById('small').textContent.includes('掉进缺口'), null, { timeout: 2000 }).catch(() => {}); await pad.stick(0, 0);
     const said = await page.evaluate(() => ['big', 'small'].map((k) => document.getElementById(k).textContent).join(' '));
     check(`${view}: the first hole says what falling in does`, said.endsWith('掉进缺口会直接变成丧尸') && !/[{}]|空格/.test(said), said);
   };

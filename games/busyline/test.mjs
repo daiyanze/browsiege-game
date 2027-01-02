@@ -326,7 +326,7 @@ if (only !== 'rules') {
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
   /** Let go and pressed again before the next picture is one long press. */
-  const apart = () => get(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+  const apart = () => get(() => new Promise((f) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(f)), 50)));
   // Vehicles are there unless one says otherwise, and that is remembered.
   const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(document.getElementById('about').textContent + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
@@ -399,6 +399,7 @@ if (only !== 'rules') {
   await page.keyboard.press('KeyF');
   check('F puts a box down', await until(() => window.busyline.sim.s.boxes.some((b) => b.by === 0) && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
   // A tap that comes and goes between two pictures still counts.
+  await apart();
   const quick = await get(async () => {
     const { sim } = window.busyline, [p] = sim.s.people, frame = () => new Promise((f) => requestAnimationFrame(() => setTimeout(f))), key = (code) => { for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); };
     const seen = async (go, done) => { go(); for (let i = 0; i < 40; i++) { await frame(); if (done()) return true; } return false; };

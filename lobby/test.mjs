@@ -27,6 +27,10 @@ const URL = `http://localhost:${server.address().port}/`;
 // The microphone is one that beeps, and nobody has to be asked for it.
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
+/** With a finger. Where a picture takes a second a button that is drawn anew with each of them never lies still for one. */
+const hit = (page, what) => (process.env.CI ? page.evaluate((q) => document.querySelector(q).click(), what) : page.locator(what).tap());
+/** All pages share one computer: on GitHub those that only wait draw twice a second, so that the one that builds its hall is not taken for gone. */
+const rests = (on, ...pages) => process.env.CI && Promise.all(pages.map((p) => p.evaluate((on) => { const w = window; w.usual ??= w.requestAnimationFrame; w.requestAnimationFrame = on ? (f) => setTimeout(() => w.usual.call(w, f), 500) : w.usual; }, on)));
 /** How many pages at once. Each builds the hall, and a slow computer answers none of them until all are done. */
 const LANES = process.env.CI ? [0, 1] : [0, 1, 2];
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
@@ -656,9 +660,9 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   const seat = await a.evaluate(() => { window.__hall.stand('bar'); return [window.__hall.me.x, window.__hall.me.z]; });
   await b.waitForTimeout(6000);
   check(`${says}: a game does not lose the room`, await until(a, three.replace('Bob', 'Bob (playing Billiards)')) && await b.locator('#room').count() === 1, await names(a));
-  await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
+  await rests(true, a, c); await b.bringToFront(); await b.evaluate(() => document.getElementById('out').click());
   check(`${says}: and after it the others are where they are now`, await b.waitForFunction(([x, z]) => { const f = [...(window.__hall?.friends.values() ?? [])].find((o) => o.tint === 1); return f && window.__hall.friends.size === 2 && Math.hypot(f.x - x, f.z - z) < 0.3; }, seat, { timeout: 8000 }).then(() => true, () => false) && await until(a, three), await names(a));
-  await b.close();
+  await rests(false, a, c); await b.close();
   check(`${says}: who leaves is gone`, await until(a, three.replace(' | P2 Bob #ffd23f', '')), await names(a));
   await press(a, '#cog', '#setTitle');
   check(`${says}: without the host the room stays, and somebody else has the door`, await until(c, 'P3 Cleo #b993ff') && await c.locator('#room').isVisible(), await names(c));
@@ -896,9 +900,9 @@ if (part('talk') && +from === 0) {
   check('phone: one sees and hears who talks', await hears(b, 'Ann')); check('gamepad: here too', await hears(c, 'Ann'));
   await pad.press('r3'); check('gamepad: a stick opens the microphone', await soon(c, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'true') && await hears(b, 'Cleo')); await pad.press('r3'); check('gamepad: and shuts it', await soon(c, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'false'));
   await b.tap('#micBtn'); check('phone: a button does', await soon(b, () => document.getElementById('micBtn').getAttribute('aria-pressed') === 'true') && await hears(a, 'Bea')); await b.tap('#micBtn');
-  await b.tap('#room'); await b.locator('#mateList [data-mate="0"]').tap(); check('phone: one need not listen to everybody', /Stumm/.test(await text(b, '#mateList')) && await b.locator('#mateList .talks').count() === 0 || await soon(b, () => !!document.querySelector('#mateList .deaf')), await text(b, '#mateList'));
+  await b.tap('#room'); await hit(b, '#mateList [data-mate="0"]'); check('phone: one need not listen to everybody', /Stumm/.test(await text(b, '#mateList')) && await b.locator('#mateList .talks').count() === 0 || await soon(b, () => !!document.querySelector('#mateList .deaf')), await text(b, '#mateList'));
   await a.keyboard.press('t'); await shows(a, '#talk'); await a.keyboard.type('unheard'); await a.keyboard.press('Enter'); await soon(c, () => document.getElementById('feed').textContent.includes('unheard')); check('phone: nor read what they write', !(await b.locator('#lines').textContent()).includes('unheard') && !(await b.locator('#feed').textContent()).includes('unheard')); await a.keyboard.press('Escape');
-  await b.locator('#mateList [data-mate="0"]').tap();
+  await hit(b, '#mateList [data-mate="0"]');
   // The switches.
   await b.tap('#talkTabs [data-tab=voice]'); await b.tap('[data-set=voiceChat] button:last-child'); check('phone: voices can be switched off in the hall', (await kept(b)).voice === false && await soon(b, () => !document.querySelector('#heads .talks')));
   await b.tap('[data-set=textChat] button:last-child'); check('phone: and so can writing', (await kept(b)).chat === false && await b.locator('#chatBtn').isHidden());
