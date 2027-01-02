@@ -5,9 +5,14 @@ import type { Nudges, Pad, PadButton } from '../../shared/engine';
 import { carpet } from '../../shared/content/carpet';
 import { CARPETS } from './hall/art';
 import { LIGHTS, TILT, type Hall } from './hall/hall';
-import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, LOOK, LOOKS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, LOOK, LOOKS, MID, MIDZ, PILLARS, PLACES, RINGS, ROOM, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, sizeOf, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
 import { MOST, seedOf } from './hall/seed';
 import { maker, type MakerKey } from './maker-words';
+import { cup } from './hall/art';
+import type { Own } from './own/own';
+import { fine } from './own/page';
+import { GOODS } from './own/sim';
+import { own } from './own/words';
 
 type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
 /** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of, `n` its number among its like. */
@@ -21,8 +26,12 @@ export const TRAY = {
   decor: ['bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug', 'pillar'],
   look: [...Array.from({ length: LOOKS.carpet }, (_, i) => `carpet${i}`), ...Array.from({ length: LOOKS.light }, (_, i) => `light${i}`)],
 } as const;
-type Tab = keyof typeof TRAY;
-const TABS = Object.keys(TRAY) as Tab[];
+type Tab = keyof typeof TRAY | 'game' | 'goods';
+const FREE: Tab[] = ['place', 'green', 'decor', 'look'];
+/** In a shop of one's own one buys: first the games, and then what goes with them. */
+const SHOP: Tab[] = ['game', 'goods', 'green', 'decor', 'look'];
+const GOODIES = ['snack', 'bar', 'sofa', 'sofa2'];
+const TABS: Tab[] = [...FREE, 'game', 'goods'];
 /** The keys and the buttons of the gamepad for what one can do here, and what is printed on the key. Two of them do one thing with nothing in hand and another with something. */
 export const MAKE: Record<string, [code: string, cap: string, button: PadButton]> = {
   turn: ['KeyR', 'R', 'west'], twice: ['KeyC', 'C', 'north'], drop: ['Delete', 'Del', 'l3'], bigger: ['BracketRight', ']', 'up'], smaller: ['BracketLeft', '[', 'down'],
@@ -45,7 +54,7 @@ const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight:
 
 export interface Asks {
   pad: Pad; nudges: Nudges;
-  /** What a game or a desk is called. */ named(id: string): string;
+  /** What a game or a desk is called. */ named(id: string): string; /** All games there are, those of a kind beside each other, and their pictures. */ games: string[]; cover(id: string): string;
   say(text: string): void; sing(what: 'move' | 'pick' | 'back' | 'tick' | 'land'): void;
   /** Whether the page is in front, so that keys are for it. */ front(): boolean;
   /** Makes the hall anew, when the house has another size. */ rebuild(): void;
@@ -56,6 +65,11 @@ export interface Asks {
 export class Maker {
   /** One arranges the hall, or tries it out. Then the hall is the one in here. */
   active = false;
+  /** The shop that is arranged, where everything has its price, or null for a hall, where nothing has. */
+  shop: Own | null = null;
+  private given = 0;
+  /** Which page of the games. */
+  private leaf = 0;
   layout: Layout = {};
   private tab: Tab = 'green';
   private back: string[] = [];
@@ -97,10 +111,11 @@ export class Maker {
   constructor(private asks: Asks) {
     for (const t of TABS) { const b = document.createElement('button'); b.onclick = () => { this.turnTab(t); b.blur(); }; $('makeTabs').append(b); }
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tray]')) b.onclick = () => this.byTab(Number(b.dataset.tray));
-    for (const id of Object.values(TRAY).flat()) {
-      const b = document.createElement('button'), pic = id.startsWith('carpet') || id.startsWith('light') ? swatch(id) : document.createElement('i'), name = document.createElement('span'), i = [...TRAY.place, ...TRAY.green, ...TRAY.decor].indexOf(id as 'free');
+    for (const id of [...Object.values(TRAY).flat(), 'snack', 'bar', ...asks.games]) {
+      const b = document.createElement('button'), pic = id.startsWith('carpet') || id.startsWith('light') ? swatch(id) : id === 'snack' || id === 'bar' ? sketch(id) : document.createElement('i'), name = document.createElement('span'), i = [...TRAY.place, ...TRAY.green, ...TRAY.decor].indexOf(id as 'free');
       if (i >= 0) pic.style.backgroundPosition = `${(i / (PICTURES - 1)) * 100}% 0`;
-      b.dataset.make = id; b.append(pic, name); b.onclick = (e) => { this.take(id); if (e.detail) b.blur(); };
+      if (asks.games.includes(id)) pic.className = 'game';
+      b.dataset.make = id; b.append(pic, name, document.createElement('em')); b.onclick = (e) => { this.take(id); if (e.detail) b.blur(); };
       this.tiles.push(b); $('makeTiles').append(b);
     }
     for (const k of Object.keys(MAKE)) for (const b of document.querySelectorAll<HTMLButtonElement>(`[data-makes=${k}]`)) b.onclick = () => { this.bring(); this.does(k); b.blur(); };
@@ -108,17 +123,27 @@ export class Maker {
     this.listen();
   }
   /** Starts with this hall. `then` runs when it stands and is looked through. */
-  begin(l: Layout, then: (() => void) | null = null): void {
+  begin(l: Layout, then: (() => void) | null = null, shop: Own | null = null): void {
+    this.shop = shop; this.given = 0; this.leaf = 0; if (!this.tabs.includes(this.tab)) this.tab = this.tabs[0]; if (shop && !shop.room.games.length) this.tab = 'game';
     this.active = true; this.layout = copy(l); this.back = []; this.ahead = []; this.at = this.over = null; this.then = then; this.hall = null; this.pull = this.bear = null;
-    arrange(this.layout); this.cam = { x: MID, z: D / 2, d: -1 }; this.built = JSON.stringify(this.layout.house ?? null); this.turnTab(this.tab);
+    arrange(this.layout); this.cam = { x: MID, z: D / 2, d: -1 }; this.built = JSON.stringify(this.layout.house ?? null); this.show();
   }
-  end(): void { this.bring(); this.active = false; this.hall = null; this.then = null; }
+  end(): void { this.bring(); this.active = false; this.hall = null; this.then = null; this.shop = null; }
+  private get tabs(): Tab[] { return this.shop ? SHOP : FREE; }
+  private tray(t: Tab): readonly string[] { return t === 'game' ? this.asks.games : t === 'goods' ? GOODIES : TRAY[t]; }
+  /** So many games fit into two rows of a phone, or one of a larger window. */
+  private get fits(): number { return matchMedia('(max-width:760px) and (min-height:481px)').matches ? 10 : 11; }
+  private get leaves(): number { return this.tab === 'game' ? Math.ceil(this.asks.games.length / this.fits) : 1; }
   /** Whether everybody gets everywhere. Only then the doors open. */
   get good(): boolean { return !this.stuck; }
 
   // ---- the page around it ----
-  private turnTab(t: Tab): void { this.tab = t; this.show(); }
-  private byTab(by: number): void { this.asks.sing('move'); this.keyed = true; this.turnTab(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length]); this.shown()[0].focus({ preventScroll: true }); }
+  private turnTab(t: Tab): void { if (t === this.tab && this.leaves > 1) this.leaf = (this.leaf + 1) % this.leaves; else { this.leaf = 0; this.tab = t; } this.show(); }
+  private byTab(by: number): void { this.asks.sing('move'); this.keyed = true;
+    // First the pages of the games, and then on.
+    if (this.leaf + by >= 0 && this.leaf + by < this.leaves) { this.leaf += by; this.show(); }
+    else { const all = this.tabs; this.leaf = 0; this.tab = all[(all.indexOf(this.tab) + by + all.length) % all.length]; if (by < 0) this.leaf = this.leaves - 1; this.show(); }
+    this.shown()[0].focus({ preventScroll: true }); }
   private shown(): HTMLButtonElement[] { return this.tiles.filter((b) => !b.hidden); }
   /** Whether one is at the tiles, by keys or gamepad. */
   private get inTray(): boolean { return $('makeTiles').contains(document.activeElement); }
@@ -128,22 +153,33 @@ export class Maker {
     if (all[to]) { all[to].focus({ preventScroll: true }); this.asks.sing('move'); }
   }
   /** Puts up what a tile shows. */
-  private take(id: string): void {
+  private take(id: string): void | false {
     this.bring(); this.asks.sing('pick');
-    if (id.startsWith('carpet')) return this.change(() => { this.layout.carpet = Number(id.slice(6)); });
-    if (id.startsWith('light')) return this.change(() => { this.layout.light = Number(id.slice(5)); });
-    const kind: Kind = (TRAY.place as readonly string[]).includes(id) ? 'place' : id === 'pillar' ? 'pillar' : 'decor';
+    if (id.startsWith('carpet')) return this.pay(id, LOOK.carpet === Number(id.slice(6))) && this.change(() => { this.layout.carpet = Number(id.slice(6)); this.cost(id); });
+    if (id.startsWith('light')) return this.pay(id, LOOK.light === Number(id.slice(5))) && this.change(() => { this.layout.light = Number(id.slice(5)); this.cost(id); });
+    const kind: Kind = (TRAY.place as readonly string[]).includes(id) || GOODIES.includes(id) || this.asks.games.includes(id) ? 'place' : id === 'pillar' ? 'pillar' : 'decor';
     this.add({ kind, of: id, turn: 0, k: id === 'palm' ? 1.5 : 1 });
     if (this.keyed) (document.activeElement as HTMLElement | null)?.blur();
   }
+  /** Whether one can have it: in a hall always, in a shop if there is the money and the room for it. Says what is missing. */
+  private pay(id: string, has = false): boolean {
+    const { shop } = this; if (!shop) return true; if (has) return false;
+    const say = (text: string): false => { this.asks.sing('back'); this.asks.say(text); return false; }, n = (of: (id: string) => boolean): number => (this.layout.more ?? []).filter(([o]) => of(o)).length, good = GOODS[id];
+    if (shop.zoneOf(id) && n((o) => !!shop.zoneOf(o)) >= shop.most) return say(own('most', { n: shop.most }));
+    if (good?.from !== undefined && shop.stage < good.from) return say(own('later'));
+    if (good?.most && n((o) => o === id) >= good.most) return say(own('mostOf', { name: this.nameOf(id), n: good.most }));
+    const price = shop.price(id); return price <= shop.fund || say(own('dear', { n: fine(price - shop.fund) }));
+  }
+  private cost(id: string, back = false): void { if (this.shop) this.layout.paid = (this.layout.paid ?? 0) + (back ? -this.shop.back(id) : this.shop.price(id)); }
   /** What a button, a key or the gamepad asks for. */
   private does(what: string): void {
     const t = this.thing(this.at), { sing } = this.asks;
     if (what === 'undo') this.step(this.back, this.ahead); else if (what === 'redo') this.step(this.ahead, this.back);
+    else if (this.shop && (what === 'seeds' || what === 'walk')) return;
     else if (what === 'seeds') this.asks.seeds(); else if (what === 'walk') this.asks.walk(); else if (what === 'check') this.next();
-    else if (what === 'open') { if (this.stuck) { this.asks.say(maker('mend')); sing('back'); this.next(); } else this.asks.open(); }
+    else if (what === 'open') { if (this.stuck) { this.asks.say(this.shop ? own('blocked') : maker('mend')); sing('back'); this.next(); } else this.asks.open(); }
     else if (!t) return;
-    else if (what === 'turn') { sing('tick'); this.spin(t); } else if (what === 'twice' && t.kind !== 'fountain') { sing('pick'); this.twice(t); } else if (what === 'drop' && this.loose(t)) { sing('back'); this.drop(t); }
+    else if (what === 'turn') { sing('tick'); this.spin(t); } else if (what === 'twice' && t.kind !== 'fountain' && t.of !== 'till') { sing('pick'); this.twice(t); } else if (what === 'drop' && this.loose(t)) { sing('back'); this.drop(t); }
     else if (t.kind === 'decor' && (what === 'bigger' || what === 'smaller')) { sing('tick'); this.grow(t, what === 'bigger' ? 0.2 : -0.2); }
   }
   /** Goes to the next of those that something is wrong with. */
@@ -208,10 +244,10 @@ export class Maker {
   // ---- what there is ----
   private things(): Thing[] {
     return [
-      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : p.of === 'bar' || p.of === 'mirror' ? 3.5 : 2.2 })),
+      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : ['bar', 'mirror', 'till', 'snack'].includes(p.of) ? 3.5 : 2.2 })),
       ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: maker(p.kind), n, h: DECOR_SIZES[p.kind][2] * p.k })),
       ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: maker('pillar'), x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
-      { kind: 'fountain', of: 'fountain', id: 'fountain', name: maker('fountain'), x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 },
+      ...(ROOM ? [] : [{ kind: 'fountain', of: 'fountain', id: 'fountain', name: maker('fountain'), x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 } satisfies Thing]),
     ];
   }
   private thing(id: string | null): Thing | null { return this.things().find((t) => t.id === id) ?? null; }
@@ -242,7 +278,8 @@ export class Maker {
   }
   private fresh(): void {
     this.nudged = '';
-    arrange(this.layout); this.asks.changed(seedOf());
+    arrange(this.layout);
+    if (this.shop) { const { paid = 0, ...l } = this.layout; this.shop.arranged(copy(l), paid - this.given); this.given = paid; } else this.asks.changed(seedOf());
     // A house of another size needs another floor, so the whole hall is made anew.
     const house = JSON.stringify(this.layout.house ?? null);
     if (house !== this.built) { this.built = house; this.asks.rebuild(); } else this.hall?.again();
@@ -255,11 +292,13 @@ export class Maker {
   /** Puts one more there, or as near to it as there is room, and takes hold of it. */
   private add(p: Piece, at: [number, number] = this.aim(), exact = false): void {
     const deco = p.kind !== 'place'; if (deco ? DECOR.length + PILLARS.length >= MOST.decor : PLACES.length + VACANT.length >= MOST.places) return this.asks.say(maker('full', { n: deco ? MOST.decor : MOST.places }));
+    if (!this.pay(p.of)) return;
     const size = p.kind === 'decor' ? DECOR_SIZES[p.of as DecorKind] : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => t.of !== 'rug');
     const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && even({ x, z, w: w + 0.6, d: d + 0.6 }) && !STAIRS.some((s) => meets({ x, z, w, d }, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 3 })) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
     let [x, z] = at.map((n) => Math.round(n * 2) / 2);
     if (!exact || !fits(x, z)) search: for (let far = 0; far < 60; far += 1) for (let i = 0; i < Math.max(1, far * 6); i++) { const a = (i / Math.max(1, far * 6)) * Math.PI * 2, u = Math.round((at[0] + Math.cos(a) * far) * 2) / 2, v = Math.round((at[1] + Math.sin(a) * far) * 2) / 2; if (fits(u, v)) { x = u; z = v; break search; } }
     this.change(() => {
+      this.cost(p.of);
       if (p.kind === 'decor') { const l = this.decor(); this.at = `decor${l.length}`; l.push([p.of, x, z, p.turn, p.k]); }
       else if (p.kind === 'pillar') { const l = this.pillars(); this.at = `pillar${l.length}`; l.push([x, z]); }
       else { const l = (this.layout.more ??= []); this.at = `${p.of}~${l.length}`; l.push([p.of, x, z, p.turn]); }
@@ -268,17 +307,18 @@ export class Maker {
     const s = this.hall?.spot(x, z); if (s && !this.inView(s)) this.goTo(x, z);
   }
   /** How large a place of that kind is. */
-  private size(of: string): [number, number] { const p = [...PLACES, ...VACANT].find((o) => o.of === of); return p ? (p.turn & 1 ? [p.d, p.w] : [p.w, p.d]) : [7.4, 6.4]; }
+  private size(of: string): [number, number] { const p = [...PLACES, ...VACANT].find((o) => o.of === of); return p ? (p.turn & 1 ? [p.d, p.w] : [p.w, p.d]) : sizeOf(of); }
   private copy(t: Thing): void { if (t.kind === 'fountain') return; this.clip = { kind: t.kind, of: t.of, turn: t.turn, k: t.k }; this.show(); }
   private paste(at?: [number, number]): void { if (this.clip) this.add(this.clip, at, !!at); }
   private twice(t: Thing): void { this.copy(t); this.add(this.clip!, [t.x + t.w + 0.8, t.z], true); }
   private spin(t: Thing): void { if (t.kind === 'place' || t.kind === 'decor') this.change(() => this.put(t.id, t.x, t.z, ((t.turn + 1) % 4) as Turn)); }
   private grow(t: Thing, by: number): void { this.change(() => { this.decor()[t.n][4] = round(Math.max(0.5, Math.min(2.5, t.k + by))); }); }
   /** A game or a service that there is only one of stays. */
-  private loose(t: Thing): boolean { return t.kind === 'decor' || t.kind === 'pillar' || t.id.includes('~') || t.of === 'free' || t.of.startsWith('sofa'); }
+  private loose(t: Thing): boolean { return t.kind === 'decor' || t.kind === 'pillar' || (t.id.includes('~') && t.of !== 'till') || t.of === 'free' || t.of.startsWith('sofa'); }
   private drop(t: Thing): void {
+    if (this.shop) this.asks.say(own('sold', { n: fine(this.shop.back(t.of)) }));
     this.change(() => {
-      this.at = null;
+      this.at = null; this.cost(t.of, true);
       if (t.kind === 'decor') this.decor().splice(t.n, 1); else if (t.kind === 'pillar') this.pillars().splice(t.n, 1);
       else if (t.id.includes('~')) this.layout.more!.splice(+t.id.split('~')[1], 1); else (this.layout.gone ??= []).push(t.id);
     });
@@ -314,9 +354,9 @@ export class Maker {
   }
   /** What is under a point: the foot of a wall, or something, or else the rest of a wall. */
   private under(px: number, py: number): [Side | null, Thing | null] {
-    const rim = this.brim(px, py); if (rim) return [rim, null];
+    const rim = ROOM ? null : this.brim(px, py); if (rim) return [rim, null];
     const t = this.hit(px, py); if (t) return [null, t];
-    for (const side of SIDES) {
+    if (!ROOM) for (const side of SIDES) {
       const e = this.ends(side), c = [...e.map(([x, z]) => this.hall!.stage.spot(x, foot(side), z)), ...e.reverse().map(([x, z]) => this.hall!.stage.spot(x, side === 'south' ? 0.5 : foot(side) + 7.4, z))];
       if (c.some((p) => !p)) continue;
       const turns = c.map((a, i) => { const b = c[(i + 1) % 4]!; return (b[0] - a![0]) * (py - a![1]) - (b[1] - a![1]) * (px - a![0]); });
@@ -359,13 +399,20 @@ export class Maker {
   show(): void {
     if (!this.active) return;
     const t = this.thing(this.at); this.changes++;
-    TABS.forEach((k, i) => { const b = $('makeTabs').children[i]; b.textContent = maker(`tab_${k}`); b.setAttribute('aria-pressed', String(k === this.tab)); });
-    for (const b of this.tiles) { const id = b.dataset.make!; b.hidden = !(TRAY[this.tab] as readonly string[]).includes(id); b.lastChild!.textContent = maker(id as MakerKey); if (this.tab === 'look') b.setAttribute('aria-pressed', String(id === `carpet${LOOK.carpet}` || id === `light${LOOK.light}`)); }
+    TABS.forEach((k, i) => { const b = $('makeTabs').children[i]; (b as HTMLElement).hidden = !this.tabs.includes(k); (b as HTMLElement).style.order = String(this.tabs.indexOf(k)); b.textContent = k === 'game' || k === 'goods' ? own(`tab_${k}`) + (k === 'game' && k === this.tab && this.leaves > 1 ? ` ${this.leaf + 1}/${this.leaves}` : '') : maker(`tab_${k}`); b.setAttribute('aria-pressed', String(k === this.tab)); });
+    this.leaf = Math.min(this.leaf, this.leaves - 1);
+    const now = this.tab === 'game' ? this.asks.games.slice(this.leaf * this.fits, (this.leaf + 1) * this.fits) : this.tray(this.tab), { shop } = this;
+    for (const b of this.tiles) { const id = b.dataset.make!; b.hidden = !now.includes(id); if (b.hidden) continue; const pic = b.firstElementChild as HTMLElement; if (pic.className === 'game') pic.style.backgroundImage = `url(${this.asks.cover(id)})`;
+      b.children[1].textContent = id in DECOR_SIZES || (TRAY.place as readonly string[]).includes(id) || this.tab === 'look' || id === 'pillar' ? maker(id as MakerKey) : this.nameOf(id);
+      b.children[2].textContent = shop ? fine(shop.price(id)) : ''; b.classList.toggle('dear', !!shop && shop.price(id) > shop.fund); if (this.tab === 'look') b.setAttribute('aria-pressed', String(id === `carpet${LOOK.carpet}` || id === `light${LOOK.light}`)); }
     $('makeTiles').dataset.tab = this.tab;
     $('makeSide').hidden = !t;
-    const off: Record<string, boolean> = { undo: !this.back.length, redo: !this.ahead.length, turn: !t || t.kind === 'pillar' || t.kind === 'fountain', twice: !t || t.kind === 'fountain', drop: !t || !this.loose(t), bigger: t?.kind !== 'decor', smaller: t?.kind !== 'decor' };
+    const off: Record<string, boolean> = { undo: !this.back.length, redo: !this.ahead.length, turn: !t || t.kind === 'pillar' || t.kind === 'fountain', twice: !t || t.kind === 'fountain' || t.of === 'till', drop: !t || !this.loose(t), bigger: t?.kind !== 'decor', smaller: t?.kind !== 'decor' };
     for (const [k, no] of Object.entries(off)) for (const b of document.querySelectorAll<HTMLButtonElement>(`[data-makes=${k}]`)) { if (b.closest('#makeSide')) b.hidden = no; else b.classList.toggle('off', no); }
-    $('makeCount').textContent = `${DECOR.length + PILLARS.length} / ${MOST.decor}`;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-makes=seeds],[data-makes=walk],#makeSlot')) b.hidden = !!shop;
+    document.querySelector('#makeTop h2')!.textContent = shop ? own(shop.stage ? 'front' : 'nook') : maker('title'); document.querySelector('[data-makes=open] span')!.textContent = shop ? own('ready') : maker('open');
+    $('makeCount').classList.toggle('fund', !!shop);
+    $('makeCount').textContent = shop ? `${own('fund')} ${fine(shop.fund)} · ${own('games')} ${shop.room.games.length} / ${shop.most}` : `${DECOR.length + PILLARS.length} / ${MOST.decor}`;
     const c = $('makeCheck'), n = this.said.length; c.classList.toggle('bad', n > 0); c.querySelector('span')!.textContent = n ? maker('wrong', { n }) : maker('fine');
     $('makeSaid').hidden = !n; $('makeSaid').textContent = this.said.slice(0, 2).join(' · ') + (n > 2 ? ` · +${n - 2}` : '');
   }
@@ -376,7 +423,7 @@ export class Maker {
     const h = this.hall; if (!h) return null;
     let best: Thing | null = null, least = -Infinity;
     for (const t of this.things()) {
-      const small = t.kind === 'decor' || t.kind === 'pillar', flat = t.of === 'rug', back = small || t.turn ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
+      const small = t.kind === 'decor' || t.kind === 'pillar', flat = t.of === 'rug', back = small || t.turn ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.of === 'bar' ? 6.2 : t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
       const a = h.stage.spot(t.x - wide, y + t.h, back), b = h.stage.spot(t.x + wide, y, back), [gx, gz] = h.floor(px, py, y);
       const stands = !flat && !!a && !!b && px > a[0] - 3 && px < b[0] + 3 && py > a[1] && py < b[1] + 3, lies = Math.abs(gx - t.x) < t.w / 2 && Math.abs(gz - t.z) < t.d / 2;
       const rank = stands ? (small ? 2000 : 1000) + t.z : lies ? (flat ? 0 : t.z) : -Infinity;
@@ -421,6 +468,7 @@ export class Maker {
     const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(TILT), Math.cos(TILT)], wide = k * (innerWidth / innerHeight), top = 1 - (2 * this.head) / innerHeight, low = -1 + (2 * (this.foot + 12)) / innerHeight;
     for (let d = 30; ; d += 2) for (let z = D * 0.3; z < D; z += 1) {
       const at = (x: number, y: number, v: number) => { const [dy, dz] = [y - 0.6 - s * d, v - z - c * d], far = -dy * s - dz * c; return [x / (far * wide), (dy * c - dz * s) / (far * k)]; };
+      if (ROOM) { if ([at(W / 2 + 0.5, 5.6, 0), at(W / 2 + 0.5, 0, D)].every(([x, y]) => x < 0.97 && y < top && y > low) || d > 700) return { z, d }; continue; }
       // The wheel at the far end, the walls at both sides and the door.
       const all = [at(8, LEVELS[2] + 11, MIDZ - RINGS[2].z + 7), at(RINGS[2].x, LEVELS[2] + 7.4, MIDZ), at(RINGS[2].x - 2, 0, MIDZ + END + 4), at(6, 0, D + 2)];
       if (all.every(([x, y]) => x < 0.97 && y < top && y > low) || d > 700) return { z, d };
@@ -526,7 +574,7 @@ export class Maker {
   draw(hall: Hall, dt: number): void {
     if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); const then = this.then; this.then = null; then?.(); }
     if (this.keyed) this.over = this.at ? null : this.hit(...this.cross())?.id ?? null;
-    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = innerWidth < innerHeight ? D * 1.4 : W * 1.5, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
+    if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = ROOM ? (innerWidth < innerHeight ? 60 : 200) : innerWidth < innerHeight ? D * 1.4 : W * 1.5, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
     this.glide(dt);
     hall.free = { ...this.cam };
     hall.draw(Math.min(0.1, dt));
@@ -571,6 +619,14 @@ export class Maker {
 
 /** How many pictures art/decor.webp has, side by side. */
 const PICTURES = TRAY.place.length + TRAY.green.length + TRAY.decor.length;
+/** What is sold at a stand. */
+function sketch(id: string): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 180; c.height = 120; g.fillStyle = '#4a2c50'; g.fillRect(0, 0, 180, 120);
+  if (id === 'bar') { [1, 2, 3].forEach((n, i) => g.drawImage(cup(n), 18 + i * 50, 24, 54, 72)); return c; }
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#fff6e2' : '#e8483f'; g.beginPath(); g.moveTo(54 + i * 12, 46); g.lineTo(66 + i * 12, 46); g.lineTo(64 + i * 9, 108); g.lineTo(55 + i * 9, 108); g.fill(); }
+  for (let i = 0; i < 14; i++) { g.fillStyle = i % 3 ? '#fffbe8' : '#ffe9a8'; g.beginPath(); g.arc(58 + (i % 7) * 11 - (i > 6 ? 3 : 0), i > 6 ? 30 : 42, 9, 0, 7); g.fill(); }
+  return c;
+}
 /** A piece of the carpet, or the light as it falls. */
 function swatch(id: string): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, i = Number(id.at(-1)); c.width = 180; c.height = 120;

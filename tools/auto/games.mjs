@@ -704,4 +704,18 @@ export const GAMES = [
       c.rate('站着不动也能获救', r.still.won, r.still.rounds, STILL, '轻松难度');
     },
   },
+  {
+    id: 'lobby', name: '主线“开游戏厅”', coins: '',
+    jobs: (long) => [{ key: 'all', script: 'lobby/tools/own', n: long ? 24 : 8, lot: 2, args: (n) => [n, 100] }],
+    judge({ all }, c) {
+      const WAYS = { games: '只买游戏', decor: '先装饰', shops: '先开零食柜和吧台', even: '样样都买' }, per = (k, f) => all[k][f] / all[k].n, ways = Object.keys(WAYS);
+      c.fact('怎么跑', '同一间店按四种打法各经营 100 天');
+      for (const k of ways) c.fact(WAYS[k], `第 ${(all[k].second / Math.max(1, all[k].moved)).toFixed(0)} 天换到门面，第 ${(all[k].full / Math.max(1, all[k].filled)).toFixed(0)} 天摆满六款；开头每天赚 ${Math.round(per(k, 'first'))}，最后每天赚 ${Math.round(per(k, 'late'))}，口碑 ${Math.round(per(k, 'fame'))}`);
+      for (const k of ways) c.rate(`${WAYS[k]}：100 天里能换到门面`, all[k].moved, all[k].n, [1, 1], '哪种打法都不该卡住');
+      c.sound('把钱赔光的天数', ways.reduce((n, k) => n + all[k].low, 0));
+      const rich = ways.map((k) => per(k, 'rich')), top = Math.max(...rich), bottom = Math.min(...rich);
+      c.between('最好的打法是最差的几倍', top / bottom, [1, 2.2], (v) => v.toFixed(2));
+      c.between('开头每天赚多少', ways.reduce((n, k) => n + per(k, 'first'), 0) / ways.length, [30, 90], (v) => String(Math.round(v)));
+    },
+  },
 ];
