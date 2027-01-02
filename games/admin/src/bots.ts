@@ -18,7 +18,7 @@ export interface Skill {
 export const SKILLS: Skill[] = [
   { noise: 0.55, minds: false, dreams: 0, dare: 0 },
   { noise: 0.1, minds: true, dreams: 0, dare: 0.03 },
-  { noise: 0, minds: true, dreams: 14, dare: 0.22 },
+  { noise: 0, minds: true, dreams: 70, dare: 0.22 },
 ];
 
 /** mind.ts, as WebAssembly or as it stands. */

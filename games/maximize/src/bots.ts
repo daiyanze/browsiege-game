@@ -16,7 +16,7 @@ export interface Skill {
 export const SKILLS: Skill[] = [
   { noise: 0.4, plans: false, dreams: 0 },
   { noise: 0.1, plans: true, dreams: 0 },
-  { noise: 0, plans: true, dreams: 12 },
+  { noise: 0, plans: true, dreams: 60 },
 ];
 
 // ---- choosing ------------------------------------------------------------------------------------------

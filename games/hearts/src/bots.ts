@@ -16,7 +16,7 @@ export interface Skill {
 export const SKILLS: Skill[] = [
   { slips: 0.25, counts: false, dreams: 0 },
   { slips: 0.04, counts: true, dreams: 0 },
-  { slips: 0, counts: true, dreams: 20 },
+  { slips: 0, counts: true, dreams: 100 },
 ];
 
 /** What to give away: high spades that nothing covers, high cards, and what leaves a suit empty. */
