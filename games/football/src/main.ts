@@ -1,16 +1,16 @@
 // The page around the match: the choices before it, the keys, what is written over the picture, replays and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
-import { beside, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:football';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Thumbs, clamp, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { FORMATIONS, HZ } from './data';
-import { Stage, dress, map, portrait, shot, type Hud, type Shot } from './render';
+import { Stage, dress, map, shot, type Hud, type Shot } from './render';
 import PICTURES from 'virtual:players';
 import { Sim, idle, type Event, type Input } from './sim';
 import { music } from './music';
@@ -43,7 +43,18 @@ const mates = (): { id: number; name: string }[] => sim.s.people.flatMap((h) => 
 const hand = () => sim.s.people.find((h) => h.seat === mine);
 const last = kept('football');
 const picked = { press() { sound.wake(); sound.play('pick'); }, change: () => save() };
-const formation = new Choice($('forms'), { of: Object.keys(FORMATIONS), usual: '4-3-3', was: last.formation, ...picked });
+/** A pitch seen from above, with where everybody stands. Blue plays to the right. */
+function plan(f: string): HTMLElement[] {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, b = document.createElement('b');
+  c.width = 116; c.height = 76;
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#3f9a4e' : '#479f55'; g.fillRect(i * 14.5, 0, 14.5, 76); }
+  g.strokeStyle = '#ffffff8c'; g.strokeRect(2.5, 2.5, 111, 71); g.strokeRect(2.5, 22.5, 14, 31); g.strokeRect(99.5, 22.5, 14, 31);
+  g.beginPath(); g.moveTo(58.5, 2); g.lineTo(58.5, 74); g.moveTo(68.5, 38); g.arc(58.5, 38, 10, 0, 7); g.stroke();
+  for (const s of FORMATIONS[f]) { const x = Math.round(5 + s.u * 110), y = Math.round(38 + s.v * 32); g.fillStyle = '#0e1424'; g.fillRect(x - 4, y - 4, 8, 8); g.fillStyle = s.role === 'gk' ? '#ffe14d' : '#2f7bff'; g.fillRect(x - 3, y - 3, 6, 6); g.fillStyle = '#eefbea'; g.fillRect(x - 3, y - 3, 6, 2); }
+  b.textContent = f;
+  return [c, b];
+}
+const formation = new Choice($('forms'), { of: Object.keys(FORMATIONS), usual: '4-3-3', was: last.formation, draw: plan, ...picked });
 const level = new Choice($('levels'), { of: LEVELS.map((_, n) => n), usual: 1, was: last.level, draw: (n) => T.levels[n], ...picked });
 const half = new Choice($('halves'), { of: HALVES, usual: 3, was: last.half, draw: (n) => T.minutes(n), ...picked });
 /** How blue plays. A new match begins as usual again. */
@@ -406,6 +417,7 @@ function write(): void {
 write();
 $('start').addEventListener('click', start);
 $('again').addEventListener('click', start);
+$('anew').addEventListener('click', start);
 $('on').addEventListener('click', () => shell.resume());
 $('upright').addEventListener('click', () => { wake(); upright = true; shell.show('play'); });
 $('hold').addEventListener('click', () => shell.pause());
@@ -414,13 +426,15 @@ $('other').addEventListener('click', title);
 shell.show('load');
 setTouch(touch);
 void dress(PICTURES, stage.phone ? 2 : 3).then(() => {
-  for (let i = 0; i < 11; i++) $('squad').append(portrait(i));
   title();
-  $('start').focus({ preventScroll: true });
   ruled(mod, Sim, RULES);
-  mods({ id: 'football', samples, mod, party, loop, sound: io.settings, keys: ['football', 'football-keys', 'football-settings'], set: () => ({ football: chosen() }), put: beside('#start', 'max-width:420px') });
-  guideButtons(io, '#on');
-  fitted('title');
+  mods({ id: 'football', samples, mod, party, loop, sound: io.settings, keys: ['football', 'football-keys', 'football-settings'], set: () => ({ football: chosen() }) });
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+    sum: () => [T.levels[level.value]!, T.minutes(half.value!)],
+    rules: () => [T.intro, T.right],
+  });
   loop.start();
   // For the tests.
   Object.assign(window, { football: { guide, get sim() { return sim; }, get mode() { return shell.now; }, get live() { return live; }, get mine() { return mine; }, party, get replay() { return replay; }, get reel() { return reel; }, cut: () => stage.cut(), step: (n: number) => { for (let i = 0; i < n; i++) step(true); }, loop, film }  });

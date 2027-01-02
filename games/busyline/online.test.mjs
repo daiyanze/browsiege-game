@@ -5,7 +5,7 @@ export const press = (r) => ({ mx: r() * 2 - 1, mz: r() * 2 - 1, yaw: r() * 6 - 
 export const steps = 3000;
 /** The computer's players begin to think afresh when another device leads, so only the rules have to go on exactly, told the same by everybody. */
 export const pair = (a, b, inputs, plain) => { const all = a.think(inputs); a.sim.step(all); b.sim.step(plain(all)); };
-export const start = async (g) => { await g.waitForFunction(() => window.busyline?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#set-size [data-value="8"]').click(); document.querySelector('#looks [data-look=above]').click(); }); };
+export const start = async (g) => { await g.waitForFunction(() => window.busyline?.view, null, { timeout: 60000 }); await g.evaluate(() => { document.querySelector('#set-size [data-value="8"]').click(); document.querySelector('#set-view [data-value=above]').click(); document.querySelector('#start').click(); }); };
 /** With friends the page of controls stops nobody: the round goes on for both, and whoever reads stands still. */
 export async function play(a, b, check, page) {
   if (!await b.evaluate(() => document.hasFocus())) await (await b.frameElement()).focus();

@@ -134,10 +134,9 @@ if (part('page')) {
   await Promise.all([
     (async () => {
       const { c, page } = await open();
-      await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); const cast = await mode(page) === 'cast';
-      await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter'); const who = await page.textContent('#name');
-      for (let i = 0; i < 6 && await page.evaluate(() => document.activeElement.id !== 'leave'); i++) await page.keyboard.press(i < 2 ? 'ArrowDown' : 'ArrowRight');
-      await page.keyboard.press('Enter');
+      const cast = await mode(page) === 'title';
+      await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); const who = await page.textContent('#name');
+      await page.keyboard.press('KeyF');
       check('keys alone: from the title to the match', cast && await mode(page) === 'play' && who === '鳄鱼' && await page.evaluate(() => plug.me.hero.who === 'croc'), who);
       await calm(page); const x = await page.evaluate(() => plug.me.x); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
       check('keys: walking', await page.evaluate(() => plug.me.x) > x + 40);
@@ -156,7 +155,7 @@ if (part('page')) {
       await c.close();
     })(),
     (async () => {
-      const { c, page } = await open(); await page.click('#start'); await page.click('#grid button:nth-child(5)'); await page.click('#levels button:nth-child(3)'); await page.click('#leave'); await calm(page);
+      const { c, page } = await open(); await page.click('#grid button:nth-child(5)'); await page.click('#levels button:nth-child(3)'); await page.click('#start'); await calm(page);
       const level = await page.evaluate(() => plug.sim.set.level === 2 && plug.me.hero.who === 'penguin');
       await page.waitForTimeout(500); await page.mouse.move(500, 120); await page.keyboard.press('KeyQ'); await until(page, () => plug.sim.s.shots.some((b) => b.k === 'close') || plug.me.hero.cds[0] > 0);
       const up = await page.evaluate(() => Math.sin(plug.me.look)); check('mouse: a skill goes where it points', level && up < -0.8, up.toFixed(2));
@@ -166,8 +165,7 @@ if (part('page')) {
     })(),
     (async () => {
       const { c, page, g } = await open({}, HOME, 'playstation');
-      await g.press('south'); await g.press('south'); const cast = await mode(page) === 'cast'; await g.press('right'); await g.press('south'); const who = await page.textContent('#name');
-      for (let i = 0; i < 6 && await page.evaluate(() => document.activeElement.id !== 'leave'); i++) await g.press(i < 2 ? 'down' : 'right'); await g.press('south');
+      await g.press('right'); await g.press('right'); const cast = await mode(page) === 'title', who = await page.textContent('#name'); await g.press('menu');
       check('gamepad alone: from the title to the match', cast && await mode(page) === 'play' && who === '鳄鱼', who); await calm(page);
       check('gamepad: its own names on the buttons', await page.evaluate(() => { const k = [...document.querySelectorAll('#keys .gp')].map((e) => e.textContent).join(); return k === '□,△,R1' && getComputedStyle(document.querySelector('#keys .pc')).display === 'none'; }));
       const x = await page.evaluate(() => plug.me.x); await g.stick(1, 0); await page.waitForTimeout(400); await g.stick(0, 0); check('gamepad: walking', await page.evaluate(() => plug.me.x) > x + 40);
@@ -180,7 +178,7 @@ if (part('page')) {
       await c.close();
     })(),
     (async () => {
-      const { c, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await page.tap('#start'); await page.tap('#grid button:nth-child(8)'); await page.tap('#leave'); await calm(page);
+      const { c, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await page.tap('#grid button:nth-child(8)'); await page.tap('#start'); await calm(page);
       const cdp = await c.newCDPSession(page), send = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id = 0]) => ({ x, y, id })) }), mid = (s) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, s);
       const x = await page.evaluate(() => plug.me.x); await send('touchStart', [90, 700]); await send('touchMove', [135, 700]); await page.waitForTimeout(450); await send('touchEnd'); check('thumbs: walking', await page.evaluate(() => plug.me.x) > x + 40);
       const [a, b] = await mid('#b-s0'); await send('touchStart', [a, b]); await send('touchMove', [a, b - 40]); await page.waitForTimeout(120); const shows = await page.evaluate(() => plug.aiming?.ay < -0.7); await page.screenshot({ path: 'dist/out/plug-aim.png' }); await send('touchEnd'); await page.waitForTimeout(150); check('thumbs: hold and drag aims a skill', shows && await page.evaluate(() => plug.me.hero.cds[0] > 0 && plug.sim.s.zones.some((z) => z.k === 'mail' && z.y < plug.me.y - 250)));
@@ -205,17 +203,17 @@ if (part('sizes')) {
         const list = [...document.querySelectorAll(what)].filter((e) => e.getClientRects().length), out = [], name = (e) => e.id || e.dataset.b || e.textContent.trim().slice(0, 14), root = document.querySelector('.panel:not([hidden])');
         for (const e of list) {
           const r = e.getBoundingClientRect(), tap = e.matches('button,a,[data-b]'), room = root ? root.scrollHeight - root.scrollTop : innerHeight;
-          if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > Math.max(innerHeight, room) + 1) out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} outside`);
+          if (r.left < -1 || r.right > innerWidth + 1 || (!e.closest('.mn-side') && (r.top < -1 || r.bottom > Math.max(innerHeight, room) + 1))) out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} outside`);
           if (root && root.scrollHeight > root.clientHeight + 2 && innerHeight > 560) out.push(`${innerWidth}x${innerHeight} ${where}: scrolls by ${root.scrollHeight - root.clientHeight}`);
           if (tap && document.body.classList.contains('touch') && (r.width < least - 0.6 || r.height < least - 0.6)) out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} ${r.width | 0}x${r.height | 0}`);
           if (e.scrollWidth > e.clientWidth + (tap ? 2 : 1) && (tap || e.matches('.head i')) && getComputedStyle(e).display !== 'inline') out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} cut`);
-          for (const f of list) if (list.indexOf(e) < list.indexOf(f) && !e.contains(f) && !f.contains(e)) { const q = f.getBoundingClientRect(), round = e.dataset.b && f.dataset.b; const hit = round ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 - 1 : Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1; if (hit) out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} on ${name(f)}`); }
+          for (const f of list) if (!e.closest('.mn-side') && !f.closest('.mn-side') && list.indexOf(e) < list.indexOf(f) && !e.contains(f) && !f.contains(e)) { const q = f.getBoundingClientRect(), round = e.dataset.b && f.dataset.b; const hit = round ? Math.hypot(r.left + r.width / 2 - q.left - q.width / 2, r.top + r.height / 2 - q.top - q.height / 2) < (r.width + q.width) / 2 - 1 : Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1; if (hit) out.push(`${innerWidth}x${innerHeight} ${where}: ${name(e)} on ${name(f)}`); }
         }
         return [...new Set(out)];
       }, [where, what, least]));
       const shot = (n) => (width === 320 || width === 568 || width === 1280 || (width === 390 && lang !== 'zh-CN')) && page.screenshot({ path: `dist/out/plug-${lang}-${width}-${n}.png` });
       if (thumb) await page.touchscreen.tap(width / 2, 4);
-      await see('title', '#title button,#title a,#how li'); await shot('title'); await page.click('#start'); await page.click('#grid button:nth-child(2)'); await see('cast', '#cast button,#kit li'); await shot('cast');
+      await see('title', '#title button,#title a,#kit li'); await shot('title'); await page.click('#grid button:nth-child(2)'); await see('cast', '#title button,#kit li');
       await page.evaluate(() => { plug.start(4); plug.stop(); const p = plug.me.hero; p.level = 6; p.bytes = 3210; for (let i = 0; i < 400; i++) plug.sim.step(); plug.sim.s.players[0].perks = []; plug.sim.events = []; plug.hud(9); }); await page.waitForTimeout(20);
       await see('play', '#pad [data-b],#stick,#pause,#radar,#strip,#line,#life,#shop-b,#home-b,#call-b,#perk button,#keys .act,#calls button'); await shot('play');
       if (thumb) { await page.evaluate(() => { document.querySelector('#call-b').click(); }); await see('calls', '#calls button,#pad [data-b],#stick,#call-b,#radar,#shop-b,#perk button'); }

@@ -6,6 +6,7 @@ import { ServerRoom } from 'syndroo/server';
 import { makeNear } from '../desktop/near.js';
 import { addresses } from '../desktop/wires.js';
 import { around, parts } from '../shared/online/near.ts';
+import { ROOM } from '../shared/online/room.ts';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
@@ -23,7 +24,7 @@ const device = (own = () => [here]) => {
 const long = `{"n":"${'蜜獾🦡'.repeat(60)}"}`, cut = parts(long);
 check('a long text is cut between its letters', cut.join('') === long && cut.length > 2 && cut.every((p) => Buffer.byteLength(p) <= 240 && !p.includes('\ufffd') && p.isWellFormed()), cut.length);
 
-const a = device(), b = device(() => homes), c = device(), about = { game: 'browsiege', version: 9 }, list = new Nearby(b.page, about), texts = () => JSON.stringify(list.rooms);
+const a = device(), b = device(() => homes), c = device(), about = { game: 'browsiege', version: ROOM.version }, list = new Nearby(b.page, about), texts = () => JSON.stringify(list.rooms);
 // A room on a server is shown the same way, and needs no page.
 const room = new ServerRoom({ ...about, seats: 8 }); room.code = 'CDFG';
 const beacon = new Beacon(room, a.page, { name: '蜜獾', data: { in: 'pool' } });
@@ -46,7 +47,7 @@ check('and gone when it is stopped', await until(() => list.rooms.length === 1, 
 // Something else in the network that speaks the same, as a phone does: the name first, and its text only when asked.
 const odd = mdns({ interface: here, bind: '0.0.0.0', port: PORT }), T = '_browsiege._tcp.local', says = [];
 odd.on('response', (r) => says.push(...r.answers));
-const card = (i) => JSON.stringify({ g: 'browsiege', v: 9, i, t: 1, c: 'GHJK', n: 'Phone', p: 1, m: 8 });
+const card = (i) => JSON.stringify({ g: 'browsiege', v: ROOM.version, i, t: 1, c: 'GHJK', n: 'Phone', p: 1, m: 8 });
 odd.on('query', (q) => { if (q.questions.some((x) => x.type === 'TXT' && x.name === `phone.${T}`)) odd.respond([{ name: `phone.${T}`, type: 'TXT', ttl: 60, data: parts(card('phone')).map((p, i) => `p${i}=${p}`) }]); });
 odd.respond([{ name: T, type: 'PTR', ttl: 60, data: `phone.${T}` }]);
 check('a phone that says only its name is asked for the rest', await until(() => list.rooms.some((r) => r.name === 'Phone')), texts());

@@ -4,13 +4,10 @@ export const press = (r) => ({ mx: r() * 2 - 1, my: -r(), aim: r() * 6 - 3, fire
 export const start = async (g) => { await g.waitForSelector('#start:visible', { timeout: 60000 }); await g.evaluate(() => {
   // Both have something along from the lobby. They share a browser here, so the same.
   localStorage['byte-kit'] = JSON.stringify({ bag: { granola: 4, battery: 4 }, take: { food: 'granola', item: 'battery', charm: 'pinwheel' } });
-  document.querySelector('#start').click();
   // Each chooses another map: the one of whoever leads counts.
-  document.querySelector('#map').click();
   document.querySelector(`#plans button:nth-child(${__party.table.me ? 4 : 2})`).click();
   document.querySelector(`#levels button:nth-child(${__party.table.me ? 1 : 3})`).click();
-  document.querySelector('#chosen').click();
-  document.querySelector('#leave').click();
+  document.querySelector('#start').click();
 }); };
 export const play = async (a, b, check, page, mod = '') => {
   const maps = await Promise.all([a, b].map((g) => g.evaluate(() => __escape.sim.s.map)));

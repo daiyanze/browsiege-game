@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `steady`, `title`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `steady`, `title`, `keys`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -13,6 +13,7 @@ import { extname } from 'node:path';
 import { plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
 import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, part as partOf } from './src/hall/plan.ts';
+import { ROOM } from '../shared/online/room.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -399,6 +400,28 @@ if (part('title')) {
 }
 
 // Whether the dots below are there changes the room for the tiles, and that once changed back how many pages there are, for ever.
+// What has a key of its own shows it, no key is there twice, and pressing it does it, with the keys and with a gamepad.
+if (part('keys')) await Promise.all([false, true].map(async (pads) => {
+  const { page, more: pad } = await open(DESK, 'en-US', async (p) => (pads ? plug(p, 'xbox') : null), { to: 'title' }), name = pads ? 'gamepad' : 'keys';
+  const hit = async (key, button) => { if (pads) await pad.press(button); else await page.keyboard.press(key); await page.waitForTimeout(120); };
+  const here = () => page.evaluate(() => [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1)?.id);
+  const caps = () => page.evaluate(() => { const top = [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1); return [...top.querySelectorAll('[data-cap],button .cap')].filter((e) => e.checkVisibility() && !e.closest('#askWay')).map((e) => e.dataset.cap ?? e.textContent).filter(Boolean); });
+  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, all.length > 1 && !twice.length, JSON.stringify(all)); };
+  if (pads) await pad.press('down');
+  await clean('on the title');
+  const bare = await page.$$eval('#title button', (all) => all.filter((b) => b.checkVisibility() && !b.dataset.cap).map((b) => b.id));
+  check(`${name}: all of the title have one`, !bare.length, bare.join());
+  for (const [key, button, to] of [['KeyU', 'view', 'set'], ['KeyR', 'r1', 'board'], ['KeyB', 'r2', 'bank'], ['KeyO', 'l3', 'books'], ['KeyL', 'west', 'shelf'], ['KeyY', 'north', 'shelf'], ['KeyT', 'l2', 'party'], ['KeyF', 'menu', 'modes']]) {
+    await hit(key, button); check(`${name}: ${key} or ${button} on the title leads to ${to}`, await here() === to, await here());
+    await clean(`on ${to}`);
+    if (to === 'modes') { const tint = () => page.$eval('#robe .tints [aria-pressed=true]', (b) => b.dataset.tint), was = await tint(); await hit('KeyB', 'r3'); check(`${name}: the next colour`, await tint() !== was); const n = () => page.$eval('#robe .name input', (i) => i.value), old = await n(); await hit('KeyV', 'l3'); check(`${name}: another name`, await n() !== old); }
+    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); }
+    await hit('Escape', 'east'); check(`${name}: and back`, await here() === 'title', await here());
+  }
+  await hit('KeyT', 'l2'); await hit('Digit1', 'north'); await page.waitForSelector('#den:not([hidden])'); await page.waitForTimeout(150);
+  await clean('in a room'); await hit('KeyG', 'menu'); check(`${name}: a game for the room`, await here() === 'shelf', await here());
+  await page.context().close();
+}));
 if (part('steady')) {
   const sizes = [360, 384, 393, 412, 430].flatMap((width) => Array.from({ length: 16 }, (_, i) => ({ width, height: 600 + i * 22 }))).concat([640, 740, 800, 915].flatMap((width) => [320, 340, 360, 384, 412].map((height) => ({ width, height }))));
   /** Which of the kinds in front do not come to rest at this size. */
@@ -1401,6 +1424,8 @@ if (part('walk')) {
   const rows = (page) => page.locator('#board .tiles > :visible').allInnerTexts().then((a) => a.map((x) => x.replace(/\s+/g, ' ').trim()));
   walks.push(async () => { // Keys, from the title and in the hall, and a round that a game adds.
     const { page } = await open(DESK, 'en-US', played, { to: 'title' });
+    // While the hall is being built behind it, a machine without a graphics card answers nothing for seconds.
+    await ready(page);
     await page.focus('#scores'); await page.keyboard.press('Enter');
     check('scoreboard: in the menu', await shows(page, '#board') && await focus(page) === 'boardAll' && /3 rounds, 2 won/.test(await page.locator('#boardSum').innerText()));
     let all = await rows(page);
@@ -1411,7 +1436,7 @@ if (part('walk')) {
     await page.keyboard.press('Escape');
     check('scoreboard: Escape goes back to all games', await page.locator('#board').isVisible() && (await page.evaluate(() => document.activeElement.dataset.game)) === 'pool');
     await page.keyboard.press('Escape');
-    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores');
+    check('scoreboard: and then to the menu', await shows(page, '#board', 'hidden') && await focus(page) === 'scores', await focus(page));
     await press(page, '#enter', '#solo'); await page.waitForFunction(() => window.__hall);
     await page.evaluate(() => window.__hall.stand('scores')); await page.waitForFunction(() => document.querySelector('#act').textContent === 'Look');
     await page.keyboard.press('e');
@@ -1435,7 +1460,7 @@ if (part('walk')) {
     // Exit 404, where everybody is bitten. Its own test runs it where nothing can be kept.
     await page.evaluate(() => { location.hash = 'escape'; }); await inGame(page, 'escape');
     const e = page.frames().find((x) => x.url().includes('escape.html'));
-    await e.locator('#start:enabled').click(); await e.locator('#leave').click();
+    await e.locator('#start:enabled').click();
     await e.waitForFunction(() => window.__escape.mode === 'play');
     await e.evaluate(() => { const { s } = window.__escape.sim; s.first = true; for (const x of s.people) x.human = false; });
     // By hand: without a graphics card its pictures come too slowly.
@@ -1812,14 +1837,13 @@ if (part('games')) {
       await inGame(page, id);
       await until((d) => d.querySelector('iframe').contentWindow.__browsiege?.debug().tide?.phase === 'pick');
     } else {
-      if (id === 'patience') { await until((d) => d.querySelector('#games button')?.getClientRects().length); await $((d) => d.querySelector('#games button').click()); }
       // With too few coins for a seat, a card game offers its practice table instead.
-      const start = ['slide', 'pinball', 'pairs', 'cache'].includes(id) ? '#start' : 'button#start:enabled:not([hidden]),#start [data-look],[data-level],#practice'; // Its levels are only chosen.
+      const start = '#start:enabled:not([hidden]),#practice:not([hidden])';
       await until((d, s) => d.querySelector(s)?.getClientRects().length, start);
       await page.waitForTimeout(500);
       await $((d, s) => d.querySelector(s).click(), start);
       await page.waitForTimeout(id === 'busyline' ? 1500 : 600);
-      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', escape: 'leave', busyline: 'enter', plug: 'leave' }[id] ?? '');
+      await $((d, b) => { if (b) d.getElementById(b).click(); }, { siege: 'go', busyline: 'enter' }[id] ?? '');
       await page.waitForTimeout(800);
       const stopped = () => $((d) => [d.getElementById('paused'), d.querySelector('section#pause')].some((e) => e && !e.hidden && e.getClientRects().length));
       check(`${id} runs`, await $((d, i) => (['partners', 'hearts', 'maximize', 'mahjong'].includes(i) ? !d.getElementById('game').hidden : ['playing', 'on'].some((c) => d.body.classList.contains(c))), id) && !(await stopped()));
@@ -1827,11 +1851,9 @@ if (part('games')) {
       check(`${id}: its page has all of its styles`, !(await $((d) => d.querySelector('style[data-from]') !== null)));
       const hero = await page.evaluate((i) => { const v = localStorage[{ escape: 'exit404-hero', combo: 'combo-hero', patch: 'patchday' }[i] ?? i]; try { const o = JSON.parse(v); return String(o.hero ?? o.flag ?? o.team[0]); } catch { return v ?? ''; } }, id);
       if (!(id in HERO) || HERO[id]) check(`${id}: with the animal of the lobby`, hero === (HERO[id] ?? 'kangaroo'), hero);
-      // These keep every card that is played, so there is nothing to stop.
-      const keeps = ['hearts', 'maximize', 'mahjong'].includes(id);
-      if (!keeps) await page.evaluate(() => history.back());
+      await page.evaluate(() => history.back());
       await page.waitForTimeout(400);
-      if (!keeps) check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
+      check(`${id}: a step back stops it first`, id === 'partners' ? await $((d) => d.querySelectorAll('[role=status][style*=fixed]').length) === 1 : await stopped());
     }
     await page.evaluate(() => history.back());
     await inList(page).catch(() => {});

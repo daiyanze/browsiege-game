@@ -1,16 +1,16 @@
 // The page of a board game, from the title to the end: the game gives its rules, its pictures and its words. The computer, a friend at
 // the same screen or one in the same network is on the other side. Makes all of its elements itself, so page.html has none.
 import { CAST, type HeroId } from '../content/cast';
-import { fitted } from '../content/fit';
 import { keyNames } from '../content/guide';
-import { guideButtons, shellGuide } from '../content/inputs';
+import { shellHands } from '../content/inputs';
+import { TONGUES, gameMenu } from '../content/menu';
 import { EFFORTS, Pay } from '../content/pay';
 import { scored } from '../content/scores';
 import { gameMusic, type Song } from '../content/music';
-import { SETTING_WORDS, gameSettings } from '../content/settings';
+import { gameSettings } from '../content/settings';
 import { HERO_WORDS } from '../content/words';
 import { Choice, Loop, Rng, Shell, Synth, keep, kept, type Hiss, type Note } from '../engine';
-import { beside, mods, ruled, type Sample } from '../mods';
+import { mods, ruled, type Sample } from '../mods';
 import { door } from '../mods/frame';
 import { Party, type Deal, type Moves } from '../online';
 import FACES from 'virtual:heroes';
@@ -22,7 +22,7 @@ import type { BoardOnline, Opts } from './online';
 import { lines } from './guide';
 import { Thinker } from './thinker';
 import { BoardView, type Hand, type Look } from './view';
-import { LANGS, TONGUES, WORDS, type BoardWords, type Lang } from './words';
+import { LANGS, WORDS, type BoardWords, type Lang } from './words';
 import { hyp } from '../content/hyp';
 
 export interface BoardPage<P extends Position> {
@@ -58,11 +58,14 @@ const TIME = { think: 0.55, end: 1.3, hold: 0.3, step: 0.09, said: 2.2 };
 const icon = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const SVG = { hint: icon('<path d="M9 18h6M10 21h4M8 14.500a6 6 0 1 1 8 0c-.7.6-1 1.300-1 2.500H9c0-1.200-.3-1.900-1-2.500z"/>'), undo: icon('<path d="M8 5 4 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-4"/>'), put: icon('<path d="m5 12.500 4.500 4.500L19 7.500"/>'), pause: icon('<path d="M8 5v14M16 5v14"/>') };
 const HTML = `<section id="game" hidden><div id="foe" class="plate"></div><canvas id="board"></canvas><div id="own" class="plate"></div><p id="say" role="status"></p><div id="acts"><button id="b-put" hidden>${SVG.put}<span></span><kbd class="gp" data-act="ok"></kbd></button><button id="b-hint">${SVG.hint}<span></span><kbd class="gp" data-act="hint"></kbd></button><button id="b-undo">${SVG.undo}<span></span><kbd class="gp" data-act="undo"></kbd></button><button id="pause">${SVG.pause}<span></span><kbd class="gp" data-act="pause"></kbd></button></div></section>
-<main id="title" class="page"><div id="front" aria-hidden="true"></div><h1 data-w="title"></h1><p class="lead" data-w="lead"></p><div id="heroes"></div><div id="match"><div class="pick" id="levels" role="group"></div><div class="pick" id="firsts" role="group"></div><div class="pick" id="variants" role="group" hidden></div><div class="pick" id="skins" role="group" hidden></div></div><div class="row"><button id="start" class="big" data-first data-t="start"></button><button id="resume" class="big two" data-t="resume" hidden></button></div><div class="row"><button id="read" class="plain" data-t="rules"></button><button id="set" class="plain"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
-<section id="paused" class="page" hidden><h2 data-t="paused"></h2><p class="lead keys"></p><div class="row"><button id="on" class="big" data-first data-t="on"></button></div><div class="row"><button id="p-draw" class="plain" data-t="draw"></button><button id="p-give" class="plain" data-t="give"></button><button id="p-rules" class="plain" data-t="rules"></button><button id="p-set" class="plain"></button><button id="p-home" class="plain" data-t="home"></button></div></section>
-<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><p class="lead keys"></p><div class="row"><button id="close" class="big" data-first data-t="close"></button></div></section>
-<section id="done" class="page" hidden><div id="sum"><h2 id="result"></h2><p id="why" class="lead"></p></div><div class="row"><button id="again" class="big" data-first data-t="again"></button><button id="see" class="plain" data-t="see"></button><button id="home" class="plain" data-t="home"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
-<section id="ask" class="page" hidden><h2 id="ask-what"></h2><div class="row" id="ask-how"></div></section>`;
+<main id="title"><div class="mn-top"><h1 data-w="title"></h1></div>
+<div data-page="hero"><div class="mn-cast"><div class="mn-me" id="who"><img alt=""><b></b><span data-w="lead"></span></div><div id="heroes" class="mn-cells" data-follow></div><div class="mn-lines"><div data-line><b></b><div id="levels"></div></div></div></div></div>
+<div data-page="match"><div class="mn-lines"><div data-line><b></b><div id="firsts"></div></div><div data-line><b></b><div id="variants"></div></div><div data-line><b></b><div id="skins"></div></div><div id="front" aria-hidden="true"></div></div></div>
+<button id="resume" data-also="resume" data-t="resume" hidden></button><button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden><div data-setting><b data-t="tongue"></b><div id="lang"></div></div></div>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div><div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="on"></button><button id="p-anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="p-home" data-do-hot="other" data-t="other"></button><button id="p-draw" data-do-hot="flip" data-t="draw"></button><button id="p-give" data-do-hot="give" data-mn-sure data-t="give"></button><a class="hall" data-t="hall" hidden></a></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div><div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="see" data-do-hot="flip" data-t="see"></button><button id="home" data-do-hot="other" data-t="other"></button><a class="hall" data-t="hall" hidden></a></div><div class="mn-side" id="sum"><p id="why"></p></div></section>
+<section id="ask" class="mn-panel mn-over" hidden><div class="mn-top"><h2 id="ask-what"></h2></div><div class="mn-list" id="ask-how"></div></section>`;
 
 const TWO = 3, TOP = 4;
 /** What `BoardGame.think` calls a level of this page, and the other way round. */
@@ -112,26 +115,26 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const music = gameMusic({ game: o.song }, sound, 0.4);
   const settings = gameSettings(game.id, [sound], () => { sound.wake(); sound.play('lay'); });
   const party = Party.here<HeroId, Opts>({ game: o.online, begin: joined, back: () => { leave(); shell.show('title'); }, lang: () => lang });
-  const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'), rules: $('rules') }, {
+  const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done') }, {
     ok: { keys: ['Enter', 'Space'], pad: ['south'] }, drop: { keys: ['KeyX'], pad: ['east'] },
     hint: { keys: ['KeyH'], pad: ['west'] }, undo: { keys: ['KeyU', 'Backspace'], pad: ['l1'] },
-    mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
+    mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
   }, {
     save: `${game.id}-keys`, names: keyNames(),
-    front: () => guide.front ?? settings.front ?? party?.sheet ?? (choices.length ? $('ask') : null),
-    back() { if (guide.close()) return; if (settings.front) settings.close(); else if (party?.back()) return; else if (choices.length) choices[choices.length - 1].act(); else if (shell.now === 'rules') shell.show(from); else folds.close(); },
+    front: () => io?.front ?? (choices.length ? $('ask') : null),
+    back() { if (io.close()) return; if (choices.length) choices[choices.length - 1].act(); else io.more.back?.(); },
     alone: () => !moves || party!.alone,
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
-      $('game').hidden = now === 'title' || (now === 'rules' && from === 'title');
-      if (now === 'title') { $('resume').hidden = !saved || !!party; $('start').classList.toggle('two', !$('resume').hidden); }
+      $('game').hidden = now === 'title';
+      if (now === 'title') { $('resume').hidden = !saved || !!party; }
       if (now === 'paused') { drop(); ($('p-draw') as HTMLButtonElement).disabled = !match || skill === TWO || !match.may('draw', me) || !mine(true); ($('p-give') as HTMLButtonElement).disabled = !match || !mine(true); }
       $('done').classList.remove('peek'); $('see').textContent = T.see;
       if (now === 'play') { view.fit(); draw(); }
     },
     hints: device,
   });
-  const help = shellGuide(shell, () => lines(T, puts), () => !settings.front && !party?.sheet && !choices.length), { guide } = help;
+  const io = shellHands(shell, () => lines(T, puts), { settings, party, when: () => !choices.length });
   const { controls } = shell, view = new BoardView($<HTMLCanvasElement>('board'), game, o.look);
   if (o.full) { document.body.classList.add('full'); const s = el('div'); s.id = 'space'; $('board').after(s); view.space = s; }
   /** Whether hands carry the pieces. Can be changed in the settings, also in the middle of a match. */
@@ -142,11 +145,6 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     document.body.classList.toggle('gamepad', shell.device === 'pad');
     if (shell.device === 'pad') sound.wake();
     if (shell.device === 'touch') keyed = false;
-    for (const e of document.querySelectorAll<HTMLElement>('.keys')) {
-      const text = shell.device === 'touch' ? (puts ? T.touchPut : T.touch) : T.keys;
-      e.replaceChildren(...text.split(/(\{.+?\})/).map((bit) => { if (bit[0] !== '{') return bit; const k = el('kbd'); k.dataset.act = bit.slice(1, -1); return k; }));
-      controls.caps(e);
-    }
     if (match) draw();
   }
   /** Whether pieces are put on the board and not moved. Found out from the first move there is. */
@@ -250,9 +248,11 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   }
   function choose(what: string, all: typeof choices): void {
     choices = all;
+    // The click of the finger that opened this does not choose.
+    const since = performance.now();
     $('ask').hidden = !all.length;
     $('ask-what').textContent = what;
-    $('ask-how').replaceChildren(...all.map((c) => { const b = el('button', 'plain'); if (c.code) { b.append(view.icon(c.code, 52)); b.classList.add('piece'); } if (c.text) b.append(el('span', '', c.text)); b.onclick = () => c.act(); return b; }));
+    $('ask-how').replaceChildren(...all.map((c, i) => { const b = el('button'); [b.dataset.mnHot, b.dataset.mnHotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2', 'r1'][i]!]; if (c.code) { b.append(view.icon(c.code, 52)); b.classList.add('piece'); } if (c.text) b.append(el('span', '', c.text)); b.onclick = (e) => { if (!e.detail || performance.now() - since > 300) c.act(); }; return b; }));
     controls.clear();
     if (all.length && shell.device !== 'touch') $('ask-how').querySelector('button')?.focus({ preventScroll: true });
   }
@@ -381,7 +381,6 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const loop = new Loop(tick);
 
   // ---- from page to page ----
-  let from: 'title' | 'paused' = 'title';
   /** Tells the pictures who plays, when those of the animals are there. */
   let met: [HeroId, HeroId] | null = null;
   function meet(now: [HeroId, HeroId]): void {
@@ -453,36 +452,33 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
   const variantOf = (m: Match) => (m.s.variant && m.s.variant !== game.variants?.[0] ? `${m.s.variant} ` : '');
 
   function choice(id: string, label: string, all: string[], now: number, set: (i: number) => void): void {
-    $(id).setAttribute('aria-label', label);
-    new Choice($(id), { of: all.map((_, i) => i), was: now, draw(i, b) { b.className = 'plain'; return all[i]; }, change(i) { set(i); save(); }, press() { sound.wake(); sound.play('pick'); } });
+    $(id).previousElementSibling!.textContent = label;
+    new Choice($(id), { of: all.map((_, i) => i), was: now, draw: (i) => all[i], change(i) { set(i); save(); }, press() { sound.wake(); sound.play('pick'); } });
   }
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'start'];
   for (const e of document.querySelectorAll<HTMLElement>('[data-w]')) e.textContent = W[e.dataset.w as 'title'];
   for (const [id, t] of [['b-put', T.put], ['b-hint', T.hint], ['b-undo', T.undo], ['pause', T.pause]]) { $(id).querySelector('span')!.textContent = t; $(id).setAttribute('aria-label', t); }
-  for (const id of ['set', 'p-set']) { $(id).textContent = SETTING_WORDS[lang].title; $(id).onclick = () => settings.open(); }
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
   // With others the first move is up to the dice, and nobody shares a screen.
   const others = party ? levels.filter((l) => l !== TWO) : levels;
   choice('levels', T.level, others.map((l) => (l === TOP ? T.expert : T.levels[l])), Math.max(0, others.indexOf(party && level === TWO ? 2 : level)), (i) => { level = others[i]; });
   choice('firsts', T.first, T.firsts, first, (i) => { first = i; });
-  $('firsts').hidden = !!party;
-  if (game.variants && W.variants) { $('variants').hidden = false; choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
-  new Choice<HeroId>($('heroes'), { of: CAST, was: hero, draw(h) { const i = new Image(); i.src = FACES[h][0]; i.alt = ''; i.draggable = false; return i; }, name: (h) => HERO_WORDS[lang][h][0], change(h) { hero = h; save(); meet(pair()); } });
+  const shows = (id: string, on: boolean): void => { $(id).parentElement!.hidden = !on; };
+  shows('firsts', !party); shows('variants', !!game.variants && !!W.variants); shows('skins', !!o.skins);
+  if (game.variants && W.variants) { choice('variants', W.variant ?? '', game.variants.map((v) => W.variants![v]), game.variants.indexOf(variant), (i) => { variant = game.variants![i]; }); }
+  new Choice<HeroId>($('heroes'), { of: CAST, was: hero, draw(h) { const i = new Image(); i.src = FACES[h][0]; i.alt = ''; i.draggable = false; return i; }, name: (h) => HERO_WORDS[lang][h][0], change(h) { hero = h; save(); chosen(); meet(pair()); } });
+  const chosen = (): void => { $('who').querySelector('img')!.src = FACES[hero][0]; $('who').querySelector('b')!.textContent = HERO_WORDS[lang][hero][0]; };
+  chosen();
   /** For the title: nobody knows yet who the other one will be. */
   const pair = (): [HeroId, HeroId] => [hero, hero === 'fox' ? 'badger' : 'fox'];
   const front = () => $('front').replaceChildren(...o.front.map((c) => view.icon(c, 84)));
   front(); meet(pair());
-  if (o.skins) { const { label, names, pick } = o.skins; $('skins').hidden = false; choice('skins', label[lang], names[lang], skin, (i) => { skin = i; pick(i); view.fit(); front(); }); }
-  $('list').replaceChildren(...W.rules.map((r) => { const a = el('article'); a.append(el('h3', '', r.head), el('p', '', r.text)); return a; }));
-  const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
-  $('lang').hidden = !!page.dataset.hall || !!door;
-  $('lang').textContent = TONGUES[next]; $('lang').lang = next;
-  $('lang').onclick = () => { keep(game.id, { ...kept(game.id), lang: next }); location.reload(); };
+  if (o.skins) { const { label, names, pick } = o.skins; choice('skins', label[lang], names[lang], skin, (i) => { skin = i; pick(i); view.fit(); front(); }); }
+  $('lang').parentElement!.hidden = !!door;
+  $('lang').replaceChildren(...LANGS.map((l) => { const b = el('button', '', TONGUES[l]); b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); b.onclick = () => { keep(game.id, { ...kept(game.id), lang: l }); location.reload(); }; return b; }));
   $('start').onclick = $('again').onclick = start;
   $('resume').onclick = resume;
-  const read = (f: typeof from) => () => { from = f; shell.show('rules'); };
-  $('read').onclick = read('title'); $('p-rules').onclick = read('paused');
-  $('close').onclick = () => shell.show(from);
+  $('p-anew').onclick = start;
   $('on').onclick = () => shell.resume();
   $('pause').onclick = () => shell.pause();
   $('b-hint').onclick = () => { $('b-hint').blur(); suggest(); };
@@ -502,12 +498,17 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     $('settings').querySelector('[data-do=reset]')!.addEventListener('click', () => handed(false));
     b.setAttribute('aria-pressed', String(hands));
   }
-  guideButtons(help, '#p-home');
-  const folds = fitted('title', { heroes: 'hero', match: 'match' });
   shell.show('title');
   device();
   ruled(o.mod, Match, boardRules(game));
-  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id, `${game.id}-keys`], put: beside('#start'), set: () => ({ [game.id]: { lang, level, first, variant, skin, hands, hero } }) });
+  mods({ id: game.id, samples: o.samples, mod: o.mod, party, loop, sound, keys: [game.id, `${game.id}-keys`], set: () => ({ [game.id]: { lang, level, first, variant, skin, hands, hero } }) });
+  const levelsNow = (): string => others.includes(level) ? (level === TOP ? T.expert : T.levels[level]) : T.levels[2];
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+    sum: () => [HERO_WORDS[lang][hero][0], levelsNow(), ...(party ? [] : [T.firsts[first]])],
+    rules: () => W.rules.map((r) => { const a = el('article'); a.append(el('h3', '', r.head), el('p', '', r.text)); return a; }),
+  });
   loop.start();
   // For the tests and the film.
   Object.assign(window, { [game.id]: {

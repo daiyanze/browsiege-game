@@ -73,16 +73,6 @@ export async function dress(pictures: Record<string, string[]>, sharp: number): 
   // Made now, so that nothing has to be made in the middle of the match.
   for (const id of ANIMALS) for (let k = 0; k < LOOKS.length; k++) figures.look(id, k, edges.get(id)!);
 }
-/** One animal on its own, for the pages around the match. */
-export function portrait(n: number): HTMLCanvasElement {
-  const from = figures.look(ANIMALS[n], at['down-0'], kitOf(n));
-  const c = document.createElement('canvas');
-  c.width = from.width;
-  c.height = from.height;
-  c.getContext('2d')!.drawImage(from, 0, 0);
-  return c;
-}
-
 // ---- things painted once ------------------------------------------------------------------------------------
 const ADS = [['#4b3a9e', 'NEW TAB  +'], ['#0f6b63', 'LOADING…'], ['#8a2d6d', '404'], ['#6b5512', 'ACCEPT COOKIES'], ['#30343f', 'SCROLL ↓'], ['#7a4320', 'BROWSIEGE']] as const;
 const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); return c; };

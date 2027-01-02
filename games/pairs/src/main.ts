@@ -1,16 +1,16 @@
 // The page around the tabs: choosing a level, joining them with a finger, the mouse, keys or a gamepad, and the end.
 import { mod } from './mod';
-import { beside, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pairs';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Race } from '../../../shared/online';
-import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
-import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { shellHands } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { Pay } from '../../../shared/content/pay';
 import { bestKey, scored, scores } from '../../../shared/content/scores';
-import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
+import { gameSettings } from '../../../shared/content/settings';
 import * as value from './coins';
 import { lines } from './guide';
 import { HARDS, HZ, LEVELS, PAGE, ROW, keeps, type Hard } from './data';
@@ -49,11 +49,11 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   drop: { keys: ['Backspace'], pad: ['east'] },
   hint: { keys: ['KeyH'], pad: ['west'], run: () => ask('hint') },
   shuffle: { keys: ['KeyR'], pad: ['north'], run: () => ask('shuffle') },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
 }, {
   save: 'pairs-keys', names: keyNames(),
-  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
-  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
+  front: () => io?.front ?? null,
+  back: () => { if (!io.close()) io.more.back?.(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now === 'play');
@@ -66,7 +66,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
-const help = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = help;
+const io = shellHands(shell, () => lines, { settings, party }), { guide } = io;
 function device(): void {
   if (shell.device === 'pad') sound.wake();
   if (shell.device === 'touch') view.cursor = null;
@@ -177,19 +177,7 @@ function finish(): void {
 }
 
 // ---- words ------------------------------------------------------------------------------------
-/** `[x]` is an action or a key and `{x}` a button of a gamepad. */
-function line(el: Element, text: string): void {
-  // Once a side has another key its arrow is gone, so the hint must not name the arrows any more.
-  if (!(['Up', 'Down', 'Left', 'Right'] as const).every((d) => controls.keys(d.toLowerCase() as 'up').includes(`Arrow${d}`, 1))) text = text.replace(/\] ?(或方向键|or arrows|ou flèches|oder Pfeile|ou setas)/, ']');
-  el.replaceChildren(...text.split(/(\[.+?\]|\{.+?\})/).map((bit) => {
-    if (!/^[[{]/.test(bit)) return bit;
-    const k = document.createElement('kbd'), is = bit.slice(1, -1);
-    if (bit[0] === '{') k.dataset.cap = is; else if (is === 'Esc') k.textContent = is; else if (is === 'move') k.textContent = controls.cap('move', 'keys'); else k.dataset.act = is;
-    return k;
-  }));
-}
 function hints(): void {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
   controls.caps();
 }
 const notice = new Notice((text) => { $('say').textContent = text; });
@@ -219,12 +207,10 @@ function turnTo(n = Math.floor((level - 1) / PAGE)): void { page = Math.max(0, M
 
 // ---- light and dark ---------------------------------------------------------------------------
 const night = matchMedia('(prefers-color-scheme:dark)');
-const SIGNS: Record<Look, string> = { auto: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6a6 6 0 0 1 0 12z', light: 'M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.600 4.6l2.100 2.100M17.300 17.3l2.100 2.100M19.400 4.6l-2.100 2.100M6.700 17.3l-2.100 2.100M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', dark: 'M14 3a9.5 9.5 0 1 0 7 12.5A8 8 0 0 1 14 3z' };
 function dress(): void {
   const dark = look === 'dark' || (look === 'auto' && night.matches), day = FACES[dark ? 'dark' : 'light'];
   document.documentElement.dataset.look = dark ? 'dark' : 'light';
   view.dark = dark;
-  for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) { b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${SIGNS[look]}"/></svg><span>${T.looks[look]}</span>`; b.setAttribute('aria-label', `${T.look}: ${T.looks[look]}`); b.dataset.is = look; }
   for (const c of Array.from(document.querySelectorAll<HTMLCanvasElement>('h1 canvas'))) {
     const g = c.getContext('2d')!;
     c.width = c.height = 192;
@@ -246,7 +232,6 @@ function words(): void {
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
-  $('sound').textContent = SETTING_WORDS[lang].title;
 }
 
 // ---- around the board ---------------------------------------------------------------------------
@@ -278,9 +263,7 @@ function step(): void {
 }
 function turn(dt: number): void {
   music.page('game');
-  const idle = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
-  if (idle && controls.pad.pressed('menu')) (shell.now === 'done' && !$('next').hidden ? next : start)();
   if (!sim || shell.now !== 'play') return;
   steer(dt);
   if (waits && ((waits -= dt) <= 0 || driver)) tell('');
@@ -295,7 +278,7 @@ function next(): void { level = Math.min(LEVELS.length, level + 1); start(); }
 // ---- the start ---------------------------------------------------------------------------------------
 words();
 dress();
-for (const b of Array.from(document.querySelectorAll<HTMLElement>('.look'))) b.addEventListener('click', () => { sound.wake(); sound.play('pick'); look = LOOKS[(LOOKS.indexOf(look) + 1) % 3]; save(); dress(); });
+new Choice<Look>($('looks'), { of: LOOKS, was: look, draw: (l) => T.looks[l], press: () => { sound.wake(); sound.play('pick'); }, change(l) { look = l; save(); dress(); } });
 const picked = () => { sound.wake(); sound.play('pick'); };
 /** The levels, a page at a time. With friends all of them are open. */
 const map = new Choice<number>($('levels'), {
@@ -323,16 +306,19 @@ $('hint').addEventListener('click', () => ask('hint'));
 $('shuffle').addEventListener('click', () => ask('shuffle'));
 // Or Enter would press them again while one picks with it.
 for (const id of ['hint', 'shuffle', 'pause']) { $(id).tabIndex = -1; $(id).addEventListener('pointerdown', (e) => e.preventDefault()); $(id).addEventListener('click', () => $(id).blur()); }
-$('sound').addEventListener('click', () => settings.open());
 settings.page(controls, { up: T.up, down: T.down, left: T.left, right: T.right, take: T.take, hint: T.hint, shuffle: T.shuffle });
 for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { away(); turnTo(); shell.show('title'); });
 device();
 addEventListener('resize', again);
 // For the tests, which look at the state and cannot wait for a whole round.
 Object.assign(globalThis, { pairs: { LEVELS, guide, words: T, party, settings, controls, sound, view, stars, begin, levels, get race() { return race; }, get sim() { return sim; }, get mode() { return shell.now; }, play(n: number, h: Hard = 'normal', seed = 5) { level = n; hard = h; begin(seed); }, byHand(d: typeof driver) { driver = d; } } });
-guideButtons(help, '#on');
-fitted('title', { map: 'map', how: 'keys' });
 shell.show('title');
 ruled(mod, Sim, RULES);
-mods({ id: 'pairs', samples, mod, party, put: beside('#start'), loop, sound, keys: ['pairs', 'pairs-keys'], set: () => ({ pairs: { level, hard, stars, look } }) });
+mods({ id: 'pairs', samples, mod, party, loop, sound, keys: ['pairs', 'pairs-keys'], set: () => ({ pairs: { level, hard, stars, look } }) });
+gameMenu({
+  io, paused: '#paused', done: '#done',
+  pages: { level: ['关卡', 'Level', 'Niveau', 'Stufe', 'Fase'] },
+  sum: () => [T.level(level), T.hards[hard]],
+  rules: () => [T.intro, T.wall],
+});
 loop.start();

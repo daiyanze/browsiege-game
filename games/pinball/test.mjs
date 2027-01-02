@@ -179,13 +179,13 @@ if (part('pad')) {
   await float(page); await pad.press('west'); await page.waitForTimeout(60); check('west pushes', (await s(page, 's.heat')) > 0.5);
   await pad.press('menu'); check('the menu button pauses', await page.evaluate(() => pinball.mode === 'paused')); await pad.press('south'); await page.waitForTimeout(60); check('the yes button goes on', await page.evaluate(() => pinball.mode === 'play'));
   await toEnd(page); await pad.press('south'); await page.waitForTimeout(100); check('and it starts again', await page.evaluate(() => pinball.mode === 'play'));
-  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'right', 'south'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.value && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
+  await page.evaluate(() => document.querySelector('#leave').click()); await page.waitForTimeout(80); await pad.press('up', 'right'); check('a table is chosen with the cross', await page.evaluate(() => document.activeElement.dataset.value && document.activeElement.getAttribute('aria-pressed') === 'true'), await pad.focus());
   await pad.press('menu'); await pad.unplug(); check('pulled out, it waits', await page.evaluate(() => pinball.mode === 'paused'));
   check('no errors', !errors.length, errors.join(' | ')); await page.close();
 }
 if (part('words')) {
   const html = readFileSync('dist/pinball/index.html', 'utf8');
-  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#tables b,.ingame .aim,.ingame #side,#push,#help')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 || (e.matches('.panel,.aim') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => `${e.id || e.textContent} ${e.scrollWidth - e.clientWidth},${e.scrollHeight - e.clientHeight}`));
+  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.mn-panel:not([hidden]),.mn-panel:not([hidden]) :is(.mn-page,button,a,h1,h2),#tables b,.ingame .aim,.ingame #side,#push,#help')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 || (e.matches('.mn-panel,.mn-page,.aim') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => `${e.id || e.textContent} ${e.scrollWidth - e.clientWidth},${e.scrollHeight - e.clientHeight}`));
   await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
     const file = resolve(`dist/pinball/words-${lang}.html`), bad = [];
     writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));

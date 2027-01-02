@@ -5,7 +5,7 @@ import type { HeroId, Rescue, Size } from './data';
 const NAME = { zh: '打下线', other: 'Knocked Offline' };
 
 export interface Words {
-  title: string; intro: string;
+  level_: string; anew: string; title: string; intro: string;
   blue: string; orange: string; lives(n: number): string; score(blue: number, orange: number): string;
   you: string; me(name: string): string;
   go: string; extra: string; out(name: string): string; broken: string; won: string; lost: string; draw: string;
@@ -28,7 +28,7 @@ export interface Words {
 }
 
 const zh: Words = {
-  title: NAME.zh, intro: '6 对 6。把对手打飞出窗口，先让对面用完 20 条命。',
+  level_: '难度', anew: '重新开始', title: NAME.zh, intro: '6 对 6。把对手打飞出窗口，先让对面用完 20 条命。',
   blue: '蓝队', orange: '橙队', lives: (n) => `剩 ${n} 条命`, score: (a, b) => `蓝队剩 ${a} 条命，橙队剩 ${b} 条命`,
   you: '你', me: (n) => `${n}（你）`,
   go: '开打！', extra: '加时：先出界的队输', out: (n) => `${n} 出界`, broken: '盾碎了', won: '蓝队赢了', lost: '橙队赢了', draw: '平局',
@@ -63,7 +63,7 @@ const zh: Words = {
 const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en: Words = {
-  title: NAME.other, intro: 'Six against six. Knock your rivals out of the window until they run out of their 20 lives.',
+  level_: 'Difficulty', anew: 'Start over', title: NAME.other, intro: 'Six against six. Knock your rivals out of the window until they run out of their 20 lives.',
   blue: 'Blue', orange: 'Orange', lives: (n) => some(n, 'life', 'lives'), score: (a, b) => `Blue has ${some(a, 'life', 'lives')} left, Orange ${b}`,
   you: 'You', me: (n) => `${n} (you)`,
   go: 'Go!', extra: 'Overtime: the first team to lose someone loses', out: (n) => `${n} offline`, broken: 'Shield broken', won: 'Blue wins', lost: 'Orange wins', draw: 'A draw',
@@ -96,7 +96,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME.other, intro: 'Six contre six. Éjectez vos rivaux de la fenêtre jusqu’à épuiser leurs 20 vies.',
+  level_: 'Difficulté', anew: 'Recommencer', title: NAME.other, intro: 'Six contre six. Éjectez vos rivaux de la fenêtre jusqu’à épuiser leurs 20 vies.',
   blue: 'Bleus', orange: 'Orange', lives: (n) => `${n} ${n < 2 ? 'vie' : 'vies'}`, score: (a, b) => `Il reste ${a} ${a < 2 ? 'vie' : 'vies'} aux Bleus et ${b} aux Orange`,
   you: 'Vous', me: (n) => `${n} (vous)`,
   go: 'Partez !', extra: 'Prolongation : la première équipe éjectée perd', out: (n) => `${n} hors ligne`, broken: 'Bouclier brisé', won: 'Les Bleus gagnent', lost: 'Les Orange gagnent', draw: 'Égalité',
@@ -129,7 +129,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME.other, intro: 'Sechs gegen sechs. Schleudert die anderen aus dem Fenster, bis ihre 20 Leben weg sind.',
+  level_: 'Stufe', anew: 'Neu beginnen', title: NAME.other, intro: 'Sechs gegen sechs. Schleudert die anderen aus dem Fenster, bis ihre 20 Leben weg sind.',
   blue: 'Blau', orange: 'Orange', lives: (n) => `${n} Leben`, score: (a, b) => `Blau hat noch ${a} Leben, Orange ${b}`,
   you: 'Du', me: (n) => `${n} (du)`,
   go: 'Los!', extra: 'Verlängerung: Wer zuerst rausfliegt, verliert', out: (n) => `${n} offline`, broken: 'Schild kaputt', won: 'Blau gewinnt', lost: 'Orange gewinnt', draw: 'Unentschieden',
@@ -162,7 +162,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME.other, intro: 'Seis contra seis. Jogue os rivais para fora da janela até acabarem as 20 vidas deles.',
+  level_: 'Dificuldade', anew: 'Recomeçar', title: NAME.other, intro: 'Seis contra seis. Jogue os rivais para fora da janela até acabarem as 20 vidas deles.',
   blue: 'Azul', orange: 'Laranja', lives: (n) => some(n, 'vida', 'vidas'), score: (a, b) => `Azul com ${some(a, 'vida', 'vidas')}, Laranja com ${b}`,
   you: 'Você', me: (n) => `${n} (você)`,
   go: 'Valendo!', extra: 'Prorrogação: o primeiro time a cair perde', out: (n) => `${n} offline`, broken: 'Escudo quebrado', won: 'O Azul venceu', lost: 'O Laranja venceu', draw: 'Empate',

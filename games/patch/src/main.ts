@@ -1,12 +1,12 @@
 // The page around Load More: the map, the battle, the town, and the three ways to play: fingers, keys and a gamepad.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:patch';
 import '../../../shared/content/saving';
 import { Loop, Menu, Nudges, ahead, keep, kept, onPress, picture } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
-import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
+import { TONGUES, gameMenu, type GameMenu } from '../../../shared/content/menu';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { FOE, ME, cityPic, drawUnit, extPic, heroUrl, resPic, tight } from './art';
 import { Arena } from './arena';
@@ -392,7 +392,7 @@ function endFight(): void {
 function leaveFight(): void { arena = null; casting = null; spot = armed = from = -1; auto = false; inPanel = false; $('fight').hidden = true; $('tip').hidden = true; document.body.classList.remove('fighting'); }
 
 // ---- pages over the board ---------------------------------------------------------------------------------------
-function show(id: 'ask' | 'sheet' | 'paused' | 'done' | 'title'): void { const e = $(id); e.hidden = false; $('tip').hidden = true; if (id !== 'sheet') e.scrollTop = 0; if (pad.active || hands === 'keys') (e.querySelector<HTMLElement>('[data-first]') ?? (pad.active ? e.querySelector<HTMLElement>('button') : null))?.focus({ preventScroll: true }); }
+function show(id: 'ask' | 'sheet' | 'paused' | 'done' | 'title'): void { const e = $(id); e.hidden = false; $('tip').hidden = true; if (id === 'ask') [...e.querySelectorAll('button')].forEach((b, i) => { [b.dataset.mnHot, b.dataset.mnHotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2'][i]!]; }); own_?.show(); if (id !== 'sheet') e.scrollTop = 0; if (pad.active || hands === 'keys') (e.querySelector<HTMLElement>('[data-first]') ?? (pad.active ? e.querySelector<HTMLElement>('button') : null))?.focus({ preventScroll: true }); }
 function drawAsk(): void {
   const a = game!.g.ask[0], pick = (n: number) => { $('ask').hidden = true; sound.play('gift'); order({ do: 'choose', n }); refresh(); };
   if (a.k === 'zip') fill($('ask'), el('h2', '', say(T.zip)), el('p', '', say(T.zipLead)), el('div', 'cards', first(button('card wide', 'a0', () => pick(0), el('b', '', say(T.zipBytes, a.n)))), button('card wide', 'a1', () => pick(1), el('b', '', say(T.zipXp, Math.round(a.n * 0.6))))));
@@ -500,49 +500,50 @@ function drawHeroPage(): void {
 function keyForce(h: Hero, k: KeyId): number { const f = FORCES(k, game!.sum(h, 'pow')), s = h.skills[KEYS[k].kind]; return Math.round(f * (1 + (s ? SKILL[KEYS[k].kind][s - 1] : 0) / 100)); }
 
 // ---- title, pause, end ------------------------------------------------------------------------------------------
-let hard = 1, sure = false;
-/** The way to the mods, and with one what it is. */
-let modgo: HTMLElement | null = null;
-const told = mod ? el('p') : null;
-if (told) told.id = 'told';
-/** The two that lead to the page of controls. The pages here are drawn anew each time, and these stay the same. */
-let corner: HTMLElement | null = null, aside: HTMLElement | null = null;
+let hard = 1, own_: GameMenu | undefined;
+/** The words that stand in the page from the beginning, in the language that is chosen. */
+function talk(): void {
+  for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = say(T[e.dataset.t as 'title'] as string);
+  $('lang').replaceChildren(...LANGS.map((l) => { const b = button('', `l-${l}`, () => { speak(l); words(); save(); talk(); drawTitle(); }, TONGUES[l]); b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); return b; }));
+  choices();
+}
+/** Makes the buttons of the title, once for each language. */
+function choices(): void {
+  fill($('pick'), ...(Object.keys(HEROES) as HeroId[]).map((id) => button('', `p-${id}`, () => { picked = id; save(); sound.play('pick'); drawTitle(); }, face(id), say(HERO[id]))));
+  fill($('hards'), ...say(T.hards).split(',').map((n, i) => button('', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n)));
+}
 function drawTitle(): void {
-  const names = say(T.hards).split(','), notes = say(T.hardNote).split(',');
-  const langs = el('div', 'seg', ...(page.dataset.hall ? [] : LANGS.map((l) => button(l === lang ? 'on' : '', `l-${l}`, () => { speak(l); words(); save(); drawTitle(); }, { zh: '中文', en: 'EN', fr: 'FR', de: 'DE', pt: 'PT' }[l]))));
-  langs.id = 'langs'; langs.hidden = !!page.dataset.hall;
-  const heroes = el('div', '', ...(Object.keys(HEROES) as HeroId[]).map((id) => { const b = button(`pick${id === picked ? ' on' : ''}`, `p-${id}`, () => { picked = id; save(); sound.play('pick'); drawTitle(); }, face(id), say(HERO[id]), el('small', '', say(TOWN[HEROES[id].side])), el('small', '', say(SKILLN[HEROES[id].skill][0]))); b.setAttribute('aria-pressed', String(id === picked)); return b; }));
-  heroes.id = 'pick'; heroes.dataset.now = say(HERO[picked]);
-  const note = el('span', '', notes[hard]); note.id = 'hardnote';
-  const start = button(left ? 'quiet' : 'go', 'start', () => { if (left && !sure && !party) { sure = true; drawTitle(); return; } begin(); }, say(left && sure ? T.yes : T.start)), more = left ? button('go', 'resume', () => open(new Game(left!)), say(T.resume)) : null;
-  first(more ?? start);
-  start.id = 'start';
-  fill($('title'), corner, langs, el('h1', '', say(T.title)), told, el('p', '', left && sure ? say(T.sure) : say(T.lead)), $('title').querySelector<HTMLElement>('[data-folds]'), heroes, el('div', 'row', el('div', 'seg', ...names.map((n, i) => button(i === hard ? 'on' : '', `hard-${i}`, () => { hard = i; sound.play('pick'); drawTitle(); }, n))), note), el('div', 'row', more, start, button('quiet', 'how', () => how(), say(T.how)), modgo, page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  const { side, skill } = HEROES[picked];
+  $('who').querySelector('img')!.src = heroUrl(picked); $('who').querySelector('b')!.textContent = say(HERO[picked]);
+  $('about').replaceChildren(say(TOWN[side]), el('br'), `${say(SKILLN[skill][0])} · ${say(SKILLN[skill][1], SKILL[skill][0])}`);
+  for (const b of document.querySelectorAll<HTMLElement>('#pick button,#hards button')) b.setAttribute('aria-pressed', String(b.dataset.k === `p-${picked}` || b.dataset.k === `hard-${hard}`));
+  $('hardnote').textContent = say(T.hardNote).split(',')[hard];
+  // A new game would end the one that waits, so it is asked for twice.
+  const both = !!left && !party;
+  $('resume').hidden = !left;
+  if (both !== 'mnSure' in $('start').dataset) { if (both) $('start').dataset.mnSure = say(T.yes); else delete $('start').dataset.mnSure; }
+  own_?.show();
 }
-function how(): void { fill($('paused'), el('h2', '', say(T.how)), el('div', 'rules', ...RULES.map(([a, b]) => el('div', '', el('h3', '', say(a)), el('p', '', say(b)))), el('div', '', el('h3', '', say(T.title)), el('p', '', pad.active ? io.named(say(T.mapPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.mapTouch) : byKey(T.mapKeys)), el('p', '', pad.active ? io.named(say(T.fightPad).replace('{yes}', `{${pad.yes}}`)) : hands === 'touch' ? say(T.fightTouch) : byKey(T.fightKeys)))), first(button('go', 'close', () => { if (game) pause(); else $('paused').hidden = true; }, say(T.close)))); show('paused'); }
-function pause(): void {
-  if (!game || game.g.over >= 0) return;
-  const tune = button('quiet', 'settings', () => tuned.open(), SETTING_WORDS[lang].title);
-  tune.dataset.settingsOpen = '';
-  fill($('paused'), el('h2', '', say(T.pause)), el('div', 'list', first(button('go', 'goon', goOn, say(T.goOn))), button('quiet', 'how', how, say(T.how)), aside, tune, button('quiet', 'home', home, say(T.home)), page.dataset.hall ? button('quiet', 'hall', () => { save(); location.href = page.dataset.hall!; }, say(T.hall)) : null, button('quiet', 'giveup', () => { if (!sure) { sure = true; pause(); return; } left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; sure = false; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }, say(sure ? T.yes : T.giveUp).replace(say(T.yes), `${say(T.giveUp)} ?`))));
-  guide.show(); show('paused');
-}
-function goOn(): void { $('paused').hidden = true; sure = false; }
+const rulesOf = (): Node[] => [el('p', '', say(T.lead)), ...RULES.map(([a, b]) => el('article', '', el('h3', '', say(a)), el('p', '', say(b))))];
+function pause(): void { if (!game || game.g.over >= 0) return; guide.show(); show('paused'); }
+function goOn(): void { $('paused').hidden = true; }
+function giveUp(): void { left = null; game!.g.over = (1 - human()) as Side; game!.g.won = game!.g.day; $('paused').hidden = true; leaveFight(); news = []; finish(false, true); }
 /** `early`: given up, which is no round for the scoreboard. */
 function finish(won: boolean, early = false): void {
   if (moves) { party!.done(); moves = null; } else left = null;
   save();
   $('sheet').hidden = $('ask').hidden = true; screen = null; $('side').hidden = $('army').hidden = true;
   const g = game!.g;
-  fill($('done'), face(g.heroes.find((h) => h.side === g.human)?.id ?? 'badger'), el('h2', '', say(won ? T.won : T.lost)), el('p', '', say(won ? T.wonLead : T.lostLead, g.won || g.day)), el('div', 'row', first(button('go', 'anew', home, say(T.anew))), page.dataset.hall ? button('quiet', 'hall', () => { location.href = page.dataset.hall!; }, say(T.hall)) : null));
+  $('result').textContent = say(won ? T.won : T.lost);
+  fill($('end'), face(g.heroes.find((h) => h.side === g.human)?.id ?? 'badger'), el('p', '', say(won ? T.wonLead : T.lostLead, g.won || g.day)));
   if (!early) scored({ g: 'patch', r: won ? 'won' : 'lost', m: ['easy', 'normal', 'hard'][g.hard], h: g.heroes.find((h) => h.side === g.human)?.id });
-  pay.prize(value.prize(g)); pay.show($('done').querySelector('p')!);
+  pay.prize(value.prize(g)); pay.show($('end').querySelector('p')!);
   show('done'); sound.play(won ? 'won' : 'lost');
 }
 function home(): void {
   if (moves) { party!.done(); moves = null; } else if (game && game.g.over < 0) left = JSON.parse(JSON.stringify(game.g)) as GameState;
   save();
-  leaveFight(); game = null; view = null; news = []; screen = null; sure = false;
+  leaveFight(); game = null; view = null; news = []; screen = null;
   for (const id of ['sheet', 'ask', 'paused', 'done', 'side', 'army', 'fight', 'tip', 'bar']) $(id).hidden = true;
   document.body.classList.remove('playing');
   back();
@@ -550,7 +551,7 @@ function home(): void {
 }
 function open(g: Game): void {
   pay.begin(EFFORTS[g.g.hard], value.made(g.g));
-  game = g; view = new MapView(g); if (!moves) left = null; news = []; goals = {}; whereAt = {}; arena = null; mind = new Mind((1 - g.g.human) as Side); still = 0; sure = false; days = Math.max(days, 1);
+  game = g; view = new MapView(g); if (!moves) left = null; news = []; goals = {}; whereAt = {}; arena = null; mind = new Mind((1 - g.g.human) as Side); still = 0; days = Math.max(days, 1);
   sound.wake();
   $('title').hidden = $('done').hidden = true; $('bar').hidden = false;
   document.body.classList.add('playing');
@@ -667,7 +668,7 @@ onPress((e) => {
   if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); onTile(cursor, true); }
 });
 function cancel(): void {
-  if (party?.back()) return;
+  if (party?.back() || own_?.back()) return;
   if (!$('paused').hidden) { goOn(); if (!game) $('title').hidden = false; } else if (!$('ask').hidden) { const b = $('ask').querySelector<HTMLElement>('[data-k="f2"]'); b?.click(); } else if (!$('sheet').hidden) { if (held) { held = null; drawScreen(); } else shut(); } else if (casting) undoAim(); else if (inPanel) leavePanel(); else if (game) pause();
 }
 
@@ -701,7 +702,8 @@ const io = inputs({
   },
   pause: (byPad) => {
     if (!byPad) { use('keys'); return cancel(); }
-    if (game) { if ($('paused').hidden) pause(); else goOn(); }
+    if (!game || !$('done').hidden) document.querySelector<HTMLElement>(`#${game ? 'done' : 'title'} [data-mn-hot-pad=menu]:not([hidden])`)?.click();
+    else if ($('paused').hidden) pause(); else goOn();
   },
   runs: {
     prev: { pad: ['l1'], run: does2(() => nextHero(-1), () => snap(-1), leaf(-1)) },
@@ -726,9 +728,7 @@ const io = inputs({
 const { pad, guide } = io;
 /** A line about the keys, with what the player has chosen. */
 function byKey(words: string): string { return io.hinted(say(words).replace('Tab', '[Tab]')); }
-/** The parts of the title that become buttons where there is no room. */
-let folds: ReturnType<typeof fitted> | null = null;
-const menu = new Menu(pad, () => io.front ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!io.close() && !folds?.close()) cancel(); }), nudges = new Nudges(pad);
+const menu = new Menu(pad, () => io.front ?? open$() ?? (inPanel ? $('fight') : null), () => { if (!io.close()) cancel(); }), nudges = new Nudges(pad);
 function leavePanel(): void { inPanel = false; (document.activeElement as HTMLElement | null)?.blur?.(); }
 function command(dt: number): void {
   io.controls.read();
@@ -829,17 +829,17 @@ const loop = new Loop((dt) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && game) save(); });
 
 const FORCES = (k: KeyId, pow: number) => FORCE[k]?.(pow) ?? 0;
-words(); size(); home(); size();
+words(); talk(); size(); home(); size();
+$('start').onclick = begin; $('again').onclick = () => { $('paused').hidden = true; leaveFight(); begin(); }; $('resume').onclick = () => open(new Game(left!));
+$('goon').onclick = goOn; $('home').onclick = $('anew').onclick = home; $('giveup').onclick = giveUp;
+for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; a.addEventListener('click', save); }
 ruled(mod, Game, ON);
-{
-  // The pause is only drawn when it is opened.
-  const row = el('div', '', el('i')); row.id = 'slot'; $('paused').append(row);
-  [corner, aside] = guideButtons({ guide, caps: io.caps }, '#slot>i');
-  aside?.classList.add('quiet'); corner?.classList.add('quiet');
-  drawTitle();
-}
-mods({ id: 'patch', samples, mod, party, loop, sound: tuned, keys: [KEY, 'patch-keys', 'patch-settings'], set: () => ({ [KEY]: { lang, hero: picked } }), put: (b) => { b.className = 'quiet'; modgo = b; drawTitle(); }, intro: '#told' });
-folds = fitted('title', { pick: 'hero' });
+mods({ id: 'patch', samples, mod, party, loop, sound: tuned, keys: [KEY, 'patch-keys', 'patch-settings'], set: () => ({ [KEY]: { lang, hero: picked } }) });
+own_ = gameMenu({
+  io, paused: '#paused', done: '#done', menu, open: open$, stop: () => { if (moves) return; pause(); return goOn; },
+  pages: { hero: ['英雄', 'Hero', 'Héros', 'Held', 'Herói'] },
+  sum: () => [say(HERO[picked]), say(T.hards).split(',')[hard]!], rules: rulesOf,
+});
 loop.start();
 // For the tests.
 Object.assign(window, { patch: { get rate() { return rate; }, set rate(n: number) { rate = n; }, get game() { return game; }, get arena() { return arena; }, get view() { return view; }, get sel() { return sel; }, get cursor() { return cursor; }, set cursor(t: number) { cursor = t; }, get spot() { return spot; }, get casting() { return casting; }, get ready() { return mineNow() || (myTurn() && !open$() && !game!.g.fight && !game!.g.ask.length); }, get days() { return days; }, begin, open, newGame, Game, order, refresh, plan, openTown, openHero, endDay, empty, Mind, FOE, party, get moves() { return moves; } } });
