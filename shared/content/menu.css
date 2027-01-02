@@ -149,7 +149,7 @@ html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
 @media(max-width:1100px) and (min-width:621px) and (orientation:portrait){.mn .mn-cast [data-line]>div:has(>button:nth-of-type(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* A narrow window of a computer: the keys are shown, and the way to begin keeps its width. */
 @media(max-width:620px){.mn:not([data-hands=touch]) .mn-deck>:is(button,a):not(.mn-go){font-size:14px;gap:5px;padding:0 2px}.mn:not([data-hands=touch]) .mn-deck>.mn-next{display:none}.mn:not([data-hands=touch]) .mn-deck>.mn-go{flex:1 1 auto;min-width:max-content;padding:0 12px}.mn:not([data-hands=touch]) .mn-deck{row-gap:2px}}
-@media(max-width:360px) and (orientation:portrait){.mn:not([data-hands=touch]) .mn-top{flex-wrap:wrap}.mn:not([data-hands=touch]) :is(.mn-tabs,.mn-tabs nav){width:100%}.mn:not([data-hands=touch]) .mn-tabs nav button{flex:1 1 auto}}
+@media(max-width:360px) and (orientation:portrait){.mn .mn-sheet [data-line] button{letter-spacing:-.02em;font-size:12px}.mn:not([data-hands=touch]) .mn-top{flex-wrap:wrap}.mn:not([data-hands=touch]) :is(.mn-tabs,.mn-tabs nav){width:100%}.mn:not([data-hands=touch]) .mn-tabs nav button{flex:1 1 auto}}
 /* "Configurações" is the longest of the headings. */
 @media(max-width:1100px) and (min-width:621px) and (orientation:portrait){html[lang^=pt] .mn .mn-sheet h2{font-size:38px}}@media(max-width:640px) and (orientation:landscape){html:not([lang^=zh]) .mn .mn-sheet .mn-tabs nav button{padding:0 2px;font-size:17px}}
 .mn .mn-cells button:disabled{opacity:.6;background:color-mix(in srgb,var(--mn-cell) 55%,#0000)}

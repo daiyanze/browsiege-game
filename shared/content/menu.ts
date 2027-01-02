@@ -245,6 +245,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
     if (!shell && !e.repeat && e.code === 'Escape') return;
     const way = shell ? undefined : WAYS[e.code];
     if (way) { if (menu.move(way)) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
+    if (e.code === 'PageUp' || e.code === 'PageDown') { const box = menu.scroller(document.activeElement, p) as HTMLElement; e.preventDefault(); box.scrollBy(0, (e.code === 'PageUp' ? -0.8 : 0.8) * box.clientHeight); return; }
     if (e.repeat) return;
     if (e.code === 'Escape') { if (p === done && !more.had) p.querySelector<HTMLElement>('[data-mn-hot=Escape]')?.click(); return; }
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement).hasAttribute?.('data-line')) { e.preventDefault(); if (title.contains(e.target as Node)) onward(); else step(e.target as HTMLElement, 1, true); return; }
@@ -298,6 +299,9 @@ export function gameMenu(o: MenuOptions): GameMenu {
     return of.find((e) => e.matches('[data-page]:not([hidden]) [data-follow] [aria-pressed=true]')) ?? of.find((e) => e.closest('[data-page]')) ?? (root.querySelector('[data-line]') ? of.find((e) => e.hasAttribute('data-line')) : undefined) ?? first(root);
   };
   menu.start = menu.first;
+  // What there is to read beside a list has no buttons to go to: the right stick moves it from anywhere on the page, and so do these keys.
+  const scroller = menu.scroller.bind(menu), long = (e: HTMLElement): boolean => seen(e) && e.scrollHeight > e.clientHeight + 1;
+  menu.scroller = (from: HTMLElement, root: HTMLElement): HTMLElement => { const near = scroller(from, root) as HTMLElement; return near !== root ? near : all('.mn-side,.mn-told,.set-rows,[data-guide-rows]', root).find(long) ?? root; };
   const changes = (way: [number, number] | null | undefined): boolean => { const line = way?.[0] ? inLine() : null; if (line) step(line, way![0] as 1 | -1); return !!line; };
   menu.move = (way: [number, number]): boolean => changes(way) || move(way);
   menu.nudges.read = (dt: number) => { const way = nudge(dt); return changes(way) ? null : way; };

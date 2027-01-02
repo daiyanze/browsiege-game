@@ -105,6 +105,10 @@ async function play(id) {
     await hit('f', 'menu'); await page.waitForTimeout(700); await is('one key begins', { front: 'play' });
     await hit('Escape', 'menu'); await is('and pauses', { front: 'paused' });
     { const left = await reached(page, press); check(`${id}, ${kind}: everything on the pause can be reached`, !left.length, left.join(', ')); }
+    if (await page.evaluate(() => { const e = document.querySelector('.mn-over:not([hidden]) .mn-side'); return !!e?.checkVisibility() && e.scrollHeight > e.clientHeight + 9; })) {
+      if (pad) { await pad.stick(0, 1, true, 15); await pad.stick(0, 0, true); } else await press('PageDown');
+      check(`${id}, ${kind}: what there is to read beside it scrolls`, await page.evaluate(() => document.querySelector('.mn-over:not([hidden]) .mn-side').scrollTop > 4));
+    }
     await hit('r', 'west'); await is('once asks', { front: 'paused', armed: true });
     await hit('r', 'west'); await page.waitForTimeout(400); await is('twice begins anew', { front: 'play' });
     await hit('Escape', 'menu'); await hit('u', 'view'); await is('settings from the pause', { front: 'sheet settings' });
