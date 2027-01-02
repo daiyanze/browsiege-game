@@ -31,7 +31,7 @@ export interface SeatGiven { me: number; people: Person[] }
 /** From the page to the frame. */
 export type SeatTold = { do: 'seat' } & ({ k: 'heard'; from: number; d: unknown } | { k: 'people'; people: Person[] });
 /** From the frame to the page. The first only reaches the frames of the others, the second says whose voices are heard, see `Line`. */
-export type SeatSaid = { do: 'seat'; d: unknown; to?: number; fast?: boolean } | { do: 'hush'; team: string }
+export type SeatSaid = { do: 'seat'; d: unknown; to?: number | readonly number[]; fast?: boolean } | { do: 'hush'; team: string }
 
 /** In the frame: the line that `lineHere` finds, and what the page's words for it go to. */
 export function seatIn(given: SeatGiven, say: (m: SeatSaid) => void): (m: SeatTold) => void {
