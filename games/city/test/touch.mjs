@@ -13,6 +13,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/s
 let pageLang = 'zh-CN';
 const server = createServer((q, r) => {
   const path = q.url.split('?')[0];
+  // A browser with windows asks for it by itself.
+  if (path === '/favicon.ico') return r.writeHead(204).end();
   if (path === '/') {
     r.writeHead(200, { 'content-type': 'text/html' });
     return r.end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="margin:0"><iframe sandbox="allow-scripts" src="/index.html" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');

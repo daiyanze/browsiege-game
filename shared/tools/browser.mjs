@@ -16,12 +16,15 @@ const SOFT = /^--(use-gl|use-angle)=(angle|swiftshader)|^--enable-unsafe-swiftsh
 /** Without this some computers with Linux make letters up to 6 % wider than a phone or a Mac does, and a word that fits there is cut off here. */
 const EVEN = process.platform === 'linux' ? ['--font-render-hinting=none'] : [];
 
+/** The whole browser, as a phone, makes a page in a sandboxed frame two or three times too small (130x221 for 390x664), unless the frame is drawn together with the page around it. */
+const ONE = ['--disable-site-isolation-trials'];
+
 /** What to try, one after the other. `whole` is a browser that can have windows and extensions; installed Chrome takes no extensions any more. */
 const ways = (whole, card) => process.env.CHROME ? [{ executablePath: process.env.CHROME }]
   : [card && !whole ? { channel: 'chromium' } : {}, ...CLOUD.slice(whole ? 1 : 0).filter(existsSync).map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }];
 
 async function first({ soft, ...options }, open) {
-  const card = CARD && !soft, given = { ...options, args: [...(options.args ?? []).filter((a) => !card || !SOFT.test(a)), ...EVEN] };
+  const card = CARD && !soft, given = { ...options, args: [...(options.args ?? []).filter((a) => !card || !SOFT.test(a)), ...EVEN, ...(card ? ONE : [])] };
   let why;
   // Only one that is not there is passed over. One that is there and does not start is worth knowing of.
   for (const way of ways(options.headless === false, card)) try { return await open({ ...way, ...given }); } catch (e) { why = e; if (!/executable doesn't exist|is not found at/i.test(e.message)) throw e; }
