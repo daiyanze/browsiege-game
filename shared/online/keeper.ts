@@ -10,7 +10,7 @@ import { Turns, type TurnGame } from './turns';
 /** The part of the engine's `ServerRoom` that this needs. */
 export interface Room {
   readonly seats: readonly { id: number; name: string; away: boolean; gone?: boolean }[];
-  say(data: unknown, how?: { to?: number; fast?: boolean }): void;
+  say(data: unknown, how?: { to?: number | readonly number[]; fast?: boolean }): void;
   on(what: 'seats', fn: () => void): () => void;
   on(what: 'said', fn: (from: number, data: any) => void): () => void;
 }
@@ -100,6 +100,7 @@ class Keep {
 export class Keeper {
   private known = new Map<number, { name: string; in: string; sat: number }>();
   private keeps = new Map<string, Keep>();
+  private there = new Map<string, readonly Person[]>();
   private off: (() => void)[];
   constructor(private room: Room, games: Record<string, Together<any, any>>) {
     for (const [id, game] of Object.entries(games)) this.keeps.set(id, new Keep(game, { me: SERVER, people: () => this.at(id), say: (d, to, fast) => room.say({ t: 'table', g: id, d }, { to, fast }) }));
@@ -115,9 +116,14 @@ export class Keeper {
   }
   /** Rounds that are on. */
   get rounds(): number { return [...this.keeps.values()].reduce((n, k) => n + k.busy, 0); }
-  private at(game: string): Person[] {
-    return this.room.seats.flatMap((s) => { const k = this.known.get(s.id); return k?.in === game ? [{ id: s.id, name: k.name, color: '', away: s.away, sat: k.sat }] : []; });
+  /** Asked with everything that anybody says, so it is only worked out anew when something has changed. */
+  private at(game: string): readonly Person[] {
+    const was = this.there.get(game);
+    if (was) return was;
+    const now = this.room.seats.flatMap((s) => { const k = this.known.get(s.id); return k?.in === game ? [{ id: s.id, name: k.name, color: '', away: s.away, sat: k.sat }] : []; });
+    this.there.set(game, now);
+    return now;
   }
-  private changed(): void { for (const k of this.keeps.values()) k.changed(); }
+  private changed(): void { this.there.clear(); for (const k of this.keeps.values()) k.changed(); }
   end(): void { for (const f of this.off) f(); for (const k of this.keeps.values()) k.end(); }
 }

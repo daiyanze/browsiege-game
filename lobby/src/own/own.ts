@@ -2,7 +2,7 @@
 // How a day goes is in sim.ts, what it looks like in page.ts and in the hall. Time only comes from outside, so that tests can set it.
 import { keep, kept } from '../../../shared/engine';
 import { coins, earn, spend } from '../../../shared/content/coins';
-import { CLERK, DAY, DRAW, FAST, FOUND, GAME, GOODS, STAGES, USED, close, open, ready, roomOf, spent, step, taken, type Bill, type Room, type Today } from './sim';
+import { CLERK, DAY, DRAW, FAST, FOUND, GAME, GOODS, MATCH, STAGES, USED, close, open, ready, roomOf, spent, step, taken, type Bill, type Room, type Today } from './sim';
 import type { Layout, Zone } from '../hall/plan';
 
 export type How = 'fast' | 'real';
@@ -10,6 +10,7 @@ interface Saved {
   stage: number; fund: number; fame: number; day: number; clerk: boolean; how: How; layout: Layout;
   /** The day that is on, and since when if it is a real one. `seen` is when it was looked at last. */ today: Today | null; since: number; seen: number;
   /** The last ones, the newest at the end. */ bills: Bill[]; drew: { day: string; n: number };
+  /** Whether the next day is one with a cup, and which day was the last. */ plans?: boolean; cup?: number;
 }
 /** So many bills are kept. */
 const BILLS = 14;
@@ -31,7 +32,7 @@ export class Own {
     const w = kept('own-shop') as Partial<Saved>; if (!w || !w.layout?.house || !STAGES[w.stage!]) return;
     const t = w.today as Today | null | undefined;
     this.s = { stage: w.stage!, fund: num(w.fund, 0), fame: Math.min(100, num(w.fame, 20)), day: num(w.day, 1, 1), clerk: w.clerk === true, how: w.how === 'real' ? 'real' : 'fast', layout: w.layout, since: num(w.since, 0), seen: num(w.seen, 0),
-      today: t && Array.isArray(t.guests) && t.bill && Number.isInteger(t.t) ? t : null, bills: Array.isArray(w.bills) ? w.bills.slice(-BILLS) : [], drew: w.drew && typeof w.drew.day === 'string' ? { day: w.drew.day, n: num(w.drew.n, 0) } : { day: '', n: 0 } };
+      today: t && Array.isArray(t.guests) && t.bill && Number.isInteger(t.t) ? t : null, bills: Array.isArray(w.bills) ? w.bills.slice(-BILLS) : [], plans: w.plans === true, cup: num(w.cup, -99, -99), drew: w.drew && typeof w.drew.day === 'string' ? { day: w.drew.day, n: num(w.drew.n, 0) } : { day: '', n: 0 } };
     // A house is as large as its stage says, whatever was written down.
     this.s.layout.house = empty(this.s.stage).house; if (this.s.layout.more?.[0]?.[0] !== 'till') (this.s.layout.more ??= []).unshift(...empty(0).more!);
   }
@@ -88,10 +89,17 @@ export class Own {
   hire(yes: boolean): boolean { const s = this.s!; if (yes && s.stage < CLERK.from) return false; s.clerk = yes; this.now = null; this.save(); return true; }
 
   // ---- the day ----
+  /** How many days it takes until there can be a cup again, 0 for now, or null where there is none at all. */
+  get cupIn(): number | null { const s = this.s!; return s.stage < MATCH.from ? null : Math.max(0, (s.cup ?? -99) + MATCH.every - s.day); }
+  get plans(): boolean { return !!this.s!.plans && !this.cupIn && this.fund >= MATCH.cost && this.room.games.length > 0; }
+  /** What it would be played at: the game that took the most on the last day, of those that are still there. */
+  get cupOf(): string { const by = this.s!.bills.at(-1)?.by ?? {}, all = this.room.games.map((g) => g.of); return all.reduce((a, b) => ((by[b] ?? 0) > (by[a] ?? 0) ? b : a), all[0] ?? ''); }
+  plan(yes: boolean): boolean { const s = this.s!; if (s.today || (yes && (this.cupIn !== 0 || this.fund < MATCH.cost || !this.room.games.length))) return false; s.plans = yes; this.save(); return true; }
   set(how: How): void { if (!this.s!.today) { this.s!.how = how; this.save(); } }
   start(): boolean {
     const s = this.s!; if (s.today || !this.room.games.length) return false;
-    s.today = open(s.day, (s.day * 7919 + s.stage * 104729 + Math.floor(this.clock() / 1000)) >>> 0); s.since = s.seen = this.clock(); this.part = 0; this.save(); return true;
+    s.today = open(s.day, (s.day * 7919 + s.stage * 104729 + Math.floor(this.clock() / 1000)) >>> 0); s.since = s.seen = this.clock(); this.part = 0;
+    if (this.plans) { s.today.match = this.cupOf; s.today.bill.match = MATCH.cost; s.cup = s.day; } s.plans = false; this.save(); return true;
   }
   fix(id: string): boolean { const t = this.s!.today; if (!t?.down[id]) return false; delete t.down[id]; this.save(); return true; }
   /** So much of a fast day goes by. Gives what came in meanwhile, by the place. */

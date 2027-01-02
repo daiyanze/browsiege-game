@@ -8,6 +8,7 @@ import { COIN_SVG, COIN_WORDS, short } from '../../shared/content/coin-words';
 import { Bank, COOKIE_SVG } from './bank';
 import { Board, boardPicture } from './board';
 import { Ask } from './ask';
+import { MANY } from '../../shared/online/walks';
 import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
 import { Talk, idlePads, within } from './talk';
@@ -17,7 +18,7 @@ import { seedOf } from './hall/seed';
 import { Keeps, USUAL } from './keeps';
 import { Own } from './own/own';
 import { Books, fine, time as clockOf } from './own/page';
-import { DAY, ZONES, taken } from './own/sim';
+import { DAY, STAGES, ZONES, taken } from './own/sim';
 import { own as tells } from './own/words';
 import { HallMap } from './map';
 import { Den, choice } from './den';
@@ -195,7 +196,7 @@ function onLine(line: HTMLElement): void {
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
   const on = top().id;
-  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'keeps') keeps.by(by); else if (on === 'books') books.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
+  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'den') { if (!den.by(by)) return false; sing('move'); } else if (on === 'keeps') keeps.by(by); else if (on === 'books') books.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
   return true;
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
@@ -545,8 +546,10 @@ async function meetUp(to: string): Promise<void> {
     const with_ = { mates() {
       if (!company) return;
       const names = new Map(company.all.filter((m) => m.id !== company!.me).map((m) => [m.id, m.name]));
-      for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
-      for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
+      // Among many that would never stop.
+      const few = names.size < MANY;
+      if (few) for (const [id, name] of names) if (!last.has(id)) { sing('come'); toast(put(t().came, { name: `P${id + 1} ${name}` })); }
+      if (few) for (const [id, name] of last) if (!names.has(id)) { sing('go'); toast(put(t().left, { name: `P${id + 1} ${name}` })); }
       last = names;
       // Whoever takes over opens the door at another address.
       if (room && company.code !== room) toast(put(company.served ? t().movedCode : t().newCode, { code: company.code }));
@@ -583,6 +586,8 @@ addEventListener('pagehide', () => { if (company) leaveAll(); });
 const spots = new Map<number, { x: number; z: number; y: number; way: number; moves: boolean }>();
 /** The names over the heads, the number and the colour of everybody. */
 const heads = new Map<number, HTMLElement>();
+/** As many names as are shown where there are more people than MANY. */
+const NAMES = 10;
 function tags(): void {
   const mates = company ? company.all : [{ ...self(), id: 0, tint: prefs.tint, away: false }], here = new Set<number>(), mine = company?.me ?? 0;
   for (const m of mates) {
@@ -910,7 +915,7 @@ function unveil(text = t().returning): void {
     });
   };
   // Where it goes is known only now.
-  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(arcade.stage ? 'front' : 'nook') : t().title; });
+  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(STAGES[arcade.stage].id) : t().title; });
   requestAnimationFrame(see);
 }
 $('again').onclick = () => game && open(game);
@@ -1147,7 +1152,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, ...(shopIn ? { till: { name: tells('till'), paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, snack: { name: tells('snack'), paint: '#c2406f', ink: '#fff6e2', cover: null } } : {}), sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
+  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, ...(shopIn ? { till: { name: tells('till'), paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, snack: { name: tells('snack'), paint: '#c2406f', ink: '#fff6e2', cover: null }, spring: { name: tells('spring'), paint: '#2f6f8f', ink: '#ffffff', cover: null } } : {}), sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -1195,8 +1200,8 @@ const books: Books = new Books(arcade, {
   founded() { over = []; before.length = 0; toShop(); toast(tells('founded')); },
   hall() { over = []; before.length = 0; layers(); enter(); },
   open() { lift(); paces(); }, arrange() { lift(); toShopMake(); },
-  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(arcade.stage ? 'front' : 'nook') })); hud(); },
-  changed() { looked = 9; hud(); },
+  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(STAGES[arcade.stage].id) })); hud(); },
+  changed() { looked = 9; hud(); }, named: (of) => GAMES.find((g) => g.id === of)?.name[prefs.lang] ?? '',
 });
 function ledger(tab?: 'today' | 'bills' | 'shop' | 'money'): void { arcade.save(); lay('books'); books.open(tab); }
 /** Goes to one's own shop, or to what it takes to have one. */
@@ -1345,7 +1350,7 @@ function sign(anew = false): void {
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.of);
   const broke = shopIn && arcade.today?.down[p.id];
-  const [name, line, act] = broke ? [g!.name[prefs.lang], tells('broken'), tells('fix')] : p.of === 'till' ? [...told(p.of), tells('tillAct')] : p.of === 'snack' ? [...told(p.of), tells('snackAct')] : g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  const [name, line, act] = broke ? [g!.name[prefs.lang], tells('broken'), tells('fix')] : p.of === 'till' ? [...told(p.of), tells('tillAct')] : p.of === 'snack' ? [...told(p.of), tells('snackAct')] : p.of === 'spring' ? [...told(p.of), tells('springAct')] : p.of === 'gifts' && shopIn ? [...told(p.of), tells('giftsAct')] : g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
@@ -1359,6 +1364,8 @@ function play(by?: [number, number]): void {
   sing('pick');
   if (p.of === 'till') return ledger('today');
   if (p.of === 'snack') return toast(tells('yum'));
+  if (p.of === 'spring') return toast(tells('springYes'));
+  if (p.of === 'gifts' && shopIn) return toast(tells('giftsYes'));
   if (shopIn && arcade.fix(p.id)) { sing('land'); toast(tells('fixed')); looked = 9; return sign(true); }
   lastAt = p.id;
   if (p.of === 'mirror') return dress();
@@ -1408,7 +1415,7 @@ function chosen(): void {
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').lastElementChild!.textContent = w.goThere; late = 1;
 }
-function told(id: string): [string, string] { const w = t(); return id === 'till' ? [tells('till'), tells('tillLine')] : id === 'snack' ? [tells('snack'), tells('snackLine')] : id === 'exit' && shopIn ? [w.exit, tells('exitLine')] : id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function told(id: string): [string, string] { const w = t(); return id === 'till' ? [tells('till'), tells('tillLine')] : id === 'snack' ? [tells('snack'), tells('snackLine')] : id === 'spring' ? [tells('spring'), tells('springLine')] : id === 'gifts' && shopIn ? [w.gifts, tells('giftsLine')] : id === 'exit' && shopIn ? [w.exit, tells('exitLine')] : id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
 function large(): void {
   if (!hall) return;
   sing('pick');
@@ -1458,7 +1465,11 @@ function stroll(dt: number): void {
   h.draw(drawn++ ? dt : 0.016);
   if (drawn > 20) h.pace(gap);
   mapped(dt);
-  for (const at of h.heads()) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
+  const tops = h.heads(), own = tops.find((at) => at.id < 0);
+  // Among many the names would cover everybody, so only those close by have theirs, and whoever says something.
+  const off = (at: { x: number; y: number }) => (own ? Math.hypot(at.x - own.x, at.y - own.y) : 0), last = tops.length > MANY ? tops.map(off).sort((a, b) => a - b)[NAMES] : Infinity;
+  for (const at of tops) { const e = heads.get(at.id); e?.classList.toggle('far', off(at) > last && !e.classList.contains('talks') && !e.querySelector('em')); }
+  for (const at of tops) { const e = heads.get(at.id); if (e) e.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-100%)`; }
 }
 
 /** What time it is, as on any console. */

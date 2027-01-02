@@ -27,10 +27,12 @@ interface Friend extends Body { row: number; face: number; tint: number; y: numb
 /** The colours of the players, which tell them apart. */
 export const TINTS = ['#ff6257', '#4fa3ff', '#ffd23f', '#5fd068', '#b993ff', '#ff9a3c', '#ff8fc7', '#45d9d9'];
 /** So many can be here besides oneself. */
-const FRIENDS = 7;
+/** As many others as a server lets in, and how many different looks they can have at once besides those of the guests. */
+const FRIENDS = 63;
+const LOOKS = 31;
 /** How high what stands at a place is, for whoever points at it, and how high the arrow over it is. */
 const HIGH: Record<string, [high: number, arrow: number]> = {
-  till: [3.4, 4.1], snack: [3.4, 4.1],
+  spring: [3, 4.2], till: [3.4, 4.1], snack: [3.4, 4.1],
   slots: [2.6, 3.4], gifts: [4.5, 5.1], bank: [1.9, 2.9], scores: [4.7, 5.6], bar: [3.3, 4], sofa: [1.2, 2.2], sofa2: [1.2, 2.2], wheel: [10, 2.4], mirror: [3.6, 4.2],
   climb: [5.6, 7.4], siege: [3, 3.8], escape: [2.5, 3.3], history: [2.7, 3.5], pairs: [2.4, 3.2], cache: [2.9, 3.7], busyline: [2.9, 3.7], hoops: [3, 3.8], admin: [2.2, 3],
 };
@@ -41,6 +43,8 @@ export interface Tune { /** 0 goes by how fast the pictures come, else how sharp
 export interface Visitor { id: number; look: number; act: 'come' | 'play' | 'wait' | 'sit' | 'buy'; at: string }
 /** The same on their feet. `seat` is the number in SEATS of where they play, `h` how high they sit, `does` what they were sent to do. */
 interface Mob extends Body { id: number; look: number; does: string; at: string; path: [number, number][]; to: { way: Way; h: number; seat: number; x: number; z: number } | null; seat: number; h: number; gone: boolean }
+/** So many of them are shown. The others are in there somewhere. */
+const MOB = 60;
 interface Guest extends Body { look: number; path: [number, number][]; wait: number; speed: number }
 /** The chandeliers: one over the water and one over the tables on each side. Where, from the fountain, how high, how wide. */
 const CRYSTAL: [x: number, z: number, y: number, r: number][] = [[0, 0.5, 11, 4.6], [-26, 4, 9, 3], [26, 4, 9, 3]];
@@ -92,6 +96,9 @@ export class Hall {
   private stale = new Set<number>();
   private folk: Atlas;
   private faces: Spot[] = [];
+  /** Where an animal without anything on is already, and what the places for others show. */
+  private plain = new Map<number, number>();
+  private looks: string[] = [];
   private people: Cards;
   private behind: Cards;
   private marks: Atlas;
@@ -134,7 +141,7 @@ export class Hall {
     for (const m of mob) if (!m.gone && !list.some((g) => g.id === m.id)) { m.gone = true; m.does = ''; this.send(m, DOOR.x + (m.id % 3 - 1) * 1.1, D - 1.4, { way: 0, h: 0, seat: -1 }); }
     for (const g of list) {
       let m = mob.find((o) => o.id === g.id && !o.gone);
-      if (!m) { if (mob.length > 38) continue; m = { id: g.id, look: 1 + (g.look % 30), x: DOOR.x + (g.id % 3 - 1) * 1.1, z: D - 1.4, way: 2, step: 0, moves: false, does: '', at: '', path: [], to: null, seat: -1, h: 0, gone: false }; mob.push(m); }
+      if (!m) { if (mob.length >= MOB) continue; m = { id: g.id, look: 1 + (g.look % 30), x: DOOR.x + (g.id % 3 - 1) * 1.1, z: D - 1.4, way: 2, step: 0, moves: false, does: '', at: '', path: [], to: null, seat: -1, h: 0, gone: false }; mob.push(m); }
       const act = g.act === 'come' ? 'wait' : g.act, does = `${act} ${g.at}`; if (m.does === does) continue;
       m.does = does; m.at = g.at; this.aim(m, act);
       if (atOnce) this.settle(m);
@@ -145,7 +152,7 @@ export class Hall {
     const p = PLACES.find((o) => o.id === m.at), others = this.mob!.filter((o) => o !== m && !o.gone);
     const chair = (of: (p: Place) => boolean): boolean => { const all = CHAIRS.filter((c) => !c.taken && of(placeOf(c.place)) && !others.some((o) => o.to && o.to.h > 0 && o.to.x === c.x && o.to.z === c.z) && c !== this.seat), c = all[m.id % (all.length || 1)]; if (!c) return false; this.send(m, ...c.out, { way: c.way, h: c.h, seat: -1, x: c.x, z: c.z }); return true; };
     if (act === 'play' && p) {
-      const mine = SEATS.flatMap((s, i) => (s[0] === p.of ? [i] : [])), seat = mine.find((i) => !others.some((o) => o.at === m.at && o.to?.seat === i)) ?? -1, side = (m.id % 2 ? 1 : -1) * 1.5;
+      const mine = SEATS.flatMap((s, i) => (s[0] === p.of ? [i] : [])), seat = mine.find((i) => !others.some((o) => o.at === m.at && o.to?.seat === i)) ?? -1, side = [-1.5, 1.5, 0, -2.6, 2.6, -0.8, 0.8][others.filter((o) => o.at === m.at && o.does.startsWith('play')).length % 7];
       const [x, z] = spun(p, side, (p.turn & 1 ? p.w : p.d) / 2 - 0.4); return this.send(m, x, z, { way: ((2 + p.turn) % 4) as Way, h: 0, seat });
     }
     if (act === 'buy' && p) { if (p.of === 'bar' && chair((o) => o === p)) return; const [x, z] = spun(p, (m.id % 3 - 1) * 1.2, 1.3); return this.send(m, x, z, { way: ((2 + p.turn) % 4) as Way, h: 0, seat: -1 }); }
@@ -225,12 +232,13 @@ export class Hall {
     }
 
     this.sat();
-    const guests = 30, room = this.sitters.length + (loose ? 400 : 0), all = Math.round(cast.height / CELL.h);
+    const guests = 30, room = this.sitters.length + (loose ? 400 : ROOM ? MOB - 20 : 0), all = Math.round(cast.height / CELL.h);
     // Two columns, so that it stays far below what any phone can take.
-    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + FRIENDS) / 2) + 8, true, 2);
+    this.folk = new Atlas((CELL.w * 9 + 4) * 2 + 8, (CELL.h + 4) * Math.ceil((guests + SEATS.length + 2 + LOOKS) / 2) + 8, true, 2);
     const rest = Array.from({ length: all }, (_, i) => i).filter((i) => i !== row).sort((a, b) => art.chance(a, 5) - art.chance(b, 5));
     // There are more of them than animals, so some come twice.
-    for (let i = 0; i <= guests + SEATS.length + FRIENDS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
+    for (let i = 0; i <= guests + SEATS.length + LOOKS; i++) this.faces.push(this.folk.add(this.strip(i ? rest[(i - 1) % rest.length] : row)));
+    for (let i = 1; i <= guests + SEATS.length; i++) this.plain.set(rest[(i - 1) % rest.length], i);
     const extra = this.folk.add(extras());
     this.people = new Cards(stage, this.folk, guests + 12 + room + (FRIENDS + 1) * 4, 'stand');
     this.behind = new Cards(stage, this.folk, 1 + FRIENDS, 'stand', false, true, 0, { hide: false });
@@ -246,9 +254,9 @@ export class Hall {
     add('shade', art.glow('#1b0d22b0')); TINTS.forEach((c, i) => add(`ring${i}`, art.ring(c))); add('arrow', art.arrow()); add('bubble', art.bubble()); add('hoop', art.ball('hoop')); add('foot', art.ball('foot'));
     add('warm', art.glow('#ffd9a066')); add('letter', art.letter()); for (let i = 1; i <= 3; i++) add(`cup${i}`, art.cup(i)); for (let i = 0; i < 4; i++) add(`popup${i}`, art.popup(i));
     this.names = new Cards(stage, this.room.signs, PLACES.length + (loose ? 200 : 4), 'lie');
-    this.glows = new Cards(stage, a, 92 + room, 'lie');
-    this.flat = new Cards(stage, a, 80 + room, 'lie');
-    this.things = new Cards(stage, a, 200 + room, 'stand');
+    this.glows = new Cards(stage, a, 92 + FRIENDS + room, 'lie');
+    this.flat = new Cards(stage, a, 80 + FRIENDS * 2 + room, 'lie');
+    this.things = new Cards(stage, a, 200 + FRIENDS + room, 'stand');
     this.icons = new Cards(stage, a, 4, 'face', false, true);
     this.lights = new Blocks(stage, Math.max(3200, this.room.bulbs.length + 900) + (loose ? 6000 : 0), false);
     this.bits = new Blocks(stage, 540 + room * 4);
@@ -291,15 +299,26 @@ export class Hall {
     let f = this.friends.get(id);
     const fresh = !f;
     if (!f) {
-      const used = new Set([...this.friends.values()].map((o) => o.face)), face = Array.from({ length: FRIENDS }, (_, i) => this.guests.length + SEATS.length + 1 + i).find((i) => !used.has(i));
-      if (face === undefined) return;
-      f = { ...DOOR, y: 0, way: 2, step: 0, moves: false, row, face, tint, away, cup, on, has, to: { ...DOOR, y: 0 } };
+      if (this.friends.size >= FRIENDS) return;
+      f = { ...DOOR, y: 0, way: 2, step: 0, moves: false, row, face: 0, tint, away, cup, on, has, to: { ...DOOR, y: 0 } };
       this.friends.set(id, f);
     }
     const other = JSON.stringify(on) !== JSON.stringify(f.on);
     f.tint = tint; f.away = away; f.cup = cup; f.on = on; f.has = has;
-    if (fresh || other || row !== f.row) this.folk.swap(this.faces[f.face], this.strip(row, on));
+    if (fresh || other || row !== f.row) { f.face = 0; f.face = this.faceOf(row, on); }
     f.row = row;
+  }
+  /** Those who look the same share one picture. With too many different ones somebody is seen without what they have on. */
+  private faceOf(row: number, on: Outfit): number {
+    const look = JSON.stringify([row, on]), first = this.guests.length + SEATS.length + 1, used = new Set([...this.friends.values()].map((o) => o.face));
+    let i = this.looks.indexOf(look);
+    if (i >= 0) return first + i;
+    if (this.friends.size >= 8 && !Object.keys(on).length && this.plain.has(row)) return this.plain.get(row)!;
+    i = Array.from({ length: LOOKS }, (_, n) => n).findIndex((n) => !used.has(first + n));
+    if (i < 0) return this.plain.get(row) ?? 1;
+    this.looks[i] = look;
+    this.folk.swap(this.faces[first + i], this.strip(row, on));
+    return first + i;
   }
   unfriend(id: number): void { this.friends.delete(id); this.fx.forget(id); }
   /** Something that somebody has just let off. Oneself has the number -1. */
@@ -611,10 +630,9 @@ export class Hall {
       }
       this.moving(q, x, up, z, t);
     }
-    if (!this.free && !ROOM) this.chandeliers(t, seen);
+    if (!this.free && (!ROOM || W > 100)) this.chandeliers(t, seen);
     // Water.
-    const f = ATRIUM;
-    if (f.r && seen(f.x, f.z, 5)) for (let i = 0; i < 96; i++) {
+    for (const f of ROOM ? PLACES.filter((p) => p.of === 'spring') : [ATRIUM]) if (seen(f.x, f.z, 5)) for (let i = 0; i < 96; i++) {
       // From the top into the middle bowl, and from that one into the basin.
       const low = i % 2, a = i * 2.39996, c = (t * 0.55 + i / 96 * 7) % 1, far = low ? 1.9 + c * 1 : 0.3 + c * 1.35, y = low ? 1.5 + Math.sin(c * Math.PI) * 0.25 - c * 0.9 : 2.75 + Math.sin(c * Math.PI) * 1.15 - c * 1.2;
       this.bits.put(f.x + Math.cos(a) * far, y, f.z + Math.sin(a) * far, 0.13, 0.2, 0.13, i % 3 ? '#a9e6f8' : '#ffffff', a);

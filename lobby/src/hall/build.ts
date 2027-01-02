@@ -9,7 +9,7 @@ import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS,
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
 /** What has its name over it, as a shop. What one plays has it on the floor in front of it. */
-const SHOPS = new Set(['gifts', 'bank', 'bar', 'mirror', 'scores', 'till', 'snack']);
+const SHOPS = new Set(['spring', 'gifts', 'bank', 'bar', 'mirror', 'scores', 'till', 'snack']);
 export const onFloor = (of: string): boolean => !SHOPS.has(of) && of !== 'exit' && !of.startsWith('sofa');
 const nameOf = (id: string, q: Sign): HTMLCanvasElement => (onFloor(id) ? art.inlay(q.name, q.paint) : art.nameSign(q.name, q.paint, q.ink));
 type V = [number, number, number];
@@ -106,9 +106,9 @@ export class Room {
       if (this.loose) { p.lit.weld(); p.lamp.weld(); p.area = reach(p.lit, spin, rug); fresh.push(p); }
     };
     make('house', [W, D, MIDZ, ROOM], FLAT, () => (ROOM ? this.four() : this.shell()));
-    if (ATRIUM.r) make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(), ATRIUM.r + 9.5);
+    if (ATRIUM.r) make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(ATRIUM.x, 0, ATRIUM.z), ATRIUM.r + 9.5);
     PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
-    for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); if (p.of === 'gifts') this.sign(q); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
+    for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); if (p.of === 'gifts') this.sign(q); if (p.of === 'spring') this.fountain(q.x, lift(q.x, q.z), q.z); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
     DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
     if (!this.loose) { this.lit.weld(); this.lamp.weld(); }
     for (const p of old) { p.lit.dispose(); p.lamp.dispose(); }
@@ -301,11 +301,11 @@ export class Room {
   }
 
   /** Water from bowl to bowl. What sprays is in hall.ts. */
-  private fountain(): void {
-    const { x, z } = ATRIUM, stone = '#efe2cb', gold = '#e3b04f', bright = '#ffd98a';
-    this.tube(stone, x, 0, z, 3.6, 0.55, 3.6, stone, 0, 36); this.tube(gold, x, 0.46, z, 3.68, 0.14, 3.68, bright, 0, 36); this.tube('#3f9fc4', x, 0.55, z, 3.25, 0.08, 3.25, '#6cc6e4', 0, 36);
-    this.tube(stone, x, 0.55, z, 1.5, 0.85, 1.1, bright, 0, 24); this.tube(gold, x, 1.34, z, 2, 0.16, 2.14, bright, 0, 28); this.tube('#3f9fc4', x, 1.4, z, 1.9, 0.13, 1.96, '#8adcf2', 0, 28);
-    this.tube(stone, x, 1.5, z, 0.55, 1.1, 0.4, bright, 0, 16); this.tube(gold, x, 2.55, z, 0.8, 0.2, 0.95, bright, 0, 20); this.tube('#3f9fc4', x, 2.62, z, 0.8, 0.14, 0.84, '#a8e8f8', 0, 20);
+  private fountain(x: number, y: number, z: number): void {
+    const stone = '#efe2cb', gold = '#e3b04f', bright = '#ffd98a';
+    this.tube(stone, x, y, z, 3.6, 0.55, 3.6, stone, 0, 36); this.tube(gold, x, y + 0.46, z, 3.68, 0.14, 3.68, bright, 0, 36); this.tube('#3f9fc4', x, y + 0.55, z, 3.25, 0.08, 3.25, '#6cc6e4', 0, 36);
+    this.tube(stone, x, y + 0.55, z, 1.5, 0.85, 1.1, bright, 0, 24); this.tube(gold, x, y + 1.34, z, 2, 0.16, 2.14, bright, 0, 28); this.tube('#3f9fc4', x, y + 1.4, z, 1.9, 0.13, 1.96, '#8adcf2', 0, 28);
+    this.tube(stone, x, y + 1.5, z, 0.55, 1.1, 0.4, bright, 0, 16); this.tube(gold, x, y + 2.55, z, 0.8, 0.2, 0.95, bright, 0, 20); this.tube('#3f9fc4', x, y + 2.62, z, 0.8, 0.14, 0.84, '#a8e8f8', 0, 20);
     for (const [w, d] of [[7.1, 2.6], [2.6, 7.1], [6.2, 4.4], [4.4, 6.2]]) this.block(x, z, w, d, 0.6); this.block(x, z, 2.8, 2.8);
   }
 

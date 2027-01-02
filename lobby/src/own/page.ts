@@ -2,7 +2,7 @@
 // what it takes to open it. Every button has a key and a button of the gamepad of its own, printed on it.
 import { COIN_SVG, short } from '../../../shared/content/coin-words';
 import type { Own } from './own';
-import { CLERK, DAY, DRAW, FOUND, STAGES, WHYS, spent, taken, type Bill, type Why } from './sim';
+import { CLERK, DAY, DRAW, FOUND, MATCH, STAGES, WHYS, spent, taken, type Bill, type Why } from './sim';
 import { own, type OwnKey } from './words';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,7 +12,7 @@ const SUMS = [10, 50, 100, 0];
 export interface Asks {
   say(text: string): void; sing(what: 'move' | 'pick' | 'back' | 'win'): void;
   /** One has just opened one's own shop. */ founded(): void; /** To the hall, where one earns. */ hall(): void;
-  /** The doors open. */ open(): void; arrange(): void; /** It has become larger. */ grown(): void; /** The money or the staff is otherwise now. */ changed(): void;
+  /** The doors open. */ open(): void; arrange(): void; /** It has become larger. */ grown(): void; /** What a game is called. */ named(of: string): string; /** The money or the staff is otherwise now. */ changed(): void;
 }
 export const time = (m: number): string => `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
 /** Whole money, as all pages write it. `up` is for what is still missing. */
@@ -35,8 +35,13 @@ export class Books {
   open(t: Tab = this.tab): void { if (t !== 'bills' || this.tab !== 'bills') this.back = 0; this.tab = t; this.show(); $('bookAct').hidden ? $(this.shop.founded ? 'bookTabs' : 'bookMore').focus?.({ preventScroll: true }) : $('bookAct').focus({ preventScroll: true }); }
   by(n: number): void { if (!this.shop.founded) return; this.asks.sing('move'); this.open(TABS[(TABS.indexOf(this.tab) + n + TABS.length) % TABS.length]); }
   private step(n: number): void {
-    if (this.tab === 'bills') this.back = Math.max(0, Math.min(this.shop.bills.length - 1, this.back - n)); else if (this.tab === 'money') this.sum = (this.sum + n + SUMS.length) % SUMS.length; else return;
+    if (this.tab === 'bills') this.back = Math.max(0, Math.min(this.shop.bills.length - 1, this.back - n)); else if (this.tab === 'money') this.sum = (this.sum + n + SUMS.length) % SUMS.length; else if (this.tab === 'today' && n > 0 && this.shop.cupIn !== null && !this.shop.today) return this.cup(); else return;
     this.asks.sing('move'); this.show();
+  }
+  /** A cup for the next day, or none after all. */
+  private cup(): void {
+    const { shop, asks } = this; if (shop.plan(!shop.plans)) { asks.sing('pick'); this.show(); return; }
+    asks.sing('back'); asks.say(shop.cupIn ? own('cupIn', { n: shop.cupIn }) : own('dear', { n: fine(MATCH.cost - shop.fund, true) }));
   }
   /** The first button: whatever this page is for. */
   private act(): void {
@@ -63,7 +68,7 @@ export class Books {
     put('bookLess', null); put('bookNext', null); put('bookMake', has ? own('arrange') : null);
     box.dataset.tab = has ? this.tab : 'intro';
     if (!has) { box.replaceChildren(...this.intro()); put('bookAct', own('found'), shop.purse < FOUND.price); put('bookMore', own('earn')); return; }
-    if (this.tab === 'today') { box.replaceChildren(...this.day()); put('bookAct', shop.today ? null : own('doors'), !shop.room.games.length); put('bookMore', shop.today ? null : own('change')); }
+    if (this.tab === 'today') { box.replaceChildren(...this.day()); put('bookAct', shop.today ? null : own('doors'), !shop.room.games.length); put('bookMore', shop.today ? null : own('change')); if (shop.cupIn !== null && !shop.today) put('bookNext', own(shop.plans ? 'noCup' : 'cup'), !!shop.cupIn || shop.fund < MATCH.cost); }
     else if (this.tab === 'bills') { box.replaceChildren(...this.bill()); put('bookAct', null); put('bookMore', null); if (shop.bills.length > 1) { put('bookLess', own('before'), this.back >= shop.bills.length - 1); put('bookNext', own('after'), !this.back); } }
     else if (this.tab === 'shop') { box.replaceChildren(...this.store()); put('bookAct', STAGES[shop.stage + 1] ? own('grow') : null, !shop.ready); put('bookMore', own(shop.clerk ? 'fire' : 'hire'), shop.stage < CLERK.from); }
     else { box.replaceChildren(...this.money()); put('bookAct', own('put'), shop.purse < (SUMS[this.sum] || 1)); put('bookMore', own('draw'), !shop.draws); put('bookNext', own('amount')); }
@@ -84,14 +89,14 @@ export class Books {
       const b = el('button', 'bk-card') as HTMLButtonElement; b.append(el('b', '', own(how)), el('span', '', own(how === 'fast' ? 'fastLine' : 'realLine')));
       b.setAttribute('aria-pressed', String(shop.how === how)); b.disabled = !!t; b.onclick = () => { if (shop.how !== how) { shop.set(how); this.asks.sing('pick'); this.show(); } (document.querySelectorAll('#books .bk-card')[+(how === 'real')] as HTMLElement | undefined)?.focus({ preventScroll: true }); }; ways.append(b);
     }
-    return [head, ...(t ? [this.bar(t.t / DAY)] : []), facts, ways, el('p', 'bk-soft', own('same'))];
+    return [head, ...(t ? [this.bar(t.t / DAY)] : []), facts, ways, t?.match ? el('p', 'bk-on', own('cupOn', { name: this.asks.named(t.match) })) : shop.cupIn === null || t ? el('p', 'bk-soft', own('same')) : el('p', shop.plans ? 'bk-on' : 'bk-soft', shop.plans ? own('cupOn', { name: this.asks.named(shop.cupOf) }) : shop.cupIn ? own('cupIn', { n: shop.cupIn }) : own('cupLine', { n: MATCH.cost }))];
   }
   private bill(): HTMLElement[] {
     const all = this.shop.bills, b = all[all.length - 1 - this.back]; if (!b) return [el('h2', '', own('tab_bills')), el('p', '', own('noBill'))];
     const head = el('div', 'bk-head'), two = el('div', 'bk-two'), left = el('div', 'bk-list'), right = el('div', 'bk-list'), net = taken(b) - spent(b), row = (to: HTMLElement, k: string, n: number, cls = ''): void => { const r = el('div', cls); r.append(el('span', '', k), el('b', '', fine(n))); to.append(r); };
     head.append(el('h2', '', own('day', { n: b.day })), el('p', net < 0 ? 'bk-bad' : 'bk-on', `${own('left')} ${net > 0 ? '+' : ''}${fine(net)} · ${own('fame')} ${b.fame >= 0 ? '+' : ''}${b.fame.toFixed(1)}`));
     row(left, own('took'), taken(b), 'bk-sum'); row(left, own('play'), b.play); row(left, own('bites'), b.snack);
-    row(left, own('paid'), spent(b), 'bk-sum'); for (const k of ['rent', 'power', 'wages', 'repair'] as const) if (b[k]) row(left, own(k), b[k]);
+    row(left, own('paid'), spent(b), 'bk-sum'); for (const k of ['rent', 'power', 'wages', 'repair'] as const) if (b[k]) row(left, own(k), b[k]); if (b.match) row(left, own('cup'), b.match);
     right.append(el('div', 'bk-sum', own('whyTitle', { n: b.guests }))); const most = Math.max(1, ...WHYS.map((w) => b.why[w]));
     for (const w of WHYS.filter((w) => b.why[w])) { const r = el('div', `bk-why${w === 'glad' ? ' bk-glad' : ''}`), i = el('i'); i.style.width = `${(b.why[w] / most) * 100}%`; r.append(el('span', '', own(WHY[w])), i, el('b', '', String(b.why[w]))); right.append(r); }
     right.append(el('p', 'bk-tip', own(`do_${this.worst(b)}`)));
@@ -102,9 +107,9 @@ export class Books {
   private store(): HTMLElement[] {
     const { shop } = this, is = STAGES[shop.stage], next = STAGES[shop.stage + 1], r = shop.room, head = el('div', 'bk-head'), facts = el('div', 'bk-facts'), two = el('div', 'bk-two'), a = el('div', 'bk-card'), b = el('div', 'bk-card');
     head.append(el('h2', '', own(is.id)), el('p', 'bk-soft', own('rentOf', { n: is.rent })));
-    facts.append(fact(own('games'), `${r.games.length} / ${is.games}`), fact(own('fame'), `${Math.round(shop.fame)}`), fact(own('seats', { n: '' }).trim(), String(r.seats)), fact(own('charm', { n: '' }).replace(/\s*%/, '').trim(), `${Math.round(r.charm * 100)}%`));
-    if (next) a.append(el('b', '', own('next', { name: own(next.id) })), el('span', '', own('nextLine', { g: next.games })), this.bar(Math.min(1, shop.fund / next.cost, shop.fame / next.fame)), el('span', shop.ready ? 'bk-on' : 'bk-soft', own('need', { n: fine(next.cost), f: next.fame }))); else a.append(el('b', '', own(is.id)), el('span', '', own('last')));
-    b.append(el('b', '', own('clerk')), el('span', '', own('clerkLine', { n: CLERK.wage })), ...(shop.stage < CLERK.from ? [el('span', 'bk-soft', own('clerkLater'))] : []));
+    facts.append(fact(own('games'), `${r.games.length} / ${is.games}`), fact(own('fame'), `${Math.round(shop.fame)}`), fact(own('seats', { n: '' }).trim().replace(/^./, (c) => c.toUpperCase()), String(r.seats)), fact(own('charm', { n: '' }).replace(/\s*%/, '').trim(), `${Math.round(r.charm * 100)}%`));
+    if (next) a.append(el('b', '', own('next', { name: own(next.id) })), el('span', '', own(`next_${next.id as 'front'}`, { g: next.games })), this.bar(Math.min(1, shop.fund / next.cost, shop.fame / next.fame)), el('span', shop.ready ? 'bk-on' : 'bk-soft', own('need', { n: fine(next.cost), f: next.fame }))); else a.append(el('b', '', own(is.id)), el('span', '', own('last')));
+    b.append(el('b', '', own('clerk')), el('span', '', own('clerkLine', { n: is.staff })), ...(shop.stage < CLERK.from ? [el('span', 'bk-soft', own('clerkLater'))] : []));
     two.append(a, b); return [head, facts, two];
   }
   private money(): HTMLElement[] {

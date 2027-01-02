@@ -710,11 +710,13 @@ export const GAMES = [
     judge({ all }, c) {
       const WAYS = { games: '只买游戏', decor: '先装饰', shops: '先开零食柜和吧台', even: '样样都买' }, per = (k, f) => all[k][f] / all[k].n, ways = Object.keys(WAYS);
       c.fact('怎么跑', '同一间店按四种打法各经营 100 天');
-      for (const k of ways) c.fact(WAYS[k], `第 ${(all[k].second / Math.max(1, all[k].moved)).toFixed(0)} 天换到门面，第 ${(all[k].full / Math.max(1, all[k].filled)).toFixed(0)} 天摆满六款；开头每天赚 ${Math.round(per(k, 'first'))}，最后每天赚 ${Math.round(per(k, 'late'))}，口碑 ${Math.round(per(k, 'fame'))}`);
+      for (const k of ways) c.fact(WAYS[k], `第 ${(all[k].second / Math.max(1, all[k].moved)).toFixed(0)} 天换到门面，${['街边店', '大店', '游戏厅'].map((w, i) => (all[k].on[i + 2] ? `第 ${(all[k].days[i + 2] / all[k].on[i + 2]).toFixed(0)} 天${w}` : `没到${w}`)).join('，')}；开头每天赚 ${Math.round(per(k, 'first'))}，最后每天赚 ${Math.round(per(k, 'late'))}，口碑 ${Math.round(per(k, 'fame'))}`);
       for (const k of ways) c.rate(`${WAYS[k]}：100 天里能换到门面`, all[k].moved, all[k].n, [1, 1], '哪种打法都不该卡住');
       c.sound('把钱赔光的天数', ways.reduce((n, k) => n + all[k].low, 0));
-      const rich = ways.map((k) => per(k, 'rich')), top = Math.max(...rich), bottom = Math.min(...rich);
-      c.between('最好的打法是最差的几倍', top / bottom, [1, 2.2], (v) => v.toFixed(2));
+      for (const k of ways) c.rate(`${WAYS[k]}：100 天里能换到大店`, all[k].on[3], all[k].n, [0.9, 1], '哪种打法都该一直往上走');
+      c.rate('会经营的三种打法：100 天里能开成游戏厅', ways.slice(1).reduce((n, k) => n + all[k].on[4], 0), ways.slice(1).reduce((n, k) => n + all[k].n, 0), [0.9, 1]);
+      const at = ways.map((k) => all[k].days[3] / Math.max(1, all[k].on[3]));
+      c.between('最慢的打法换到大店要多花几倍的天数', Math.max(...at) / Math.min(...at), [1, 1.8], (v) => v.toFixed(2));
       c.between('开头每天赚多少', ways.reduce((n, k) => n + per(k, 'first'), 0) / ways.length, [30, 90], (v) => String(Math.round(v)));
     },
   },

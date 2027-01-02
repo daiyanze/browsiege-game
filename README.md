@@ -403,6 +403,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 | `lobby/src/tables.ts`、`company.ts` | 房间里打开同一款游戏的人坐一桌，把话送到 |
 | `shared/online/room.ts` | 房间叫什么、最多几人、第几版。联机消息变了就把 `version` 加一 |
 | `shared/online/keeper.ts`、`house.ts` | 开服务器时在后台算规则、发牌、管座位。规则就用各款的 `online.ts`，用的是引擎的 `syndroo/server` |
+| `shared/online/walks.ts` | 服务器把每个人的样子和位置合成一份发给大厅里的人，人多也不会每人发给每人 |
 | `lobby/src/server.ts`、`desktop/house.js` | 服务器自己的进程，和电脑版里开、关它的地方 |
 | `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
 | `shared/online/near.ts`、`lobby/src/near.ts` | 附近房间的列表：前一个把引擎的 `Beacon`、`Nearby` 接到外壳上，后一个是界面 |
@@ -411,7 +412,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 走法选最简单又合适的一种：
 
-- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。规则每秒不是走 60 步的，在 `online.ts` 里写 `hz`，服务器没有画面，只能靠它知道。
+- `live`：动作类。带头的那台算规则，别人的动作发给它，状态发回来；带头的走了由下一位接着算，走掉的人由电脑代打。规则每秒不是走 60 步的，在 `online.ts` 里写 `hz`，服务器没有画面，只能靠它知道。数字不用细到三位小数的，写 `grain`（例如 `{ x: 0.01 }`），服务器发给大家的局面会更小，占线就是这样。
 - `turns`：牌桌。只有带头的那台有整副牌，每人只收到自己看得到的 `view()`，绝不能把整个状态发出去。
 - `moves`：规则完全确定的回合游戏。每台都算整局，只传每一步，对不上就重发整个状态。
 - `race`：各玩各的同一道题，只传进度。先完成的赢；`most` 是都倒下后走得最远的赢。
@@ -421,13 +422,15 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 1. 写 `src/online.ts`。别人发来的东西一律用 `shared/online/check.ts` 查过再用。它也会在没有网页的服务器里运行，所以它和它引用的文件加载时不能碰 `document`、`window`。
 2. 页面里 `Party.here({ game, begin, back, lang })`。返回 `null` 就是单机，一切照旧；有值时“开始”按钮改叫 `party.ready(我选的, 选项)`，大家都准备好后 `begin` 会带着同一个种子被叫到。
 3. 手柄的 `Menu` 要认 `party.sheet`，返回键先叫 `party.back()`。暂停不能停住别人。
-4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+4. 写 `games/<代号>/online.test.mjs`，跑 `bun test/online.mjs <代号>`（规则，不开页面，也查由服务器来算；占线还查 64 人一局）和 `bun test/two.mjs <代号>`（两个真页面，加 `--touch` 或 `--pad` 换操作）。
+
+人数：玩家自己开的房间最多 8 人，因为每台设备要和其他每台直连；电脑开的服务器最多 64 人（`room.ts` 的 `SERVED`）。一局能坐几人看各款 `online.ts` 的 `seats`，现在只有占线到 64，别的还是 8，多出来的人等下一局。要放到 8 人以上的游戏，规则得让人人有位置，面板（`party.ts`）会自己分页，没有服务器时人数到不了那么多。
 
 文字聊天和语音是大厅做的（`lobby/src/talk.ts`），每款游戏自动就有，游戏里不用写。`` ` `` 键和手柄两个摇杆一起按归它用，游戏别占；聊天开着时游戏还在跑。
 
 分两队对打的游戏，`Party.here` 写 `sides: true` 时按进来的顺序轮流分。写成 `sides: (选项, 人数) => 每队几人`，每个人就能在面板上自己选队（没有队伍的玩法返回 0），满了可以排队，对面有人也想换就两人对换；最先到的人还能移人、让两个人对换、随机、平均，对打时语音只给队友听；`start` 的第四个参数是每个人选的队，交给 `seats.ts` 的 `sit()`。名单由引擎的 `Teams` 管（`shared/online/sides.ts`）。九款分两队的游戏都接了。面板的测试是 `bun test/teams.mjs`；规则那边在 `online.test.mjs` 写 `sides`，双人测试会自己换一次队。
 
-其他测试：`bun test/wires.mjs` 查房间码和连线，`bun test/near.mjs` 查真的能互相看到房间，`bun lobby/test.mjs near` 是房间列表的界面，`bun lobby/test.mjs den` 从标题菜单进房间、一起选一款、一起开始，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun test/near.mjs` 查真的能互相看到房间，`bun lobby/test.mjs near` 是房间列表的界面，`bun lobby/test.mjs den` 从标题菜单进房间、一起选一款、一起开始，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`bun lobby/test.mjs crowd` 是服务器坐满 64 人：位置、名单分页、分队、一起开一局占线（先 `bun build.mjs --busyline` 再 `--lobby`）；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打
 
