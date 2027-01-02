@@ -48,19 +48,22 @@ export const CLIMB_TURNED = CLIMB[3];
 export const REST = 15;
 const WIPE = 2.6;
 
+/** A player who has turned takes more than a teammate of the computer, and is not on the floor for long: watching is no fun. */
+const LIVE = { hp: 2, down: 6, full: 3 };
+
 export type Level = 0 | 1 | 2;
 /** How hard it is. The zombies get tougher and quicker rather than more. */
 export const LEVELS: readonly {
   /** Shares of the usual: how many come, what popups and turned ones take, how fast they go, how long they need for a step and to strike,
    * how far shots throw them, how fast they still go when hit, and how long a bite stuns those around. */
-  tide: number; hp: number; tough: number; pace: number; climb: number; wind: number; push: number; slow: number; shock: number;
+  tide: number; hp: number; tough: number; /** The least of it, when hardly anybody is left to shoot, and what gets through in a leap. */ least: number; dive: number; pace: number; climb: number; wind: number; push: number; slow: number; shock: number;
   /** Seconds between two leaps of a popup, 0 for never, and of a turned one, how often teammates who have turned dare to, seconds until they
    * are up again, how long a bite keeps the biter busy, whether a popup lives on after one, and how many more turn at first. */
   lunge: number; leap: number; dare: number; down: number; full: number; stays: boolean; firsts: number;
 }[] = [
-  { tide: 1, hp: 1, tough: 1, pace: 1, climb: 1, wind: 1, push: 1, slow: 0.62, shock: 1, lunge: 0, leap: 4.5, dare: 0.3, down: 6, full: 2.5, stays: false, firsts: 0 },
-  { tide: 0.68, hp: 1.9, tough: 0.4, pace: 1.2, climb: 0.35, wind: 0.85, push: 0.7, slow: 0.76, shock: 1.6, lunge: 2.4, leap: 4, dare: 0.35, down: 18, full: 6, stays: true, firsts: 0 },
-  { tide: 0.52, hp: 2.3, tough: 0.5, pace: 1.25, climb: 0.2, wind: 0.8, push: 0.55, slow: 0.82, shock: 1.3, lunge: 1.9, leap: 3.4, dare: 0.45, down: 12, full: 3.6, stays: true, firsts: 0 },
+  { tide: 1, hp: 1, tough: 1, least: 0.4, dive: 1, pace: 1, climb: 1, wind: 1, push: 1, slow: 0.62, shock: 1, lunge: 0, leap: 4.5, dare: 0.3, down: 6, full: 2.5, stays: false, firsts: 0 },
+  { tide: 0.6, hp: 1.9, tough: 0.7, least: 0.36, dive: 0.45, pace: 1.2, climb: 0.35, wind: 0.85, push: 0.7, slow: 0.76, shock: 2.3, lunge: 2.4, leap: 4, dare: 0.35, down: 28, full: 12, stays: true, firsts: 0 },
+  { tide: 0.48, hp: 2.3, tough: 0.75, least: 0.4, dive: 0.45, pace: 1.25, climb: 0.2, wind: 0.8, push: 0.55, slow: 0.82, shock: 1.8, lunge: 1.9, leap: 3.4, dare: 0.45, down: 18, full: 7, stays: true, firsts: 0 },
 ];
 
 export interface Input { mx: number; my: number; aim: number; fire: boolean; use: boolean; reload: boolean; jump: boolean;
@@ -604,7 +607,7 @@ export class Sim {
     }
     if (p.down) {
       p.down = Math.max(0, p.down - DT);
-      if (!p.down) p.hp = this.toughness();
+      if (!p.down) p.hp = this.toughness(p);
       return;
     }
     const n = Math.max(1, hyp(i.mx, i.my));
@@ -701,7 +704,10 @@ export class Sim {
   hurt(z: Body, dmg: number, kx: number, ky: number, by: Person): void {
     if (z.hp <= 0) return;
     const heavy = 'kind' in z && (z as Popup).kind === 2 ? 0.45 : 'kind' in z ? 1 : 0.62;
-    const { push, climb, down } = this.hard;
+    const { push, climb, dive } = this.hard;
+    // In the middle of a leap shots neither stop them nor do all their harm.
+    const leaps = dive < 1 && !('kind' in z) && ((z as Person).leap > 0 || (z.off && (z as Person).leapCd > this.hard.leap - 0.8));
+    if (leaps) { dmg *= dive; kx *= dive; ky *= dive; }
     z.kx += kx * heavy * push;
     z.ky += ky * heavy * push;
     const v = hyp(z.kx, z.ky);
@@ -718,7 +724,7 @@ export class Sim {
     this.drop(z, 'kind' in z ? DROPS[(z as Popup).kind] : DROP_TURNED);
     if ('kind' in z) this.events.push({ t: 'pop', x: z.x, y: z.y, kind: (z as Popup).kind });
     else {
-      (z as Person).down = down;
+      (z as Person).down = this.lies(z as Person);
       z.claw = 0;
       this.events.push({ t: 'floor', x: z.x, y: z.y });
     }
@@ -812,7 +818,7 @@ export class Sim {
         if (by) by.bites++;
         this.turn(h, by ? by.id : -1, 'claw');
         // One bite at a time: a popup is used up by it, a teammate needs a moment.
-        if (by || this.hard.stays) { z.clawCd = this.hard.full; z.slow = 1.6; } else z.hp = 0;
+        if (by || this.hard.stays) { z.clawCd = by?.live ? Math.min(LIVE.full, this.hard.full) : this.hard.full; z.slow = 1.6; } else z.hp = 0;
         return;
       }
       return;
@@ -826,15 +832,16 @@ export class Sim {
   private evenWith(z: Body, h: Body): boolean {
     return Math.abs(this.ground(z) - this.ground(h)) < 10;
   }
-  private toughness(): number {
-    return TURNED_HP * this.hard.tough * Math.max(0.16, (this.humans().length / (TEAM - 1)) ** 1.6);
+  private lies(p: Person): number { return p.live ? Math.min(LIVE.down, this.hard.down) : this.hard.down; }
+  private toughness(p: Person): number {
+    return (p.live ? LIVE.hp : 1) * TURNED_HP * this.hard.tough * Math.max(this.hard.least, (this.humans().length / (TEAM - 1)) ** 1.6);
   }
 
   private turn(p: Person, by: number, how: 'claw' | 'crash' | 'pit' | 'first'): void {
     if (!p.human || p.escaped) return;
     p.human = false;
     p.turn = 2.2;
-    p.hp = this.toughness();
+    p.hp = this.toughness(p);
     p.reload = p.cool = p.claw = p.gift = p.busy = p.hid = p.daze = p.mire = p.mark = 0;
     p.trail = [];
     p.leapCd = 2.5;
@@ -1113,7 +1120,7 @@ export class Sim {
         b.ky = side * 420;
         if (b.daze) continue;
         this.events.push({ t: 'ram', id: b.id, x: b.x, y: b.y });
-        if (b.human) b.daze = 0.9; else { b.down = this.hard.down; b.claw = 0; }
+        if (b.human) b.daze = 0.9; else { b.down = this.lies(b); b.claw = 0; }
       }
     }
   }
