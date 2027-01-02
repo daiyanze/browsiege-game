@@ -8,29 +8,28 @@ export type Pack = [w: number, h: number, colours: string, many: number][];
 const BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
 const MORE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
 const ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
-interface Codes { count: Uint16Array; sign: Uint16Array }
+/** For every row of bits that can come, turned round as they come: what it stands for, and in the low four bits how many of them it takes. */
+interface Codes { all: Uint16Array; most: number }
 function codes(len: ArrayLike<number>): Codes {
-  const count = new Uint16Array(16), at = new Uint16Array(16), sign = new Uint16Array(len.length);
-  for (let i = 0; i < len.length; i++) count[len[i]]++;
-  count[0] = 0;
-  for (let i = 1; i < 16; i++) at[i] = at[i - 1] + count[i - 1];
-  for (let i = 0; i < len.length; i++) if (len[i]) sign[at[len[i]]++] = i;
-  return { count, sign };
+  let most = 1;
+  for (let i = 0; i < len.length; i++) most = Math.max(most, len[i]);
+  const all = new Uint16Array(1 << most);
+  for (let n = 1, code = 0; n <= most; n++, code <<= 1) for (let i = 0; i < len.length; i++) if (len[i] === n) {
+    let turned = 0;
+    for (let k = 0; k < n; k++) turned |= ((code >> k) & 1) << (n - 1 - k);
+    for (; turned < all.length; turned += 1 << n) all[turned] = (i << 4) | n;
+    code++;
+  }
+  return { all, most };
 }
 /** Undoes `deflateRaw`. `size` is how much comes out. */
 export function inflate(src: Uint8Array, size: number): Uint8Array {
   const out = new Uint8Array(size);
   let at = 0, bit = 0, to = 0;
-  const bits = (n: number): number => { let v = 0; for (let i = 0; i < n; i++, bit++) v |= ((src[bit >> 3] >> (bit & 7)) & 1) << i; return v; };
-  const next = ({ count, sign }: Codes): number => {
-    for (let n = 1, code = 0, first = 0, index = 0; n < 16; n++) {
-      code |= (src[bit >> 3] >> (bit & 7)) & 1; bit++;
-      const c = count[n];
-      if (code - c < first) return sign[index + code - first];
-      index += c; first = (first + c) << 1; code <<= 1;
-    }
-    throw new Error('pictures: broken');
-  };
+  /** The next bits, sixteen at least. */
+  const peek = (): number => { const i = bit >> 3; return (src[i] | (src[i + 1] << 8) | (src[i + 2] << 16)) >> (bit & 7); };
+  const bits = (n: number): number => { const v = peek() & ((1 << n) - 1); bit += n; return v; };
+  const next = (c: Codes): number => { const v = c.all[peek() & ((1 << c.most) - 1)]; if (!v) throw new Error('pictures: broken'); bit += v & 15; return v >> 4; };
   for (let last = 0; !last;) {
     last = bits(1);
     const kind = bits(2);
@@ -99,3 +98,9 @@ export function pictures(pack: Pack, data: string): (n: number) => string {
     return png(w, h, colours, all.subarray(at, at + w * h));
   })());
 }
+/** A list of them of which each is only made when somebody looks at it. */
+export const lazily = (p: (n: number) => string, ns: number[]): string[] => {
+  const list: string[] = [];
+  for (const [i, n] of ns.entries()) Object.defineProperty(list, i, { get: () => p(n), enumerable: true, configurable: true });
+  return list;
+};

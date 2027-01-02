@@ -37,11 +37,13 @@ export function sheet(ids, names, how) {
   return writePng({ w: w * names.length, h: h * ids.length, px });
 }
 
-/** Objects and lists with pictures in them, as the text of a module. What belongs to one key is made when somebody asks for it. */
+/** Objects and lists with pictures in them, as the text of a module. Each is made when somebody asks for it. */
 export function packed(exports) {
   const files = new Map();
+  const number = ({ file }) => { if (!files.has(file)) files.set(file, files.size); return files.get(file); };
   const write = (v) => {
-    if (v instanceof Frame) { if (!files.has(v.file)) files.set(v.file, files.size); return `p(${files.get(v.file)})`; }
+    if (v instanceof Frame) return `p(${number(v)})`;
+    if (Array.isArray(v) && v.every((x) => x instanceof Frame)) return `l(p,[${v.map(number).join()}])`;
     if (Array.isArray(v)) return `[${v.map(write).join()}]`;
     if (v && typeof v === 'object') return `{${Object.entries(v).map(([k, x]) => `get ${JSON.stringify(k)}(){return ${write(x)}}`).join()}}`;
     return JSON.stringify(v);
@@ -60,7 +62,7 @@ export function packed(exports) {
   }
   const list = packs.map(({ w, h, at, many }) => [w, h, [...at.keys()].map((c) => c.toString(16).padStart(8, '0')).join(''), many]);
   const data = deflateRawSync(Buffer.concat(bytes), { level: 9, memLevel: 9 }).toString('base64');
-  return `import { pictures } from './shared/content/pictures';\nconst p = pictures(${JSON.stringify(list)}, '${data}');\n${body}`;
+  return `import { lazily as l, pictures } from './shared/content/pictures';\nconst p = pictures(${JSON.stringify(list)}, '${data}');\n${body}`;
 }
 
 /** An esbuild plugin that gives a game these modules: pictures of `frame` and `picture`, or a whole `sheet`. */
