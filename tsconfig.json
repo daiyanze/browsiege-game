@@ -9,6 +9,5 @@
     "skipLibCheck": true,
     "types": ["chrome"]
   },
-  "include": ["games", "shared", "extension", "lobby"],
-  "exclude": ["node_modules", "games/chess/wasm"]
+  "include": ["games", "shared", "extension", "lobby"]
 }

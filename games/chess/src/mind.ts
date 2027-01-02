@@ -1,9 +1,8 @@
-// The board on which the computer tries its moves, and how it looks ahead. One file for two ways to run: AssemblyScript makes it into
-// WebAssembly, which is what people get (mind.wasm.ts, made by `bun games/chess/tools/wasm.mjs build`), and where a browser has none it
-// runs as it stands here. Both give the same move after the same number of positions. So that both understand it, it keeps to
-// functions, whole numbers and the memory of memory.ts, in which all lists lie: no objects, no arrays, and `==` on whole numbers.
-// Everything here is done some hundred thousand times for a single move. Say `init` and `house` before anything else, see bots.ts.
-import { i8r, i8w, i16r, i16w, i32r, i32w, memory, whole } from './memory';
+// The board on which the computer tries its moves, and how it looks ahead. `bunx syndroo wasm games/chess/src/mind.ts` makes it into
+// WebAssembly (mind.wasm.ts), which is what people get, and where a browser has none it runs as it stands here, with the same moves after
+// the same number of positions. So it keeps to what both understand: functions, whole numbers and lists in one memory, see "Heavy sums" in
+// the docs of the engine. Everything here is done some hundred thousand times for a single move. See bots.ts for how it is begun.
+import { i8r, i8w, i16r, i16w, i32r, i32w, memory, whole } from 'syndroo/wasm';
 
 const PAWN: i32 = 1, KNIGHT: i32 = 2, BISHOP: i32 = 3, ROOK: i32 = 4, QUEEN: i32 = 5, KING: i32 = 6;
 const MATE: i32 = 30000, FAR: i32 = 64, WIDE: i32 = 256, MASK: i32 = (1 << 19) - 1, PLIES: i32 = 104;

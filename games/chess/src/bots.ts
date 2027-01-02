@@ -1,5 +1,6 @@
 // The computer that plays chess. It counts positions, never seconds: the same position, skill and seed give the same move on every
 // device, which playing together and `bun run auto` need.
+import { Core, type Quick } from 'syndroo/wasm';
 import * as plain from './mind';
 import { WASM } from './mind.wasm';
 import { Board, Game, HOUSE, PLAIN, type Move } from './rules';
@@ -24,26 +25,17 @@ export const SKILLS: readonly Skill[] = [
 
 // ---- looking ahead --------------------------------------------------------------------------------------
 const MATE = 30000;
-/** What mind.ts can do, as WebAssembly or as it stands. There a yes is 1. */
-type Ahead = { [K in keyof typeof plain]: (...n: number[]) => number };
-function ready(f: Ahead): Ahead {
+type Ahead = Quick<typeof plain>;
+/** mind.ts, as WebAssembly or as it stands. */
+export const mind = new Core(WASM, plain, (f) => {
   PLACES.forEach((v, i) => f.places(i, v)); W.forEach((v, i) => f.weigh(i, v));
   // How much less far one looks at a move the later it stands in the list.
   for (let d = 1; d < 64; d++) for (let n = 1; n < 64; n++) f.less(d * 64 + n, Math.max(0, Math.floor(0.6 + (Math.log(d) * Math.log(n)) / 2.1)));
   f.init();
-  return f;
-}
-const made: { wasm?: Ahead | null; plain?: Ahead } = {};
-/** Nearly every browser takes the quick one. Very old ones, iPhones in lockdown mode and pages with strict rules do not, and get the other. */
-function quick(): Ahead | null {
-  if (made.wasm === undefined) try { made.wasm = ready(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)))).exports as Ahead); } catch { made.wasm = null; }
-  return made.wasm;
-}
-/** Which of the two is used, for the tests: `no` turns WebAssembly off. */
-export const mind = { no: false, get wasm() { return !this.no && !!quick(); } };
-/** The one in use, with the rules as they are now. */
+});
+/** Its functions, with the rules as they are now. */
 export function ahead(): Ahead {
-  const f = (!mind.no && quick()) || (made.plain ??= ready(plain as unknown as Ahead));
+  const { f } = mind;
   f.house(HOUSE.fifty, +HOUSE.double, +HOUSE.hill, HOUSE.checks);
   for (const p of HOUSE.promote) f.promotes(p);
   return f;

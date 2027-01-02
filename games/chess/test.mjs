@@ -1,6 +1,7 @@
 // Chess: the rules against known counts, the computer player, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --chess` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -88,10 +89,9 @@ if (part('bots')) {
 }
 
 if (part('wasm')) {
-  const { compiled } = await import('./tools/wasm.mjs'), { readFileSync } = await import('node:fs');
-  check('mind.wasm.ts is made from mind.ts as it is now (else: bun games/chess/tools/wasm.mjs build)', compiled() === readFileSync('games/chess/src/mind.wasm.ts', 'utf8'));
-  check('the computer thinks in WebAssembly', mind.wasm);
-  const both = (g, nodes) => [false, true].map((no) => { mind.no = no; const s = new Search(nodes, g.s.past), l = s.root(g, 40, 20); mind.no = false; return JSON.stringify([s.nodes, s.depth, l, lead(g)]); });
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/chess/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/chess/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  const both = (g, nodes) => [false, true].map((no) => { mind.plainly = no; const s = new Search(nodes, g.s.past), l = s.root(g, 40, 20); mind.plainly = false; return JSON.stringify([s.nodes, s.depth, l, lead(g)]); });
   for (const [name, house] of Object.entries({ 'the usual rules': {}, 'the king to the middle': { hill: true }, 'three checks': { checks: 3 }, 'other rules of a mod': { fifty: 8, double: false, castle: false, promote: [2, 5] } })) {
     const was = { ...HOUSE }; tune(house);
     let same = 0, n = 0;
