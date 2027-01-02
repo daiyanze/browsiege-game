@@ -16,6 +16,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(Pads.class);
         registerPlugin(Lan.class);
+        registerPlugin(Near.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Android makes all text of a web view as large as the phone's own text is set. The games are laid out to fit one

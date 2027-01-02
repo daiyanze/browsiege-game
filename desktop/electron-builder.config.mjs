@@ -7,6 +7,7 @@ const mac = process.platform === 'darwin';
 // The Windows installer needs its uninstaller first. On a Mac electron-builder reads that out of the installer, on Linux it
 // would run the installer in Wine for it. The reading works on Linux just as well.
 if (process.platform === 'linux') createRequire(createRequire(import.meta.url).resolve('electron-builder'))('app-builder-lib/out/util/macosVersion').isMacOsCatalina = () => true;
+// dist/server has server.js and near.js, each with what it needs in it.
 // The icons are ready-made: the tool that electron-builder would make them with from one picture hangs under Bun.
 export default {
   appId: 'io.github.daiyanze.browsiege',

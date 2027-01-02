@@ -40,6 +40,8 @@ const zh = {
   you: '你', inGames: '游戏里打开聊天：点屏幕边上的按钮，按 {key} 键，或同时按下手柄的两个摇杆。', do_chat: '聊天、多人', do_mic: '开关麦克风', q_hi: '你好！', q_come: '来我这边一起玩',
   q_ready: '准备好了', q_wait: '等我一下', q_again: '再来一局', q_nice: '打得漂亮！', q_help: '帮我一下！', q_thanks: '谢谢！',
   q_bye: '我先走了，下次玩',
+  lock: '上锁', unlock: '开锁', lockOn: '上锁了，要输入房间码才能进。', lockOff: '同一个 Wi-Fi 里的人点一下就能进，也可以输入房间码。', nearLocked: '要房间码', nearAsk: '“{name}”的房间上锁了。输入房间码就能进。',
+  near: '附近的房间', byCode: '输入房间码', nearSeek: '正在找附近的房间…', nearNone: '附近还没有房间。开一个，或者输入房间码。', nearFree: '等人一起玩', nearServer: '服务器', nearFull: '满了', nearShut: '不让进了', nearOld: '版本不同', nearBlocked: '这台设备不让游戏用本地网络，看不到附近的房间。去系统设置里允许，或者输入房间码。', nearHow: '你开的房间，同一个 Wi-Fi 里的人看得到，点一下就能进来。电脑和手机可以一起玩。',
   denTo: '进大厅', denPick: '选游戏', denThis: '选它', denLeads: '房主', denWants: '想玩 {game}', denOpen: '还没选', denHall: '在大厅里', denToo: '我也选 {game}', denNone: '玩什么？', denHow: '每个人都能选一款，选的人最多的那款先玩。', denVotes: '{n} 人想玩，最多 {m} 人一起玩', denMany: '这款最多 {m} 人一起玩，多出来的人等下一局。', denOn: '{n} 人正在玩', denJoin: '进去一起玩', denWait: '等 {name} 开始', denBegun: '{name} 开始了：{game}', denBack: '一起选游戏', leaveSure: '再按一次，离开房间',
 };
 export type Key = keyof typeof zh;
@@ -81,6 +83,8 @@ const en: Words = {
   you: 'You', inGames: 'To chat in a game, press the button at the edge, the {key} key, or both sticks of a gamepad.', do_chat: 'Chat, multiplayer', do_mic: 'Microphone on, off', q_hi: 'Hello!', q_come: 'Come and play with me',
   q_ready: 'I am ready', q_wait: 'Wait for me', q_again: 'One more round', q_nice: 'Well played!', q_help: 'Help me!', q_thanks: 'Thank you!',
   q_bye: 'Got to go, see you',
+  lock: 'Lock', unlock: 'Unlock', lockOn: 'Locked: people need the code to come in.', lockOff: 'Everybody on the same Wi-Fi can come in with one press, or with the code.', nearLocked: 'needs the code', nearAsk: 'The room of “{name}” is locked. Enter its code to come in.',
+  near: 'Nearby rooms', byCode: 'Enter a code', nearSeek: 'Looking for rooms…', nearNone: 'There is no room nearby. Open one, or enter a code.', nearFree: 'waiting for players', nearServer: 'server', nearFull: 'full', nearShut: 'closed', nearOld: 'other version', nearBlocked: 'This device does not let the game use the local network, so it cannot see rooms. Allow it in the settings, or enter a code.', nearHow: 'Everybody on the same Wi-Fi sees the room you open and can come in. Computers and phones can play together.',
   denTo: 'To the lobby', denPick: 'Pick a game', denThis: 'Pick this', denLeads: 'host', denWants: 'wants {game}', denOpen: 'has not picked', denHall: 'in the lobby', denToo: 'Pick {game} too', denNone: 'What to play?', denHow: 'Everybody picks a game. The one most people want comes next.', denVotes: 'Wanted by {n}, for up to {m} players', denMany: 'Only {m} can play this together. The others wait for the next round.', denOn: '{n} playing now', denJoin: 'Join them', denWait: 'Waiting for {name}', denBegun: '{name} has started {game}', denBack: 'Pick a game together', leaveSure: 'Once more to leave the room',
 };
 const fr: Words = {
@@ -120,6 +124,8 @@ const fr: Words = {
   you: 'Vous', inGames: 'En jeu : le bouton au bord, la touche {key}, ou les deux sticks enfoncés.', do_chat: 'Chat, multijoueur', do_mic: 'Micro oui, non', q_hi: 'Salut !', q_come: 'Viens jouer avec moi',
   q_ready: 'Je suis prêt', q_wait: 'Attends-moi', q_again: 'Encore une', q_nice: 'Bien joué !', q_help: 'À l’aide !', q_thanks: 'Merci !',
   q_bye: 'Je file, à bientôt',
+  lock: 'Verrouiller', unlock: 'Ouvrir à tous', lockOn: 'Verrouillée : il faut le code pour entrer.', lockOff: 'Tous ceux du même Wi-Fi entrent d’un seul geste, ou avec le code.', nearLocked: 'code demandé', nearAsk: 'La salle de « {name} » est verrouillée. Entrez son code.',
+  near: 'Salles proches', byCode: 'Entrer un code', nearSeek: 'Recherche de salles…', nearNone: 'Aucune salle à proximité. Ouvrez-en une ou entrez un code.', nearFree: 'attend des joueurs', nearServer: 'serveur', nearFull: 'complète', nearShut: 'fermée', nearOld: 'autre version', nearBlocked: 'Cet appareil refuse au jeu l’accès au réseau local : les salles restent invisibles. Autorisez-le dans les réglages ou entrez un code.', nearHow: 'Tous ceux du même Wi-Fi voient la salle que vous ouvrez et peuvent entrer. Ordinateurs et téléphones jouent ensemble.',
   denTo: 'Vers le hall', denPick: 'Choisir un jeu', denThis: 'Choisir', denLeads: 'hôte', denWants: 'veut {game}', denOpen: 'n’a pas choisi', denHall: 'dans le hall', denToo: 'Choisir aussi {game}', denNone: 'On joue à quoi ?', denHow: 'Chacun choisit un jeu. Le plus demandé passe en premier.', denVotes: 'Demandé par {n}, jusqu’à {m} joueurs', denMany: '{m} joueurs au plus. Les autres attendent la partie suivante.', denOn: '{n} en train de jouer', denJoin: 'Les rejoindre', denWait: 'En attente de {name}', denBegun: '{name} a lancé {game}', denBack: 'Choisir ensemble', leaveSure: 'Encore une fois pour quitter la salle',
 };
 const de: Words = {
@@ -159,6 +165,8 @@ const de: Words = {
   you: 'Du', inGames: 'Im Spiel: Knopf am Rand, Taste {key} oder beide Sticks drücken.', do_chat: 'Chat, Mehrspieler', do_mic: 'Mikrofon an, aus', q_hi: 'Hallo!', q_come: 'Komm, spiel mit',
   q_ready: 'Bin bereit', q_wait: 'Warte kurz', q_again: 'Noch eine Runde', q_nice: 'Gut gespielt!', q_help: 'Hilf mir!', q_thanks: 'Danke!',
   q_bye: 'Muss los, bis bald',
+  lock: 'Abschließen', unlock: 'Aufschließen', lockOn: 'Abgeschlossen: rein geht es nur mit dem Code.', lockOff: 'Alle im selben WLAN kommen mit einem Druck rein, oder mit dem Code.', nearLocked: 'nur mit Code', nearAsk: 'Der Raum von „{name}“ ist abgeschlossen. Gib den Code ein.',
+  near: 'In der Nähe', byCode: 'Code eingeben', nearSeek: 'Räume werden gesucht…', nearNone: 'Kein Raum in der Nähe. Öffne einen oder gib einen Code ein.', nearFree: 'wartet auf Mitspieler', nearServer: 'Server', nearFull: 'voll', nearShut: 'zu', nearOld: 'andere Version', nearBlocked: 'Dieses Gerät lässt das Spiel nicht ins lokale Netz, darum sieht es keine Räume. Erlaub es in den Einstellungen oder gib einen Code ein.', nearHow: 'Alle im selben WLAN sehen den Raum, den du öffnest, und können rein. Computer und Handys spielen zusammen.',
   denTo: 'In die Halle', denPick: 'Spiel wählen', denThis: 'Das hier', denLeads: 'Gastgeber', denWants: 'will {game}', denOpen: 'noch nichts gewählt', denHall: 'in der Halle', denToo: 'Auch {game} wählen', denNone: 'Was spielen wir?', denHow: 'Jeder wählt ein Spiel. Was die meisten wollen, kommt dran.', denVotes: 'Gewünscht von {n}, für bis zu {m} Spieler', denMany: 'Hier spielen höchstens {m} zusammen. Die anderen warten auf die nächste Runde.', denOn: '{n} spielen gerade', denJoin: 'Mitspielen', denWait: 'Warten auf {name}', denBegun: '{name} startet {game}', denBack: 'Zusammen wählen', leaveSure: 'Noch einmal, um den Raum zu verlassen',
 };
 const pt: Words = {
@@ -198,6 +206,8 @@ const pt: Words = {
   you: 'Você', inGames: 'No jogo: o botão na borda, a tecla {key} ou os dois analógicos.', do_chat: 'Chat, multijogador', do_mic: 'Microfone sim, não', q_hi: 'Oi!', q_come: 'Vem jogar comigo',
   q_ready: 'Estou pronto', q_wait: 'Espera aí', q_again: 'Mais uma', q_nice: 'Boa!', q_help: 'Me ajuda!', q_thanks: 'Valeu!',
   q_bye: 'Tenho que ir, até mais',
+  lock: 'Trancar', unlock: 'Destrancar', lockOn: 'Trancada: só entra quem tem o código.', lockOff: 'Todos no mesmo Wi-Fi entram com um toque, ou com o código.', nearLocked: 'pede código', nearAsk: 'A sala de “{name}” está trancada. Digite o código para entrar.',
+  near: 'Salas por perto', byCode: 'Digitar código', nearSeek: 'Procurando salas…', nearNone: 'Nenhuma sala por perto. Abra uma ou digite um código.', nearFree: 'esperando gente', nearServer: 'servidor', nearFull: 'cheia', nearShut: 'fechada', nearOld: 'outra versão', nearBlocked: 'Este aparelho não deixa o jogo usar a rede local, então ele não vê as salas. Libere nos ajustes ou digite um código.', nearHow: 'Todos no mesmo Wi-Fi veem a sala que você abrir e podem entrar. Computadores e celulares jogam juntos.',
   denTo: 'Ir ao salão', denPick: 'Escolher jogo', denThis: 'Escolher', denLeads: 'anfitrião', denWants: 'quer {game}', denOpen: 'ainda não escolheu', denHall: 'no salão', denToo: 'Escolher {game} também', denNone: 'Vamos jogar o quê?', denHow: 'Cada um escolhe um jogo. O mais pedido vem primeiro.', denVotes: 'Pedido por {n}, para até {m} jogadores', denMany: 'No máximo {m} jogam juntos. Os outros esperam a próxima rodada.', denOn: '{n} jogando agora', denJoin: 'Entrar no jogo', denWait: 'Esperando {name}', denBegun: '{name} começou {game}', denBack: 'Escolher juntos', leaveSure: 'Mais uma vez para sair da sala',
 };
 export const WORDS: Record<Lang, Words> = { zh, en, fr, de, pt };
