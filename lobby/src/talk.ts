@@ -190,7 +190,12 @@ export class Talk {
     this.page = Math.max(0, Math.min(this.page, pages - 1));
     $('matePage').textContent = pages > 1 ? `${this.page + 1} / ${pages}` : '';
     $('talkLeaf').hidden = pages < 2; old.disabled = !this.page; next.disabled = this.page >= pages - 1;
-    $('mateList').replaceChildren(...c.all.slice(this.page * MATES, (this.page + 1) * MATES).map((m) => {
+    const list = $('mateList'), rows = c.all.slice(this.page * MATES, (this.page + 1) * MATES);
+    // Who only starts or stops talking keeps the button there is: a press on one that is made anew meanwhile is lost.
+    const same = JSON.stringify([prefs.lang, c.me, this.live, rows.map((m) => [m.id, m.name, m.hero, m.tint, m.in, this.deaf.has(m.id), !!this.voice?.speakers.find((s) => s.id === m.id)?.mic])]);
+    if (list.dataset.same === same && list.children.length === rows.length) { rows.forEach((m, i) => list.children[i].classList.toggle('talks', this.talks(m.id))); return; }
+    list.dataset.same = same;
+    list.replaceChildren(...rows.map((m) => {
       const own = m.id === c.me, e = document.createElement(own ? 'div' : 'button'), who = document.createElement('i'), text = document.createElement('span'), what = document.createElement('small'), g = GAMES.find((o) => o.id === m.in), v = own ? { mic: this.live } : this.voice?.speakers.find((s) => s.id === m.id), deaf = this.deaf.has(m.id);
       who.className = 'who'; this.asks.portrait(who, Object.hasOwn(CAST, m.hero) ? m.hero : 'badger');
       what.textContent = [own ? t.you : '', deaf ? t.hushed : '', v?.mic && !deaf ? is(t.mic, t.on) : '', g ? put(t.playing, { game: g.name[prefs.lang] }) : ''].filter(Boolean).join(' · ');

@@ -59,6 +59,7 @@
 .mn .mn-deck>:is(button,a){position:static;display:flex;align-items:center;gap:8px;width:auto;min-height:46px;padding:0 4px;border-radius:8px;background:none;box-shadow:none;font-size:16px;font-weight:600;white-space:nowrap}
 .mn .mn-deck>:is(button,a){flex:none}.mn-sum{flex:1 1 0;min-width:0;text-align:right;font-size:15px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mn .mn-deck>.mn-go{flex-direction:row-reverse;min-height:54px;min-width:120px;justify-content:center;padding:0 24px;border-radius:10px;background:var(--mn-go);color:var(--mn-goink);box-shadow:0 5px 0 var(--mn-goshade);font:400 27px/1 Poster,system-ui,sans-serif}
+.mn .mn-util{min-width:44px}
 .mn[data-hands=pad] .mn-util:not([data-mn-hot-pad]),.mn .mn-more{display:none!important}
 .mn[data-hands=touch] .mn-util,.mn[data-hands=touch] .mn-turn{display:none!important}
 .mn[data-hands=touch] .mn-more{display:grid!important;place-items:center;width:46px!important}
