@@ -346,6 +346,7 @@ let menu: GameMenu | undefined;
 const kits = new Menu(pad, () => (shell.playing && deploying ? $('deploy') : null), () => {});
 /** What the buttons mean outside of the fight, and the right stick, which turns the view between the steps too. */
 function command(dt: number): void {
+  picture++;
   const was = shell.now;
   asks = true;
   shell.read(dt);
@@ -438,6 +439,8 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** One key for getting in and out, for picking up a pack, and for work that takes a while, such as dragging somebody: where there is both, a tap does the one and holding it the other. */
 let usedAt = 0;
+/** The picture that is being made, and the one in which the key went down: let go by the next one it was a tap, however long a slow computer takes for it. */
+let picture = 0, usedIn = 0;
 const works = (p: Person): boolean => p.tow >= 0 || !!sim.pinNear(p) || !!sim.cars.chore(p) || !!sim.items.towable(p) || (p.kit.job === 'engineer' && (!!sim.cars.broken(p, 1.6) || !!sim.items.torn(p)));
 /** A car comes before a pack, or somebody in a hurry to get in would be left with other things. */
 const grabs = (p: Person): Pack | null => (sim.cars.near(p) ? null : sim.items.packNear(p));
@@ -445,7 +448,7 @@ const tap = (p: Person): void => { if (grabs(p)) once.pick = true; else once.ent
 function useKey(down: boolean): void {
   if (shell.now !== 'play' || deploying) return;
   const p = me();
-  if (down) { usedAt = performance.now(); if (!works(p)) { tap(p); usedAt = 0; } } else if (usedAt && performance.now() - usedAt < 260) tap(p);
+  if (down) { usedAt = performance.now(); usedIn = picture; if (!works(p)) { tap(p); usedAt = 0; } } else if (usedAt && (performance.now() - usedAt < 260 || picture - usedIn < 2)) tap(p);
 }
 /**
  * In a car one looks from behind it, and the gun is somewhere else: finds what the cross is on and

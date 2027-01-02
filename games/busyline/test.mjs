@@ -324,6 +324,8 @@ if (only !== 'rules') {
   await page.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);
   await page.waitForFunction(() => window.busyline?.view, null, { timeout: 25000 });
   const get = (f, a) => page.evaluate(f, a), until = (f) => page.waitForFunction(f, null, { timeout: 20000 });
+  /** Let go and pressed again before the next picture is one long press. */
+  const apart = () => get(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
   // Vehicles are there unless one says otherwise, and that is remembered.
   const shown = () => get(() => ({ on: document.querySelector('#set-vehicles [aria-pressed=true]').dataset.value, list: document.getElementById('garage').children.length, said: /~/.test(document.getElementById('start').textContent), cars: /飞机|直升/.test(document.getElementById('about').textContent + (busyline.guide.open(), busyline.guide.front.textContent)), closed: busyline.guide.close() }));
   const had = await shown();
@@ -367,7 +369,7 @@ if (only !== 'rules') {
   await page.keyboard.down('KeyE'); const towed = await until(() => window.busyline.sim.s.people[0].tow === 1 && /松开/.test(document.getElementById('tip').textContent)).then(() => true, () => false); await page.waitForTimeout(300);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tow.png` });
   await page.keyboard.up('KeyE'); check('holding E drags, letting go stops it', towed && await until(() => window.busyline.sim.s.people[0].tow < 0).then(() => true, () => false) && await get(() => window.busyline.sim.s.packs.filter((o) => o.by === 1).length === 1));
-  await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((o) => o.by === 1) && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false));
+  await apart(); await page.keyboard.press('KeyE'); check('a tap takes the pack', await until(() => window.busyline.sim.s.people[0].kit.main === 'spread' && !window.busyline.sim.s.packs.some((o) => o.by === 1) && /换成了医疗兵/.test(document.getElementById('big').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [p.kit.main, p.tow, p.hp, p.car, sim.s.packs.map((o) => [o.by, Math.hypot(o.x - p.x, o.z - p.z).toFixed(1)]), document.getElementById('big').textContent, document.getElementById('tip').textContent]; })));
   // What one gets for a kill stands under the cross, and the table goes by it.
   await get(() => { const { sim, bots } = window.busyline, foes = sim.s.people.filter((o) => o.team && o.car < 0).slice(0, 2); foes.forEach((o) => Object.assign(o, { hp: 10, back: 0, safe: 0, armor: 0 })); let once = true; const f = sim.step; sim.step = function (all) { f.call(this, all); if (once) { once = false; foes.forEach((o, n) => this.hurt(o, 99, 0, 'patcher', n === 1)); } }; });
   check('a kill shows under the cross, a shot to the head with a skull', await until(() => !document.getElementById('gains').hidden && document.querySelectorAll('#gain canvas').length === 2 && /爆头.*\+225/.test(document.getElementById('gained').textContent)).then(() => true, () => false), await page.textContent('#gained'));
@@ -392,6 +394,7 @@ if (only !== 'rules') {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/revive.png` });
   check('holding F gets somebody up, a tap does not', await until(() => window.busyline.sim.s.people[1].hp > 0).then(() => true, () => false) && only === 0 && saves, `${only} ${saves}`); await page.keyboard.up('KeyF');
   await get(() => { const { sim } = window.busyline, [p] = sim.s.people; window.busyline.bots.think = () => ({}); p.kit = { ...p.kit, job: 'support' }; p.item = 1; p.cool = 0; });
+  await apart();
   await page.keyboard.press('KeyF');
   check('F puts a box down', await until(() => window.busyline.sim.s.boxes.some((b) => b.by === 0) && /弹药箱/.test(document.getElementById('belt').textContent)).then(() => true, () => false), JSON.stringify(await get(() => { const { sim } = window.busyline, [p] = sim.s.people; return [sim.s.boxes.map((b) => b.by), p.item, p.car, p.hp, p.cool, p.kit.job, document.getElementById('belt').textContent]; })));
   // A tap that comes and goes between two pictures still counts.

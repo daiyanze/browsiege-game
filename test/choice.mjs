@@ -13,6 +13,8 @@ const BOARD = ['gomoku', 'chess', 'xiangqi'];
 const LATER = ['slide', 'cache'];
 /** Two players or practice is asked anew each time. */
 const ANEW = { fighter: ['kinds', 'dummies'] };
+/** What has to be chosen before the rest: each kind of billiards has its own number of frames. */
+const FIRST = { pool: 'kinds' };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
 if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 let failures = 0;
@@ -30,7 +32,7 @@ for (const id of ids) {
   check(`${id}: one is chosen in each of ${first.length} groups`, first.length > 0 && first.every((g) => g.on.length === 1), JSON.stringify(first));
   const taken = {};
   // From the last to the first: what one plays may take away what comes after it.
-  for (const g of first.toReversed()) {
+  for (const g of first.toReversed().sort((a, b) => (b.id === FIRST[id]) - (a.id === FIRST[id]))) {
     if (g.all < 2) continue;
     // By its keys, as somebody without a mouse does. A group may be folded away, which is a matter of test/fit.mjs.
     const got = await page.evaluate((g) => {

@@ -184,8 +184,8 @@ if (part('keys')) {
   await page.keyboard.press('Escape'); const t = await page.evaluate(() => slide.sim.s.tick); await page.waitForTimeout(150);
   check('Escape stops the clock', await page.evaluate((k) => slide.mode === 'paused' && slide.sim.s.tick === k, t));
   await page.keyboard.press('Enter'); check('Enter goes on', (await phase(page)).startsWith('play'));
-  await page.evaluate(() => { const s = slide.sim.s; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; });
-  const had = await page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n);
+  // What is in the purse is read in the same breath: a quick computer has the first coin down before the next question.
+  const had = await page.evaluate(() => { const s = slide.sim.s, n = JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n; s.foes = Array.from({ length: 30 }, (_, i) => ({ id: 900 + i, kind: i % 6 ? 'popup' : 'unread', x: s.x, y: s.at + 6 + i * 0.3, ox: s.x, oy: s.at + 6, hp: 0.1, max: 1, ice: 0, hit: 0 })); s.safe = 9; return n; });
   await page.waitForFunction(() => slide.sim.s.coins >= 10, null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(80);
   const got = await page.evaluate(() => ({ made: slide.sim.s.coins, n: JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n, seen: !document.querySelector('.coin-drops').hidden, hud: +document.querySelector('#bytes').textContent }));

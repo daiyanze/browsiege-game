@@ -13,12 +13,15 @@ const CLOUD = ['/opt/pw-browsers/chromium_headless_shell', '/opt/pw-browsers/chr
 export const CARD = process.platform !== 'linux' && !process.env.SOFT;
 const SOFT = /^--(use-gl|use-angle)=(angle|swiftshader)|^--enable-unsafe-swiftshader$/;
 
+/** Without this some computers with Linux make letters up to 6 % wider than a phone or a Mac does, and a word that fits there is cut off here. */
+const EVEN = process.platform === 'linux' ? ['--font-render-hinting=none'] : [];
+
 /** What to try, one after the other. `whole` is a browser that can have windows and extensions; installed Chrome takes no extensions any more. */
 const ways = (whole, card) => process.env.CHROME ? [{ executablePath: process.env.CHROME }]
   : [card && !whole ? { channel: 'chromium' } : {}, ...CLOUD.slice(whole ? 1 : 0).filter(existsSync).map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }];
 
 async function first({ soft, ...options }, open) {
-  const card = CARD && !soft, given = card && options.args ? { ...options, args: options.args.filter((a) => !SOFT.test(a)) } : options;
+  const card = CARD && !soft, given = { ...options, args: [...(options.args ?? []).filter((a) => !card || !SOFT.test(a)), ...EVEN] };
   let why;
   // Only one that is not there is passed over. One that is there and does not start is worth knowing of.
   for (const way of ways(options.headless === false, card)) try { return await open({ ...way, ...given }); } catch (e) { why = e; if (!/executable doesn't exist|is not found at/i.test(e.message)) throw e; }
@@ -26,9 +29,11 @@ async function first({ soft, ...options }, open) {
 }
 
 /** Pictures for a file take up to a quarter of the time of a test, so `bun run test` goes without, with NO_PICTURES=1. What a test looks at
- *  itself is still taken. And GitHub's computers are slow and have no graphics card, so there a page is waited for three times as long. */
+ *  itself is still taken. And GitHub's computers are slow and have no graphics card, so there a page is waited for three times as long, and for its pictures. */
 async function plain(browser) {
   const slow = process.env.CI ? 3 : 1;
+  // A test that names no language means this one, and not that of whoever's computer it is.
+  for (const open of ['newContext', 'newPage']) { const own = browser[open].bind(browser); browser[open] = async (o) => { const made = await own({ locale: 'en-US', ...o }); if (slow > 1) (made.context?.() ?? made).setDefaultTimeout(30000 * slow); return made; }; }
   if (!process.env.NO_PICTURES && slow === 1) return browser;
   const page = await browser.newPage(), all = Object.getPrototypeOf(page), frame = Object.getPrototypeOf(page.mainFrame()), { screenshot, setDefaultTimeout } = all;
   await page.close();
@@ -36,6 +41,8 @@ async function plain(browser) {
   all.plain = true;
   if (process.env.NO_PICTURES) all.screenshot = function (o) { return o?.path ? Promise.resolve(Buffer.alloc(0)) : screenshot.call(this, o); };
   all.setDefaultTimeout = function (ms) { return setDefaultTimeout.call(this, ms * slow); };
+  // "A moment later" means that the page has drawn what was done to it, and there a moment can be less than one picture.
+  if (slow > 1) { const wait = all.waitForTimeout; all.waitForTimeout = async function (ms) { await wait.call(this, ms); await Promise.race([this.evaluate(() => new Promise((f) => { let n = 3; const on = () => (n-- ? requestAnimationFrame(on) : f()); on(); })).catch(() => {}), new Promise((f) => setTimeout(f, 5000))]); }; }
   // The page asks its frame, so that both are in here.
   if (slow > 1) for (const [name, at] of [['waitForFunction', 2], ['waitForSelector', 1]]) {
     const wait = frame[name];

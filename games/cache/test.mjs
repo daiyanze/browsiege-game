@@ -140,8 +140,8 @@ if (pages.length) {
     };
     check('keys: arrows go to a stone, Space takes it, a direction swaps', await play() && await moved(p, 1)); await ready(p);
     await p.keyboard.press('KeyH', { delay: 40 }); await p.waitForTimeout(60); check('keys: H shows a move', await p.evaluate(() => gems.hint.length) === 2);
-    await p.evaluate(() => { gems.sim.s.people[0].charge = 99; }); await p.keyboard.press('KeyF', { delay: 40 }); await p.waitForTimeout(80); const aims = await p.evaluate(() => gems.aims);
-    await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('ArrowUp', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(120);
+    await p.evaluate(() => { gems.sim.s.people[0].charge = 99; }); await p.keyboard.press('KeyF', { delay: 40 }); await p.waitForTimeout(80); const aims = await p.evaluate(() => gems.aims), top = await p.evaluate(() => gems.at < 7);
+    await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press(top ? 'ArrowDown' : 'ArrowUp', { delay: 40 }); await p.waitForTimeout(60); await p.keyboard.press('Space', { delay: 40 }); await p.waitForTimeout(120);
     check('keys: F asks for two places, and then the fox swaps them', aims && await p.evaluate(() => gems.sim.s.people[0].used === 1 && !gems.aims)); await ready(p);
     const [x, y] = await p.evaluate(() => gems.swaps()), [ax, ay] = await spot(p, x), [bx, by] = await spot(p, y), n = await moves(p); await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(bx, by, { steps: 4 }); await p.mouse.up(); check('mouse: pulling a stone aside swaps it', await moved(p, n + 1)); await ready(p);
     await p.keyboard.press('Escape'); const held = await p.evaluate(() => gems.sim.s.tick); await p.waitForTimeout(200); check('keys: Escape stops, nothing goes on', await p.evaluate((t) => gems.mode === 'paused' && gems.sim.s.tick === t, held)); none('keys: the pause page fits', await faults(p)); await p.keyboard.press('Enter'); await p.waitForFunction(() => gems.mode === 'play');
