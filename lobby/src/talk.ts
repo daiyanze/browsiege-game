@@ -22,6 +22,7 @@ interface Asks {
   /** Something shows on the page that has to be drawn anew: who is talking, what somebody said. */ shown(): void;
   /** Whether one is looking at the lines right now. */ open(): boolean;
   leave(): void;
+  /** Whether one may go from here to where a room chooses a game, see den.ts. */ gathers(): boolean;
 }
 const put = (text: string, what: Record<string, string | number>): string => text.replace(/\{(\w+)\}/g, (all, k) => String(what[k] ?? all));
 /** What is how, with the colon that the language has. */
@@ -164,7 +165,7 @@ export class Talk {
     for (const b of Array.from($('phrases').children) as HTMLElement[]) b.textContent = t[`q_${b.dataset.q as (typeof QUICK)[number]}`];
     const line = $<HTMLInputElement>('line'); line.placeholder = t.write; line.setAttribute('aria-label', t.write);
     $('say').hidden = this.tab !== 'chat' || !on; $('chatNo').hidden = this.tab !== 'chat' || on; $('tune').hidden = this.tab !== 'voice'; $('mates').hidden = this.tab !== 'room';
-    $('talkLeave').hidden = this.tab !== 'room';
+    $('talkLeave').hidden = this.tab !== 'room'; $('talkDen').hidden = this.tab !== 'room' || !this.asks.gathers();
     $('talkMic').lastElementChild!.textContent = is(t.mic, live ? t.on : t.off); $('talkMic').setAttribute('aria-pressed', String(live));
     $('talkLeaf').hidden = true;
     if (!this.asks.open()) return;
