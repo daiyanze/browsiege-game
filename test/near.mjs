@@ -23,7 +23,7 @@ const device = (own = () => [here]) => {
 const long = `{"n":"${'蜜獾🦡'.repeat(60)}"}`, cut = parts(long);
 check('a long text is cut between its letters', cut.join('') === long && cut.length > 2 && cut.every((p) => Buffer.byteLength(p) <= 240 && !p.includes('\ufffd') && p.isWellFormed()), cut.length);
 
-const a = device(), b = device(() => homes), c = device(), about = { game: 'browsiege', version: 8 }, list = new Nearby(b.page, about), texts = () => JSON.stringify(list.rooms);
+const a = device(), b = device(() => homes), c = device(), about = { game: 'browsiege', version: 9 }, list = new Nearby(b.page, about), texts = () => JSON.stringify(list.rooms);
 // A room on a server is shown the same way, and needs no page.
 const room = new ServerRoom({ ...about, seats: 8 }); room.code = 'CDFG';
 const beacon = new Beacon(room, a.page, { name: '蜜獾', data: { in: 'pool' } });
