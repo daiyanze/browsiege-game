@@ -4,6 +4,7 @@ import { icon } from '../wear/dress';
 import { REPEAT, YARNS, carpet, type Yarn } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
 import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, ROOM, VACANT, W, brink, upright, type Zone, LOOK } from './plan';
+import { OWN, WEAVES } from './made';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
@@ -235,7 +236,7 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
       }
     };
     const GOLD = '#e3b45c', DARK = '#3b1a26', WINE = '#7d2436', LIGHT = ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'];
-    const yarns = CARPETS[LOOK.carpet];
+    const yarns = carpets(LOOK.carpet);
     g.fillStyle = '#1d0f22'; g.fillRect(left, top, wide, deep);
     // Every part has its own carpet, with two lines of gold along its edges.
     ((ROOM ? [[0, yarns.east]] : [[2, yarns.west], [1, yarns.middle], [0, yarns.east]]) as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
@@ -306,6 +307,8 @@ export const CARPETS: Record<'west' | 'middle' | 'east' | 'puzzle' | 'sport', Ya
   { west: ['#17141f', '#2c2738', '#c9a552'], middle: ['#231b2b', '#3b3047', '#c9a552'], east: ['#1b1b22', '#33333d', '#d8b45c'], puzzle: ['#14202c', '#263848', '#c9a552'], sport: ['#2a2018', '#44362a', '#d8b45c'] },
   { west: ['#8a6a48', '#a98a63', '#fff0cf'], middle: ['#9a7350', '#ba9470', '#fff0cf'], east: ['#b08a5c', '#cda97c', '#fff6df'], puzzle: ['#6f8a86', '#8faaa5', '#fff6df'], sport: ['#a5683f', '#c68a60', '#fff0cf'] },
 ];
+/** Those with this number, also out of a mod. */
+export function carpets(n: number): (typeof CARPETS)[number] { const own = WEAVES[n - OWN]; if (!own) return CARPETS[n] ?? CARPETS[0]; const [east, middle, west, puzzle, sport] = own.yarns as unknown as Yarn[]; return { west, middle, east, puzzle, sport }; }
 /** The edge of one of the parts, from its near end on the left around to the right. */
 function outline(g: Ctx, n: 0 | 1 | 2): void { if (ROOM) { g.rect(0, 0, W, D - 0.6); return; } const r = RINGS[n]; g.moveTo(MID - r.x, MIDZ + END); g.lineTo(MID - r.x, MIDZ); g.ellipse(MID, MIDZ, r.x, r.z, 0, Math.PI, Math.PI * 2); g.lineTo(MID + r.x, MIDZ + END); }
 /** A part by itself, for `evenodd`: a row without what is inside of it, or the floor of the hall. */

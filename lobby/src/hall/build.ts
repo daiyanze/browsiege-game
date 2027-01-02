@@ -4,7 +4,8 @@ import { Atlas, Shapes, type Spot, type Stage } from '../../../shared/engine/sol
 import * as art from './art';
 import type { Area } from './art';
 import { icon } from '../wear/dress';
-import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS, RINGS, ROOM, STAIRS, VACANT, W, block as solid, brink, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
+import { MADE, piecesOf, type Made, type Piece } from './made';
+import { ATRIUM, D, DECOR, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RAIL, RAILS, RINGS, ROOM, STAIRS, VACANT, W, block as solid, brink, flat, lift, rim, spun, upright, type DecorKind, type Place, type Turn } from './plan';
 
 const { shade } = art;
 export interface Sign { name: string; paint: string; ink: string; cover: HTMLImageElement | null }
@@ -109,7 +110,7 @@ export class Room {
     if (ATRIUM.r) make('fountain', 'fountain', { ...FLAT, x: ATRIUM.x, z: ATRIUM.z }, () => this.fountain(ATRIUM.x, 0, ATRIUM.z), ATRIUM.r + 9.5);
     PILLARS.forEach(({ x, z }, i) => make(`pillar${i}`, ['pillar', x, z], FLAT, () => this.pillar(x, z)));
     for (const p of [...PLACES, ...VACANT]) make(p.id, p.of, { x: p.x, y: lift(p.x, p.z), z: p.z, turn: p.turn, k: 1 }, () => { const q = upright(p); if (p.of === 'gifts') this.sign(q); if (p.of === 'spring') this.fountain(q.x, lift(q.x, q.z), q.z); PROPS[p.of]?.(this.at(q)); }, Math.max(p.w, p.d) * 0.8);
-    DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => NICE[kind](this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }))));
+    DECOR.forEach(({ kind, x, z, turn, k }, i) => make(`decor${i}`, kind, { x, y: lift(x, z), z, turn, k }, () => { const k = this.at({ id: '', of: kind, x, z, w: 1, d: 1, turn: 0, at: [x, z] }), own = MADE.get(kind); if (own) fromParts(k, own); else NICE[kind](k); }));
     if (!this.loose) { this.lit.weld(); this.lamp.weld(); }
     for (const p of old) { p.lit.dispose(); p.lamp.dispose(); }
     return [...old, ...fresh].map((p) => p.area);
@@ -797,3 +798,22 @@ const NICE: Record<DecorKind, (k: Kit) => void> = {
   rug(k) { for (const [c, w, d, h] of [['#3b1a26', 5, 3.4, 0.012], ['#e3b45c', 4.8, 3.2, 0.018], ['#7d2436', 4.5, 2.9, 0.024], ['#e3b45c', 3.5, 1.9, 0.03], ['#8f2f44', 3.38, 1.78, 0.036]] as [string, number, number, number][]) k.box(c, 0, 0, 0, w, h, d, c); },
 };
 const COOKIE = ['  xxxx   ', ' xxxoxx  ', 'xoxxxx   ', 'xxxxxxxx ', 'xxxoxxxxx', 'xxxxxxoxx', 'xoxxxxxxx', ' xxxxoxx ', '  xxxxx  '];
+/** What a mod brings. Whatever of it is low enough is in the way, and one walks through below the rest. */
+function fromParts(k: Kit, m: Made): void {
+  const over = flat(k.p.of);
+  for (const p of m.parts) {
+    const all = piecesOf(m, p), low: Piece[] = [];
+    for (const q of all) {
+      if (q.s === 1) k.neon(q.c, q.x, q.y, q.z, q.w, q.h, q.d); else if (q.s === 2) k.tube(q.c, q.x, q.y, q.z, q.w, q.h, q.d, q.top ?? undefined); else k.box(q.c, q.x, q.y, q.z, q.w, q.h, q.d, q.top ?? undefined);
+      if (!over && q.y < 1.9 && q.y + q.h > 0.35) low.push(q);
+    }
+    // Many of the same are in the way as one.
+    const wide = (q: Piece): [number, number] => (q.s === 2 ? [Math.max(q.w, q.d), Math.max(q.w, q.d)] : [q.w / 2, q.d / 2]);
+    if (low.length <= 12) { for (const q of low) { const [u, v] = wide(q), h = q.y + q.h; k.block(q.x, q.z, u * 2, v * 2, h < 3 ? h : undefined); } continue; }
+    for (const side of p.twin ? [1, -1] : [0]) {
+      let [a, b, c, d, h] = [Infinity, -Infinity, Infinity, -Infinity, 0];
+      for (const q of low) { if (side && Math.sign(q.x || 1) !== side) continue; const [u, v] = wide(q); a = Math.min(a, q.x - u); b = Math.max(b, q.x + u); c = Math.min(c, q.z - v); d = Math.max(d, q.z + v); h = Math.max(h, q.y + q.h); }
+      if (b > a) k.block((a + b) / 2, (c + d) / 2, b - a, d - c, h < 3 ? h : undefined);
+    }
+  }
+}

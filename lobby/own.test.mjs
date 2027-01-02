@@ -1,5 +1,5 @@
 // bun lobby/own.test.mjs, after `bun build.mjs --lobby --edit`: the main line, an arcade of one's own, by mouse, keyboard, touch and
-// gamepad. `rules` (without a page), `keys`, `pad`, `touch`, `real`, `buy`, `large` or `fits` runs one part, so that several can run side by
+// gamepad. `rules` (without a page), `keys`, `pad`, `touch`, `real`, `buy`, `mods`, `large` or `fits` runs one part, so that several can run side by
 // side. SHOTS=folder also takes pictures. Whether its numbers are fair: `bun run auto lobby`.
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
@@ -39,7 +39,7 @@ async function open(device, { locale = 'zh-CN', coins = 500, shop = null, before
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => check('no errors', false, e.stack));
   const more = await before(page);
-  await page.addInitScript(([n, s]) => { localStorage['byte-purse'] ??= JSON.stringify({ n }); if (s) localStorage['own-shop'] ??= JSON.stringify(s); }, [coins, shop]);
+  await page.addInitScript(([n, s]) => { if (window.top !== window) return; localStorage['byte-purse'] ??= JSON.stringify({ n }); if (s) localStorage['own-shop'] ??= JSON.stringify(s); }, [coins, shop]);
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => !!window.__hall, null, { timeout: 40000 });
   return Object.assign(page, { more });
@@ -124,6 +124,14 @@ const parts = { rules: async () => {
   // To play what one has bought.
   await page.evaluate(() => { window.__hall.stand('poker~1'); }); await page.waitForTimeout(200); check('one’s own games can be played', (await page.evaluate(() => document.getElementById('act').innerText)).length > 0); await page.keyboard.press('e'); await page.waitForTimeout(900); check('the game opens', (await page.evaluate(() => location.hash)) === '#poker');
   await page.waitForTimeout(400); await page.evaluate(() => window.postMessage({}, '*')); await click(page, 'out'); await page.waitForFunction(() => window.__hall?.mob && document.getElementById('veil').hidden, null, { timeout: 20000 }); check('and leads back to where it stands in the shop', (await page.evaluate(() => window.__hall.here?.id)) === 'poker~1', await page.evaluate(() => window.__hall.here?.id)); await page.context().close();
+}, mods: async () => { // What mods bring costs money here, and a shop with it in gives nothing back.
+  const page = await open(DESK, { shop: { ...NOOK, fund: 500 } }); await click(page, 'ownShop'); await inside(page); await page.keyboard.press('v'); await making(page);
+  const ids = await page.evaluate(() => { const t = [...document.getElementById('makeTabs').children].find((b) => b.textContent.startsWith('Mod')); t.click(); return [...document.querySelectorAll('#makeTiles button')].filter((b) => !b.hidden).map((b) => [b.dataset.make, b.children[1].textContent, b.children[2].textContent]); });
+  check('mods: their decor is on sale, and there are no tools', ids.length === 9 && !ids.some(([id]) => id.startsWith('tool:')) && ids.slice(1).every(([, , n]) => Number(n) >= 5), JSON.stringify(ids)); await shot(page, 'mods');
+  const [id, , price] = ids.find(([, n]) => n === '气球束'); await buy(page, id); let s = await kept(page); check('mods: one is bought', s.fund === 500 - Number(price) && s.layout.decor.at(-1)[0] === id && s.layout.made.length === 1, `${s.fund} ${price}`);
+  await page.keyboard.press('f'); await inside(page); check('mods: then there is nothing to take out', await page.evaluate(() => window.__arcade.draws === 0 && window.__arcade.modded)); await page.keyboard.press('l'); await page.evaluate(() => document.getElementById('bookTabs').children[3].click()); check('mods: and the books say why', (await text(page, 'books')).includes('没有分红'), await text(page, 'books')); await page.keyboard.press('Escape');
+  await page.reload(); await page.waitForFunction(() => !!window.__hall); await click(page, 'ownShop'); await inside(page); check('mods: it is still there after loading the page again', await page.evaluate(() => window.__arcade.modded && window.__arcade.draws === 0 && window.__hall.room.parts.size > 8) && (await kept(page)).layout.made.length === 1);
+  await page.keyboard.press('v'); await making(page); await page.evaluate(() => { const m = window.__maker; m.at = m.things().filter((t) => t.kind === 'decor').at(-1).id; m.show(); }); await page.keyboard.press('Delete'); await page.waitForTimeout(150); s = await kept(page); check('mods: sold, and there is something to take out again', !s.layout.made && await page.evaluate(() => window.__arcade.draws > 0), JSON.stringify(s.layout.decor)); await page.context().close();
 }, large: async () => {
   // Up from the storefront, all the way.
   let page = await open(DESK, { shop: { ...FRONT, fund: 99000, fame: 99 } }); await click(page, 'ownShop'); await inside(page);

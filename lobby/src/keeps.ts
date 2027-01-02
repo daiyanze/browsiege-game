@@ -179,6 +179,7 @@ export class Keeps {
     if (g) {
       const l = this.layout(this.asks.seed(g.layout)), name = (id: string) => GAMES.find((o) => o.id === id)?.name[prefs.lang] ?? id;
       lines.push(['ok', maker('whole')], ['ok', maker('counts', { a: Object.keys(l.move ?? {}).length - 1 + (l.more?.length ?? 0), b: (l.decor?.length ?? 0) + (l.pillars?.length ?? 0) })]);
+      const own = (g.layout.made?.length ?? 0) + +!!g.layout.weave + +!!g.layout.glow; if (own) lines.push(['ok', maker('carries', { n: own })]);
       if (g.added.length) lines.push(['warn', maker('added', { names: g.added.map(name).join(', ') })]);
       if (g.lost) lines.push(['warn', maker('lost', { n: g.lost })]);
       lines.push(to < 0 ? ['warn', maker('noRoom')] : ['', maker('goes', { name: maker(`name${to}` as MakerKey) })]);

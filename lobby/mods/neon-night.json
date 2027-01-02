@@ -1,0 +1,106 @@
+{
+  "api": 1,
+  "id": "neon-night",
+  "version": "1.0.0",
+  "author": "Browsiege",
+  "name": { "zh": "霓虹夜场", "en": "Neon night", "fr": "Nuit néon", "de": "Neonnacht", "pt": "Noite neon" },
+  "about": {
+    "zh": "六件会发光的装饰，一套夜蓝地毯，一种紫红的灯光",
+    "en": "Six pieces of glowing decor, a night-blue carpet and a magenta light",
+    "fr": "Six décorations lumineuses, une moquette bleu nuit et une lumière magenta",
+    "de": "Sechs leuchtende Dekostücke, ein nachtblauer Teppich und magentafarbenes Licht",
+    "pt": "Seis peças luminosas, um carpete azul-noite e uma luz magenta"
+  },
+  "decor": {
+    "arch": {
+      "name": { "zh": "霓虹拱门", "en": "Neon arch", "fr": "Arche néon", "de": "Neonbogen", "pt": "Arco neon" },
+      "parts": [
+        { "shape": "box", "at": [3, 0, 0], "size": [1, 0.4, 1], "color": "#3a1f4d", "top": "#e3b04f", "mirror": true },
+        { "shape": "glow", "at": [3.25, 0.4, 0], "size": [0.15, 3.1, 0.25], "color": ["#ff5fa8", "#5fe0ff"], "mirror": true, "repeat": [2, 1, 1], "step": [-0.5, 0, 0] },
+        { "shape": "glow", "at": [3, 0.4, 0], "size": [0.15, 3.1, 0.25], "color": ["#ffb13d", "#9d7bff"], "mirror": true, "repeat": [2, 1, 1], "step": [-0.5, 0, 0] },
+        { "shape": "bow", "at": [0, 3.4, 0], "size": [3.25, 1.8, 0.15, 0.25], "color": "#ff5fa8" },
+        { "shape": "bow", "at": [0, 3.4, 0], "size": [3, 1.65, 0.15, 0.25], "color": "#ffb13d" },
+        { "shape": "bow", "at": [0, 3.4, 0], "size": [2.75, 1.5, 0.15, 0.25], "color": "#5fe0ff" },
+        { "shape": "bow", "at": [0, 3.4, 0], "size": [2.5, 1.35, 0.15, 0.25], "color": "#9d7bff" }
+      ]
+    },
+    "popcorn": {
+      "name": { "zh": "爆米花机", "en": "Popcorn", "fr": "Pop-corn", "de": "Popcorn", "pt": "Pipoqueira" },
+      "parts": [
+        { "shape": "tube", "at": [0.6, 0, 0.45], "size": [0.3, 0.1], "color": "#2b1a30", "mirror": true },
+        { "shape": "box", "at": [0, 0.3, 0], "size": [1.7, 0.9, 1.1], "color": "#d8343f", "top": "#ffd98a" },
+        { "shape": "box", "at": [-0.55, 0.3, 0.55], "size": [0.25, 0.85, 0.05], "color": "#fff6e2", "repeat": [3, 1, 1], "step": [0.55, 0, 0] },
+        { "shape": "glow", "at": [0, 1.2, 0], "size": [1.5, 0.9, 0.9], "color": "#fff0b8" },
+        { "shape": "box", "at": [-0.55, 1.25, 0.45], "size": [0.25, 0.2, 0.1], "color": ["#ffd23f", "#fff6e2"], "repeat": [5, 1, 1], "step": [0.3, 0, 0] },
+        { "shape": "box", "at": [-0.4, 1.45, 0.45], "size": [0.25, 0.2, 0.1], "color": ["#fff6e2", "#ffd23f"], "repeat": [3, 1, 1], "step": [0.35, 0, 0] },
+        { "shape": "box", "at": [-0.85, 2.1, 0], "size": [0.35, 0.3, 1.3], "color": "#d8343f", "repeat": [3, 1, 1], "step": [0.7, 0, 0] },
+        { "shape": "box", "at": [-0.5, 2.1, 0], "size": [0.35, 0.3, 1.3], "color": "#fff6e2", "repeat": [3, 1, 1], "step": [0.7, 0, 0] },
+        { "shape": "box", "at": [0, 2.4, 0], "size": [1.2, 0.15, 0.8], "color": "#e3b04f" }
+      ]
+    },
+    "aquarium": {
+      "name": { "zh": "大鱼缸", "en": "Aquarium", "fr": "Grand aquarium", "de": "Großes Aquarium", "pt": "Aquário" },
+      "parts": [
+        { "shape": "box", "at": [0, 0, 0], "size": [4.4, 0.5, 1.8], "color": "#2b2440", "top": "#e3b04f" },
+        { "shape": "glow", "at": [0, 0.5, 0], "size": [4.2, 2.4, 1.5], "color": "#2f8fd0" },
+        { "shape": "box", "at": [0, 2.9, 0], "size": [4.5, 0.2, 1.8], "color": "#e3b04f", "top": "#ffd98a" },
+        { "shape": "glow", "at": [-1.4, 1.2, 0.8], "size": [0.5, 0.25, 0.05], "color": ["#ff8f3c", "#ff5fa8"], "repeat": [2, 1, 1], "step": [2.7, 0.1, 0] },
+        { "shape": "glow", "at": [-1.75, 1.15, 0.8], "size": [0.15, 0.35, 0.05], "color": ["#ff8f3c", "#ff5fa8"], "repeat": [2, 1, 1], "step": [2.7, 0.1, 0] },
+        { "shape": "glow", "at": [0.2, 1.8, 0.8], "size": [0.5, 0.25, 0.05], "color": "#ffd23f" },
+        { "shape": "glow", "at": [-0.15, 1.75, 0.8], "size": [0.15, 0.35, 0.05], "color": "#ffd23f" },
+        { "shape": "glow", "at": [-0.6, 2.35, 0.8], "size": [0.5, 0.25, 0.05], "color": ["#ffffff", "#8affc1"], "repeat": [2, 1, 1], "step": [2.1, 0, 0] },
+        { "shape": "glow", "at": [-0.95, 2.3, 0.8], "size": [0.15, 0.35, 0.05], "color": ["#ffffff", "#8affc1"], "repeat": [2, 1, 1], "step": [2.1, 0, 0] },
+        { "shape": "glow", "at": [-1.8, 0.5, 0.8], "size": [0.15, 0.45, 0.05], "color": "#2f9e6a", "repeat": [3, 1, 1], "step": [1.4, 0, 0] },
+        { "shape": "glow", "at": [-1.1, 0.5, 0.8], "size": [0.15, 0.85, 0.05], "color": "#2f9e6a", "repeat": [3, 1, 1], "step": [1.4, 0, 0] }
+      ]
+    },
+    "dancefloor": {
+      "name": { "zh": "跳舞地板", "en": "Dance floor", "fr": "Piste de danse", "de": "Tanzfläche", "pt": "Pista de dança" },
+      "parts": [
+        { "shape": "box", "at": [0, 0, 0], "size": [7, 0.05, 5], "color": "#1d0f22" },
+        { "shape": "box", "at": [-3, 0.05, -2], "size": [0.9, 0.05, 0.9], "color": ["#ff5fa8", "#5fe0ff", "#ffd23f", "#9d7bff", "#5fd068"], "repeat": [7, 1, 5], "step": [1, 0, 1] }
+      ]
+    },
+    "balloons": {
+      "name": { "zh": "气球束", "en": "Balloons", "fr": "Ballons", "de": "Ballons", "pt": "Balões" },
+      "parts": [
+        { "shape": "box", "at": [0, 0, 0], "size": [0.5, 0.3, 0.5], "color": "#e3b04f" },
+        { "shape": "box", "at": [0, 0.3, 0], "size": [0.05, 2.5, 0.05], "color": "#ffffff" },
+        { "shape": "box", "at": [0.2, 0.3, 0], "size": [0.05, 1.9, 0.05], "color": "#ffffff", "mirror": true },
+        { "shape": "tube", "at": [0, 2.8, 0], "size": [0.15, 0.2, 0.3], "color": "#5fb0ff" },
+        { "shape": "tube", "at": [0, 3, 0], "size": [0.3, 0.25, 0.3], "color": "#5fb0ff" },
+        { "shape": "tube", "at": [0, 3.25, 0], "size": [0.3, 0.15, 0.2], "color": "#5fb0ff" },
+        { "shape": "tube", "at": [-0.45, 2.2, 0], "size": [0.15, 0.2, 0.3], "color": ["#ff5f6a", "#ffd23f"], "repeat": [2, 1, 1], "step": [0.9, 0, 0] },
+        { "shape": "tube", "at": [-0.45, 2.4, 0], "size": [0.3, 0.25, 0.3], "color": ["#ff5f6a", "#ffd23f"], "repeat": [2, 1, 1], "step": [0.9, 0, 0] },
+        { "shape": "tube", "at": [-0.45, 2.65, 0], "size": [0.3, 0.15, 0.2], "color": ["#ff5f6a", "#ffd23f"], "repeat": [2, 1, 1], "step": [0.9, 0, 0] },
+        { "shape": "tube", "at": [-0.25, 1.6, 0.2], "size": [0.15, 0.2, 0.3], "color": ["#9d7bff", "#5fd068"], "repeat": [2, 1, 1], "step": [0.65, 0, 0] },
+        { "shape": "tube", "at": [-0.25, 1.8, 0.2], "size": [0.3, 0.25, 0.3], "color": ["#9d7bff", "#5fd068"], "repeat": [2, 1, 1], "step": [0.65, 0, 0] },
+        { "shape": "tube", "at": [-0.25, 2.05, 0.2], "size": [0.3, 0.15, 0.2], "color": ["#9d7bff", "#5fd068"], "repeat": [2, 1, 1], "step": [0.65, 0, 0] }
+      ]
+    },
+    "moon": {
+      "name": { "zh": "月亮灯", "en": "Moon lamp", "fr": "Lampe lune", "de": "Mondlampe", "pt": "Lua de luz" },
+      "parts": [
+        { "shape": "tube", "at": [0, 0, 0], "size": [0.8, 0.3, 0.7], "color": "#3a1f4d", "top": "#e3b04f" },
+        { "shape": "box", "at": [-0.1, 0.3, 0], "size": [0.15, 0.45, 0.15], "color": "#e3b04f" },
+        { "shape": "bow", "at": [0, 1.9, 0], "size": [1, 1.1, 0.5, 0.35], "from": 50, "to": 310, "thin": true, "color": "#fff0b0" }
+      ]
+    }
+  },
+  "carpets": {
+    "night": {
+      "name": { "zh": "夜蓝", "en": "Night blue", "fr": "Bleu nuit", "de": "Nachtblau", "pt": "Azul-noite" },
+      "floor": ["#1a2260", "#2f3f96", "#6fe3ff"],
+      "front": ["#2a1a5c", "#4a3192", "#ff8ad8"],
+      "back": ["#14183f", "#262f6e", "#9d7bff"],
+      "small": ["#123a66", "#215f95", "#8af0ff"],
+      "sport": ["#4a1a5a", "#742f86", "#ffb0e0"]
+    }
+  },
+  "lights": {
+    "club": {
+      "name": { "zh": "夜场", "en": "Club", "fr": "Club", "de": "Club", "pt": "Balada" },
+      "air": "#14042a", "sky": "#ffc4f2", "ground": "#5566ff", "sun": "#ff8fd2", "soft": 1.8, "hard": 1.6
+    }
+  }
+}

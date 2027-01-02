@@ -3,6 +3,7 @@
 // same hall when that one has changed since. What is the same costs next to nothing, as how likely everything is decides how long it gets.
 // It comes from others, so nothing in it is believed: there are only numbers in it, and each is looked at before it is used.
 // Nothing in here draws or touches the page.
+import { MADE, MOST_MADE, OWN, GLOWS, WEAVES, madeKey, reachOf, soundGlow, soundWeave, wrongMade, type Glow, type Made, type Part, type Weave } from './made';
 import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, LOOK, LOOKS, MIDZ, PILLARS, PLACES, RULES, VACANT, W, type DecorKind, type Layout } from './plan';
 
 /**
@@ -31,7 +32,9 @@ export interface Got { layout: Layout; /** Games that there were not yet when it
 const sum = (b: number[]): number => { let h = 0x811c9dc5; for (const v of b) h = Math.imul(h ^ v, 0x01000193); return (h ^ (h >>> 15)) >>> 0; };
 
 /** A hall in whole numbers: tenths of a step, and the numbers of OF and of KIND. A pillar is decor of kind 0, and the others come after it. */
-interface Raw { house: number[]; fountain: number[]; carpet: number; light: number; places: number[][]; decor: number[][] }
+interface Raw { house: number[]; fountain: number[]; carpet: number; light: number; places: number[][]; decor: number[][];
+  /** What of it comes from mods. The kinds in `extra` are numbers in `made`. */ mods: Mods | null }
+interface Mods { made: Made[]; extra: number[][]; weave: Weave | null; glow: Glow | null }
 
 /**
  * Yes or no after yes or no, each of which makes the line longer by as little as it was likely (arithmetic coding). How likely is
@@ -95,7 +98,7 @@ function pair(old: number[][], now: number[][]): { was: (number[] | null)[]; res
  * later on, like another shape or more floors, goes behind the 0 at the end. 1 there is the next thing, and so on, and old seeds have none.
  */
 function tell(c: Coder, old: Raw, hall: Raw): Raw | 'newer' | null {
-  const out: Raw = { house: [], fountain: [], carpet: 0, light: 0, places: [], decor: [] };
+  const out: Raw = { house: [], fountain: [], carpet: 0, light: 0, places: [], decor: [], mods: null };
   // A place along one side. Nearly everything stands on a half step, which is where the maker puts it.
   const fine = (of: string, v = 0): number => (c.bit(`${of}half`, v % 5 === 0) ? 0 : 1 + c.flat(2, (v % 5) - 1)), spot = (v = 0): number => c.flat(9, Math.floor(v / 5)) * 5 + fine('', v);
   const moved = (of: string, a: number, v = a): number => (c.bit(`${of}still`, v === a) ? a : spot(v));
@@ -114,35 +117,75 @@ function tell(c: Coder, old: Raw, hall: Raw): Raw | 'newer' | null {
   out.carpet = c.flat(4, hall.carpet); out.light = c.flat(4, hall.light);
   const places = list('p', old.places, hall.places, (rest) => { const n = c.small('pn', rest.length); return n > 999 ? null : Array.from({ length: n }, (_, i) => { const p = rest[i] ?? []; return [c.flat(7, p[0]), spot(p[1]), spot(p[2]), c.flat(2, p[3])]; }); });
   // By kind, and then from left to right and from the back to the front: a row of the same needs little more than how far they are apart.
-  const decor = places && list('d', old.decor, hall.decor, (rest) => {
-    const n = c.small('dn', rest.length); if (n > 999) return null;
+  const row = (rest: number[][], own = ''): number[][] | null => {
+    const n = c.small(`${own}dn`, rest.length); if (n > 999) return null;
     let last = [0, 0, 0, 0, 10]; const all: number[][] = [];
     for (let i = 0; i < n; i++) {
-      const p = rest[i] ?? [], kind = last[0] + c.small('kind', p[0] - last[0]), [x, z] = kind === last[0] ? [last[1], last[2]] : [0, 0];
+      const p = rest[i] ?? [], kind = last[0] + c.small(`${own}kind`, p[0] - last[0]), [x, z] = kind === last[0] ? [last[1], last[2]] : [0, 0];
       const nx = (Math.floor(x / 5) + c.small('x', Math.floor(p[1] / 5) - Math.floor(x / 5))) * 5 + fine('x', p[1]);
       const nz = nx === x ? (Math.floor(z / 5) + c.small('z', Math.floor(p[2] / 5) - Math.floor(z / 5))) * 5 + fine('z', p[2]) : c.bit('row', p[2] === last[2]) ? last[2] : spot(p[2]);
       all.push((last = [kind, nx, nz, turned('n', last[3], p[3]), c.bit('k', p[4] === last[4]) ? last[4] : c.flat(5, p[4])]));
     }
     return all;
-  });
+  };
+  const decor = places && list('d', old.decor, hall.decor, row);
   if (!places || !decor) return null;
-  if (c.small('more', 0)) return 'newer';
+  if (c.small('more', hall.mods ? 1 : 0)) {
+    const made = tellMade(c, hall.mods?.made ?? []), extra = made && row(hall.mods?.extra ?? [], 'own'); if (!made || !extra) return null;
+    out.mods = { made, extra, ...tellLook(c, hall.mods) };
+    if (c.small('more', 0)) return 'newer';
+  }
   out.places = places; out.decor = decor; return out;
+}
+
+const hex = (c: Coder, v = '#000000'): string => `#${c.flat(24, parseInt(v.slice(1), 16)).toString(16).padStart(6, '0')}`;
+function tellName(c: Coder, name = ''): string { const n = Math.min(c.small('name', name.length), MOST_MADE.name); let s = ''; for (let i = 0; i < n; i++) { const v = name.charCodeAt(i); s += String.fromCharCode(c.bit('plain', v < 128) ? c.flat(7, v) : c.flat(16, v)); } return s; }
+/** A number that may be below 0. */
+const signed = (c: Coder, of: string, v = 0): number => { const n = c.small(of, Math.abs(v)); return n && c.bit(`${of}-`, v < 0) ? -n : n; };
+/** What decor out of mods is made of. As with everything in a seed this never changes. */
+function tellMade(c: Coder, all: Made[]): Made[] | null {
+  const n = c.small('made', all.length); if (n > MOST_MADE.kinds) return null;
+  const out: Made[] = [];
+  for (let i = 0; i < n; i++) {
+    const m = all[i], name = tellName(c, m?.name), colours = c.small('paint', m?.paint.length), many = c.small('parts', m?.parts.length); if (colours > MOST_MADE.paint || many > MOST_MADE.parts) return null;
+    const paint = Array.from({ length: colours }, (_, j) => hex(c, m?.paint[j])), parts: Part[] = [];
+    for (let j = 0; j < many; j++) {
+      const p = m?.parts[j], s = c.flat(2, p?.s), at = ['x', 'y', 'z'].map((k, q) => signed(c, `at${k}`, p?.at[q])), size = Array.from({ length: s === 3 ? 4 : 3 }, (_, q) => c.small(`size${s}${q}`, p?.size[q]));
+      const inks = c.small('inks', p && p.ink.length - 1) + 1; if (inks > 6) return null;
+      const ink = Array.from({ length: inks }, (_, q) => c.small('ink', p?.ink[q])), top = c.small('top', p && p.top + 1) - 1, twin = c.bit('twin', p?.twin), thin = s === 3 && c.bit('thin', p?.thin);
+      const grid = c.bit('grid', !!p?.grid) ? Array.from({ length: 6 }, (_, q) => signed(c, `grid${q}`, p?.grid?.[q])) : null, ends = s === 3 ? [signed(c, 'from', p?.ends?.[0]), signed(c, 'to', p?.ends?.[1])] : null;
+      parts.push({ s, at, size, ink, top, twin, thin, grid, ends });
+    }
+    out.push({ name, paint, parts });
+  }
+  return out;
+}
+/** Carpets and a light out of mods. What is the same as below needs no colours of its own. */
+function tellLook(c: Coder, m: Mods | null): { weave: Weave | null; glow: Glow | null } {
+  let weave: Weave | null = null, glow: Glow | null = null;
+  if (c.bit('weave', !!m?.weave)) { const name = tellName(c, m?.weave?.name), yarns: string[][] = []; for (let i = 0; i < 5; i++) { const y = m?.weave?.yarns[i], first = yarns[0]; yarns.push(i && c.bit('sameYarn', !!y && y.join() === first.join()) ? [...first] : [0, 1, 2].map((q) => hex(c, y?.[q]))); } weave = { name, yarns }; }
+  if (c.bit('glow', !!m?.glow)) { const g = m?.glow; glow = { name: tellName(c, g?.name), air: hex(c, g?.air), sky: hex(c, g?.sky), ground: hex(c, g?.ground), sun: hex(c, g?.sun), soft: c.flat(7, g?.soft), hard: c.flat(7, g?.hard) }; }
+  return { weave, glow };
 }
 
 const numbers = (letters: string): number[] => { const bits: number[] = []; for (const l of letters) { const v = LETTERS.indexOf(l); if (v < 0) break; for (let i = 5; i >= 0; i--) bits.push((v >> i) & 1); } return bits; };
 /** What tells whether a letter is missing or another one: three letters in front of the others. */
-const guard = (letters: string): string => { const h = sum([...letters].map((l) => l.charCodeAt(0))); return [0, 6, 12].map((i) => LETTERS[(h >>> i) & 63]).join(''); };
+const three = (h: number): string => [0, 6, 12].map((i) => LETTERS[(h >>> i) & 63]).join(''), guard = (letters: string): string => three(sum([...letters].map((l) => l.charCodeAt(0))));
+/** Whether it is right for the text up to somewhere. */
+const ends = (text: string, own: string): boolean => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); if (three((h ^ (h >>> 15)) >>> 0) === own) return true; } return false; };
 let masters: Raw[] | null = null;
 const copies = (): Raw[] => (masters ??= MASTERS.map((m) => first(m.slice(4)) as Raw));
 
 /** The hall that plan.ts has now. */
 export function seedOf(): string {
   const tenth = (v: number): number => Math.max(0, Math.min(2047, Math.round(v * 10)));
+  // Only what stands there, always in the same order, so that the same hall is the same seed.
+  const own = [...new Set(DECOR.map((p) => p.kind as string).filter((k) => MADE.has(k)))].sort(), weave = WEAVES[LOOK.carpet - OWN] ?? null, glow = GLOWS[LOOK.light - OWN] ?? null;
+  const mods = own.length || weave || glow ? { made: own.map((k) => { const { name, paint, parts } = MADE.get(k)!; return { name, paint, parts }; }), weave, glow, extra: DECOR.filter((p) => own.includes(p.kind)).map((p) => [own.indexOf(p.kind), tenth(p.x), tenth(p.z), p.turn, Math.round(p.k * 10)]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]) } : null;
   return write({
-    house: [W, D, D - MIDZ].map(tenth), fountain: [ATRIUM.x, ATRIUM.z].map(tenth), carpet: LOOK.carpet, light: LOOK.light,
+    mods, house: [W, D, D - MIDZ].map(tenth), fountain: [ATRIUM.x, ATRIUM.z].map(tenth), carpet: weave ? 0 : LOOK.carpet, light: glow ? 0 : LOOK.light,
     places: [...PLACES, ...VACANT].filter((p) => OF.includes(p.of)).map((p) => [OF.indexOf(p.of), tenth(p.x), tenth(p.z), p.turn]),
-    decor: [...PILLARS.map((p) => [0, tenth(p.x), tenth(p.z), 0, 10]), ...DECOR.map((p) => [KIND.indexOf(p.kind) + 1, tenth(p.x), tenth(p.z), p.turn, Math.round(p.k * 10)])],
+    decor: [...PILLARS.map((p) => [0, tenth(p.x), tenth(p.z), 0, 10]), ...DECOR.filter((p) => !own.includes(p.kind)).map((p) => [KIND.indexOf(p.kind) + 1, tenth(p.x), tenth(p.z), p.turn, Math.round(p.k * 10)])],
   });
 }
 function write(hall: Raw): string {
@@ -158,7 +201,7 @@ function second(letters: string): Raw | 'broken' | 'newer' {
   const text = letters.slice(3), c = new Reader(numbers(text)), which = c.small('master'), old = copies()[which];
   const hall = old ? tell(c, old, old) : 'newer', own = text.slice(0, c.letters);
   // It has a master copy or something else that is not here. Where it ends cannot be told, but at its end the guard is right.
-  if (hall === 'newer') { for (let i = 1; i <= Math.min(text.length, 2500); i++) if (guard(text.slice(0, i)) === letters.slice(0, 3)) return 'newer'; return 'broken'; }
+  if (hall === 'newer') return ends(text, letters.slice(0, 3)) ? 'newer' : 'broken';
   return hall && own.length === c.letters && guard(own) === letters.slice(0, 3) ? hall : 'broken';
 }
 
@@ -172,7 +215,7 @@ function first(letters: string): Raw | 'broken' | 'newer' {
   const places = list(get(7), () => [get(7), at(), at(), get(2)]), decor = list(get(9), () => [get(6) + 1, at(), at(), get(2), get(5)]), pillars = list(get(9), () => [0, at(), at(), 0, 10]);
   n = Math.ceil(n / 8) * 8; const bytes: number[] = []; for (let i = 0; i < n; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = v * 2 + bits[i + j]; bytes.push(v); }
   const check = get(32); if (short || check !== sum(bytes)) return 'broken';
-  return { house, fountain, carpet, light, places, decor: [...pillars, ...decor] };
+  return { house, fountain, carpet, light, places, decor: [...pillars, ...decor], mods: null };
 }
 
 /** The hall in a text, in which there may be other words too, or why there is none. */
@@ -183,10 +226,13 @@ export function readSeed(text: string): Got | No {
   const [w, d, near] = raw.house.map((v) => v / 10), fountain = raw.fountain.map((v) => v / 10), { carpet, light } = raw, places = raw.places.map(([of, x, z, turn]) => [of, x / 10, z / 10, turn]);
   const decor = raw.decor.filter((p) => p[0]).map(([kind, x, z, turn, k]) => [kind - 1, x / 10, z / 10, turn, k / 10]), pillars = raw.decor.filter((p) => !p[0]).map(([, x, z]) => [x / 10, z / 10]);
 
-  if (decor.length + pillars.length > MOST.decor || places.length > MOST.places) return 'many';
+  const own = raw.mods, extra = (own?.extra ?? []).map(([kind, x, z, turn, k]) => [kind, x / 10, z / 10, turn, k / 10]);
+  if (own && (own.made.some(wrongMade) || (own.weave && !soundWeave(own.weave)) || (own.glow && !soundGlow(own.glow)) || extra.some((p) => !own.made[p[0]] || p[4] < 0.5 || p[4] > 2.5))) return 'range';
+  if (own && extra.reduce((n, p) => n + reachOf(own.made[p[0]]).pieces, 0) > MOST_MADE.drawn) return 'many';
+  if (decor.length + extra.length + pillars.length > MOST.decor || places.length > MOST.places) return 'many';
   const inside = ([x, z]: number[]): boolean => x >= 0 && x <= w && z >= 0 && z <= d;
   if (w < BASE.w || w > MOST.house || d > MOST.house || near < BASE.near || d - near < BASE.d - BASE.near || carpet >= LOOKS.carpet || light >= LOOKS.light) return 'range';
-  if (![fountain, ...pillars, ...places.map((p) => p.slice(1)), ...decor.map((p) => p.slice(1))].every(inside) || decor.some((p) => p[4] < 0.5 || p[4] > 2.5)) return 'range';
+  if (![fountain, ...pillars, ...places.map((p) => p.slice(1)), ...[...decor, ...extra].map((p) => p.slice(1))].every(inside) || decor.some((p) => p[4] < 0.5 || p[4] > 2.5)) return 'range';
 
   // By name again. What a place is called decides which one moves there; further ones of the same kind are more of them.
   const layout: Layout = { house: { w, d, near }, move: { fountain }, gone: [], more: [], decor: [], pillars, carpet, light }, wait = new Map<string, string[]>(), added: string[] = []; let lost = 0;
@@ -207,6 +253,10 @@ export function readSeed(text: string): Got | No {
   for (const [x, z, turn] of open) { const id = bays.shift(); if (id) layout.move![id] = [x, z, turn]; else layout.more!.push(['free', x, z, turn]); }
   layout.gone!.push(...bays);
   for (const [kind, x, z, turn, k] of decor) if (KIND[kind] && KIND[kind] in DECOR_SIZES) layout.decor!.push([KIND[kind], x, z, turn, k]); else lost++;
+  if (own) {
+    if (own.made.length) { const keys = own.made.map(madeKey); layout.made = own.made; for (const [kind, x, z, turn, k] of extra) layout.decor!.push([keys[kind], x, z, turn, k]); }
+    if (own.weave) layout.weave = own.weave; if (own.glow) layout.glow = own.glow;
+  }
   return { layout, added, lost };
 }
 

@@ -2,7 +2,7 @@
 // lobby/src/inside.ts in front. Paths are from the top of the repository.
 import { build } from 'esbuild';
 import { pageOf } from '../shared/tools/page.mjs';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Who can be the hero of a game: the file that says so and the name in it. The lobby itself imports no game. */
 const ALL = ['shared/content/cast.ts', 'CAST'];
@@ -84,8 +84,15 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
     b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared, most: most[id] })))};` }));
   } };
+  // What the hall itself can be given: the samples, and what runs in the frame of a mod that is a script.
+  const inner = app ? '' : (await build({ ...common, entryPoints: ['lobby/src/mod-frame.ts'], write: false })).outputFiles[0].text;
+  const samples = app ? [] : readdirSync('lobby/mods').filter((f) => /\.(js|json)$/.test(f)).sort((a, b) => a.endsWith('.js') - b.endsWith('.js') || (a < b ? -1 : 1)).map((file) => ({ file, text: readFileSync(`lobby/mods/${file}`, 'utf8') }));
+  const extras = { name: 'hall-mods', setup(b) {
+    b.onResolve({ filter: /^virtual:hall-mods$/ }, () => ({ path: 'hall-mods', namespace: 'hall-mods' }));
+    b.onLoad({ filter: /.*/, namespace: 'hall-mods' }, () => ({ contents: `export const SAMPLES = ${JSON.stringify(samples)}; export const FRAME = ${JSON.stringify(inner)};` }));
+  } };
   const yard = { name: 'bays', setup(b) { b.onLoad({ filter: /hall\/bays\.json$/ }, () => ({ contents: JSON.stringify(bays), loader: 'json' })); } };
-  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { IN_APP: String(!!app) } });
+  await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, extras, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { IN_APP: String(!!app) } });
   // To arrange the hall, and to test that, it takes no games.
   if (edit) { for (const d of ['games', 'film']) rmSync(`${out}/${d}`, { recursive: true, force: true }); return out; }
   await build({ ...common, entryPoints: ['lobby/src/inside.ts'], outfile: `${out}/games/inside.js` });
