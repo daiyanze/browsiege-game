@@ -6,7 +6,7 @@
 
 | 文件 | 写什么 |
 | --- | --- |
-| `src/game.ts` | 导出 `game: BoardGame`（见 `game.ts`）：规则和电脑怎么想。不碰页面，它会另外打包进 Worker |
+| `src/game.ts` | 导出 `game: BoardGame`（见 `game.ts`）：规则和电脑怎么想。不碰页面，它会另外打包进 Worker。写 `expert: true` 就多一档“高手”，`think` 收到的 `level` 是 3 |
 | `src/look.ts` | 导出 `look: Look`（见 `view.ts`）：棋盘和棋子怎么画，标记用什么颜色 |
 | `src/words.ts` | 五种语言的 `BoardWords`（见 `words.ts`） |
 | `src/online.ts` | `export const online = together(game)` |
@@ -19,6 +19,8 @@
 
 - 格子是一个数：行 × 列数 + 列，第 0 行在后手（1）那边。`at(格)` 正数是先手的子，负数是后手的，绝对值不超过 31。
 - 一步是游戏自己编的非负整数。从同一格到同一格有几步可选时（升变），页面会弹出选择。落子的 `from` 给 -1。
+- 页面和存档里 3 是“两人同屏”，后来加的“高手”是 4，旧存档不用换；交给 `think` 和联机的是 0 到 3。
+- `tune.mjs` 让电脑自己下棋来调棋子和位置的数值，象棋和国际象棋各有 `tools/tune.mjs` 用它。
 - `think` 按看过的局面数停，不看时钟；`share` 小于 1 时照比例少看。
 - 画面按前后两个局面对比来动，所以一步可以动几个子。
 - 悔棋是从头重放 `log`。Mod 摆的子也记在 `log` 里，是负数。

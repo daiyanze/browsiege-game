@@ -38,12 +38,14 @@ export interface BoardGame<P extends Position = Position> {
   cols: number; rows: number;
   /** Other rules or another beginning, if there are any. The first is the usual one. */
   variants?: readonly string[];
+  /** Whether there is a computer better than the hard one, which `think` then knows as level 3. */
+  expert?: boolean;
   start(variant?: string): P;
   /** The cell where the piece stands that a move is about, or -1 for one that is put on the board from outside. */
   from(move: number): number;
   to(move: number): number;
   /**
-   * What the computer does. `level` is 0, 1 or 2, and 2 is also who gives hints. It counts how much it has looked at and never looks at the clock, so
+   * What the computer does. `level` is 0, 1 or 2, with `expert` also 3, and 2 is also who gives hints. It counts how much it has looked at and never looks at the clock, so
    * that the same question always has the same answer. `share`, from 0 to 1, is how much of its usual work it may do: less where it has to
    * think on the page itself.
    */
