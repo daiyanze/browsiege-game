@@ -20,8 +20,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_browsiege._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>To play with friends on the same Wi-Fi, with the code of a room.</string>
+	<string>To find the rooms of friends on the same Wi-Fi and play with them.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To talk with friends in the same room, only while you have the microphone on.</string>
 	<key>LSRequiresIPhoneOS</key>

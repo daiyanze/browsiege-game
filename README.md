@@ -329,7 +329,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 ### 多人联机
 
-**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务，有两种开法，进房间都是输入房间码：
+**每款游戏都要能和朋友一起玩**，新游戏从第一版就做（Grant 2026-12-31 定）。只限同一个局域网；网页版只有单机，联机只在电脑版和手机版里（同日定）。没有中心服务，有两种开法。同一个 Wi-Fi 里的人在多人页的列表里点一下就能进，也可以输入房间码。房主可以上锁，锁了仍在列表里，但要输入房间码才能进（Grant 2027-01-02 要的）：
 
 - **开房间**：一位玩家的设备当主机，他自己也在玩。主机走了由引擎自动换一位。
 - **开服务器**（只有电脑版能开）：电脑在后台算规则，自己不占座位，开的人可以不玩。关掉游戏窗口也不断，托盘图标里能重新打开或停止；停止、退出程序或电脑睡眠，房间就没了，不会换别人接着当。
@@ -345,6 +345,8 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 | `shared/online/keeper.ts`、`house.ts` | 开服务器时在后台算规则、发牌、管座位。规则就用各款的 `online.ts`，用的是引擎的 `syndroo/server` |
 | `lobby/src/server.ts`、`desktop/house.js` | 服务器自己的进程，和电脑版里开、关它的地方 |
 | `shared/online/wires.ts` | 房间码就是主机在局域网里的地址，不用广播也不用服务 |
+| `shared/online/near.ts`、`lobby/src/near.ts` | 附近房间的列表：前一个把引擎的 `Beacon`、`Nearby` 接到外壳上，后一个是界面 |
+| `desktop/near.js`、`Near.java`、`Near.swift` | 用 Bonjour 服务 `_browsiege._tcp` 报出自己的房间、找别人的，三个平台各一份，做的事一样。每次内容变了就换一个服务名，因为旧安卓收不到同名服务的变化 |
 | `desktop/wires.js`、`Lan.java`、`Lan.swift` | 网页做不到的普通连线，三个平台各一份，做的事一样 |
 
 走法选最简单又合适的一种：
@@ -365,7 +367,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 
 分两队对打的游戏，`Party.here` 写 `sides: true` 时按进来的顺序轮流分。写成 `sides: (选项, 人数) => 每队几人`，每个人就能在面板上自己选队（没有队伍的玩法返回 0），满了可以排队，对面有人也想换就两人对换；最先到的人还能移人、让两个人对换、随机、平均，对打时语音只给队友听；`start` 的第四个参数是每个人选的队，交给 `seats.ts` 的 `sit()`。名单由引擎的 `Teams` 管（`shared/online/sides.ts`）。九款分两队的游戏都接了。面板的测试是 `bun test/teams.mjs`；规则那边在 `online.test.mjs` 写 `sides`，双人测试会自己换一次队。
 
-其他测试：`bun test/wires.mjs` 查房间码和连线，`bun lobby/test.mjs den` 从标题菜单进房间、一起选一款、一起开始，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
+其他测试：`bun test/wires.mjs` 查房间码和连线，`bun test/near.mjs` 查真的能互相看到房间，`bun lobby/test.mjs near` 是房间列表的界面，`bun lobby/test.mjs den` 从标题菜单进房间、一起选一款、一起开始，`bun lobby/test.mjs together` 从大厅开房间一直玩到同一局，换房主也查；`bun lobby/test.mjs server` 是电脑开服务器、大家进去玩，手机、手柄、键盘都查；`xvfb-run -a bun test/desktop.mjs server` 在打好的电脑版里查关掉窗口后服务器还在；`bun lobby/test.mjs together app` 是电脑和手机 App 进同一个房间。插件里的开放世界没有联机。
 
 ### 电脑自动对打
 
@@ -437,7 +439,7 @@ bun run auto --list             # 游戏的编号
 
 所有游戏共用一个钱包（Grant 2026-12-30 定），代码在 `shared/content/coins.ts`，文字和图标在 `coin-words.ts`，测试是 `bun test/coins.mjs`。新游戏从第一版就要能赚字节币。
 
-- 给多少：每款在 `games/<代号>/src/coins.ts` 里写两个只看局面的算式，`made(局面)` 是玩家自己做的事到现在一共值多少，`prize(局面)` 是胜利奖励。不带界面，网页和自动对打用同一份。普通难度赢一局约每分钟 200，输了约一半以下；简单乘 0.5，困难乘 1.5，比困难还难的一档（现在只有红十的“高手”）乘 2，练习和带 Mod 的局不给。只算玩家自己做的，队友做的不算。
+- 给多少：每款在 `games/<代号>/src/coins.ts` 里写两个只看局面的算式，`made(局面)` 是玩家自己做的事到现在一共值多少，`prize(局面)` 是胜利奖励。不带界面，网页和自动对打用同一份。普通难度赢一局约每分钟 200，输了约一半以下；简单乘 0.5，困难乘 1.5，比困难还难的一档（红十、中国象棋、国际象棋的“高手”）乘 2，练习和带 Mod 的局不给。只算玩家自己做的，队友做的不算。
 - 怎么给：网页用 `shared/content/pay.ts` 的 `Pay`。开局 `begin(难度)`，每一步 `made(总数)`（只付新增的，当场进钱包，中途退出也留着，读旧存档不会重复给），结束时 `prize(数目)`（一局一次，玩家什么都没做就不给），再用 `show(元素)` 在结算页写一行“+N 字节币”。这一行放在已有的元素里面，别新开一个区块，不然小屏幕放不下。
 - 看得见的掉落：动作游戏用同一个文件里的 `Drops`，敌人倒下时 `owed += made(...)` 再 `fall(屏幕位置)`，硬币掉出来自己飞向玩家，只是好看，不用去捡。球类和牌类只在结算页写。
 - 数字对不对：`balance.mjs` 用 `tools/auto/tell.mjs` 的 `purse()` 把每分钟赚的交给 `bun run auto`，报告里有“赢一局每分钟赚的字节币”，120 到 380 算正常。改了数字再跑一次。

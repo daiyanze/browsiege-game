@@ -11,7 +11,7 @@ let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const load = async (lines) => { const out = await build({ stdin: { contents: lines, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false }); return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].contents).toString('base64')); };
-const { Board, Game, HOUSE, PLAIN, from, to, turns, tune, decide, lead, SKILLS, game, KIND } = await load("export * from './games/chess/src/rules'; export * from './games/chess/src/bots'; export * from './games/chess/src/game'; export { KIND } from './games/chess/src/mods';");
+const { Board, Game, HOUSE, Mind, PLAIN, from, to, turns, tune, decide, lead, SKILLS, game, KIND } = await load("export * from './games/chess/src/rules'; export * from './games/chess/src/bots'; export { Mind } from './games/chess/src/mind'; export * from './games/chess/src/game'; export { KIND } from './games/chess/src/mods';");
 const name = (s) => 'abcdefgh'[s & 7] + ((s >> 3) + 1), text = (m) => name(from(m)) + name(to(m)) + ['', '', 'n', 'b', 'r', 'q'][turns(m)];
 /** Plays moves such as e2e4 or b7b8q. False at the first that is not allowed. */
 const play = (g, moves) => moves.split(' ').every((t) => { const m = g.moves().find((x) => text(x) === t); return m !== undefined && g.act(g.turn, m); });
@@ -75,6 +75,11 @@ if (part('bots')) {
   const g = Game.start(); play(g, 'e2e4 e7e5 g1f3'); const now = JSON.stringify(g.s), a = decide(g, { ...SKILLS[2], book: false }, 5);
   check('it gives the same answer again and leaves the game alone', a === decide(new Game(JSON.parse(now)), { ...SKILLS[2], book: false }, 5) && JSON.stringify(g.s) === now);
   check('openings differ', new Set(Array.from({ length: 12 }, (_, i) => decide(Game.start(), SKILLS[2], i))).size > 1);
+  // The quick board of the computer against the same known numbers, and it is as before when a move is taken back.
+  const all = (b, d) => { const list = new Int32Array(256), n = b.list(list, false), check = b.check(), was = [b.at.join(), b.low32, b.high32, b.early, b.late, b.phase, b.rights, b.over, b.kings.join()].join(); let sum = 0; for (let i = 0; i < n; i++) if (b.make(list[i], check)) { sum += d > 1 ? all(b, d - 1) : 1; b.undo(list[i]); } return was === [b.at.join(), b.low32, b.high32, b.early, b.late, b.phase, b.rights, b.over, b.kings.join()].join() ? sum : NaN; };
+  for (const [fen, deep, want] of [['r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 3, 97862], ['8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', 4, 43238], ['r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', 3, 9467]]) { const n = all(new Mind().take(Board.read(fen)), deep); check('the board of the computer knows the same rules', n === want, `${n}`); }
+  const trade = (fen, m) => new Mind().take(Board.read(fen)).trade(m);
+  check('a rook for a guarded pawn is a loss, a loose one is not', trade('4k3/2p5/3p4/8/8/8/8/3RK3 w - - 0 1', 3 | (43 << 6)) === -400 && trade('4k3/8/3p4/8/8/8/8/3RK3 w - - 0 1', 3 | (43 << 6)) === 100);
   const base = Game.start('r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1'), turned = Game.start('r3k2r/pppbbppp/2n2q1P/1P2p3/3pn3/BN2PNP1/P1PPQPB1/R3K2R b KQkq - 0 1');
   check('worth the same from both sides', Math.abs(lead(base) + lead(turned)) < 0.001, `${lead(base)} ${lead(turned)}`);
   let won = 0; for (let i = 0; i < 6; i++) { const x = Game.start(); while (!x.s.end) x.act(x.turn, decide(x, SKILLS[x.turn === i % 2 ? 1 : 0], i * 100 + x.s.moves.length)); if (x.s.end.won === i % 2) won++; }
@@ -97,6 +102,10 @@ if (pages.length) {
   const run = {
     async page() {
       const [page] = await open();
+      await page.click('#levels button:nth-child(4)'); await page.reload(); await page.waitForFunction(() => window.chess);
+      check('mouse: the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === 'Expert');
+      await page.click('#start'); await still(page); await page.evaluate(() => { chess.tap(48, true); chess.tap(40, true); }); await page.waitForFunction(() => chess.match.count === 2, null, { timeout: 30000 });
+      check('mouse: the expert answers, from its worker', await page.evaluate(() => chess.skill === 4 && !chess.thinker.broken)); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForFunction(() => window.chess);
       /** Every piece as it is drawn now. */
       const drawn = () => page.evaluate(() => [1, 2, 3, 4, 5, 6].flatMap((p) => [p, -p]).map((p) => chess.view.icon(p, 64).toDataURL()));
       const badger = await drawn(); check('all twelve pieces look different', new Set(badger).size === 12);
@@ -132,7 +141,7 @@ if (pages.length) {
       check('mouse: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async keys() {
-      const [page] = await open(); await page.focus('#start'); await page.keyboard.press('Enter'); check('keys: Enter begins', await page.evaluate(() => chess.mode) === 'play');
+      const [page] = await open(); await page.focus('#levels button:nth-child(4)'); await page.keyboard.press('Enter'); check('keys: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.focus('#levels button:nth-child(2)'); await page.keyboard.press('Enter'); await page.focus('#start'); await page.keyboard.press('Enter'); check('keys: Enter begins', await page.evaluate(() => chess.mode) === 'play');
       const key = async (...all) => { for (const k of all) { await page.keyboard.down(k); await page.waitForTimeout(45); await page.keyboard.up(k); await page.waitForTimeout(30); } };
       await still(page); await key('ArrowUp'); const c = await page.evaluate(() => chess.cursor);
       check('keys: the cursor begins at one’s own', await page.evaluate((c) => chess.match.p.at(c) > 0, c), `${c}`);
@@ -145,6 +154,7 @@ if (pages.length) {
     },
     async pad() {
       const [page, pad] = await open({}, (p) => plug(p));
+      await pad.press('up'); await page.focus('#levels button:nth-child(3)'); await pad.press('right', 'south'); check('pad: the expert is chosen', await page.textContent('#levels [aria-pressed=true]') === 'Expert', await page.textContent('#levels [aria-pressed=true]')); await page.focus('#levels button:nth-child(2)'); await pad.press('south');
       await pad.press('up'); await pad.press('menu'); if (await page.evaluate(() => chess.mode) !== 'play') { await page.focus('#start'); await pad.press('south'); }
       check('pad: it begins', await page.evaluate(() => chess.mode) === 'play'); await still(page); await pad.frames(3);
       await pad.press('up'); const c = await page.evaluate(() => chess.cursor); for (let x = c & 7; x !== 4; x += x < 4 ? 1 : -1) await pad.press(x < 4 ? 'right' : 'left');
@@ -157,6 +167,7 @@ if (pages.length) {
     async touch() {
       for (const [w, h] of [[390, 844], [844, 390]]) {
         const [page] = await open({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), at = `touch ${w}×${h}`;
+        if (await page.isHidden('#levels')) await page.tap('[data-unfold=match]'); await page.tap('#levels button:nth-child(4)'); check(`${at}: a finger chooses the expert`, await page.textContent('#levels [aria-pressed=true]') === 'Expert'); await page.tap('#levels button:nth-child(2)'); if (await page.isVisible('[data-fold-close]')) await page.tap('[data-fold-close]');
         await page.tap('#start'); await still(page); await page.touchscreen.tap(...await spot(page, 52)); await page.touchscreen.tap(...await spot(page, 36)); check(`${at}: a pawn goes where the finger says`, await page.evaluate(() => chess.match.p.at(36)) === 1);
         await mine(page); check(`${at}: the computer answers`, await count(page) === 2); check(`${at}: a square is wide enough for a finger`, await page.evaluate(() => chess.view.u) >= 42, `${await page.evaluate(() => chess.view.u)}`);
         await page.screenshot({ path: `dist/out/chess-touch-${w}.png` });

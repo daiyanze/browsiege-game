@@ -15,6 +15,7 @@ import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, W, placeOf, push, type Chair, type Place } from './hall/plan';
 import { HallMap } from './map';
 import { Den, choice } from './den';
+import { Near } from './near';
 import { Edit } from './edit';
 import { DRINKS, Drinks, picture } from './drinks';
 import { Closet } from './closet';
@@ -106,6 +107,7 @@ function layers(): void {
 function go(to: Screen): void {
   now = to; over = []; before.length = 0;
   if (to !== 'shelf') picking = false;
+  if (to !== 'party') near.look(false);
   layers();
   // The others see who waits with them and who walks through the hall.
   if (company && dens() !== denned) { denned = dens(); company.be(self()); }
@@ -166,7 +168,7 @@ function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
   const on = top().id;
-  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else return false;
+  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
   return true;
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
@@ -430,6 +432,7 @@ const den = new Den({
   play(id, all) { calls = all ? id : ''; location.hash = id; },
 });
 $('denHall').onclick = () => enter();
+$('denLock').onclick = () => { company?.lock(!company.locked); };
 $('denChat').onclick = () => chat(); $('denMic').onclick = () => void talk.mic();
 /** Somebody has pressed start. Whoever waits comes along, and whoever does something else only hears of it. */
 function starts(from: number, id: string): void {
@@ -448,7 +451,17 @@ $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
 $('multi').onclick = () => { closet.drop(); meet('modes'); };
 /** Where one was before one looked for friends. One can also do that when one is in the hall already. */
 let metFrom: 'title' | 'modes' | 'hallway' = 'modes';
-function meet(from: typeof metFrom): void { if (!canMeet) return toast(t().netOnly); metFrom = from; go('party'); typed = ''; code(); say(t().sameNet); }
+function meet(from: typeof metFrom): void { if (!canMeet) return toast(t().netOnly); metFrom = from; go('party'); typed = ''; code(); const sees = near.look(true); $('wayTabs').hidden = !sees; $('joinName').hidden = sees; byNear(sees); housed(); say(sees ? t().nearHow : t().sameNet); }
+/** The rooms that are there, where they can be seen, or the letters of a code. */
+function byNear(list: boolean): void { $('near').hidden = !list; $('typing').hidden = list; $('byList').setAttribute('aria-pressed', String(list)); $('byCode').setAttribute('aria-pressed', String(!list)); }
+const near: Near = new Near((r, locked) => {
+  if (busy) return;
+  if (r.no) { say(t()[r.no]); return sing('back'); }
+  if (!locked) return void meetUp(r.code);
+  // One sees it, but has to have been told the code.
+  byNear(false); typed = ''; code(); say(put(t().nearAsk, { name: r.name })); $('pads').querySelector('button')!.focus({ preventScroll: true });
+});
+$('byList').onclick = () => byNear(true); $('byCode').onclick = () => byNear(false);
 $('multi').hidden = !canMeet;
 if (!canMeet) $('askWay').lastElementChild!.setAttribute('data-t', 'solo');
 const say = (text: string): void => { $('partySay').textContent = text; };
@@ -459,6 +472,7 @@ for (const c of 'BCDFGHJKMNPQRSTVWXZ23456789') { const b = document.createElemen
 function type(c: string): void {
   if (busy) return;
   sing('tick');
+  byNear(false);
   typed = c === '⌫' ? typed.slice(0, -1) : (typed + c).slice(0, 4);
   code();
   if (typed.length === 4) void meetUp(typed);
@@ -473,10 +487,12 @@ function housed(): void {
   $('host').textContent = house ? t().goIn : t().hostDo;
   $('serve').textContent = house ? t().serveStop : t().serve;
   $('serveLine').textContent = t().serveLine;
+  $('serveLock').hidden = !house || !near.sees; $('serveLock').textContent = house?.lock ? t().unlock : t().lock;
   $('serve').hidden = !server; $('serveLine').hidden = !server || !!house;
 }
 server?.on((now) => { house = now; housed(); });
 void server?.now().then((now) => { house = now; housed(); });
+$('serveLock').onclick = () => { if (busy || !house) return; const on = !house.lock; void server?.lock(on); say(on ? t().lockOn : t().lockOff); };
 $('serve').onclick = async () => {
   if (busy || !server) return;
   busy = true; sing('tick');
@@ -484,7 +500,7 @@ $('serve').onclick = async () => {
     if (house) { await server.stop(); say(t().serveOff); }
     else {
       say(t().serving);
-      const s = await server.start({ room: `Browsiege {code} (${put(t().people, { n: '{n}' })})`, open: t().openHall, stop: t().serveStop, quit: t().quit });
+      const s = await server.start({ name: self().name, room: `Browsiege {code} (${put(t().people, { n: '{n}' })})`, open: t().openHall, stop: t().serveStop, quit: t().quit });
       if ('no' in s) { say(s.no === 'blocked' ? t().blocked : t().offline); sing('back'); } else { house = s; housed(); say(put(t().serveOn, { code: s.code })); }
     }
   } catch { say(t().offline); }

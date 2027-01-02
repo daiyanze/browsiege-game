@@ -12,7 +12,7 @@ export function together<P extends Position>(game: BoardGame<P>): BoardOnline<P>
   return {
     seats: [1, 2],
     pick: (raw) => one(raw, CAST) ?? 'badger',
-    opts: (raw) => ({ level: whole(raw?.level, 0, 2) ?? 1, variant: one(raw?.variant, game.variants ?? ['']) ?? game.variants?.[0] ?? '' }),
+    opts: (raw) => ({ level: whole(raw?.level, 0, game.expert ? 3 : 2) ?? 1, variant: one(raw?.variant, game.variants ?? ['']) ?? game.variants?.[0] ?? '' }),
     start(seed, picks, { variant }) { const first = new Rng(seed).int(2); return { game: new Match(game, variant), seats: picks.map((_, i) => (i + first) % 2) }; },
     mover: (m) => m.mover,
     move: (m, seat, a) => m.act(seat, a),

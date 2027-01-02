@@ -1,5 +1,5 @@
 // Computer players against each other: who wins, how long a match is, how it ends, how long the hard one thinks.
-// bun games/xiangqi/tools/balance.mjs [matches] [skill of one] [skill of the other]   (0, 1, 2; -1 does the first thing it may)
+// bun games/xiangqi/tools/balance.mjs [matches] [skill of one] [skill of the other]   (0 to 3; -1 does the first thing it may)
 // They change sides after every match, so that moving first helps both as often.
 import { build } from 'esbuild';
 import { from, purse, tell } from '../../../tools/auto/tell.mjs';
