@@ -1,7 +1,7 @@
 // bun lobby/maker.test.mjs, after `bun build.mjs --lobby --edit`: arranging one's own hall, by mouse, keyboard, touch and gamepad.
 // `quick`, `drag`, `add`, `walls`, `turn`, `keys`, `pad`, `touch`, `saves`, `seeds`, `fits` or `room` runs one part, so that several can
 // run side by side. SHOTS=folder also takes pictures. Seeds alone, without a page: seed.test.mjs.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';

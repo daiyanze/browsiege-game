@@ -1,7 +1,6 @@
 // The patiences: the rules and the solver on their own, then the page.
 // Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `coins`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
 import { build } from 'esbuild';
-import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
@@ -180,7 +179,7 @@ if (part('rules')) {
   check('a game it calls lost is lost', asked === 12 && sure === 12, `${sure} of ${asked}`);
 }
 
-const { chromium, devices } = createRequire('/')('playwright');
+const { chromium, devices } = await import('../../shared/tools/browser.mjs');
 const file = pathToFileURL('dist/patience/index.html').href;
 let browser;
 async function open(opts, ready, url = file) {

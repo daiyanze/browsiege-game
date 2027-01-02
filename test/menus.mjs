@@ -1,7 +1,7 @@
 // The menus that are the same in every game (shared/content/menu.ts), in the games that have them: each option with keys and with a
 // gamepad, a key of its own for what is used often, what fits on which screen, and the letters of the headings.
 // Needs the builds: `bun build.mjs --climb --unpack --admin`. `bun test/menus.mjs climb` tries one game.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
@@ -9,6 +9,7 @@ import { plug } from './gamepad.mjs';
 const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], admin: ['hero'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
+if (process.env.IDS) { console.log('IDS', ...Object.keys(PAGES)); process.exit(); }
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });

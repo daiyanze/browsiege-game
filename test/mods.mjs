@@ -1,7 +1,7 @@
 // Mods in every game that has them: what the samples say is right, and the list and the frame work with a mouse, the keyboard, a
 // finger and a gamepad. `bun test/mods.mjs brawl climb` runs only those. Build them first, with the flag of each.
 // What a game does with a mod's numbers is in its own test.mjs.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +12,7 @@ mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; if (!ok || !process.env.QUIET) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' || (ok && process.env.QUIET) ? '' : `  ${extra}`}`); };
 const asked = process.argv.slice(2), all = readdirSync('games').filter((id) => existsSync(`games/${id}/src/mods.ts`)), games = asked.length ? asked : all;
+if (process.env.IDS) { console.log('IDS', ...games); process.exit(); }
 /** How a round begins in the frame, where it is not a click on #start. */
 const BEGIN = {
   siege: async (f) => f.click('[data-level=shop]'),

@@ -5,7 +5,7 @@
 import { addresses, makeWires } from '../desktop/wires.js';
 import { makeNear } from '../desktop/near.js';
 import { openHouse } from '../shared/online/house.ts';
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';

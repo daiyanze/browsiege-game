@@ -1,7 +1,7 @@
 // The popup tide on its own page, on an emulated phone held upright, with real touches: the
 // stick, taps on cards and buttons, pausing, and a page that must not scroll. The page runs in
 // a sandboxed frame without storage, the strictest place it has to work in.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { extname, resolve } from 'node:path';

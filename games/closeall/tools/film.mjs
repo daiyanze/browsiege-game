@@ -1,6 +1,6 @@
 // Films the side-scroller for its card on the website: eight seconds out of two rounds the computer plays, and a still.
 // bun games/closeall/tools/film.mjs <folder> [language], after `bun build.mjs --closeall`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

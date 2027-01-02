@@ -1,11 +1,12 @@
 // The page of controls in every game: opened the same way by keyboard, finger and gamepad, in five languages, with keys that can be changed.
 // Needs `bun build.mjs --<game>` for each first. `bun test/guide.mjs [game...]`; SHOTS=dir keeps pictures.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 /** What opens a round, how to tell what is going on, and the title and pause pages, where they are not called so. */
 const GAMES = readdirSync('games').filter((id) => existsSync(`games/${id}/page.html`) && readFileSync(`games/${id}/src/main.ts`, 'utf8').match(/gameGuide|guideButtons|boardPage/));
 const asked = process.argv.slice(2), ids = asked.length ? asked : GAMES;
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 let failures = 0;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const LANGS = { zh: '操作', en: 'Controls', fr: 'Commandes', de: 'Steuerung', 'pt-BR': 'Controles' };

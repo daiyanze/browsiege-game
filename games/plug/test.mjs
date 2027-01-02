@@ -1,6 +1,6 @@
 // Pull the plug: the rules on their own, then the page with keys, a mouse, a gamepad and thumbs.
 // Needs `bun build.mjs --plug` first. `rules`, `page` or `sizes` runs one part; they can run side by side.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

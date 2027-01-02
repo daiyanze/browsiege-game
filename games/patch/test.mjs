@@ -113,7 +113,7 @@ if (part('rules')) {
 }
 
 const url = pathToFileURL('dist/patch/index.html').href;
-const { chromium, devices } = only === 'rules' ? {} : await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+const { chromium, devices } = only === 'rules' ? {} : await import('../../shared/tools/browser.mjs');
 const browser = only === 'rules' ? null : await chromium.launch();
 const phones = only === 'rules' ? {} : { upright: devices['iPhone 13'], small: { ...devices['iPhone SE'] }, lying: devices['iPhone 13 landscape'] };
 const START = () => patch.open(new patch.Game(patch.newGame(500, { hero: 'badger', foe: 'shark', hard: 0 })));

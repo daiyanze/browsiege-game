@@ -1,6 +1,6 @@
 // "End Task": the rules on their own, then the page with a keyboard, with thumbs both ways up, with gamepads and in five languages.
 // Needs `bun build.mjs --fighter` first. `rules`, `keys`, `touch`, `pad` or `words` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

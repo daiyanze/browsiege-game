@@ -1,6 +1,6 @@
 // The program for the computer: opens the real one and goes into every game and back. On Linux, after `bun run package linux`.
 // Without a screen: xvfb-run -a bun test/desktop.mjs. `server` runs only the room that needs nobody in it.
-import { _electron } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { _electron } from '../shared/tools/browser.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

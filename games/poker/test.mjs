@@ -146,7 +146,7 @@ if (part('bots')) {
 
 // ---- the page --------------------------------------------------------------------------------------
 if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/poker/index.html').href;
   const FOES = [['octopus', 'reader'], ['pig', 'caller'], ['fox', 'liar'], ['turtle', 'rock'], ['shark', 'hunter']];

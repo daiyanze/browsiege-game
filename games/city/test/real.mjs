@@ -1,5 +1,5 @@
 // Runs the extension on real websites (through the session proxy) for a sanity check.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ const urls = process.argv.slice(2);
 const ext = resolve('dist/extension-test');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'pt-')), {
-  executablePath: '/usr/bin/google-chrome', headless: false,
+  headless: false,
   args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...(proxy ? [`--proxy-server=${proxy}`] : [])],
   viewport: { width: 1360, height: 820 },
 });

@@ -1,8 +1,8 @@
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../../shared/tools/browser.mjs';
 import fs from 'node:fs';
 // usage: bun base.mjs <folder with front.svg, side.svg, back.svg and swing.svg>
 const src=process.argv[2],out0=new URL('out/s/',import.meta.url).pathname;fs.mkdirSync(out0,{recursive:true});
-const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:1000,height:1000}});
 const f=n=>'data:image/svg+xml;base64,'+fs.readFileSync(`${src}/${n}.svg`).toString('base64');
 // majority-vote pixelation of vector art

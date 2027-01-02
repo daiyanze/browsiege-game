@@ -2,7 +2,7 @@
 // Needs the games built (`bun build.mjs --all`, or `--<game>` one by one). `bun test/pay.mjs [game ...]` runs some of them, `rules` only the sums.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync } from 'node:fs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 
 mkdirSync('dist/out', { recursive: true });
 let failures = 0;
@@ -69,6 +69,7 @@ const GAMES = {
   partners: { deed: null, made: 60, end: () => { const g = partners.Game.of([[28, 29], [0, 21], [4, 22], [8, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [28, 29] }); partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); }, prize: 480 },
 };
 const purse = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n - 30);
+if (process.env.IDS) { console.log('IDS', ...Object.keys(GAMES)); process.exit(); }
 const names = Object.keys(GAMES).filter(part).filter((g) => { const there = existsSync(`dist/${g}/index.html`); if (!there) check(`${g}: is built`, false); return there; });
 if (names.length) {
   const browser = await chromium.launch();

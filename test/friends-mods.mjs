@@ -4,7 +4,7 @@
 // is used here too, see two.mjs, and `modded(window)` if it can tell that the numbers are those of its first .json sample.
 // `--touch` is three phones, and with `--wide` they lie on their side, which some games ask for.
 // With `--served` the room is on a server. It knows nothing of mods, so in the frames a player leads as anywhere else.
-import { chromium } from 'playwright-core';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { pageOf } from '../shared/tools/page.mjs';
@@ -14,6 +14,7 @@ import { SEAT } from './seat.mjs';
 let failures = 0;
 const args = process.argv.slice(2), touch = args.includes('--touch'), wide = args.includes('--wide'), served = args.includes('--served'), lang = args.find((a) => a.startsWith('--lang='))?.slice(7) ?? 'zh-CN';
 const named = args.filter((a) => !a.startsWith('--')), ids = named.includes('all') ? readdirSync('games').sort().filter((id) => existsSync(`games/${id}/src/mods.ts`) && existsSync(`games/${id}/online.test.mjs`)) : named.length ? named : ['siege'];
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 const html = { headers: { 'content-type': 'text/html' } };
 const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   const path = new URL(req.url).pathname, file = `dist${path}`;
@@ -24,7 +25,7 @@ const server = Bun.serve({ port: 0, idleTimeout: 0, fetch(req) {
   return existsSync(file) ? new Response(readFileSync(file), { headers: { 'content-type': extname(file) === '.js' ? 'text/javascript' : 'application/octet-stream' } }) : new Response('', { status: 404 });
 } });
 mkdirSync('dist/out/two', { recursive: true });
-const browser = await chromium.launch({ ...(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const id of ids) {
 const kit = await import(resolve(`games/${id}/online.test.mjs`)), start = kit.start ?? (async (f) => { await f.waitForSelector('#start:visible', { timeout: 60000 }); await f.evaluate(() => document.querySelector('#start').click()); });
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); return ok; };

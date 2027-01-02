@@ -2,7 +2,7 @@
 // `bun test/choice.mjs [id...]`, after `bun build.mjs --<id>` for each. Nothing named is every game that uses it.
 //   exactly one is pressed in each group, a press takes another one, the focus stays on it, it is still chosen after
 //   the page was opened again, and something in the save that is not there (any more) does no harm.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +16,7 @@ const ANEW = { fighter: ['kinds', 'dummies'] };
 /** Its animals are on a page of their own, after the title. */
 const AFTER = { plug: async (page) => { await page.click('#start'); } };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
+if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

@@ -1,7 +1,6 @@
 // "占线": its rules, its computer's players, and the page in a real browser.
 //   bun games/busyline/test.mjs [rules|page]     (the page needs dist/busyline: bun build.mjs --busyline)
 import { build } from 'esbuild';
-import { createRequire } from 'node:module';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? `  (${extra})` : ''}`); if (!ok) failures++; };
@@ -314,7 +313,7 @@ if (!['page', 'desk', 'phone'].includes(only)) {
 }
 
 if (only !== 'rules') {
-  const { chromium } = await (async () => { try { return createRequire(import.meta.url)('playwright'); } catch { return import('/opt/node22/lib/node_modules/playwright/index.mjs'); } })();
+  const { chromium } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [], asked = [];
   if (only !== 'phone') {

@@ -2,7 +2,6 @@
 // Needs `bun build.mjs --mahjong` first. `hands`, `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { carpetSeen } from '../../test/carpet.mjs';
 import { steadyWrong, uprightWrong } from '../../test/upright.mjs';
@@ -129,7 +128,7 @@ if (part('bots')) {
 
 const pages = ['page', 'keys', 'pad', 'touch', 'words'].filter(part);
 if (pages.length) {
-  const { chromium, devices } = createRequire('/')('playwright');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch(), url = pathToFileURL('dist/mahjong/index.html').href;
   const open = async (opts = {}, to = url) => { const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(to); return page; };
   const turn = (f) => f.waitForFunction(() => mahjong.mine && !document.querySelector('#hand.dealt'), null, { timeout: 20000 });

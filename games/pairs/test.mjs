@@ -1,6 +1,6 @@
 // Joining pairs: the rules on their own, then the page with mouse and keys, on an emulated phone and with a gamepad.
 // Needs `bun build.mjs --pairs` first. `rules`, `keys`, `look`, `touch`, `pad` or `words` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

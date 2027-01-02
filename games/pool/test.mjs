@@ -1,7 +1,7 @@
 // The billiards: how balls move and the three sets of rules on their own, then the page with a mouse, a gamepad
 // and a finger. Needs `bun build.mjs --pool` first. `rules`, `mouse`, `camera`, `games`, `touch`, `pad`
 // or `sizes` runs one part, `sizes 1` also leaves pictures of every screen in dist/out.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

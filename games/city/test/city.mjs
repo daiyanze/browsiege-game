@@ -1,5 +1,5 @@
 // Drives the game in headless Chrome on local test pages and prints what happened.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve, join, normalize } from 'node:path';
 import { createServer } from 'node:http';
@@ -22,7 +22,7 @@ const server = createServer((req, res) => {
 // Any free port, so that several parts of the suite can run side by side.
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
 const results = {};
 let failures = 0;
 const check = (name, ok, extra = '') => {

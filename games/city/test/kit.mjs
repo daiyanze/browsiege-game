@@ -1,6 +1,6 @@
 // What is brought along from the lobby into the popup tide, on its level page: with keys, with a gamepad and with a finger.
 // Needs `bun build.mjs --web` first. `bun games/city/test/kit.mjs`
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../../shared/tools/browser.mjs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { plug } from '../../../test/gamepad.mjs';

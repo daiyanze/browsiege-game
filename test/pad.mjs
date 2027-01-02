@@ -1,6 +1,6 @@
 // Every game on a page of its own, from the title into a round and out again with nothing but a
 // gamepad. Build first with --test and with the flag of every game below. The name of a game runs only that one.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { existsSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
@@ -12,6 +12,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const only = process.argv[2];
 
 async function game(name, kind, run, size = { width: 1280, height: 760 }) {
+  if (process.env.IDS) return console.log('IDS', name);
   if (only && only !== name) return;
   if (!existsSync(`dist/${name}/index.html`)) { check(`${name} is built`, false); return; }
   const page = await browser.newPage({ viewport: size });
@@ -126,7 +127,8 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
   await play('behind');
 });
 // The city and the popup tide, on a page of somebody else.
-if (!only || only === 'city') {
+if (process.env.IDS) console.log('IDS', 'city');
+else if (!only || only === 'city') {
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1280, height: 760 } });
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(String(e)));

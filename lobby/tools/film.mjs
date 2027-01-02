@@ -2,7 +2,7 @@
 // bun lobby/tools/film.mjs <id,id> [zh,en], after `bun build.mjs`. Needs ffmpeg. The other games have a film.mjs of their own: see lobby/README.md.
 // COVER=1 bun lobby/tools/film.mjs <id,id> zh,en,fr,de,pt makes the covers.
 // The clock of the page is turned by hand, so a slow computer films just as smoothly.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,6 +1,6 @@
 // Popup tide: enters the mode from the menu, plays a run with real key presses, and checks
 // that the shop works, the page and the city come back unharmed, and frames stay cheap.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -50,7 +50,7 @@ if (part('rules')) {
 }
 
 if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/slots/index.html').href;
   const open = async (opts, address = url) => { const page = await (await browser.newContext({ locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); await page.goto(address); await page.waitForSelector('#start', { state: 'visible' }); return page; };

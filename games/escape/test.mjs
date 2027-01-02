@@ -1,6 +1,6 @@
 // The zombie escape: the rules on their own, then the page with a keyboard and on an emulated
 // phone. Needs `bun build.mjs --escape` first. `rules`, `guns`, `shop`, `keys`, `touch`, `maps`, `looks`, `looks2` or `deep` runs one part.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';

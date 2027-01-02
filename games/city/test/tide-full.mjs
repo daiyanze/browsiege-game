@@ -1,6 +1,6 @@
 // The later waves of the popup tide: every foe's trick, the elite, the boss, the new weapons
 // and boosts, and endless mode. The clock is stepped by hand, so a whole run takes seconds.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

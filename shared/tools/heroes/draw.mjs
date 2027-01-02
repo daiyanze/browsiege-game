@@ -2,7 +2,7 @@
 //   bun shared/tools/heroes/draw.mjs [folder for a contact sheet] [--moves | --fight]
 // Needs Playwright, like the tests. The frames are kept in the repository, so a build doesn't.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../browser.mjs';
 import { colorsOf, pixelate, svgOf } from './pixels.mjs';
 import { HEROES } from './shapes.mjs';
 import { moves } from './moves.mjs';

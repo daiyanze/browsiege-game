@@ -13,11 +13,13 @@ const outside = (dir, ...own) => files(dir).flatMap((f) => [...readFileSync(f, '
 const OLD = { busyline: ['games/escape/src/heroes', 'games/unpack/src/arsenal', 'games/unpack/src/data', 'games/unpack/src/sound', 'games/unpack/src/words'] };
 for (const id of readdirSync('games').sort()) { const o = outside(`games/${id}`, 'shared', ...(OLD[id] ?? [])); check(`${id} stands on its own`, !o.length, o.join(' | ')); }
 { const o = outside('shared'); check('shared knows no game', !o.length, o.join(' | ')); }
-if (existsSync('lobby')) { const o = outside('lobby', 'shared'); check('the lobby imports no game', !o.length, o.join(' | ')); }
+if (existsSync('lobby')) { const o = outside('lobby', 'shared').filter((l) => l !== 'lobby/src/server.ts: desktop/wires.js'); check('the lobby imports no game', !o.length, o.join(' | ')); }
 { const o = outside('extension', 'games/city', 'shared'); check('the extension only knows the city', !o.length, o.join(' | ')); }
 
 const all = ['games', 'shared', 'extension'].flatMap(files), text = (f) => readFileSync(f, 'utf8');
-const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && /'syndroo\b/.test(text(f))));
+// What is no page, the server and the lines that find a room, needs parts that no game has any use for.
+const APART = ['house', 'keeper', 'near', 'wires'].map((n) => `shared/online/${n}.ts`);
+const past = all.filter((f) => /(?:from|import)\s*\(?\s*'three/.test(text(f)) || (!f.startsWith('shared/engine/') && (APART.includes(f) ? /'syndroo(?!\/(server|lan)')/ : /'syndroo\b/).test(text(f))));
 check('everybody goes through shared/engine, and nobody knows three.js', !past.length, past.join(' '));
 const reach = all.filter((f) => /stage\.(scene|held|camera)\b|atlas\w*\.map\b/i.test(text(f)));
 check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
@@ -33,5 +35,9 @@ check('nobody reaches into its 3D part', !reach.length, reach.join(' '));
 }
 check('shared/engine only passes it on', files('shared/engine').every((f) => text(f).split('\n').every((l) => !l || /^(\/\/|export \* from 'syndroo(\/solid|\/lan|\/mods)?';)/.test(l))));
 for (const id of readdirSync('games').sort()) if (id !== 'city') { const no = ['page.html', 'build.mjs', 'test.mjs', 'README.md', 'src/main.ts'].filter((f) => !existsSync(`games/${id}/${f}`)); check(`${id} has all its parts`, !no.length, no.join(' ')); }
+{ // Or it runs on one computer only.
+  const own = ['games', 'shared', 'lobby', 'test', 'tools', 'app/test'].flatMap((dir) => readdirSync(dir, { recursive: true }).filter((f) => f.endsWith('.mjs') && !f.includes('node_modules')).map((f) => join(dir, f))).filter((f) => f !== join('shared', 'tools', 'browser.mjs') && /from '[^']*playwright[^']*'|\('[^']*playwright[^']*'\)|executablePath: '\/(opt|usr)/.test(text(f)));
+  check('every test gets its browser from shared/tools/browser.mjs', !own.length, own.join(' '));
+}
 console.log(failures ? `${failures} failed` : 'all passed');
 process.exit(failures ? 1 : 0);

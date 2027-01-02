@@ -1,8 +1,8 @@
 // Eight people at one table pick their teams, on the panel before a round: `bun test/teams.mjs`. The panel is the real one, the
 // game behind it is a stand-in with teams of four, so that they get full. Pictures go to dist/out/teams/.
 import { build } from 'esbuild';
-import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync } from 'node:fs';
+import { chromium } from '../shared/tools/browser.mjs';
+import { mkdirSync } from 'node:fs';
 import { padIn } from './gamepad.mjs';
 
 let failures = 0;
@@ -26,7 +26,7 @@ window.front = (id) => { for (const f of document.querySelectorAll('iframe')) f.
 window.open8 = (n, lang, size) => { for (let i = 0; i < n; i++) { const f = document.createElement('iframe'); f.id = 'f' + i; f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0'; f.src = '/seat#' + i + size + '/' + lang; document.body.append(f); } };
 </script>`;
 const server = Bun.serve({ port: 0, fetch: (r) => new Response(new URL(r.url).pathname === '/seat' ? `<!DOCTYPE html><meta charset="utf-8"><body style="background:#5a7"><script>${page.replaceAll('</script', '<\\/script')}</script>` : HUB, { headers: { 'content-type': 'text/html; charset=utf-8' } }) });
-const browser = await chromium.launch(existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
+const browser = await chromium.launch();
 async function table(n, [width, height], lang = 'zh', size = 4) {
   const p = await browser.newPage({ viewport: { width, height } }), errors = [];
   p.on('pageerror', (e) => errors.push(String(e)));

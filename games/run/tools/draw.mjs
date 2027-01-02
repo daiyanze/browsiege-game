@@ -4,7 +4,7 @@
 // Needs Playwright. The frames are kept in games/run/assets, so a build doesn't.
 // The gun and the arm that holds it are drawn by the game, which turns them where the player aims.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { E, G, K, P, PINK, R, RED, S, W, eye, foot as claws, fuzz } from '../../../shared/tools/heroes/lib.mjs';
 import * as B from './badger.mjs';
 

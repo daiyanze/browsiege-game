@@ -1,6 +1,6 @@
 // Takes the pictures on the cards of games/city/web/arcade.html: a moment of play for each of our mods.
 // bun build.mjs --web && bun games/city/tools/mod-shots.mjs && bun build.mjs --web
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

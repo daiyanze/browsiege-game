@@ -1,6 +1,6 @@
 // Films the poker table for its card on the website: a flop, a raise all the way and the cards on the table, eight seconds, and a still.
 // bun games/poker/tools/film.mjs <folder> [language], after `bun build.mjs --poker`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,6 +1,6 @@
 // bun lobby/tools/hall.mjs, after `bun build.mjs --lobby`: takes the picture of the hall that is shown on the way back from a game,
 // lobby/art/hall-<language>.webp, as its floor has words on it. To be run again when the hall looks different.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, rmSync } from 'node:fs';

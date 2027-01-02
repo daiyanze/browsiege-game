@@ -1,6 +1,6 @@
 // Loads the real extension in Chrome and checks the service-worker flows:
 // start on click, save data, link travel that resumes on the next page, options page.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, normalize, resolve } from 'node:path';
@@ -16,7 +16,7 @@ const server = createServer((req, res) => {
 }).listen(8378);
 const ext = resolve('dist/extension-test');
 const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'pt-')), {
-  executablePath: '/usr/bin/google-chrome', headless: false,
+  headless: false,
   args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   viewport: { width: 1360, height: 820 },
 });

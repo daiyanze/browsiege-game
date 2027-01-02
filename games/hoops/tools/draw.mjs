@@ -1,5 +1,5 @@
 // A picture of all animals of the basketball game, or of all that one of them can do: bun games/hoops/tools/draw.mjs <file.png> [animal]
-import { chromium } from 'playwright-core';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 const [to = '/tmp/hoops.png', who = ''] = process.argv.slice(2);
@@ -27,7 +27,7 @@ globalThis.sheet = async (src, who) => {
   pics.forEach((p, n) => o.drawImage(p, 18 * (who ? 0.6 : 1), 0, 92, 142, (n % across) * 92 * k, Math.floor(n / across) * 142 * k, 92 * k, 142 * k));
   return [out.width, out.height];
 };`, resolveDir: '.', loader: 'ts' }, bundle: true, format: 'iife', write: false });
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }), page = await browser.newPage();
+const browser = await chromium.launch(), page = await browser.newPage();
 page.on('pageerror', (e) => console.log(e.message));
 await page.setContent('<body></body>');
 await page.addScriptTag({ content: code.outputFiles[0].text });

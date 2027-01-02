@@ -2,7 +2,6 @@
 // Needs `bun build.mjs --xiangqi` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
 mkdirSync('dist/out', { recursive: true });
@@ -87,7 +86,7 @@ if (part('bots')) {
 
 const pages = ['page', 'keys', 'pad', 'touch', 'words'].filter(part);
 if (pages.length) {
-  const { chromium, devices } = createRequire('/')('playwright');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch(), url = pathToFileURL('dist/xiangqi/index.html').href;
   const fresh = async (opts = {}) => { const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN', ...opts })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message)); return page; };
   const open = async (opts, to = url) => { const page = await fresh(opts); await page.goto(to); return page; };

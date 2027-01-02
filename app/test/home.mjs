@@ -2,7 +2,7 @@
 // tells of other games, the title, the hall by touch, gamepad and keyboard, and for every game that it opens, starts, stops
 // on a step back and goes back to the hall on the next. `files`, `title`, `hands` or `games` runs one part, and
 // `games 0 5` some of the games, so that several can run side by side. The hall itself is tested by lobby/test.mjs.
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';

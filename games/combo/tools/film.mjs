@@ -1,6 +1,6 @@
 // Films the combo game for its card on the website: eight seconds out of two rounds of bots, and a still.
 // bun games/combo/tools/film.mjs <folder> [language], after `bun build.mjs --combo`. Needs ffmpeg.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../../../shared/tools/browser.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

@@ -1,6 +1,6 @@
 // The cache: the rules by themselves, then the page with a finger, keys and a gamepad. Needs `bun build.mjs --cache`.
 // bun games/cache/test.mjs [rules] [keys] [touch] [pad] [words]
-import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

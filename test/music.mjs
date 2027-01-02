@@ -1,6 +1,6 @@
 // The music of every game that has a src/music.ts: each song is played through once, faster than one hears it, and measured. Then the
 // game itself, which has to be built first: when it plays, rests and is silent. `bun test/music.mjs [id]` runs one game, `bun test/music.mjs out <folder>` also writes the songs as .wav.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from '../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,6 +10,7 @@ let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const out = process.argv[2] === 'out' ? process.argv[3] ?? 'dist/out/music' : '', only = out ? '' : process.argv[2];
 const ids = readdirSync('games').filter((g) => existsSync(`games/${g}/src/music.ts`) && (!only || g === only));
+if (process.env.IDS) { console.log('IDS', ...ids, 'city'); process.exit(); }
 if (!ids.length) { console.log(`no music: ${only}`); process.exit(1); }
 // Another tune over what another game already plays sounds like the same song.
 const sets = new Map();
@@ -17,7 +18,7 @@ for (const id of readdirSync('games').filter((g) => existsSync(`games/${g}/src/m
   const text = readFileSync(`games/${id}/src/music.ts`, 'utf8'), set = [...text.matchAll(/voice: '(\w+)'|beats: (\d)/g)].map((m) => m[1] ?? m[2]).join(' ');
   check(`${id}: its own instruments`, !sets.has(set), sets.get(set)); sets.set(set, id);
 }
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--autoplay-policy=user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });
 
 await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_, i) => i % 3 === lane)) {
   const page = await browser.newPage();

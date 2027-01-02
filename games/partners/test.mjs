@@ -178,7 +178,7 @@ if (part('rules')) {
 }
 
 if (part('page')) {
-  const { chromium, devices } = await import('/opt/node22/lib/node_modules/playwright/index.mjs');
+  const { chromium, devices } = await import('../../shared/tools/browser.mjs');
   const browser = await chromium.launch();
   const url = pathToFileURL('dist/partners/index.html').href;
   const views = { desk: { viewport: { width: 1280, height: 760 } }, upright: devices['iPhone 13'], lying: devices['iPhone 13 landscape'] };
