@@ -328,7 +328,7 @@ if (part('title')) {
     await page.keyboard.press('Escape'); await page.click('#enter');
     await page.locator('#list [data-hero=fox]').click(); check('before the hall one chooses an animal', (await kept(page)).hero === 'fox');
     await page.keyboard.press('e'); await shows(page, '#modes [data-id=cone]'); check('keyboard: and clothes, as at the mirror', await pressed('#slots') === '帽子' && await page.locator('#fitName').innerText() !== '');
-    check('keyboard: alone and together have a key of their own, and the row below names both', await page.locator('#modes :is(#solo, #multi, #askWay) .cap').allInnerTexts().then((t) => t.join()) === '1,2,1,2'); await page.click('#askWay'); check('the button below leads back to them', await focus(page) === 'solo', await focus(page));
+    check('keyboard: alone and together have a key of their own, and the row below names neither', await page.locator('#modes :is(#solo, #multi, #askWay) .cap:visible').allInnerTexts().then((t) => t.join()) === '1,2'); await page.click('#askWay'); check('the button below leads back to them', await focus(page) === 'solo', await focus(page));
     await page.keyboard.press('2'); check('keyboard: 2 is together', await shows(page, '#party')); await page.keyboard.press('Escape'); await page.keyboard.press('1'); check('keyboard: 1 is alone', await shows(page, '#hallway')); await page.keyboard.press('Escape'); await page.click('#setTitle'); await page.click('#enter'); await page.keyboard.press('e');
     await page.locator('#list > :not([hidden])').first().focus(); await page.keyboard.press('ArrowLeft'); check('keyboard: so does going left from the first page', await focus(page) === 'solo', await focus(page));
     await page.keyboard.press('q'); await page.waitForTimeout(400); const one = await page.locator('#list > :not([hidden])').first().getAttribute('data-hero');
@@ -362,7 +362,7 @@ if (part('title')) {
     check(`${kind}: one button goes back`, await page.locator('#set').isHidden() && await focus(page) === 'settings', await focus(page));
     await page.locator('#enter').focus();
     await pad.press(yes);
-    check(`${kind}: the keys below are its buttons`, await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()) === (kind === 'switch' ? 'X,−,L,R,ZL,ZR,B,X,−,A' : 'Y,⧉,LB,RB,LT,RT,B,Y,⧉,A'), await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()));
+    check(`${kind}: the keys below are its buttons`, await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()) === (kind === 'switch' ? 'X,−,L,R,ZL,ZR,B' : 'Y,⧉,LB,RB,LT,RT,B'), await page.locator('#robe .cap:visible').allInnerTexts().then((t) => t.join()));
     const first = await page.locator('#list > :not([hidden])').first().getAttribute('data-hero'); await pad.press('r2'); check(`${kind}: the triggers turn the page of animals`, await page.locator('#list > :not([hidden])').first().getAttribute('data-hero') !== first); await pad.press('l2', 'r1'); check(`${kind}: and the shoulders go on to the clothes`, await page.locator('#slots [aria-pressed=true]').innerText() === 'Head', await page.locator('#slots [aria-pressed=true]').innerText()); await pad.press('l1');
     await page.locator('#list > :not([hidden])').last().focus(); await pad.press('view'); check(`${kind}: from the clothes one button is together`, await shows(page, '#party'));
     await pad.press(no); await pad.press('north'); check(`${kind}: and another is alone`, await shows(page, '#hallway')); await press(page, '#cog', '#setTitle', '#enter', '#multi');
@@ -405,16 +405,16 @@ if (part('keys')) await Promise.all([false, true].map(async (pads) => {
   const hit = async (key, button) => { if (pads) await pad.press(button); else await page.keyboard.press(key); await page.waitForTimeout(120); };
   const here = () => page.evaluate(() => [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1)?.id);
   const caps = () => page.evaluate(() => { const top = [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1); return [...top.querySelectorAll('[data-cap],button .cap')].filter((e) => e.checkVisibility() && !e.closest('#askWay')).map((e) => e.dataset.cap ?? e.textContent).filter(Boolean); });
-  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, all.length > 1 && !twice.length, JSON.stringify(all)); };
+  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, !twice.length, JSON.stringify(all)); };
   if (pads) await pad.press('down');
   await clean('on the title');
-  const bare = await page.$$eval('#title button', (all) => all.filter((b) => b.checkVisibility() && !b.dataset.cap).map((b) => b.id));
-  check(`${name}: all of the title have one`, !bare.length, bare.join());
+  const loud = await page.$$eval('#title button', (all) => all.filter((b) => b.dataset.cap).map((b) => b.id));
+  check(`${name}: what the arrows lead to has none`, !loud.length, loud.join());
   for (const [key, button, to] of [['KeyU', 'view', 'set'], ['KeyR', 'r1', 'board'], ['KeyB', 'r2', 'bank'], ['KeyO', 'l3', 'books'], ['KeyL', 'west', 'shelf'], ['KeyY', 'north', 'shelf'], ['KeyT', 'l2', 'party'], ['KeyF', 'menu', 'modes']]) {
     await hit(key, button); check(`${name}: ${key} or ${button} on the title leads to ${to}`, await here() === to, await here());
     await clean(`on ${to}`);
     if (to === 'modes') { const tint = () => page.$eval('#robe .tints [aria-pressed=true]', (b) => b.dataset.tint), was = await tint(); await hit('KeyB', 'r3'); check(`${name}: the next colour`, await tint() !== was); const n = () => page.$eval('#robe .name input', (i) => i.value), old = await n(); await hit('KeyV', 'l3'); check(`${name}: another name`, await n() !== old); }
-    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); }
+    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); await hit('KeyQ', 'l1'); const all = await page.$$eval('#rows .line', (r) => r.map((e) => [...e.querySelectorAll('.cap')].map((c) => c.textContent))); check(`${name}: a page of the settings lists them all`, all.length > 15 && all.every((c) => c.length && c.every(Boolean)), JSON.stringify(all)); }
     await hit('Escape', 'east'); check(`${name}: and back`, await here() === 'title', await here());
   }
   await hit('KeyT', 'l2'); await hit('Digit1', 'north'); await page.waitForSelector('#den:not([hidden])'); await page.waitForTimeout(150);
@@ -518,7 +518,7 @@ if (part('power')) {
     await ready(page); await pad.press('down'); await page.evaluate(() => document.getElementById('settings').focus()); await pad.press('south');
     for (let i = 0; i < 4; i++) await pad.press('r1');
     check('power: the shoulders of a gamepad turn to it', await page.locator('#rows').getAttribute('data-tab') === 'power');
-    await pad.press('down'); await pad.press('right'); await pad.press('south');
+    await pad.press('down'); await pad.press('right'); await pad.press('right'); check('power: to the side one does not get to the tabs', await page.evaluate(() => !!document.activeElement.closest('#rows'))); await pad.press('south');
     for (const _ of [1, 2]) { await pad.press('down'); await pad.press('south'); }
     check('power: and set it', await set(page) === '60,1.5,true', `${await set(page)} ${await focus(page)}`);
     await page.context().close();

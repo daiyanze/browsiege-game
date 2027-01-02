@@ -340,7 +340,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await page.goto(url);
     await page.waitForTimeout(300);
     await pad.press('up');
-    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
+    check('pad: the title names its buttons', /^[☰+]$/.test(await page.getAttribute('#start', 'data-mn-hint')));
     await page.evaluate(() => document.getElementById('start').focus());
     await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, FULL, FIRST); await pad.frames(2);

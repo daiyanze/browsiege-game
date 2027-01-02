@@ -54,7 +54,7 @@ export class Board {
   show(from = 0): void {
     const t = WORDS[prefs.lang], { rounds, totals } = scores(), ids = Object.keys(totals).filter((g) => totals[g].n && GAMES.some((o) => o.id === g));
     const sum = (k: 'n' | 'w'): number => ids.reduce((n, g) => n + totals[g][k], 0);
-    $('boardName').textContent = this.only ? nameOf(this.only) : t.scores;
+    $('boardName').textContent = this.only ? nameOf(this.only) : ''; // All of them: that is what the page is called.
     $('boardSum').textContent = this.only ? this.record(totals[this.only]) : ids.length ? put(t.sum, { n: sum('n'), w: sum('w') }) : '';
     $('boardAll').setAttribute('aria-pressed', String(this.view === 'all')); $('boardLog').setAttribute('aria-pressed', String(this.view === 'log'));
     const last = (g: string): number => Math.max(0, ...rounds.filter((r) => r.g === g).map((r) => r.t));

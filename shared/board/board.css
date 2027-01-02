@@ -56,7 +56,6 @@ button:disabled{opacity:.4;cursor:default}
 @media(orientation:landscape) and (max-height:500px){.full #game{padding-block:calc(4px + var(--t)) calc(4px + var(--b));grid-template-columns:clamp(112px,20vw,170px) minmax(0,1fr) clamp(104px,18vw,150px)}.full #say{font-size:14px;padding:5px 10px}}
 
 /* ---- the menus, see shared/content/menu.css ---- */
-:root{--mn-ground:var(--back);--mn-ink:var(--text);--mn-plate:color-mix(in srgb,var(--deep) 88%,#0000);--mn-key:color-mix(in srgb,var(--deep) 70%,#fff);--mn-cell:color-mix(in srgb,var(--deep) 74%,#fff);--mn-go:var(--hot);--mn-goink:var(--on-hot);--mn-veil:.82}
 .mn #front{display:flex;justify-content:center;gap:6px;max-width:100%;padding-top:10px}#front canvas{flex:0 1 auto;min-width:0;max-width:calc((100% - 36px)/7);height:auto!important;object-fit:contain}
 .mn .mn-told h3{margin:0;color:var(--mn-mark);font-size:18px}.mn-told article p{margin:0}
 #ask{z-index:3}.mn #ask-how .piece{gap:12px}#ask-how .piece canvas{width:44px!important;height:44px!important}

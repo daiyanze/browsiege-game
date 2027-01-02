@@ -262,7 +262,7 @@ async function touchPart() {
 
 async function padPart() {
   const { page, wrong, extra: pad } = await open({ viewport: { width: 1280, height: 720 } }, url, (p) => plug(p, 'playstation'));
-  await pad.press('up'); check('the page names the buttons of this gamepad', /△/.test(await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' '))));
+  await pad.press('up'); check('the page names the buttons of this gamepad', /Options/.test(await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' '))));
   await page.evaluate(() => document.querySelector('#heroes button').focus()); await pad.press('right'); await pad.press('south'); check('the cross moves and the lower button picks', (await page.getAttribute(tile('croc'), 'aria-pressed')) === 'true');
   { const seen = new Set(), at = () => page.evaluate(() => document.activeElement.ariaLabel); await page.locator(tile('badger')).focus(); for (let row = 0; row < 3; row++) { for (let i = 0; i < 12; i++) { seen.add(await at()); if (i < 11) await pad.press(row % 2 ? 'left' : 'right'); } await pad.press('down'); } check('the cross reaches all 36', seen.size === 36, seen.size); }
   await pad.press('east'); check('the right button takes the last one back', !(await page.isEnabled('#start'))); await page.locator(tile('lemur')).focus(); await pad.press('south');

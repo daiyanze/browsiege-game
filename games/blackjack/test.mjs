@@ -257,7 +257,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     page.on('pageerror', (e) => errors.push(e.message));
     const pad = await plug(page, 'switch');
     await page.goto(url); await page.waitForTimeout(300); await pad.press('up');
-    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
+    check('pad: the title names its buttons', /^[☰+]$/.test(await page.getAttribute('#start', 'data-mn-hint')));
     await page.evaluate(() => document.getElementById('practice').focus()); await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, EVEN, 1, DEAL); await pad.frames(2);
     let a = await now(page); await pad.press('right'); check('pad: the cross changes the bet', (await now(page)).to > a.to);
