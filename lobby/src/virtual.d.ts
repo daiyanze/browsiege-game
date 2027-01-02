@@ -11,3 +11,8 @@ declare module 'virtual:cast' {
 declare module 'virtual:online' {
   export const GAMES: Record<string, import('../../shared/online').Together<any, any>>;
 }
+/** The samples in lobby/mods, and the code for the frame of a mod (mod-frame.ts). The phone app has neither. */
+declare module 'virtual:hall-mods' {
+  export const SAMPLES: { file: string; text: string }[];
+  export const FRAME: string;
+}

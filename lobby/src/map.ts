@@ -1,7 +1,7 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
 import { ATRIUM, CUT, D, DECOR, LOOK, MID, MIDZ, PLACES, ROOM, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
-import { CARPETS, FONT, region, coin, cookie, cup, wheel } from './hall/art';
+import { carpets, FONT, region, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
 export interface Mark { name: string; paint: string; ink: string; cover: CanvasImageSource | null }
@@ -58,7 +58,7 @@ export class HallMap {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     // The three parts as they are, with a line of gold along their edges. Around them is the night.
     g.save(); g.scale(kx, kz);
-    const own = LOOK.carpet ? CARPETS[LOOK.carpet] : null;
+    const own = LOOK.carpet ? carpets(LOOK.carpet) : null;
     if (ROOM) { g.beginPath(); region(g, 0); g.fillStyle = own?.east[0] ?? '#7b2134'; g.fill(); g.strokeStyle = GOLD; g.lineWidth = 0.5; g.stroke(); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.4, D - 4.6, 4.8, 4); }
     else for (const [n, c] of [[2, own?.west[0] ?? '#352b5e'], [1, own?.middle[0] ?? '#5b2a53'], [0, own?.east[0] ?? '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
       // The small games and the sports have a colour of their own, as on the floor itself.

@@ -1,5 +1,6 @@
 import BAYS_OF from './bays.json';
 import OWN from './layout.json';
+import { MADE, glowNo, know, weaveNo, type Glow, type Made, type Weave } from './made';
 // Where everything in the hall is, and how one walks there. One unit is about half as high as an animal is tall.
 // x goes right, z towards the camera. Nothing in here draws, so that friends in the same room can use it later.
 // It is one wide hall: the fountain in the middle with the shop and the desks around it, the bar beside the way from the door, the tables beyond them, and
@@ -145,6 +146,10 @@ export const DECOR_SIZES = {
 } satisfies Record<string, [w: number, d: number, h: number]>;
 export type DecorKind = keyof typeof DECOR_SIZES;
 export interface Decor extends Rect { kind: DecorKind; turn: Turn; /** How large, 1 is as in the table. */ k: number }
+/** The same for whatever there is, also out of mods, or null if it is not known. */
+export const roomFor = (kind: string): readonly [w: number, d: number, h: number] | null => (Object.hasOwn(DECOR_SIZES, kind) ? DECOR_SIZES[kind as DecorKind] : MADE.get(kind)?.size ?? null);
+/** Whether one walks over it, so that it is in nobody's way. */
+export const flat = (kind: string): boolean => kind === 'rug' || (MADE.get(kind)?.size[2] ?? 1) <= 0.35;
 export const DECOR: Decor[] = [];
 /** Free ones, which the edit version can put up. Those along the wall belong to the house. */
 export const PILLARS: { x: number; z: number }[] = [];
@@ -160,6 +165,8 @@ export interface Layout {
   plants?: number[][]; decor?: [kind: string, x: number, z: number, turn: number, k: number][]; pillars?: number[][];
   /** Which set of carpets and which light, by number, as in art.ts and hall.ts. */
   carpet?: number; light?: number;
+  /** What of it comes from mods, each with all that there is to it: the decor, whose kind is its key in made.ts, and carpets or a light instead of those with a number. */
+  made?: Made[]; weave?: Weave; glow?: Glow;
   /** What a shop of one's own has cost while it is being arranged, so that a step back also gives the money back. Never kept. */
   paid?: number;
 }
@@ -174,7 +181,8 @@ const GREEN: [kind: DecorKind, x: number, z: number, k: number][] = [
 const quarter = (n = 0): Turn => (((Math.round(n) % 4) + 4) % 4) as Turn;
 export function arrange(l: Layout): void {
   house(l.house ?? BASE);
-  LOOK.carpet = l.carpet ?? 0; LOOK.light = l.light ?? 0;
+  LOOK.carpet = (l.weave && weaveNo(l.weave, true)) || (l.carpet ?? 0); LOOK.light = (l.glow && glowNo(l.glow, true)) || (l.light ?? 0);
+  for (const m of l.made ?? []) know(m, true);
   // In a larger house what is on the gallery goes outwards with them.
   const all: Place[] = [], [mx, mz] = [BASE.w / 2, BASE.d - BASE.near], usual = ([x, z]: number[]): [number, number] => { const up = part(MID + Math.max(0, Math.abs(x - mx) + more.x) * Math.sign(x - mx), MIDZ + z - mz - more.z) > 0; return [MID + x - mx + (up && Math.abs(x - mx) > 6 ? Math.sign(x - mx) * more.x : 0), MIDZ + z - mz - (up && z - mz < -6 ? more.z : 0)]; };
   if (!ROOM) for (const p of RULES) {
@@ -189,7 +197,7 @@ export function arrange(l: Layout): void {
   const palms = l.plants ?? [];
   DECOR.length = 0;
   for (const [kind, x, z, turn, k] of [...palms.map(([x, z, k]) => ['palm', x, z, 0, k ?? 1.5] as const), ...(l.decor ?? (l.plants || ROOM ? [] : GREEN.flatMap(([kind, x, z, k]) => [-1, 1].map((s) => [kind, MID + s * x, MIDZ + z, 0, k] as [string, number, number, number, number])).filter(([, x, z]) => ![...PLACES, ...VACANT].some((p) => Math.abs(p.x - x) < p.w / 2 && Math.abs(p.z - z) < p.d / 2))))]) {
-    const size = Object.hasOwn(DECOR_SIZES, kind) ? DECOR_SIZES[kind as DecorKind] : null, q = quarter(turn);
+    const size = roomFor(kind), q = quarter(turn);
     if (size) DECOR.push({ kind: kind as DecorKind, x, z, turn: q, k, w: size[q & 1] * k, d: size[1 - (q & 1)] * k });
   }
   PILLARS.splice(0, PILLARS.length, ...(l.pillars ?? []).map(([x, z]) => ({ x, z })));

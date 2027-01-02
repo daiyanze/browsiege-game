@@ -14,6 +14,7 @@ import { Talk, idlePads, within } from './talk';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
 import { D, PLACES, W, arrange, placeOf, push, type Chair, type Layout, type Place, type Zone } from './hall/plan';
 import { seedOf } from './hall/seed';
+import { Addons } from './addons';
 import { Keeps, USUAL } from './keeps';
 import { Own } from './own/own';
 import { Books, fine, time as clockOf } from './own/page';
@@ -76,7 +77,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'den' | 'hallway' | 'make' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts', 'keeps', 'books'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts', 'keeps', 'books', 'addons'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -113,6 +114,7 @@ function go(to: Screen): void {
   // Whoever goes elsewhere leaves off arranging, but for a walk through what they have arranged.
   if (studio.active && to !== 'make' && !(to === 'hallway' && trying)) endMake();
   if (shopIn && (company || (to !== 'hallway' && to !== 'make'))) leaveShop();
+  if (over.includes('addons')) addons?.end('page');
   now = to; over = []; before.length = 0;
   if (to !== 'shelf') picking = false;
   if (to !== 'party') near.look(false);
@@ -132,7 +134,7 @@ function lay(what: Over): void {
   layers();
 }
 function lift(): void {
-  if (over.pop() === 'cast') closet.drop();
+  const shut = over.pop(); if (shut === 'cast') closet.drop(); if (shut === 'addons') addons?.end('page');
   // What was bought in the meantime is there to choose.
   if (over.at(-1) === 'pack') pack.show();
   glass();
@@ -168,7 +170,7 @@ const ASIDE = '.does .aside, .no, .turns, .leaf button';
 const DEEDS: Record<string, [code: string, cap: string, button: PadButton | null]> = {
   about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], one: ['Digit1', '1', 'north'], two: ['Digit2', '2', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'], drop: ['Delete', 'Del', 'l3'],
   // The same as in the menus of the games where they do the same, see shared/content/menu.ts.
-  go: ['KeyF', 'F', 'menu'], set: ['KeyU', 'U', 'view'], mods: ['KeyY', 'Y', 'north'],
+  hall: ['KeyH', 'H', 'l3'], go: ['KeyF', 'F', 'menu'], set: ['KeyU', 'U', 'view'], mods: ['KeyY', 'Y', 'north'],
   meet: ['KeyT', 'T', 'l2'], make: ['KeyH', 'H', 'l1'], games: ['KeyL', 'L', 'west'], scores: ['KeyR', 'R', 'r1'], bank: ['KeyB', 'B', 'r2'], own: ['KeyO', 'O', 'l3'],
   // Where one types the code of a room only letters that are in none do anything else.
   serve: ['KeyU', 'U', 'west'], lock: ['KeyL', 'L', 'l2'], list: ['KeyI', 'I', null], code: ['KeyO', 'O', null],
@@ -754,7 +756,7 @@ function list(what: 'games' | 'mods', at = ''): void {
   go('shelf');
   $('shelf').setAttribute('aria-label', what === 'mods' ? t().modTitle : t().list);
   $('cats').classList.toggle('none', what === 'mods');
-  $('file').hidden = $('guide').hidden = what !== 'mods';
+  $('file').hidden = $('guide').hidden = $('hallMods').hidden = what !== 'mods';
   hint();
   sort('all', tiles.find((x) => x.id === (at || (what === 'games' ? hall?.here?.of ?? prefs.last : ''))) ?? null);
   under.e.focus({ preventScroll: true });
@@ -942,7 +944,7 @@ function show(): void {
   for (const e of all$('[data-m]')) { const text = maker(e.dataset.m as 'title'); if (e.matches('button:not(:has(span))') || !e.matches('button')) e.textContent = text; }
   for (const e of all$('[data-mlabel]')) e.setAttribute('aria-label', maker(e.dataset.mlabel as 'title'));
   $('ownShop').textContent = tells('title'); if (over.includes('books')) books.show(); hud();
-  studio.show(); if (over.includes('keeps')) keeps.show(); if (keeps.editing >= 0) naming();
+  studio.show(); if (over.includes('keeps')) keeps.show(); if (over.includes('addons')) addons?.show(); if (keeps.editing >= 0) naming();
   $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); pack.show(); $('eats').lastElementChild!.textContent = words('eats'); luck.show(); glass();
   hint();
   sign(true);
@@ -1258,7 +1260,7 @@ function plus(id: string, n: number): void {
 /** Arranges the shop. Meanwhile its time stands still. */
 function toShopMake(): void {
   if (studio.active || !shopIn || making) return;
-  arcade.save(); madeFrom = 'hallway'; trying = false; studio.begin(arcade.layout, null, arcade); stands = ''; go('make');
+  arcade.save(); madeFrom = 'hallway'; trying = false; addons?.begin('make'); studio.begin(arcade.layout, null, arcade); stands = ''; go('make');
   const from = ++began; void (async () => { while (making) await new Promise((r) => setTimeout(r, 40)); if (from === began && studio.active) await build(true); })();
 }
 $('shopPace').onclick = () => { paces(); $('shopPace').blur(); }; $('shopDesk').onclick = () => ledger(); $('shopMake').onclick = () => toShopMake(); $('bookShut').onclick = () => back();
@@ -1274,7 +1276,10 @@ const keeps: Keeps = new Keeps({
   arrange: (slot, wear) => toMake(slot, wear),
   worn: () => refit(),
 });
+const addons = IN_APP ? null : new Addons({ say: toast, sing, changed: () => { if (studio.active) studio.modded(); } });
+const toAddons = (): void => { if (!addons) return; lay('addons'); addons.open(); };
 const studio: Maker = new Maker({
+  addons, mods: toAddons,
   pad, nudges, say: toast, sing, named: (id) => GAMES.find((g) => g.id === id)?.name[prefs.lang] ?? told(id)[0],
   front: () => now === 'make' && !over.length && !game,
   games: shopGames.map((g) => g.id), cover: art,
@@ -1298,7 +1303,7 @@ function toMake(slot = keeps.last, wear = false): void {
   keeps.begin(slot); trying = false;
   studio.begin(keeps.of(slot), wear ? () => { if (studio.good) doors(); else toast(maker('mend')); } : null);
   // What is in a slot, or in none, is there before anything has changed.
-  stands = ''; go('make'); naming();
+  stands = ''; addons?.begin('make'); go('make'); naming();
   const from = ++began; void (async () => { while (making) await new Promise((r) => setTimeout(r, 40)); if (from === began && studio.active) await build(true); })();
 }
 let began = 0;
@@ -1306,6 +1311,7 @@ function naming(): void { $('makeSlot').querySelector('span')!.textContent = kee
 /** From now on this is the hall. */
 function doors(): void { keeps.changed((arrange(studio.layout), seedOf())); keeps.wear(keeps.editing); naming(); sing('win'); toast(maker('opened')); }
 function endMake(): void {
+  addons?.end('make');
   if (studio.shop) { studio.end(); trying = false; began++; if (hall) hall.free = null; enters = true; refit(); return; }
   const slot = keeps.editing, good = studio.good; studio.end(); trying = false; keeps.editing = -1; began++;
   // What came from here and is in order goes on being the hall. Otherwise one hears that it is only kept.
@@ -1318,7 +1324,8 @@ function arranging(): void { trying = false; go('make'); studio.show(); }
 $('makeSlot').onclick = () => { lay('keeps'); keeps.open('keeps'); };
 $('trying').onclick = () => arranging();
 $('makeBack').onclick = () => { sing('back'); go(madeFrom); };
-$('keepShut').onclick = () => { sing('back'); lift(); };
+$('keepShut').onclick = $('addonShut').onclick = () => { sing('back'); lift(); };
+$('hallMods').onclick = () => { sing('pick'); toAddons(); };
 $('helpMake').onclick = () => { lift(); toMake(); };
 // A page in an app cannot save a file.
 if (IN_APP) $('seedSave').remove();

@@ -2,6 +2,7 @@
 // to go and what the words are; everything about where things stand is in plan.ts.
 import { Atlas, Blocks, Cards, Shapes, Stage, type Spot } from '../../../shared/engine/solid';
 import * as art from './art';
+import { GLOWS, OWN, UNIT } from './made';
 import { Room, SUN, WHEEL, onFloor, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
@@ -83,6 +84,8 @@ export const LIGHTS: { air: string; sky: string; ground: string; soft: number; s
   { air: '#070a1c', sky: '#a9bcff', ground: '#3b4488', soft: 1.45, sun: '#c7d4ff', hard: 1 },
   { air: '#1a0630', sky: '#e39bff', ground: '#3a5cff', soft: 1.9, sun: '#ff8ad8', hard: 1.5 },
 ];
+/** The one with this number, also out of a mod. */
+export function lights(n: number): (typeof LIGHTS)[number] { const g = GLOWS[n - OWN]; return g ? { air: g.air, sky: g.sky, ground: g.ground, soft: g.soft / UNIT, sun: g.sun, hard: g.hard / UNIT } : LIGHTS[n] ?? LIGHTS[0]; }
 export class Hall {
   readonly me: Body & { y: number } = { ...DOOR, y: 0, way: 2, step: 0, moves: false };
   /** The place one stands in. */
@@ -423,7 +426,7 @@ export class Hall {
   private laid = LOOK.carpet;
   private shine(): void {
     if (this.shone === LOOK.light) return;
-    const { air, ...how } = LIGHTS[LOOK.light]; this.shone = LOOK.light;
+    const { air, ...how } = lights(LOOK.light); this.shone = LOOK.light;
     this.stage.air(air); this.stage.light({ ...how, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
   }
   /** Builds everything again, where plan.ts says now. */

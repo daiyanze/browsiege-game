@@ -2,8 +2,9 @@
 // How a day goes is in sim.ts, what it looks like in page.ts and in the hall. Time only comes from outside, so that tests can set it.
 import { keep, kept } from '../../../shared/engine';
 import { coins, earn, spend } from '../../../shared/content/coins';
-import { CLERK, DAY, DRAW, FAST, FOUND, GAME, GOODS, MATCH, STAGES, USED, close, open, ready, roomOf, spent, step, taken, type Bill, type Room, type Today } from './sim';
+import { CLERK, DAY, DRAW, FAST, FOUND, GAME, MATCH, STAGES, USED, close, goodOf, modded, open, ready, roomOf, spent, step, taken, type Bill, type Room, type Today } from './sim';
 import type { Layout, Zone } from '../hall/plan';
+import { know } from '../hall/made';
 
 export type How = 'fast' | 'real';
 interface Saved {
@@ -34,6 +35,7 @@ export class Own {
     this.s = { stage: w.stage!, fund: num(w.fund, 0), fame: Math.min(100, num(w.fame, 20)), day: num(w.day, 1, 1), clerk: w.clerk === true, how: w.how === 'real' ? 'real' : 'fast', layout: w.layout, since: num(w.since, 0), seen: num(w.seen, 0),
       today: t && Array.isArray(t.guests) && t.bill && Number.isInteger(t.t) ? t : null, bills: Array.isArray(w.bills) ? w.bills.slice(-BILLS) : [], plans: w.plans === true, cup: num(w.cup, -99, -99), drew: w.drew && typeof w.drew.day === 'string' ? { day: w.drew.day, n: num(w.drew.n, 0) } : { day: '', n: 0 } };
     // A house is as large as its stage says, whatever was written down.
+    if (Array.isArray(w.layout.made)) for (const m of w.layout.made) know(m);
     this.s.layout.house = empty(this.s.stage).house; if (this.s.layout.more?.[0]?.[0] !== 'till') (this.s.layout.more ??= []).unshift(...empty(0).more!);
   }
   save(): void { if (this.s) keep('own-shop', this.s); }
@@ -58,14 +60,16 @@ export class Own {
   // ---- money ----
   found(): boolean { if (this.s || !spend(FOUND.price)) return false; this.s = { stage: 0, fund: FOUND.fund, fame: 20, day: 1, clerk: false, how: 'fast', layout: empty(0), today: null, since: 0, seen: 0, bills: [], drew: { day: '', n: 0 } }; this.save(); return true; }
   put(n: number): boolean { n = Math.floor(n); if (!(n > 0) || !spend(n)) return false; this.s!.fund += n; this.save(); return true; }
+  /** With something out of a mod in it a shop goes on as always, but gives nothing back. */
+  get modded(): boolean { return modded(this.layout); }
   /** What may still be taken out today. */
-  get draws(): number { const { drew } = this.s!; return Math.max(0, Math.min(this.fund, DRAW - (drew.day === dayOf(this.clock()) ? drew.n : 0))); }
+  get draws(): number { const { drew } = this.s!; return this.modded ? 0 : Math.max(0, Math.min(this.fund, DRAW - (drew.day === dayOf(this.clock()) ? drew.n : 0))); }
   draw(n: number): number {
     const s = this.s!, day = dayOf(this.clock()); n = Math.floor(Math.min(n, this.draws)); if (!(n > 0)) return 0;
     s.fund -= n; s.drew = { day, n: (s.drew.day === day ? s.drew.n : 0) + n }; earn(n); this.save(); return n;
   }
   get purse(): number { return coins(); }
-  price(of: string): number { const z = this.zones[of]; return z ? GAME[z].price : of.startsWith('carpet') ? 20 : of.startsWith('light') ? 12 : GOODS[of]?.price ?? 0; }
+  price(of: string): number { const z = this.zones[of]; return z ? GAME[z].price : of.startsWith('carpet') ? 20 : of.startsWith('light') ? 12 : goodOf(of)?.price ?? 0; }
   back(of: string): number { return Math.round(this.price(of) * USED); }
   zoneOf(of: string): Zone | undefined { return this.zones[of]; }
 

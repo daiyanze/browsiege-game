@@ -2,12 +2,13 @@
 // house is, and walks about in it. By mouse, finger, keys and gamepad. What comes of it is kept in keeps.ts and sent as a seed
 // (hall/seed.ts). The hall for all is made with it too: `bun lobby/tools/seed.mjs` turns a seed into hall/layout.json.
 import type { Nudges, Pad, PadButton } from '../../shared/engine';
-import { carpet } from '../../shared/content/carpet';
-import { CARPETS } from './hall/art';
-import { LIGHTS, TILT, type Hall } from './hall/hall';
-import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, LOOK, LOOKS, MID, MIDZ, PILLARS, PLACES, RINGS, ROOM, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, sizeOf, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+import { picture, shine, yarns, type Addons } from './addons';
+import { TILT, type Hall } from './hall/hall';
+import { MADE, MOST_MADE, glowNo, weaveNo } from './hall/made';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, LOOK, LOOKS, MID, MIDZ, PILLARS, PLACES, RINGS, ROOM, STAIRS, VACANT, W, arrange, cut, flat, indoors, part, lift, roomFor, sizeOf, type House, type Layout, type Rect, type Turn } from './hall/plan';
 import { MOST, seedOf } from './hall/seed';
 import { maker, type MakerKey } from './maker-words';
+import type { Item, ToolHall } from './mods';
 import { cup } from './hall/art';
 import type { Own } from './own/own';
 import { fine } from './own/page';
@@ -26,12 +27,12 @@ export const TRAY = {
   decor: ['bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug', 'pillar'],
   look: [...Array.from({ length: LOOKS.carpet }, (_, i) => `carpet${i}`), ...Array.from({ length: LOOKS.light }, (_, i) => `light${i}`)],
 } as const;
-type Tab = keyof typeof TRAY | 'game' | 'goods';
+type Tab = keyof typeof TRAY | 'game' | 'goods' | 'mod';
 const FREE: Tab[] = ['place', 'green', 'decor', 'look'];
 /** In a shop of one's own one buys: first the games, and then what goes with them. */
 const SHOP: Tab[] = ['game', 'goods', 'green', 'decor', 'look'];
 const GOODIES = ['snack', 'bar', 'gifts', 'spring', 'sofa', 'sofa2'], STANDS = ['snack', 'bar', 'gifts', 'spring'];
-const TABS: Tab[] = [...FREE, 'game', 'goods'];
+const TABS: Tab[] = [...FREE, 'game', 'goods', 'mod'];
 /** The keys and the buttons of the gamepad for what one can do here, and what is printed on the key. Two of them do one thing with nothing in hand and another with something. */
 export const MAKE: Record<string, [code: string, cap: string, button: PadButton]> = {
   turn: ['KeyR', 'R', 'west'], twice: ['KeyC', 'C', 'north'], drop: ['Delete', 'Del', 'l3'], bigger: ['BracketRight', ']', 'up'], smaller: ['BracketLeft', '[', 'down'],
@@ -60,6 +61,7 @@ export interface Asks {
   /** Makes the hall anew, when the house has another size. */ rebuild(): void;
   /** It looks different now: this is its seed. */ changed(seed: string): void;
   walk(): void; seeds(): void; open(): void; leave(): void;
+  /** The mods, where there can be any, and the page for them. */ addons: Addons | null; mods(): void;
 }
 
 export class Maker {
@@ -126,14 +128,14 @@ export class Maker {
   begin(l: Layout, then: (() => void) | null = null, shop: Own | null = null): void {
     this.shop = shop; this.given = 0; this.leaf = 0; if (!this.tabs.includes(this.tab)) this.tab = this.tabs[0]; if (shop && !shop.room.games.length) this.tab = 'game';
     this.active = true; this.layout = copy(l); this.back = []; this.ahead = []; this.at = this.over = null; this.then = then; this.hall = null; this.pull = this.bear = null;
-    arrange(this.layout); this.cam = { x: MID, z: D / 2, d: -1 }; this.built = JSON.stringify(this.layout.house ?? null); this.show();
+    arrange(this.layout); this.strokes++; this.stood = this.stand(); this.cam = { x: MID, z: D / 2, d: -1 }; this.built = JSON.stringify(this.layout.house ?? null); this.show();
   }
   end(): void { this.bring(); this.active = false; this.hall = null; this.then = null; this.shop = null; }
-  private get tabs(): Tab[] { return this.shop ? SHOP : FREE; }
-  private tray(t: Tab): readonly string[] { return t === 'game' ? this.asks.games : t === 'goods' ? GOODIES : TRAY[t]; }
+  private get tabs(): Tab[] { const all = this.shop ? SHOP : FREE; return this.asks.addons ? [...all, 'mod'] : all; }
+  private tray(t: Tab): readonly string[] { const { addons } = this.asks; return t === 'mod' ? (addons ? ['mods', ...(this.shop ? [] : addons.tools.map((o) => o.key)), ...addons.decor, ...addons.looks] : []) : t === 'game' ? this.asks.games : t === 'goods' ? GOODIES : TRAY[t]; }
   /** So many games fit into two rows of a phone, or one of a larger window. */
   private get fits(): number { return matchMedia('(max-width:760px) and (min-height:481px)').matches ? 10 : 11; }
-  private get leaves(): number { return this.tab === 'game' ? Math.ceil(this.asks.games.length / this.fits) : 1; }
+  private get leaves(): number { return this.tab === 'game' || this.tab === 'mod' ? Math.ceil(this.tray(this.tab).length / this.fits) : 1; }
   /** Whether everybody gets everywhere. Only then the doors open. */
   get good(): boolean { return !this.stuck; }
 
@@ -155,8 +157,13 @@ export class Maker {
   /** Puts up what a tile shows. */
   private take(id: string): void | false {
     this.bring(); this.asks.sing('pick');
-    if (id.startsWith('carpet')) return this.pay(id, LOOK.carpet === Number(id.slice(6))) && this.change(() => { this.layout.carpet = Number(id.slice(6)); this.cost(id); });
-    if (id.startsWith('light')) return this.pay(id, LOOK.light === Number(id.slice(5))) && this.change(() => { this.layout.light = Number(id.slice(5)); this.cost(id); });
+    const { addons } = this.asks, weave = addons?.weave(id), glow = addons?.glow(id);
+    if (id === 'mods') return this.asks.mods();
+    if (id.startsWith('tool:')) return void this.use(id);
+    if (weave) return this.pay(id, LOOK.carpet === weaveNo(weave)) && this.change(() => { this.layout.weave = weave; this.cost(id); });
+    if (glow) return this.pay(id, LOOK.light === glowNo(glow)) && this.change(() => { this.layout.glow = glow; this.cost(id); });
+    if (id.startsWith('carpet')) return this.pay(id, LOOK.carpet === Number(id.slice(6))) && this.change(() => { delete this.layout.weave; this.layout.carpet = Number(id.slice(6)); this.cost(id); });
+    if (id.startsWith('light')) return this.pay(id, LOOK.light === Number(id.slice(5))) && this.change(() => { delete this.layout.glow; this.layout.light = Number(id.slice(5)); this.cost(id); });
     const kind: Kind = (TRAY.place as readonly string[]).includes(id) || GOODIES.includes(id) || this.asks.games.includes(id) ? 'place' : id === 'pillar' ? 'pillar' : 'decor';
     this.add({ kind, of: id, turn: 0, k: id === 'palm' ? 1.5 : 1 });
     if (this.keyed) (document.activeElement as HTMLElement | null)?.blur();
@@ -169,6 +176,65 @@ export class Maker {
     if (good?.from !== undefined && shop.stage < good.from) return say(own('later', { name: this.nameOf(id), stage: own(STAGES[good.from].id) }));
     if (n((o) => o === id) >= mostOf(id, shop.stage)) return say(own('mostOf', { name: this.nameOf(id), n: mostOf(id, shop.stage) }));
     const price = shop.price(id); return price <= shop.fund || say(own('dear', { n: fine(price - shop.fund, true) }));
+  }
+  /** Whether there is room for this much more out of mods. A few kinds of it have to do, and not too much of what is hard to draw. */
+  private holds(more: string[]): boolean {
+    const own = more.filter((k) => MADE.has(k)); if (!own.length) return true;
+    const all = [...DECOR.map((p) => p.kind as string).filter((k) => MADE.has(k)), ...own];
+    if (new Set(all).size > MOST_MADE.kinds) { this.asks.say(maker('madeKinds', { n: MOST_MADE.kinds })); return false; }
+    if (all.reduce((n, k) => n + MADE.get(k)!.pieces, 0) > MOST_MADE.drawn) { this.asks.say(maker('madeMuch')); return false; }
+    return true;
+  }
+
+  // ---- the tools of mods ----
+  /** The brushes that are on. */
+  private brushes = new Set<string>();
+  private used = false;
+  private hallFor(was: Item | null = null, now: Item | null = null): ToolHall {
+    const t = this.thing(this.at), item = (o: { kind: string; x: number; z: number; w: number; d: number }, turn = 0, size = 1) => ({ kind: o.kind, x: round(o.x), z: round(o.z), turn, size, w: round(o.w), d: round(o.d) });
+    const things = [...DECOR.map((p) => item(p, p.turn, p.k)), ...PILLARS.map((p) => item({ ...p, kind: 'pillar', w: 1.1, d: 1.1 }))];
+    return { house: { w: W, d: D }, middle: MID, fountain: [ATRIUM.x, ATRIUM.z], things, at: t?.kind === 'decor' ? t.n : t?.kind === 'pillar' ? DECOR.length + t.n : -1, was, now };
+  }
+  /** A brush goes on or off, everything else is used at once. */
+  private async use(key: string): Promise<void> {
+    const { addons, say, sing } = this.asks, t = addons?.tools.find((o) => o.key === key); if (!addons || !t || this.used) return;
+    if (t.brush) { if (!this.brushes.delete(key)) { this.brushes.add(key); this.stood = this.stand(); say(maker('brushOn', { name: t.name })); } return this.show(); }
+    const was = JSON.stringify(this.layout), hall = this.hallFor(); this.used = true;
+    const says = await addons.call(key, hall, MOST.decor).finally(() => { this.used = false; });
+    // Somebody went on arranging meanwhile, or has left.
+    if (!this.active || JSON.stringify(this.layout) !== was) return;
+    if (!says) { sing('back'); return say(maker(says === null ? 'toolNone' : 'toolBad')); }
+    if (this.obey(says, () => this.settle(was))) sing('land');
+  }
+  /** Does what a tool has answered. False if there is no room for it. */
+  private obey({ add, take }: { add: Item[]; take: number[] }, then: () => void): boolean {
+    if (DECOR.length + PILLARS.length + add.length - take.length > MOST.decor) { this.asks.say(maker('full', { n: MOST.decor })); return false; }
+    if (!this.holds(add.map((p) => p.kind))) return false;
+    const t = this.thing(this.at), n = DECOR.length, gone = new Set(take), deco = this.decor(), posts = this.pillars(), less = (from: number, to: number): number => take.filter((i) => i >= from && i < to).length;
+    // What one holds stays the same one.
+    if (t?.kind === 'decor') this.at = gone.has(t.n) ? null : `decor${t.n - less(0, t.n)}`; else if (t?.kind === 'pillar') this.at = gone.has(n + t.n) ? null : `pillar${t.n - less(n, n + t.n)}`;
+    this.layout.decor = [...deco.filter((_, i) => !gone.has(i)), ...add.filter((p) => p.kind !== 'pillar').map((p): (typeof deco)[number] => [p.kind, p.x, p.z, p.turn, p.size])];
+    this.layout.pillars = [...posts.filter((_, i) => !gone.has(n + i)), ...add.filter((p) => p.kind === 'pillar').map((p) => [p.x, p.z])];
+    then(); return true;
+  }
+  /** All there was when the brushes last had their say. */
+  private stood: Item[] = [];
+  private strokes = 0;
+  private stand(): Item[] { return this.hallFor().things.map(({ kind, x, z, turn, size }): Item => ({ kind, x, z, turn, size })); }
+  /** Tells the brushes what has changed since, if it is one thing. What they do with it belongs to the same step back. */
+  private async brush(): Promise<void> {
+    const { addons } = this.asks; if (!this.brushes.size || !addons || this.shop) return;
+    const mine = ++this.strokes, same = (a: Item, b: Item): boolean => a.kind === b.kind && a.x === b.x && a.z === b.z && a.turn === b.turn && a.size === b.size;
+    for (const key of [...this.brushes]) {
+      const now = this.stand(), was = this.stood.filter((o) => { const i = now.findIndex((p) => same(o, p)); if (i < 0) return true; now.splice(i, 1); return false; });
+      if (was.length > 1 || now.length > 1 || was.length + now.length === 0) break;
+      const says = await addons.call(key, this.hallFor(was[0] ?? null, now[0] ?? null), MOST.decor);
+      // It went on meanwhile. Then the next one tells them of all of it.
+      if (mine !== this.strokes || !this.active) return;
+      const run = !!this.nudged;
+      if (says === undefined) { this.brushes.delete(key); this.asks.say(maker('toolBad')); this.show(); } else if (says) this.obey(says, () => { this.fresh(); if (run) this.nudged = this.at ?? ''; });
+    }
+    this.stood = this.stand();
   }
   private cost(id: string, back = false): void { if (this.shop) this.layout.paid = (this.layout.paid ?? 0) + (back ? -this.shop.back(id) : this.shop.price(id)); }
   /** What a button, a key or the gamepad asks for. */
@@ -245,7 +311,7 @@ export class Maker {
   private things(): Thing[] {
     return [
       ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'spring' ? 3 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : ['bar', 'mirror', 'till', 'snack'].includes(p.of) ? 3.5 : 2.2 })),
-      ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: maker(p.kind), n, h: DECOR_SIZES[p.kind][2] * p.k })),
+      ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: this.nameOf(p.kind), n, h: (roomFor(p.kind)?.[2] ?? 1) * p.k })),
       ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: maker('pillar'), x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
       ...(ROOM ? [] : [{ kind: 'fountain', of: 'fountain', id: 'fountain', name: maker('fountain'), x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 } satisfies Thing]),
     ];
@@ -274,11 +340,13 @@ export class Maker {
   /** After a change: builds the hall again, keeps it, and says what is wrong with it. `was` is the layout before. */
   private settle(was: string): void {
     if (JSON.stringify(this.layout) !== was) { this.back.push(was); this.ahead = []; if (this.back.length > 200) this.back.shift(); }
-    this.fresh();
+    this.fresh(); void this.brush();
   }
   private fresh(): void {
-    this.nudged = '';
-    arrange(this.layout);
+    this.nudged = ''; const l = this.layout, kinds = new Set(l.decor?.map((p) => p[0]).filter((k) => MADE.has(k)));
+    // What comes from a mod goes along with the hall, and nothing that is not there any more.
+    if (kinds.size) l.made = [...kinds].map((k) => { const { name, paint, parts } = MADE.get(k)!; return { name, paint, parts }; }); else delete l.made;
+    arrange(l);
     if (this.shop) { const { paid = 0, ...l } = this.layout; this.shop.arranged(copy(l), paid - this.given); this.given = paid; } else this.asks.changed(seedOf());
     // A house of another size needs another floor, so the whole hall is made anew.
     const house = JSON.stringify(this.layout.house ?? null);
@@ -287,13 +355,13 @@ export class Maker {
   }
   private step(from: string[], to: string[]): void {
     const l = from.pop(); if (l === undefined) return;
-    to.push(JSON.stringify(this.layout)); this.layout = JSON.parse(l); this.asks.sing('tick'); this.fresh();
+    to.push(JSON.stringify(this.layout)); this.layout = JSON.parse(l); this.asks.sing('tick'); this.fresh(); this.strokes++; this.stood = this.stand();
   }
   /** Puts one more there, or as near to it as there is room, and takes hold of it. */
   private add(p: Piece, at: [number, number] = this.aim(), exact = false): void {
     const deco = p.kind !== 'place'; if (deco ? DECOR.length + PILLARS.length >= MOST.decor : PLACES.length + VACANT.length >= MOST.places) return this.asks.say(maker('full', { n: deco ? MOST.decor : MOST.places }));
-    if (!this.pay(p.of)) return;
-    const size = p.kind === 'decor' ? DECOR_SIZES[p.of as DecorKind] : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => t.of !== 'rug');
+    if (!this.pay(p.of) || !this.holds([p.of])) return;
+    const size = p.kind === 'decor' ? roomFor(p.of)! : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => !flat(t.of));
     const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && even({ x, z, w: w + 0.6, d: d + 0.6 }) && !STAIRS.some((s) => meets({ x, z, w, d }, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 3 })) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
     let [x, z] = at.map((n) => Math.round(n * 2) / 2);
     if (!exact || !fits(x, z)) search: for (let far = 0; far < 60; far += 1) for (let i = 0; i < Math.max(1, far * 6); i++) { const a = (i / Math.max(1, far * 6)) * Math.PI * 2, u = Math.round((at[0] + Math.cos(a) * far) * 2) / 2, v = Math.round((at[1] + Math.sin(a) * far) * 2) / 2; if (fits(u, v)) { x = u; z = v; break search; } }
@@ -379,14 +447,14 @@ export class Maker {
     const R = RINGS[2], [w, d] = [at ?? (side === 'west' ? MID - R.x : MID + R.x), at ?? (side === 'north' ? MIDZ - R.z : D - 0.6)];
     return side === 'west' || side === 'east' ? [[w, MIDZ - 12], [w, MIDZ + END]] : [[MID - 18, d], [MID + 18, d]];
   }
-  private nameOf(of: string): string { return of === 'free' || of.startsWith('sofa') ? maker(of as MakerKey) : this.asks.named(of); }
+  private nameOf(of: string): string { return MADE.has(of) ? this.asks.addons?.nameOf(of) ?? MADE.get(of)!.name : of === 'free' || of.startsWith('sofa') || Object.hasOwn(DECOR_SIZES, of) ? maker(of as MakerKey) : this.asks.named(of); }
   /** What overlaps, stands in the way of the stairs, half on the gallery, or cannot be reached. */
   private same = '';
   private changes = 0;
   private said: string[] = [];
   private judge(): void {
     this.changes++;
-    const all = this.things().filter((t) => t.of !== 'rug'), said: string[] = (this.said = []), bad = (this.bad = new Set<string>()), lost = cut();
+    const all = this.things().filter((t) => !flat(t.of)), said: string[] = (this.said = []), bad = (this.bad = new Set<string>()), lost = cut();
     for (const p of lost) { bad.add(p.id); said.push(maker('cut', { a: this.nameOf(p.of) })); }
     this.stuck = lost.length > 0;
     all.forEach((a, i) => { for (let j = i + 1; j < all.length; j++) if (meets(a, all[j])) { bad.add(a.id).add(all[j].id); said.push(maker('overlap', { a: a.name, b: all[j].name })); } });
@@ -399,10 +467,12 @@ export class Maker {
   show(): void {
     if (!this.active) return;
     const t = this.thing(this.at); this.changes++;
-    TABS.forEach((k, i) => { const b = $('makeTabs').children[i]; (b as HTMLElement).hidden = !this.tabs.includes(k); (b as HTMLElement).style.order = String(this.tabs.indexOf(k)); b.textContent = k === 'game' || k === 'goods' ? own(`tab_${k}`) + (k === 'game' && k === this.tab && this.leaves > 1 ? ` ${this.leaf + 1}/${this.leaves}` : '') : maker(`tab_${k}`); b.setAttribute('aria-pressed', String(k === this.tab)); });
+    TABS.forEach((k, i) => { const b = $('makeTabs').children[i]; (b as HTMLElement).hidden = !this.tabs.includes(k); (b as HTMLElement).style.order = String(this.tabs.indexOf(k)); b.textContent = (k === 'game' || k === 'goods' ? own(`tab_${k}`) : maker(`tab_${k}`)) + ((k === 'game' || k === 'mod') && k === this.tab && this.leaves > 1 ? ` ${this.leaf + 1}/${this.leaves}` : ''); b.setAttribute('aria-pressed', String(k === this.tab)); });
     this.leaf = Math.min(this.leaf, this.leaves - 1);
-    const now = this.tab === 'game' ? this.asks.games.slice(this.leaf * this.fits, (this.leaf + 1) * this.fits) : this.tray(this.tab), { shop } = this;
+    if (this.tab === 'mod') this.more();
+    const now = this.tab === 'game' || this.tab === 'mod' ? this.tray(this.tab).slice(this.leaf * this.fits, (this.leaf + 1) * this.fits) : this.tray(this.tab), { shop } = this;
     for (const b of this.tiles) { const id = b.dataset.make!; b.hidden = !now.includes(id); if (b.hidden) continue; const pic = b.firstElementChild as HTMLElement; if (pic.className === 'game') pic.style.backgroundImage = `url(${this.asks.cover(id)})`;
+      if (this.tab === 'mod') { b.children[1].textContent = id === 'mods' ? maker('modsTile') : this.asks.addons!.nameOf(id); b.children[2].textContent = shop && id !== 'mods' ? fine(shop.price(id)) : ''; const on = this.worn(id); if (on === null) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(on)); b.classList.toggle('dear', !!shop && id !== 'mods' && shop.price(id) > shop.fund); continue; }
       b.children[1].textContent = id in DECOR_SIZES || (TRAY.place as readonly string[]).includes(id) || this.tab === 'look' || id === 'pillar' ? maker(id as MakerKey) : id === 'gifts' ? own('giftsTile') : this.nameOf(id);
       b.children[2].textContent = shop ? fine(shop.price(id)) : ''; b.classList.toggle('dear', !!shop && shop.price(id) > shop.fund); if (this.tab === 'look') b.setAttribute('aria-pressed', String(id === `carpet${LOOK.carpet}` || id === `light${LOOK.light}`)); }
     $('makeTiles').dataset.tab = this.tab;
@@ -417,16 +487,33 @@ export class Maker {
     $('makeSaid').hidden = !n; $('makeSaid').textContent = this.said.slice(0, 2).join(' · ') + (n > 2 ? ` · +${n - 2}` : '');
   }
 
+  /** Whether what a tile of a mod stands for is on, or null if that makes no sense. */
+  private worn(id: string): boolean | null { const a = this.asks.addons!, w = a.weave(id), g = a.glow(id); return w ? LOOK.carpet === weaveNo(w) : g ? LOOK.light === glowNo(g) : a.tools.find((t) => t.key === id)?.brush ? this.brushes.has(id) : null; }
+  /** Makes the tiles for what has come with mods, in their order. */
+  private more(): void {
+    const all = this.tray('mod'), a = this.asks.addons!;
+    for (const id of all) if (!this.tiles.some((b) => b.dataset.make === id)) {
+      const b = document.createElement('button'), e = id.startsWith('tool:') ? a.tools.find((t) => t.key === id)!.about : '';
+      b.dataset.make = id; if (e) b.title = e; b.append(picture(id, a), document.createElement('span'), document.createElement('em')); b.onclick = (ev) => { this.take(id); if (ev.detail) b.blur(); };
+      this.tiles.push(b);
+    }
+    // Those of the mod page are the last ones, in the order of the mods.
+    const mine = this.tiles.filter((b) => all.includes(b.dataset.make!)).sort((x, y) => all.indexOf(x.dataset.make!) - all.indexOf(y.dataset.make!)), focus = document.activeElement;
+    if (mine.some((b, i) => $('makeTiles').children[$('makeTiles').children.length - mine.length + i] !== b)) { this.tiles = [...this.tiles.filter((b) => !mine.includes(b)), ...mine]; $('makeTiles').append(...mine); if (mine.includes(focus as HTMLButtonElement)) (focus as HTMLElement).focus({ preventScroll: true }); }
+  }
+  /** Other mods are on now. */
+  modded(): void { for (const k of this.brushes) if (!this.asks.addons?.tools.some((t) => t.key === k)) this.brushes.delete(k); this.show(); }
+
   // ---- the mouse, fingers and keys ----
   /** What is under a point: small things first, then what stands nearest, then the rugs. */
   private hit(px: number, py: number): Thing | null {
     const h = this.hall; if (!h) return null;
     let best: Thing | null = null, least = -Infinity;
     for (const t of this.things()) {
-      const small = t.kind === 'decor' || t.kind === 'pillar', flat = t.of === 'rug', back = small || t.turn ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.of === 'bar' ? 6.2 : t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
+      const small = t.kind === 'decor' || t.kind === 'pillar', low = flat(t.of), back = small || t.turn ? t.z : t.z - t.d / 2 + 0.4, y = lift(t.x, t.z), wide = small ? t.w / 2 : Math.min(t.of === 'bar' ? 6.2 : t.id === 'fountain' ? 2.5 : 2.3, t.w / 2);
       const a = h.stage.spot(t.x - wide, y + t.h, back), b = h.stage.spot(t.x + wide, y, back), [gx, gz] = h.floor(px, py, y);
-      const stands = !flat && !!a && !!b && px > a[0] - 3 && px < b[0] + 3 && py > a[1] && py < b[1] + 3, lies = Math.abs(gx - t.x) < t.w / 2 && Math.abs(gz - t.z) < t.d / 2;
-      const rank = stands ? (small ? 2000 : 1000) + t.z : lies ? (flat ? 0 : t.z) : -Infinity;
+      const stands = !low && !!a && !!b && px > a[0] - 3 && px < b[0] + 3 && py > a[1] && py < b[1] + 3, lies = Math.abs(gx - t.x) < t.w / 2 && Math.abs(gz - t.z) < t.d / 2;
+      const rank = stands ? (small ? 2000 : 1000) + t.z : lies ? (low ? 0 : t.z) : -Infinity;
       if (rank > least) { least = rank; best = t; }
     }
     return best;
@@ -551,7 +638,7 @@ export class Maker {
     this.put(t.id, t.x + x, t.z + z);
     if (JSON.stringify(this.layout) === was) return;
     if (!run) { this.back.push(was); this.ahead = []; }
-    this.fresh(); this.nudged = t.id;
+    this.fresh(); this.nudged = t.id; void this.brush();
     const o = this.thing(t.id)!, s = this.hall?.spot(o.x, o.z); if (s && !this.inView(s, 80)) this.pan(x, z);
   }
   /** Lets go of it. */
@@ -633,7 +720,6 @@ function sketch(id: string): HTMLCanvasElement {
 /** A piece of the carpet, or the light as it falls. */
 function swatch(id: string): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, i = Number(id.at(-1)); c.width = 180; c.height = 120;
-  if (id.startsWith('carpet')) { g.scale(40, 40); carpet(g, 0, 0, 4.5, 3, CARPETS[i].east); g.globalAlpha = 1; for (const [n, k] of (['west', 'middle', 'puzzle', 'sport'] as const).entries()) { g.fillStyle = CARPETS[i][k][0]; g.fillRect(n * 1.125, 2.55, 1.125, 0.45); } return c; }
-  const l = LIGHTS[i], r = g.createRadialGradient(90, 20, 6, 90, 50, 120); r.addColorStop(0, '#fff'); r.addColorStop(0.18, l.sun); r.addColorStop(0.5, l.ground); r.addColorStop(1, l.air); g.fillStyle = r; g.fillRect(0, 0, 180, 120);
+  if (id.startsWith('carpet')) yarns(g, i); else shine(g, i);
   return c;
 }

@@ -3,6 +3,9 @@
 import { DECOR, DECOR_SIZES, PILLARS, PLACES, VACANT, W, D, LOOK, arrange } from './src/hall/plan.ts';
 import { MOST, readLayout, readSeed, renew, seedOf } from './src/hall/seed.ts';
 import OWN from './src/hall/layout.json';
+import { readFileSync } from 'node:fs';
+import { GLOWS, MADE, OWN as OWN_NO, WEAVES, madeKey, wrongMade } from './src/hall/made.ts';
+import { broughtBy, heard, readMod } from './src/mods.ts';
 
 // The words ask which language there is, and what knows that needs a page.
 Bun.plugin({ name: 'prefs', setup(b) { b.onLoad({ filter: /lobby\/src\/prefs\.ts$/ }, () => ({ contents: "export const prefs = { lang: 'zh' };", loader: 'js' })); } });
@@ -70,6 +73,32 @@ check('a very long text is not read to its end', (() => { const t = performance.
 
 check('the layouts of the first editor', readLayout('abc\n{"plants":[[30,60,1.5]]}')?.plants.length === 1 );
 check('and what is none', readLayout('{') === null && readLayout('{"move":{"bar":["a",1]}}') === null && readLayout('{"house":{"w":9999,"d":1,"near":1}}') === null && readLayout('{}') === null);
+
+// What comes from mods goes along in the seed.
+{ const sample = readMod(readFileSync('lobby/mods/neon-night.json', 'utf8')); check('the sample with decor is in order', !Array.isArray(sample), JSON.stringify(sample).slice(0, 300));
+  const b = broughtBy(sample, 'zh'), put = b.decor.map(([, key], i) => [key, 40 + i * 6, 60, i % 4, 1 + i / 10]), all6 = b.decor.map((d) => d[3]), l = { ...OWN, made: all6, decor: [['palm', 30, 60, 0, 1], ...put], weave: b.carpets[0][2], glow: b.lights[0][2] };
+  const s = trip('a hall with everything from a mod in it', l); check('is still one message', s.length < 1100, s.length);
+  const one = seed({ ...OWN, made: [all6[0]], decor: [put[0]] }); check('one piece of decor costs little', one.length - seed({ ...OWN, decor: [] }).length < 230, one.length - seed({ ...OWN, decor: [] }).length);
+  check('what does not stand there is not in it', seed({ made: all6 }) === seed({}));
+  const was = DECOR.length; MADE.clear(); WEAVES.length = GLOWS.length = 0; arrange({}); const got = readSeed(s); arrange(got.layout);
+  check('whoever has no mod sees the same', got.lost === 0 && DECOR.filter((p) => MADE.has(p.kind)).length === 6 && LOOK.carpet === OWN_NO && LOOK.light === OWN_NO && seedOf() === s, `${was} ${DECOR.length}`);
+  check('with its name', MADE.get(put[0][0])?.name === '霓虹拱门');
+  // As above: never change this one.
+  const SENT = 'BH2-6egr9MxnAoqCGwr05RvxjuaBn933F-4HUlKzep0qm3g4FmMez6+xflp4VbzhwJd66VrtyL0ehi6AHWx9AyqoF2ERPFWeq2oZM6GH+3jqO20-+f9xFkUmPrOgZttqdEt3IMBZb+Qcmaxv37NaSraUabNlDhw37kPB8ZbX9d8HbKbN2F-eLNr1u4DwCOTJYpT8MyO8auytcR4QM5ZzrnD5ll5EyW-r3mhfYad9WNXgC-yq-G3UH2nXR7VoJR53+AP5wB+g', old = readSeed(SENT); check('a seed with things from a mod that was sent once still opens', typeof old !== 'string' && old.layout.made.length === 2 && old.layout.weave.yarns[0][0] === '#1a2260' && (arrange(old.layout), DECOR.filter((p) => MADE.has(p.kind)).length === 2), old);
+  // Any decor there could be.
+  let n = 11; const dice = (k) => { n = (n * 16807) % 2147483647; return n % k; }, hex = () => `#${(dice(1 << 24)).toString(16).padStart(6, '0')}`, wrong = [], tried = [];
+  for (let i = 0; i < 300; i++) { const paint = Array.from({ length: 1 + dice(12) }, hex), m = { name: ['灯', 'Neon é', '🎈x', 'a'][i % 4], paint, parts: Array.from({ length: 1 + dice(8) }, () => { const s = dice(4); return { s, at: [dice(81) - 40, dice(60), dice(81) - 40], size: Array.from({ length: s === 3 ? 4 : 3 }, () => 1 + dice(40)), ink: Array.from({ length: 1 + dice(6) }, () => dice(paint.length)), top: dice(paint.length + 1) - 1, twin: !dice(2), thin: s === 3 && !dice(2), grid: dice(3) ? null : [1 + dice(3), 1 + dice(3), 1, dice(21) - 10, dice(10), dice(21) - 10], ends: s === 3 ? [dice(20) - 10, 11 + dice(40)] : null }; }) };
+    if (wrongMade(m)) continue; tried.push(i); const l2 = { made: [m], decor: [[madeKey(m), 50, 50, i % 4, 1]], pillars: [] }, s2 = seed(l2), g = readSeed(s2); if (typeof g === 'string' || JSON.stringify(g.layout.made) !== JSON.stringify([m]) || readSeed(s2.slice(0, -3)) !== 'broken') wrong.push(`${i} ${typeof g === 'string' ? g : ''}`); }
+  check('decor by chance comes out as it was', !wrong.length && tried.length > 100, `${tried.length} ${wrong.slice(0, 5).join()}`);
+  { const t = [...s], odd = []; for (let i = 4; i < t.length; i += 7) { const c = t[i]; t[i] = c === 'A' ? 'B' : 'A'; const g = readSeed(t.join('')); if (typeof g !== 'string') odd.push(i); t[i] = c; } check('a wrong letter in it is found out', !odd.length, odd.join()); }
+  // What is wrong with a mod is said, and where.
+  const base = JSON.parse(readFileSync('lobby/mods/neon-night.json', 'utf8')), with1 = (f) => { const m = structuredClone(base); f(m); const r = readMod(JSON.stringify(m)); return Array.isArray(r) ? r.map((x) => `${x.at} ${x.text}`).join('; ') : 'fine'; }, part = (o) => with1((m) => { m.decor = { thing: { name: 'x', parts: [{ shape: 'box', at: [0, 0, 0], size: [1, 1, 1], color: '#ffffff', ...o }] } }; });
+  const says = [[part({}), 'fine'], [part({ color: 'red' }), 'decor.thing.parts[0].color'], [part({ size: [1, 1] }), 'needs 3'], [part({ shape: 'ball' }), 'shape'], [part({ at: [0, 99, 0] }), 'at'], [part({ size: [14, 1, 1], at: [5, 0, 0] }), 'larger than'], [part({ repeat: [12, 12, 12] }), 'more than 150'], [with1((m) => { m.extra = 1; }), 'extra'], [with1((m) => { delete m.id; }), 'id'], [with1((m) => { m.api = 2; }), 'api'], [with1((m) => { m.decor = {}; m.carpets = {}; m.lights = {}; }), 'brings nothing'], [with1((m) => { m.tools = { aa: { name: 'a', run: 'x' } }; }), 'tools.aa.run']];
+  for (const [said, want] of says) check(`a mod is looked at: ${want}`, want === 'fine' ? said === 'fine' : said.includes(want), said); check('and what is no mod', Array.isArray(readMod('{')) && Array.isArray(readMod('[]')) && Array.isArray(readMod('null')));
+  // What a tool answers is not believed either.
+  const hall = { house: { w: 125, d: 89 }, things: [{}, {}] }, kinds = (k) => (k === 'palm' ? k : null), h = (v) => JSON.stringify(heard(v, hall, kinds, 5));
+  check('answers of tools are looked at', h(null) === 'null' && h('x') === 'null' && h({ add: 5, take: 'x' }) === 'null' && h({ take: [1, 1, 7, -1, 0.5] }) === '{"add":[],"take":[1]}' && h([{ kind: 'palm', x: 1.234, z: 2, turn: -1, size: 99 }]) === '{"add":[{"kind":"palm","x":1.2,"z":2,"turn":3,"size":2.5}],"take":[]}' && h([{ kind: '__proto__', x: 1, z: 1 }, { kind: 'palm', x: NaN, z: 1 }, { kind: 'palm', x: 500, z: 1 }, null]) === 'null' && heard(Array.from({ length: 99 }, () => ({ kind: 'palm', x: 1, z: 1 })), hall, kinds, 5).add.length === 5);
+}
 
 const bad = Object.entries(ALL_WORDS).filter(([, w]) => w.length !== 5 || w.some((s) => !s.trim()) || new Set(w.map((s) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join())).size > 1).map(([k]) => k);
 check('every word is there in five languages, with the same gaps', !bad.length && Object.keys(ALL_WORDS).length > 80, bad.join());

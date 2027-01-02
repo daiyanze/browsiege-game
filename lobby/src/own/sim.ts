@@ -2,7 +2,8 @@
 // Only numbers: no page, no clock and no chance but that of the day, so that a day always goes the same way from where it is.
 // Money is counted in parts of a coin here; only what is shown, kept in a bill or paid out is whole.
 // The lobby shows it (own.ts), and `bun lobby/tools/own.mjs` has the computer run a shop for a hundred days to see whether the numbers are fair.
-import { DECOR_SIZES, type DecorKind, type Layout, type Zone } from '../hall/plan';
+import { MADE } from '../hall/made';
+import { flat, roomFor, type Layout, type Zone } from '../hall/plan';
 
 /** A day is this many steps, one for each minute. */
 export const DAY = 1440;
@@ -35,6 +36,10 @@ export const GOODS: Record<string, { price: number; wage?: number; from?: number
   palm: { price: 6, charm: 1.6 }, ball: { price: 5, charm: 1.3 }, cactus: { price: 3, charm: 0.8 }, fern: { price: 5, charm: 1.2 }, flowers: { price: 8, charm: 2 }, hedge: { price: 8, charm: 1.8 }, tree: { price: 13, charm: 3 },
   bench: { price: 12, seats: 2, charm: 0.8 }, lamp: { price: 7, charm: 1.7 }, ropes: { price: 6, charm: 1.1 }, stand: { price: 9, charm: 1.9 }, tank: { price: 30, charm: 5.5 }, statue: { price: 36, charm: 6.5 }, divider: { price: 11, charm: 2 }, rug: { price: 10, charm: 2.2 }, pillar: { price: 15, charm: 2 },
 };
+/** The same for what comes from a mod: the larger, the dearer, and as nice as what else there is for that money. */
+export function goodOf(of: string): (typeof GOODS)[string] | undefined { const m = MADE.get(of); if (!m) return GOODS[of]; const [w, d, h] = m.size, price = Math.round(Math.max(5, Math.min(60, 4 + w * d * 0.7 + w * h * 0.9))); return { price, charm: Math.round(price * 1.8) / 10 }; }
+/** Whether something in it comes from a mod. */
+export const modded = (l: Layout): boolean => !!l.weave || !!l.glow || !!l.decor?.some(([k]) => MADE.has(k) || k.startsWith('made:'));
 /** Somebody who helps: what is broken goes again within the hour, and guests are looked after. */
 export const CLERK = { from: 1, mood: 4 };
 /** A day on which one game is played for a cup: more people come in the evening, twice as many can play it, and they pay more. */
@@ -45,14 +50,14 @@ const FIX = 5, TWO = 2;
 
 /** What of a shop counts, out of its layout. */
 export interface Room { stage: number; games: { id: string; of: string; zone: Zone }[]; seats: number; /** What sells something, by the name of the place. */ sells: { id: string; of: string }[]; charm: number; /** How many people there is room for. */ room: number; clerk: boolean }
-const sizeOf = (of: string): number => (of.startsWith('sofa') ? 47 : of === 'bar' ? 67 : of === 'snack' ? 18 : of === 'gifts' ? 64 : of === 'spring' ? 72 : of in DECOR_SIZES ? DECOR_SIZES[of as DecorKind][0] * DECOR_SIZES[of as DecorKind][1] * (of === 'rug' ? 0 : 1) : of === 'pillar' ? 2 : 47);
+const sizeOf = (of: string): number => (of.startsWith('sofa') ? 47 : of === 'bar' ? 67 : of === 'snack' ? 18 : of === 'gifts' ? 64 : of === 'spring' ? 72 : roomFor(of) ? roomFor(of)![0] * roomFor(of)![1] * (flat(of) ? 0 : 1) : of === 'pillar' ? 2 : 47);
 /** `zones` says what kind every game is. */
 export function roomOf(stage: number, l: Layout, clerk: boolean, zones: Record<string, Zone>): Room {
   const { w, d } = STAGES[stage], r: Room = { stage, games: [], seats: 0, sells: [], charm: 0, room: 0, clerk }; let space = w * d, charm = 0;
   const had: Record<string, number> = {};
   const add = (of: string, id: string, k = 1): void => {
     space -= sizeOf(of) * k * k; if (zones[of]) { r.games.push({ id, of, zone: zones[of] }); return; }
-    const g = GOODS[of]; if (!g) return; r.seats += g.seats ?? 0; if (g.sells) r.sells.push({ id, of });
+    const g = goodOf(of); if (!g) return; r.seats += g.seats ?? 0; if (g.sells) r.sells.push({ id, of });
     // The fifth of the same plant says less than the first.
     const n = (had[of] = (had[of] ?? 0) + 1); charm += (g.charm ?? 0) / (1 + (n - 1) * 0.25);
   };
@@ -63,7 +68,7 @@ export function roomOf(stage: number, l: Layout, clerk: boolean, zones: Record<s
 }
 /** What everything in it has cost. */
 export function worth(l: Layout, zones: Record<string, Zone>): number {
-  const of = (id: string): number => (zones[id] ? GAME[zones[id]].price : GOODS[id]?.price ?? 0);
+  const of = (id: string): number => (zones[id] ? GAME[zones[id]].price : goodOf(id)?.price ?? 0);
   return [...(l.more ?? []), ...(l.decor ?? [])].reduce((n, [id]) => n + of(id as string), 0) + (l.pillars?.length ?? 0) * of('pillar');
 }
 

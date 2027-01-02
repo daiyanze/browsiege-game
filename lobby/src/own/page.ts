@@ -116,7 +116,7 @@ export class Books {
     const { shop } = this, facts = el('div', 'bk-facts'), sums = el('div', 'bk-sums'), two = el('div', 'bk-two'), a = el('div', 'bk-card'), b = el('div', 'bk-card');
     facts.append(fact(own('purse'), fine(shop.purse)), fact(own('fund'), fine(shop.fund)));
     SUMS.forEach((n, i) => { const c = el('button', '', n ? fine(n) : own('all')) as HTMLButtonElement; c.setAttribute('aria-pressed', String(i === this.sum)); c.onclick = () => { this.sum = i; this.asks.sing('move'); this.show(); (document.querySelectorAll('#books .bk-sums button')[i] as HTMLElement).focus({ preventScroll: true }); }; sums.append(c); });
-    a.append(el('b', '', own('put')), el('span', '', own('putLine'))); b.append(el('b', '', own('draw')), el('span', '', own('drawLine', { n: fine(DRAW), m: fine(shop.draws) })));
+    a.append(el('b', '', own('put')), el('span', '', own('putLine'))); b.append(el('b', '', own('draw')), el('span', '', shop.modded ? own('noDraw') : own('drawLine', { n: fine(DRAW), m: fine(shop.draws) })));
     two.append(a, b); return [facts, sums, two, el('p', 'bk-soft', own('not'))];
   }
   /** While it is open and a day goes on. Only what runs on is new, so that the focus stays. */
