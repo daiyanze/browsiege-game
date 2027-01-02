@@ -79,9 +79,10 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
     for (const f of ['arcade.js', 'mods.js']) cpSync(`dist/arcade/${f}`, `${out}/games/${f}`);
     for (const id of ['plain', ...mods.map((m) => m.id)]) cpSync(`games/city/web/shots/${id}.jpg`, `${out}/art/mod-${id}.jpg`);
   }
+  const most = await seats(games);
   const people = { name: 'cast', setup(b) {
     b.onResolve({ filter: /^virtual:cast$/ }, () => ({ path: 'cast', namespace: 'cast' }));
-    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared })))};` }));
+    b.onLoad({ filter: /.*/, namespace: 'cast' }, () => ({ contents: `export const CAST = ${JSON.stringify(cast)}; export const WHO = ${JSON.stringify(who)}; export const MODS = ${JSON.stringify(mods.map(({ id, name, about }) => ({ id, name, about })))}; export const GAMES = ${JSON.stringify(games.map(({ id, kind, paint, ink, name, line, boosts, shared }) => ({ id, kind, paint, ink, name, line, boosts, shared, most: most[id] })))};` }));
   } };
   const yard = { name: 'bays', setup(b) { b.onLoad({ filter: /hall\/bays\.json$/ }, () => ({ contents: JSON.stringify(bays), loader: 'json' })); } };
   await build({ ...common, entryPoints: ['lobby/src/main.ts'], outfile: `${out}/lobby.js`, plugins: [people, yard, ...(app ? [without([...all.map((g) => g.id).filter((id) => !has.includes(id)), 'city'])] : [])], define: { EDIT: String(edit), IN_APP: String(!!app) } });
@@ -123,15 +124,25 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   return `${out}, ${games.length} games`;
 }
 
-/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. */
-export async function makeServer(out) {
-  const games = listGames().map((g) => [g.id, `games/${g.id === 'tide' ? 'city' : g.id}/src/online.ts`]);
-  const missing = games.filter(([, file]) => !existsSync(file));
+/** How each of these games is played together, as `virtual:online`. */
+function rules(list) {
+  const games = list.map((g) => [g.id, `games/${g.id === 'tide' ? 'city' : g.id}/src/online.ts`]), missing = games.filter(([, file]) => !existsSync(file));
   if (missing.length) throw new Error(`cannot be played together: ${missing.map(([id]) => id)}`);
-  const online = { name: 'online', setup(b) {
+  return { name: 'online', setup(b) {
     b.onResolve({ filter: /^virtual:online$/ }, () => ({ path: 'online', namespace: 'online' }));
     b.onLoad({ filter: /.*/, namespace: 'online' }, () => ({ resolveDir: '.', contents: `${games.map(([, file], i) => `import { online as g${i} } from './${file}';`).join('\n')}\nexport const GAMES = { ${games.map(([id], i) => `${id}: g${i}`).join(', ')} };` }));
   } };
+}
+/** How many can play each of them together. Only these numbers go into the lobby, not the rules. */
+async function seats(list) {
+  const { outputFiles } = await build({ stdin: { contents: "export { GAMES } from 'virtual:online';", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning', plugins: [rules(list)] });
+  const { GAMES } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
+  return Object.fromEntries(Object.entries(GAMES).map(([id, g]) => [id, g.seats[1]]));
+}
+
+/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. */
+export async function makeServer(out) {
+  const online = rules(listGames());
   await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['lobby/src/server.ts'], outfile: `${out}/server.js`, plugins: [online] });
   return `${out}/server.js`;
 }
