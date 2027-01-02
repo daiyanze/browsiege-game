@@ -12,6 +12,7 @@ import { extname } from 'node:path';
 import { plug } from '../test/gamepad.mjs';
 import { listGames } from './build.mjs';
 import { CUT, MID, MIDZ, PLACES, SAYS, STAIRS, part as partOf } from './src/hall/plan.ts';
+import { ROOM } from '../shared/online/room.ts';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const GAMES = listGames(), [only, from = 0, to = 99] = process.argv.slice(2);
@@ -974,7 +975,7 @@ if (part('near')) {
   await to(a); await a.bringToFront(); await a.keyboard.press('Enter'); await shows(a, '#party'); check('a room that nobody is in is gone', await rooms(a, 0), await text(a, '#nearList'));
   await a.keyboard.press('b'); check('keys: a letter leads to the code', await shows(a, '#code') && /^B/.test((await text(a, '#code')).trim())); await a.keyboard.press('Backspace'); await a.click('#byList');
   // What others show, good and bad, on every screen and in every language.
-  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 9, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
+  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: ROOM.version, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
   put(0, { p: 8 }); put(1, { l: 1 }); put(2, { v: 7 }); put(3, { n: '<b id=evil>x</b>WWWWWWW', b: 1, d: { in: '<i>' } }); put(4, { d: { in: 'pool' } }); put(5, { d: 7 });
   check('rooms one cannot go into are there too, with the reason', await rooms(a, 6) && await says(a, 'full · .*closed · .*other version · .*server · ') && await a.locator('#evil').count() === 0, await text(a, '#nearList'));
   for (const [n, want] of [[0, /8/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }
