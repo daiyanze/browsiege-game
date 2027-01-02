@@ -1,6 +1,6 @@
 {
   "name": "browsiege",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "private": true,
   "packageManager": "bun@1.4.5",
   "scripts": {
@@ -18,6 +18,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "syndroo": "github:daiyanze/syndroo#2236a2c3740eb4fc282f6bfc3ebff22ac475a739"
+    "syndroo": "0.8.0"
   }
 }

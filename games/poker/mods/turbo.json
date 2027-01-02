@@ -17,8 +17,8 @@
     "pt": "Os blinds sobem a cada três mãos e as pilhas são curtas: acaba rápido"
   },
   "house": {
-    "stack": 1000,
+    "stack": 100,
     "every": 3,
-    "blinds": [20, 40, 80, 120, 200, 300, 500, 800]
+    "blinds": [2, 4, 8, 12, 20, 30, 50, 80]
   }
 }

@@ -6,6 +6,7 @@ import samples from 'mods:escape';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
 import { coins, earn, spend } from '../../../shared/content/coins';
+import { short } from '../../../shared/content/coin-words';
 import { Loop, Menu, Notice, Thumbs, keep, keepText, kept, keptText, onPress } from '../../../shared/engine';
 import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
 import { gameSettings } from '../../../shared/content/settings';
@@ -393,7 +394,7 @@ function hud(): void {
   const left = Math.ceil(s.fuse);
   const wait = Math.ceil(s.prep);
   document.body.classList.toggle('prep', wait > 0 && !shopping);
-  text('purse-n', String(me.bytes));
+  text('purse-n', short(me.bytes));
   if (shopping) text('wait', T.shop.open(wait));
   let goal = '';
   let share = -1;
@@ -503,7 +504,7 @@ function shelves(): void {
   const mine = owns(me, shelf);
   text('buy', mine ? T.shop.owned : cost > me.bytes ? T.shop.dear(cost - me.bytes) : `${me.paid[isItem(shelf) ? 1 : 0] ? T.shop.swap : T.shop.buy} ${PRICES[shelf]}`);
   $<HTMLButtonElement>('buy').disabled = mine || cost > me.bytes;
-  text('have', `${me.bytes} ${T.shop.bytes}`);
+  text('have', `${short(me.bytes)} ${T.shop.bytes}`);
 }
 /** Fills in who is chosen. */
 function choose(h: HeroId): void {
@@ -685,7 +686,7 @@ function finish(): void {
     li.append(name, what);
     row.append(li);
   }
-  text('earned', T.shop.earned(me.got, me.bytes));
+  text('earned', T.shop.earned(short(me.got), short(me.bytes)));
   text('record', record(won));
   shell.show('done');
 }

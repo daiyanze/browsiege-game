@@ -9,7 +9,7 @@ export const KIND = new ModKind({
   call: 'Poker', api: 1,
   parts: {
     /** What everybody begins with, after how many hands the blinds go up, and the big blind of each level. The small one is half of it. */
-    house: group({}, { stack: num(100, 100000, true), every: num(1, 100, true), blinds: list(num(2, 50000, true), 1, 30) }),
+    house: group({}, { stack: num(20, 100000, true), every: num(1, 100, true), blinds: list(num(2, 50000, true), 1, 30) }),
     on: hooks('start', 'fold', 'check', 'call', 'bet', 'raise', 'allin', 'street', 'end', 'left'),
   },
   check(m) {

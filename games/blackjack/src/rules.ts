@@ -14,12 +14,12 @@ export const HOUSE = {
   /** Six seats around the table. The bank sits opposite of the first. */
   seats: 6,
   bank: 3,
-  stack: 1000,
+  stack: 100,
   /** After so many hands somebody leaves, and the least bet goes up. */
   every: 5,
-  least: [20, 40, 80, 160],
+  least: [2, 4, 8, 16],
   /** Bets are whole numbers of these, but for the last of somebody's cookies. */
-  step: 20,
+  step: 2,
   decks: 4,
   /** The bank takes cards up to here. */
   stands: 17,

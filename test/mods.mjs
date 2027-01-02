@@ -79,7 +79,7 @@ for (const id of games) {
   {
     const page = await open();
     await page.screenshot({ path: `dist/out/mods-${id}-title.png` });
-    const before = await page.evaluate(() => JSON.stringify([localStorage['byte-coins'], localStorage.scores]));
+    const before = await page.evaluate(() => JSON.stringify([localStorage['byte-purse'], localStorage.scores]));
     await page.click('#modgo');
     await page.screenshot({ path: `dist/out/mods-${id}-list.png` });
     for (const m of mods) {
@@ -99,7 +99,7 @@ for (const id of games) {
       await page.evaluate(() => document.querySelector('#modframe iframe').remove());
       await page.reload(); await page.waitForSelector('#modgo'); await page.click('#modgo');
     }
-    say('pays nothing and keeps no score', before === await page.evaluate(() => JSON.stringify([localStorage['byte-coins'], localStorage.scores])));
+    say('pays nothing and keeps no score', before === await page.evaluate(() => JSON.stringify([localStorage['byte-purse'], localStorage.scores])));
     for (const [name, text, what] of [['typo.js', `${kind.call}.mod({\n  api: 1,\n  oops oops\n});`, /typo.js 第 3 行/], ['odd.json', JSON.stringify(mine({ odd: 1 })), /odd is not known here/], ['a.txt', 'hello', /\.js/]]) {
       await bring(page, name, text);
       await page.waitForFunction(() => !document.querySelector('#modbad').hidden); await gone(page);
@@ -123,9 +123,9 @@ for (const id of games) {
     }
     await bring(page, 'mine.json', JSON.stringify(mine()));
     const f = await inside(page);
-    await f.evaluate(() => { localStorage.setItem('byte-coins', '{"n":9999999}'); });
+    await f.evaluate(() => { localStorage.setItem('byte-purse', '{"n":9999999}'); });
     await f.click('#modgo'); await gone(page);
-    say('an empty mod of one\'s own plays, stays in the list as plain text, and touches no coins', await page.innerText('[data-mod="mine.json"] b') === 'My <b>own</b>' && before === await page.evaluate(() => JSON.stringify([localStorage['byte-coins'], localStorage.scores])));
+    say('an empty mod of one\'s own plays, stays in the list as plain text, and touches no coins', await page.innerText('[data-mod="mine.json"] b') === 'My <b>own</b>' && before === await page.evaluate(() => JSON.stringify([localStorage['byte-purse'], localStorage.scores])));
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('Escape');
     say('Escape goes back to the title', await page.isVisible(title) && !(await page.isVisible('#mods')) && await page.evaluate(() => document.activeElement.id === 'modgo'));
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');

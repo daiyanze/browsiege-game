@@ -53,7 +53,7 @@ async function film(browser, id, lang) {
   const G = GAMES[id], locale = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR', de: 'de-DE', pt: 'pt-BR' }[lang], frames = `/tmp/film-${id}-${lang}`;
   const page = await browser.newPage({ viewport: { width: 1088, height: 656 }, locale });
   page.on('pageerror', (e) => { console.error(id, e); process.exitCode = 1; });
-  await page.addInitScript(() => { try { localStorage['byte-coins'] ??= '{"n":9000}'; } catch { /* It has its own. */ } let s = 11; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
+  await page.addInitScript(() => { try { localStorage['byte-purse'] ??= '{"n":900}'; } catch { /* It has its own. */ } let s = 11; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
   if (!G.frame) { await page.clock.install({ time: 1e12 }); }
   const url = pathToFileURL(resolve(G.page ?? `dist/${id}/index.html`)).href;
   await page.route(url, (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(new URL(url), 'utf8').replace(/<html lang="[^"]*"/, `<html lang="${locale}"`) }));

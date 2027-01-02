@@ -47,7 +47,7 @@ try {
     return (sides[me] = { seat, g });
   };
   for (const me of [0, 1, 2]) await sit(me);
-  const [a, b, c] = sides.map((s) => s.g), purse = () => b.evaluate(() => JSON.stringify([localStorage.getItem('scores'), localStorage.getItem('byte-coins')])), had = await purse();
+  const [a, b, c] = sides.map((s) => s.g), purse = () => b.evaluate(() => JSON.stringify([localStorage.getItem('scores'), localStorage.getItem('byte-purse')])), had = await purse();
   if (served) check('the room is on a server', await a.evaluate(() => window.__party.table.served));
   /** The game in the frame. */
   const inner = async (g) => { const f = await (await g.waitForSelector('#modframe iframe', { timeout: 30000 })).contentFrame(); await f.waitForFunction(() => window.__party, null, { timeout: 30000 }); return f; };

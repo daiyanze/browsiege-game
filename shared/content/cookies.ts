@@ -2,12 +2,12 @@
 import { INK, type P } from './table';
 
 /** What one is worth, its dough, its edge, and what is on it. */
-const COOKIES: [number, string, string, string][] = [[1000, '#ffd43b', '#c08a12', '#fff6c2'], [200, '#6d3f22', '#40220f', '#fff3dc'], [50, '#ff86b0', '#b8683a', '#fff'], [10, '#e8a94f', '#a86a26', '#6b3a12'], [1, '#f6dcae', '#c79a58', '#c79a58']];
+const COOKIES: [number, string, string, string][] = [[100, '#ffd43b', '#c08a12', '#fff6c2'], [20, '#6d3f22', '#40220f', '#fff3dc'], [5, '#ff86b0', '#b8683a', '#fff'], [1, '#e8a94f', '#a86a26', '#6b3a12']];
 /** The stacks that make up an amount, the large ones first. Each is a list of kinds from the bottom up. */
 export function stacks(n: number, most = 9): number[][] {
   const all: number[][] = [];
-  COOKIES.forEach(([worth], kind) => { let k = Math.floor(n / worth); n -= k * worth; while (k > 0) { all.push(Array(Math.min(k, 7)).fill(kind)); k -= 7; } });
-  return all.slice(0, most);
+  COOKIES.forEach(([worth], kind) => { let k = Math.floor(n / worth); n -= k * worth; while (k > 0 && all.length < most) { all.push(Array(Math.min(k, 7)).fill(kind)); k -= 7; } });
+  return all;
 }
 /** One of them, `r` wide to each side. `flat` is how high it looks for its width: 1 from straight above. */
 export function cookie(x: CanvasRenderingContext2D, p: P, r: number, flat: number, kind: number): void {

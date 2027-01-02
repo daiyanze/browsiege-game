@@ -32,7 +32,7 @@ for (let i = from; i < from + +n; i++) {
   const r = await page.evaluate(`${code};playTide(${JSON.stringify({ player, weapon: (i % 3) + 1, hero, most: 600, kit: kitOf(boosts, GOODS) })})`);
   const coins = await page.evaluate(() => window.__browsiege.coinsMade);
   await page.close();
-  pay.add(r.won ? 'won' : 'lost', coins, r.secs);
+  pay.add(r.won ? 'won' : 'lost', coins * 10, r.secs);
   const got = r.won ? LAST + 1 : r.wave;
   sum.runs++; sum.secs += r.secs; sum.stuck += +!r.over; sum.past10 += +(got > 10); sum.past20 += +(got > 20); sum.won += +r.won;
   if (!r.won) sum.fell[r.wave] = (sum.fell[r.wave] || 0) + 1;
