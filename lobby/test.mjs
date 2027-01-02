@@ -443,7 +443,9 @@ if (part('steady')) {
     check(`${name}: every kind comes to rest, at ${all.length} sizes`, !bad.length, `${bad.length}: ${bad.slice(0, 12).join(', ')}`);
     await page.context().close();
   };
-  await Promise.all([...[0, 1, 2, 3].map((i) => walk(`phone ${i + 1}`, devices['Pixel 7'], sizes.filter((_, n) => n % 4 === i), '#kinds button', '#shelf', 'list')), walk('computer', { viewport: { width: 1366, height: 768 } }, [[1024, 600], [1280, 720], [1366, 768], [1920, 1080]].map(([width, height]) => ({ width, height })), '#kinds button', '#shelf', 'list')]);
+  const all = [...[0, 1, 2, 3].map((i) => () => walk(`phone ${i + 1}`, devices['Pixel 7'], sizes.filter((_, n) => n % 4 === i), '#kinds button', '#shelf', 'list')), () => walk('computer', { viewport: { width: 1366, height: 768 } }, [[1024, 600], [1280, 720], [1366, 768], [1920, 1080]].map(([width, height]) => ({ width, height })), '#kinds button', '#shelf', 'list')];
+  // Each of them builds the hall first. Five at once keep a slow computer busy for a minute before any of them answers.
+  await Promise.all(Array.from({ length: process.env.CI ? 2 : 5 }, async () => { for (let f; (f = all.shift());) await f(); }));
 }
 
 /** What preload.cjs of the program for the computer gives a page, from the same wires.js. */
