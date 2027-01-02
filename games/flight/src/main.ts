@@ -3,18 +3,22 @@ import { mod } from './mod';
 import '../../../shared/content/saving';
 import samples from 'mods:flight';
 import FACES from 'virtual:faces';
-import { Loop, Menu, Nudges, Pad, keep, kept, picture } from '../../../shared/engine';
+import { Choice, Loop, Menu, Nudges, keep, kept, picture } from '../../../shared/engine';
 import { CAST, type HeroId } from '../../../shared/content/cast';
-import { fitted } from '../../../shared/content/fit';
 import { hyp } from '../../../shared/content/hyp';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
+import { gameSettings } from '../../../shared/content/settings';
 import { mods, ruled } from '../../../shared/mods';
 import { Party, type Deal, type Moves } from '../../../shared/online';
 import { SKILLS, choose } from './bots';
 import { made, prize } from './coins';
+import { lines } from './guide';
 import { PAINT, board, flyer, sitAt, sky, spot, turned, type Flyer } from './look';
 import { RULES } from './mods';
+import { music } from './music';
 import { TAKES, online, seatsOf, type Opts, type Round } from './online';
 import { FLY, Game, HOME, STRETCH, dice, whole, type Act, type Leg, type State } from './rules';
 import { sound } from './sound';
@@ -31,11 +35,7 @@ const last = kept('flight'), page = document.documentElement;
 const LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
 let lang: Lang = page.dataset.hall ? known(page.lang) ?? 'en' : known(last.lang) ?? known(navigator.language) ?? 'en';
-let hero: HeroId = CAST.includes(last.hero as HeroId) ? (last.hero as HeroId) : 'badger';
-const pickOf = (v: unknown, of: readonly number[], usual: number) => (of.includes(v as number) ? (v as number) : usual);
-const o = { level: pickOf(last.level, [0, 1, 2], 1), sides: pickOf(last.sides, [2, 3, 4], 4), people: pickOf(last.people, [1, 2, 3, 4], 1), planes: pickOf(last.planes, [2, 4], 2), take: pickOf(last.take, [0, 1, 2], 1) };
-let fast = last.fast === true;
-sound.muted = last.muted === true;
+const tuned = gameSettings('flight', [sound], () => { sound.wake(); sound.play('pick'); }, { muted: last.muted === true });
 let T = WORDS[lang];
 /** `mine`: the seats of the people at this screen. */
 interface Match { s: State; who: HeroId[]; mine: number[]; level: number; secs: number }
@@ -43,7 +43,9 @@ function left(m: unknown): Match | null {
   try { const x = m as Match; return whole(x.s) && x.who.length === 4 && x.who.every((h) => CAST.includes(h)) && x.mine.length > 0 && x.mine.every((p) => x.s.seats.includes(p)) && SKILLS[x.level] ? { ...x, secs: +x.secs || 0 } : null; } catch { return null; }
 }
 let match = left(last.match);
-const save = () => keep('flight', { lang, hero, ...o, fast, muted: sound.muted, match });
+/** Everything that is chosen, as it is kept. */
+const chosen = () => ({ level: level.value, sides: sides.value, people: people.value, planes: planes.value, take: take.value });
+const save = () => keep('flight', { lang, hero: hero.value, ...chosen(), fast: fast.value, match });
 
 // ---- the match now --------------------------------------------------------------------------------
 let game: Game | null = null, who: HeroId[] = [], mine: number[] = [], skill = 1, secs = 0, paused = false;
@@ -62,7 +64,7 @@ let face = 0, rolling = false, news = '', wait = 0, over = false;
 interface Puff { x: number; y: number; t: number; kind: 'puff' | 'star'; vx: number; vy: number; paint: string }
 let puffs: Puff[] = [];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const live = () => !!game && !paused && !$('game').hidden && $('done').hidden && $('rules').hidden;
+const live = () => !!game && !paused && !$('game').hidden && $('done').hidden;
 const nameOf = (p: number): string => {
   const id = moves && [...moves.seat].find(([, s]) => s === p)?.[0];
   return id !== null && id !== undefined ? party!.nameOf(id) : mine.length > 1 && mine.includes(p) ? T.player(mine.indexOf(p) + 1) : mine.includes(p) ? T.you : T.name(who[p]);
@@ -80,7 +82,7 @@ const rest = (seat: number, i: number): Flyer => {
   return { x: p === HOME ? hx : x + k * 0.3, y: p === HOME ? hy : y - k * 0.14, up: 0, left: nx < x - 0.1, tilt: 0, lit: false, at: false, seat, hit: false, size: p === HOME ? 0.62 : p < 0 ? 1.06 : 1 };
 };
 function settle(): void { air = [0, 1, 2, 3].map((s) => game!.s.at[s].map((_, i) => rest(s, i))); }
-const show = (secs: number, x: Omit<Show, 't' | 'secs'> = {}) => shows.push({ t: 0, secs: secs * (fast ? 0.5 : 1), ...x });
+const show = (secs: number, x: Omit<Show, 't' | 'secs'> = {}) => shows.push({ t: 0, secs: secs * (fast.value ? 0.5 : 1), ...x });
 const ease = (k: number) => k * k * (3 - 2 * k);
 function burst(x: number, y: number, kind: Puff['kind'], paint: string, n: number): void { if (!calm.matches) for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + Math.random(), v = 1.2 + Math.random() * 1.6; puffs.push({ x, y, t: 0, kind, vx: Math.cos(a) * v, vy: Math.sin(a) * v, paint }); } }
 
@@ -151,7 +153,6 @@ function done(): void {
 }
 /** The button: rolls, or sends the plane that is chosen. */
 function press(): void {
-  if (!live()) return;
   if (!mayAct()) return;
   act(game!.s.die ? { do: 'go', i: game!.can[Math.min(at, game!.can.length - 1)] } : { do: 'roll' });
 }
@@ -192,7 +193,7 @@ function tick(dt: number): void {
     if (d) { if (d.seat < 0) { settle(); draw(); } else done(); }
     return;
   }
-  const me = mayAct(), pace = fast ? 0.5 : 1;
+  const me = mayAct(), pace = fast.value ? 0.5 : 1;
   wait += dt;
   if (me) {
     if (!choosing() || g.can.length > 1) { if (wait - dt <= 0) { light(); draw(); } return; }
@@ -273,17 +274,20 @@ function draw(): void {
 }
 
 // ---- pages ----------------------------------------------------------------------------------------
+const PAGES = ['title', 'game', 'done', 'paused'];
+/** Those with something to choose, the one in front first. */
+const front = (): HTMLElement | undefined => ['paused', 'done', 'title'].map($).find((p) => !p.hidden);
 function page1(id: 'title' | 'game'): void {
   paused = false;
-  for (const p of ['title', 'game', 'done', 'rules', 'paused']) $(p).hidden = p !== id;
+  for (const p of PAGES) $(p).hidden = p !== id;
   document.body.classList.toggle('playing', id === 'game');
   if (id === 'title') $('resume').hidden = !!party || !(match = left(match));
 }
 function pause(on: boolean): void {
-  if (!game || $('game').hidden || !$('done').hidden) return;
+  if (!game || $('game').hidden || !$('done').hidden || on === paused) return;
   paused = on;
   $('paused').hidden = !on;
-  if (on) $('m-back').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
+  if (on) $('back').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
 }
 function sit(g: Game, names: HeroId[], people: number[], level: number, time = 0): void {
   sound.wake();
@@ -293,15 +297,16 @@ function sit(g: Game, names: HeroId[], people: number[], level: number, time = 0
   for (const h of names) { image(h); image(h, true); }
   pay.begin(people.length > 1 || party ? 'practice' : EFFORTS[level], made(g, people[0]));
   page1('game');
+  (document.activeElement as HTMLElement | null)?.blur();
   settle(); draw();
 }
 function together(_: Deal<HeroId, Opts>): void { moves = party!.playMoves(online); const r = moves.game; sit(r.g, r.who, [moves.mine], r.level); }
 function away(): void { save(); moves = null; party?.done(); game = null; page1('title'); }
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
-  if (party) { away(); sound.wake(); return party.ready(hero, { level: o.level, sides: o.sides, planes: o.planes, take: o.take }); }
-  const seats = seatsOf(o.sides, 1 + Math.floor(Math.random() * 3)), rest = CAST.filter((h) => h !== hero), people = seats.slice(0, Math.min(o.people, seats.length));
+  if (party) { away(); sound.wake(); return party.ready(hero.value, { level: level.value, sides: sides.value, planes: planes.value, take: take.value }); }
+  const o = chosen(), seats = seatsOf(o.sides, 1 + Math.floor(Math.random() * 3)), rest = CAST.filter((h) => h !== hero.value), here = seats.slice(0, Math.min(o.people, seats.length));
   for (let i = 0; i < 4; i++) { const j = i + Math.floor(Math.random() * (rest.length - i)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  sit(Game.start(seed, { seats, planes: o.planes, off: TAKES[o.take] }), [hero, rest[0], rest[1], rest[2]], people, o.level);
+  sit(Game.start(seed, { seats, planes: o.planes, off: TAKES[o.take] }), [hero.value, rest[0], rest[1], rest[2]], here, o.level);
   match = { s: game!.s, who, mine, level: o.level, secs: 0 };
   save();
 }
@@ -320,55 +325,64 @@ function finish(): void {
   $('done').hidden = false;
   $('again').focus({ preventScroll: true });
 }
-function rules(): void {
-  $('list').replaceChildren(...T.book.map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
-  $('rules').hidden = false; $('rules').scrollTop = 0;
-  $('close').focus({ preventScroll: true });
+// ---- what there is to choose
+const shown = (): void => { save(); own?.show(); };
+const level = new Choice($('levels'), { of: [0, 1, 2], usual: 1, was: last.level, draw: (n) => T.levels[n], change: shown });
+const sides = new Choice($('sides'), { of: [2, 3, 4], usual: 4, was: last.sides, draw: (n) => T.seat(n), change: (n) => { if (people.value > n) people.value = n; people.show(); shown(); } });
+const people: Choice<number> = new Choice($('people'), { of: [1, 2, 3, 4], usual: 1, was: last.people, may: (n) => n <= sides.value, draw: (n) => (n === 1 ? T.person(1) : String(n)), name: (n) => T.person(n), change: shown });
+const planes = new Choice($('planes'), { of: [2, 4], usual: 2, was: last.planes, draw: (n) => T.plane(n), change: shown });
+const take = new Choice($('takes'), { of: [0, 1, 2], usual: 1, was: last.take, draw: (n) => T.takes[n], change: shown });
+const fast = new Choice($('fast'), { of: [true, false], usual: false, was: last.fast, draw: (on) => (on ? T.on : T.off), change: shown });
+const hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: pic, name: (h) => T.name(h), change: () => { shown(); pilot(); } });
+/** Who is chosen, large, in a plane. */
+function pilot(): void {
+  const h = hero.value, face = image(h), g = $('who').querySelector('canvas')!.getContext('2d')!;
+  $('who').querySelector('b')!.textContent = T.name(h);
+  if (!face.complete) { face.addEventListener('load', pilot, { once: true }); return; }
+  g.setTransform(400, 0, 0, 400, 276, 360); g.clearRect(-1, -1, 2, 2);
+  flyer(g, { x: 0, y: 0, up: 0, left: false, tilt: -0.06, lit: false, at: false, seat: 0, hit: false, size: 1 }, face, 0);
 }
-function close(): boolean { if ($('rules').hidden) return false; $('rules').hidden = true; if (paused) $('m-rules').focus({ preventScroll: true }); else if (!$('title').hidden) $('read').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); return true; }
-function set(id: string, word: string, on: boolean): void { $(id).replaceChildren(el('span', '', word), el('i', '', on ? T.on : T.off)); $(id).setAttribute('aria-pressed', String(on)); }
-/** One line of choices. */
-function choices(id: string, head: string, of: [number, string][], is: number, to: (n: number) => void): void {
-  const box = $(id), b = el('div');
-  b.setAttribute('role', 'group'); b.setAttribute('aria-label', head);
-  b.append(...of.map(([n, text]) => { const x = el('button', 'plain', text) as HTMLButtonElement; x.dataset.n = String(n); x.setAttribute('aria-pressed', String(n === is)); x.onclick = () => { to(n); save(); options(); $(id).querySelector<HTMLElement>(`[data-n="${n}"]`)?.focus({ preventScroll: true }); }; return x; }));
-  box.replaceChildren(el('span', '', head), b);
-}
-function options(): void {
-  o.people = Math.min(o.people, o.sides);
-  choices('o-sides', T.seats, [2, 3, 4].map((n) => [n, T.seat(n)]), o.sides, (n) => { o.sides = n; });
-  $('o-people').hidden = !!party;
-  choices('o-people', T.people, [1, 2, 3, 4].slice(0, o.sides).map((n) => [n, n === 1 ? T.person(1) : String(n)]), o.people, (n) => { o.people = n; });
-  choices('o-level', T.level, T.levels.map((t, i) => [i, t]), o.level, (n) => { o.level = n; });
-  choices('o-planes', T.planes, [2, 4].map((n) => [n, T.plane(n)]), o.planes, (n) => { o.planes = n; });
-  choices('o-take', T.take, T.takes.map((t, i) => [i, t]), o.take, (n) => { o.take = n; });
-}
-function tell(): void { $('keys').textContent = pad.active ? pad.fill(T.pad) : T.keys; pad.caps(); }
+/** The rules, for the page that the menus have for them. */
+const list = el('div');
+list.id = 'list';
 function talk(): void {
   T = WORDS[lang];
+  document.title = T.title;
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
-  const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
-  $('lang').hidden = !!page.dataset.hall; $('lang').textContent = TONGUES[next]; $('lang').lang = next;
+  // There every language has a page of its own.
+  $('tongue').hidden = !!page.dataset.hall;
+  $('lang').replaceChildren(...LANGS.map((l) => { const b = el('button', '', TONGUES[l]) as HTMLButtonElement; b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); b.onclick = () => { lang = l; save(); talk(); }; return b; }));
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('pause').setAttribute('aria-label', T.menu);
-  set('m-sound', T.sound, !sound.muted); set('m-fast', T.fast, fast);
-  options(); tell();
-  $('heroes').replaceChildren(...CAST.map((h) => { const b = el('button'); b.append(pic(h)); b.title = T.name(h); b.setAttribute('aria-label', T.name(h)); b.setAttribute('aria-pressed', String(h === hero)); b.onclick = () => { hero = h; save(); for (const x of $('heroes').children) x.setAttribute('aria-pressed', String(x === b)); $('pilot').replaceChildren(pic(h)); }; return b; }));
-  $('pilot').replaceChildren(pic(hero));
+  $('pause').setAttribute('aria-label', T.paused);
+  for (const c of [level, sides, people, planes, take, fast, hero]) c.show();
+  list.replaceChildren(...T.book.map((x) => { const a = el('article'); a.append(el('h3', '', x.head), el('p', '', x.text)); return a; }));
+  pilot();
+  own?.show();
   if (game) draw();
 }
 
 // ---- a gamepad, keys, fingers and the mouse -------------------------------------------------------
-const pad = new Pad({}, () => false, (lost) => { if (pad.active) sound.wake(); document.body.classList.toggle('gamepad', pad.active); tell(); if (game) { draw(); if (lost && live()) pause(true); } });
-const menu = new Menu(pad, () => party?.sheet ?? ['rules', 'paused', 'done', 'title'].map($).find((p) => !p.hidden) ?? null, () => { if (!party?.back() && !folds.close() && !close() && paused) pause(false); });
+/** Whether the keys belong to the board, and not to a button beside it that somebody went to with Tab. */
+const plays = (): boolean => { const at = document.activeElement?.closest('button'); return live() && !io.front && !(at && at.id !== 'roll' && at.matches(':focus-visible')); };
+const io = inputs({
+  id: 'flight', lines, on: plays, round: () => !$('game').hidden && !front(),
+  change: (lost) => { if (pad.active) sound.wake(); document.body.classList.toggle('gamepad', pad.active); io.caps(); if (game) { draw(); if (lost) pause(true); } },
+  pause: (byPad, e) => {
+    if (!byPad) { if (e && own?.back()) return; pause(!paused); } else if (party?.sheet) return; else if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused);
+  },
+  runs: { roll: { keys: ['Space'], run: () => { if (plays()) { sound.wake(); press(); } } } },
+  settings: tuned, party,
+  stop: () => { if (!live()) return; pause(true); return () => pause(false); },
+});
+const { pad } = io;
+const menu = new Menu(pad, () => io.front ?? front() ?? null, () => { if (io.close() || own?.back()) return; pause(false); });
 const nudges = new Nudges(pad);
+let own: GameMenu | undefined;
 function command(dt: number): void {
-  pad.read();
-  if (!pad.active) return;
-  if (pad.pressed('menu') && !party?.sheet) { if (!close() && game && !$('game').hidden && $('done').hidden) pause(!paused); return; }
-  menu.read(dt);
-  if (!live() || party?.sheet) return;
+  io.controls.read();
+  if (!pad.active || pad.pressed('menu')) return;
+  if (io.front || front()) return menu.read(dt);
   const way = nudges.read(dt);
   if (pad.pressed(pad.yes)) press(); else if (way) towards(way);
 }
@@ -382,25 +396,17 @@ canvas.addEventListener('pointerdown', (e) => { if (e.button || !choosing()) ret
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const n = choosing() ? spotAt(e) : -1; canvas.style.cursor = n < 0 ? '' : 'pointer'; if (n >= 0 && n !== at) { at = n; light(); } });
 document.body.addEventListener('touchstart', () => sound.wake(), { passive: true });
 $('roll').onclick = $('die').onclick = press;
-$('read').onclick = $('m-rules').onclick = $('b-rules').onclick = rules;
-$('close').onclick = () => close();
-$('start').onclick = $('again').onclick = () => begin();
+$('start').onclick = $('again').onclick = $('anew').onclick = () => begin();
 $('resume').onclick = () => { if ((match = left(match))) sit(new Game(match.s), match.who, match.mine, match.level, match.secs); else page1('title'); };
-$('home').onclick = $('m-quit').onclick = away;
+$('home').onclick = $('quit').onclick = away;
 $('pause').onclick = () => pause(true);
-$('m-back').onclick = () => pause(false);
-$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
-$('m-sound').onclick = () => { sound.muted = !sound.muted; save(); set('m-sound', T.sound, !sound.muted); };
-$('m-fast').onclick = () => { fast = !fast; save(); set('m-fast', T.fast, fast); };
+$('back').onclick = () => pause(false);
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.code === 'Escape') { if (!e.repeat && !close()) pause(!paused); return; }
-  if (!live()) return;
-  const own = (document.activeElement as HTMLElement | null)?.closest('button');
-  if (own?.matches(':focus-visible') && own.id !== 'roll' && (e.code === 'Enter' || e.code === 'Space')) return;
+  // The key that began the match in the menus is done with.
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !plays()) return;
   const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[e.code as 'ArrowLeft'];
   const n = ['1', '2', '3', '4'].indexOf(e.key);
-  if (!way && n < 0 && e.code !== 'Space' && e.code !== 'Enter') return;
+  if (!way && n < 0 && e.code !== 'Enter') return;
   e.preventDefault();
   sound.wake();
   if (way) return towards(way);
@@ -408,14 +414,19 @@ addEventListener('keydown', (e) => {
   if (n < 0) return press();
   if (choosing() && game!.can.includes(n)) { at = game!.can.indexOf(n); light(); press(); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (!moves) pause(true); } });
 
-const loop = new Loop((dt) => { command(dt); tick(dt); paint(dt); });
+const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); paint(dt); });
 talk();
 page1('title');
-const folds = fitted('title', { heroes: 'hero', opts: 'match' });
+if (party) $('alone').remove();
 ruled(mod, Game, RULES);
-mods({ id: 'flight', samples, mod, party, loop, sound, keys: ['flight'], set: () => ({ flight: { lang, hero, ...o, fast } }) });
+mods({ id: 'flight', samples, mod, party, loop, sound: tuned, keys: ['flight', 'flight-keys', 'flight-settings'], set: () => ({ flight: { lang, hero: hero.value, ...chosen(), fast: fast.value } }) });
+own = gameMenu({
+  io, paused: '#paused', done: '#done', menu, open: () => front() ?? null, stop: () => pause(true),
+  pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+  sum: () => [T.name(hero.value), T.levels[level.value], T.seat(sides.value)], rules: () => [list],
+});
 loop.start();
 // For the tests.
 Object.assign(window, { flight: { begin, press, hurry, sit, Game, get party() { return party; }, get game() { return game; }, get mine() { return mayAct(); }, get choosing() { return choosing(); }, get air() { return air; }, get at() { return at; }, get u() { return u; }, get paused() { return paused; } } });

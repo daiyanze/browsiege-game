@@ -1,4 +1,4 @@
-// Airplane Mode: the rules and the computer pilots on their own, then the page with a mouse, keys, a gamepad and fingers.
+// Flying chess: the rules and the computer pilots on their own, then the page with a mouse, keys, a gamepad and fingers.
 // Needs `bun build.mjs --flight` first. `rules`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -77,8 +77,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     // Left in the middle and taken up again.
     await mine(p); await p.click('#pause'); check('the button pauses', await p.isVisible('#paused'));
     await p.screenshot({ path: 'dist/out/flight-pause.png' });
-    await p.click('#m-back'); await p.click('#roll'); await p.evaluate(() => flight.hurry()); const s = await p.evaluate(() => JSON.stringify(flight.game.s.at));
-    await p.evaluate(() => dispatchEvent(new Event('x'))); await p.click('#pause'); await p.click('#m-quit');
+    await p.click('#back'); await p.click('#roll'); await p.evaluate(() => flight.hurry()); const s = await p.evaluate(() => JSON.stringify(flight.game.s.at));
+    await p.evaluate(() => dispatchEvent(new Event('x'))); await p.click('#pause'); await p.click('#quit');
     await p.reload(); await p.waitForFunction(() => window.flight); await p.click('#resume');
     check('a match goes on where it was left', await p.evaluate(() => flight.game.s.at.flat().length) === 16 && s.length > 0);
     // To the end.
@@ -88,7 +88,10 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     check('the last page comes, with coins and a score', await p.isVisible('#done') && (await p.textContent('#result')) === '你赢了' && /\d/.test(await p.textContent('#sum')) && await p.evaluate(() => JSON.parse(localStorage.scores).rounds.at(-1).g === 'flight' && !JSON.parse(localStorage['byte-coins'] ?? '{}').broken));
     await p.screenshot({ path: 'dist/out/flight-done.png' });
     // Two people at one screen.
-    await p.click('#home'); await p.click('#o-sides [data-n="2"]'); await p.click('#o-people [data-n="2"]'); await p.click('#o-planes [data-n="2"]'); await p.click('#start');
+    await p.click('#home'); await p.click('[data-tab=match]'); await p.click('#people [data-value="4"]'); await p.click('#sides [data-value="2"]');
+    check('no more people than sides', await p.evaluate(() => document.querySelector('#people [aria-pressed=true]').dataset.value === '2' && document.querySelector('#people [data-value="3"]').disabled));
+    await p.screenshot({ path: 'dist/out/flight-match.png' });
+    await p.click('#planes [data-value="2"]'); await p.click('#start');
     check('two people sit opposite each other', await p.evaluate(() => flight.game.s.seats.join()) === '0,2');
     const turns = new Set(); for (let i = 0; i < 12; i++) { await mine(p); turns.add(await p.evaluate(() => flight.game.s.turn)); await p.evaluate(() => flight.press()); }
     check('both roll themselves', turns.size === 2);
@@ -96,20 +99,25 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   }
   if (part('keys')) {
     const p = await open();
-    await p.keyboard.press('Tab'); await p.evaluate(() => document.getElementById('start').focus()); await p.keyboard.press('Enter');
+    await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); check('Enter goes on to the next page', await p.isVisible('#sides'));
+    await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+    check('and begins, without rolling at once', await p.evaluate(() => document.body.classList.contains('playing') && flight.game.s.n === 0 && !flight.game.s.die));
     await mine(p); const n = await p.evaluate(() => flight.game.s.n); await p.keyboard.press('Space');
     check('space rolls', await p.evaluate(() => flight.game.s.n) === n + 1);
     await scene(p); const a = await p.evaluate(() => flight.at); await p.keyboard.press('ArrowRight');
     check('arrows choose', await p.evaluate(() => flight.at) !== a);
     await p.keyboard.press('1'); check('a number sends that plane off', await p.evaluate(() => flight.game.s.at[0][0]) === 11);
     await p.keyboard.press('Escape'); check('Escape opens the menu and shuts it', await p.isVisible('#paused')); await p.keyboard.press('Escape'); check('… and back', await p.isHidden('#paused'));
+    await p.keyboard.press('KeyP'); check('P as well', await p.isVisible('#paused')); await p.keyboard.press('KeyT'); check('T leaves the match', await p.isVisible('#title'));
+    const was = await p.evaluate(() => JSON.parse(localStorage.flight).match.s.n); await p.keyboard.press('KeyC'); check('C takes it up again', await p.evaluate((n) => document.body.classList.contains('playing') && flight.game.s.n >= n, was));
+    await p.keyboard.press('Escape'); await p.keyboard.press('KeyU'); await p.click('#fast [data-value=true]'); await p.click('#takes [data-value="0"]'); await p.screenshot({ path: 'dist/out/flight-settings.png' });
+    check('the settings keep what is rare', await p.evaluate(() => { const k = JSON.parse(localStorage.flight); return k.fast === true && k.take === 0; }));
     await p.context().close();
   }
   if (part('pad')) {
     const p = await open({}, (p) => plug(p, 'xbox')), pad = p.extra;
-    await pad.press('south'); await p.waitForTimeout(150);
-    for (let i = 0; i < 12 && !(await p.evaluate(() => document.activeElement?.id === 'start')); i++) { await pad.press('down'); await p.waitForTimeout(80); }
-    await pad.press('south'); await p.waitForTimeout(200);
+    await pad.press('down'); await p.waitForTimeout(150);
+    await pad.press('south'); await p.waitForTimeout(120); await pad.press('south'); await p.waitForTimeout(200);
     check('a gamepad starts a match', await p.evaluate(() => document.body.classList.contains('playing')));
     await mine(p); const n = await p.evaluate(() => flight.game.s.n); await pad.press('south'); await p.waitForTimeout(120);
     check('its button rolls and is written on the page', await p.evaluate(() => flight.game.s.n) === n + 1 && await p.evaluate(() => !!document.querySelector('#roll kbd')));

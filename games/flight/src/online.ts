@@ -1,4 +1,4 @@
-// Airplane Mode with friends: every device has the whole match, and only what is done goes over the line.
+// Flying chess with friends: every device has the whole match, and only what is done goes over the line.
 import { Rng } from '../../../shared/engine';
 import { FOUR, company, type MoveGame } from '../../../shared/online';
 import { one, whole as int } from '../../../shared/online/check';

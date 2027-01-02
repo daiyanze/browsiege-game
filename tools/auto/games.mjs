@@ -705,7 +705,7 @@ export const GAMES = [
     },
   },
   {
-    id: 'flight', name: '飞行模式', coins: 'level 1',
+    id: 'flight', name: '飞行棋', coins: 'level 1',
     jobs: (long) => {
       const job = (key, who, planes, off, play) => ({ key, script: 'games/flight/tools/balance', n: long ? 8000 : 1600, lot: long ? 1000 : 400, args: (n) => [n, who, planes, off, ...(play ? ['play'] : [])] });
       return [...[0, 1, 2].map((l) => job(`level ${l}`, `1,${l},${l},${l}`, 2, 56, true)), job('mixed', '0,1,2', 4, 56), job('even', '1,1,1,1', 2, 56), job('four', '1,1,1,1', 4, 56, true), job('two', '1,1', 2, 56, true), job('three', '1,1,1', 2, 56, true), job('six', '1,1,1,1', 4, 6, true), job('pairs', '1,1,1,1', 4, 246, true)];

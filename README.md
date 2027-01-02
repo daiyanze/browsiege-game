@@ -248,7 +248,7 @@ dist/           全部构建结果，一款一个文件夹
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
 | 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
-| 飞行模式 | [`games/flight/`](games/flight/README.md) | 飞行棋，2 到 4 方，还没进大厅 |
+| 飞行棋 | [`games/flight/`](games/flight/README.md) | 动物开纸飞机，2 到 4 方，还没进大厅 |
 
 共用部分和开放世界的源码：
 - `shared/assets/` 角色的图。换素材不用改代码，替换文件后重新构建即可，说明见 `shared/assets/README.md`
@@ -327,7 +327,7 @@ dist/           全部构建结果，一款一个文件夹
 
 ### 统一的菜单
 
-所有游戏的菜单要用同一套（Grant 2027-01-02 定）：开始、设置、规则、操作、暂停、结束。先改了“拆包”“回到顶部”“斗地主”，其余的分批改，新游戏直接用。
+所有游戏的菜单要用同一套（Grant 2027-01-02 定）：开始、设置、规则、操作、暂停、结束。先改了“拆包”“回到顶部”“斗地主”，“飞行棋”一开始就用，其余的分批改，新游戏直接用。
 
 - 样子在 `shared/content/menu.css`，行为在 `shared/content/menu.ts`。在 `main.ts` 里引入两个文件，页面写好字和按钮后调用一次 `gameMenu({ io, pages, rules, sum, … })`，代替 `guideButtons`。页面的 `<body>` 加 `class="mn"`。
 - 开始页分成几个 `data-page`，每个是一个页签，一页只放一类：角色、地图、对局……一页放不下就再分一页，不要滚动。最上面是 `.mn-top`，最下面一条由 `gameMenu` 自己排。
@@ -360,7 +360,7 @@ Xbox、PlayStation 和 Switch Pro 手柄能玩“弹窗潮”、开放世界、�
 - “拆包”用摇杆瞄准时，准星扫过敌人会转得慢一点；斜俯视时会对准摇杆方向上的敌人。轻推左摇杆走路没有脚步声。
 - “占线”也这样瞄准。按下左摇杆开始跑，松开摇杆就停。上键点一下上车下车，按住是修车或拆图钉；L1、R1 换武器，在车里换座位。开地面的车时，没在瞄准的话视角会慢慢转到车后面。
 - “红十”没有光标，摇杆在手牌里移动，拿牌、提示、出牌、不要各一个键，按钮上写着是哪个；菜单键进顶上那一排。
-- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“纸牌接龙”“德州扑克”“21 点”“群发”“结束任务”“红心大战”“大老二”“斗地主”“老虎机”“拔网线”“清除历史记录”“滑动验证”“弹珠台”“中国象棋”“清理缓存”“飞行模式”的手柄在 `games/flight/test.mjs`、`games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
+- 测试：`bun test/pad.mjs`，加 `city` 或游戏名（`siege`、`escape`、`brawl`、`combo`、`run`、`closeall`、`hoops`、`football`、`unpack`、`busyline`、`partners`）只跑一部分，要先用 `--test` 和各游戏自己的参数构建。“全员上线”“回到顶部”“封锁端口”“纸牌接龙”“德州扑克”“21 点”“群发”“结束任务”“红心大战”“大老二”“斗地主”“老虎机”“拔网线”“清除历史记录”“滑动验证”“弹珠台”“中国象棋”“清理缓存”“飞行棋”的手柄在 `games/flight/test.mjs`、`games/slide/test.mjs`、`games/pinball/test.mjs`、`games/legion/test.mjs`、`games/climb/test.mjs`、`games/blockade/test.mjs`、`games/patience/test.mjs`、`games/poker/test.mjs`、`games/blackjack/test.mjs`、`games/bubbles/test.mjs`、`games/fighter/test.mjs`、`games/hearts/test.mjs`、`games/maximize/test.mjs`、`games/admin/test.mjs`、`games/slots/test.mjs`、`games/plug/test.mjs`、`games/history/test.mjs`、`games/xiangqi/test.mjs`、`games/cache/test.mjs` 里测。手柄是假的，真手柄没测过。
 
 ### 多人联机
 

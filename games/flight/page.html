@@ -2,17 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>飞行模式：动物开纸飞机的飞行棋</title>
-<meta name="claude:search" content="飞行模式是一款飞行棋小游戏。动物坐着纸飞机，掷骰子起飞，绕棋盘一圈，同色跳、走航线、撞别人回机库，先把飞机全部送回信号中心的赢。可以对三个电脑，三档难度，也可以一到四个人同屏。电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
+<title>飞行棋：动物开纸飞机，掷骰子绕一圈</title>
+<meta name="claude:search" content="飞行棋是一款掷骰子的棋盘小游戏。动物坐着纸飞机，掷骰子起飞，绕棋盘一圈，同色跳、走航线、撞别人回机库，先把飞机全部送回信号中心的赢。可以对三个电脑，三档难度，也可以一到四个人同屏。电脑、手机和手柄都能玩，中文、英文、法文、德文和葡萄牙文。">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--ink:#16315c;--paper:#fdfdf8;--sky:#62bdf2;--sun:#ffbf1f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+:root{--mn-ground:#b9e3fb;--mn-ink:#16315c;--mn-plate:#ffffffd9;--mn-key:#d3e8f7;--mn-cell:#ffffffd9;--mn-go:#d5273e;--mn-veil:.45;--ink:#16315c;--paper:#fdfdf8;--sky:#62bdf2;--sun:#ffbf1f;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--sky);overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation;color:var(--ink);font:600 16px/1.4 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer;background:none}
-button:focus-visible,a:focus-visible,.gamepad .page :is(button,a):focus{outline:4px solid var(--ink);outline-offset:2px}
+#game button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
 h1,h2,h3,p{margin:0}i,em{font-style:normal}
 kbd{font:inherit;font-size:14px;font-weight:800;padding:0 .5em;border-radius:.5em;background:#fff;color:var(--ink);line-height:1.5}
 #sky{position:fixed;inset:0;width:100%;height:100%}
@@ -38,28 +38,13 @@ html:not(:lang(zh)) #bar b{font-size:22px}
 @keyframes shake{0%{rotate:-9deg;translate:-2px 1px}50%{rotate:8deg;translate:2px -4px}100%{rotate:-9deg;translate:-2px 1px}}
 #acts{grid-area:acts}#roll{width:100%;min-height:84px;border-radius:18px;background:var(--c);color:#fff;font-size:24px;font-weight:900;box-shadow:0 5px 0 var(--d);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 #roll:active:not(:disabled){translate:0 3px;box-shadow:0 2px 0 var(--d)}#roll:disabled{opacity:.38;cursor:default}
-/* ---- pages over it ---- */
-.page{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:16px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
-#paused,#done{background:#16315cd9;color:#fff}#rules{background:var(--paper)}
-h1{font-size:clamp(46px,11vmin,92px);line-height:1;font-weight:900;color:#fff;text-shadow:0 .07em 0 var(--ink)}
-h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
-.lead{font-size:18px;font-weight:700;text-wrap:balance;max-width:36em}
-#head{display:flex;align-items:center;gap:18px}#pilot{position:relative;height:96px}#pilot img{height:100%;margin-bottom:-22px}
-#pilot::after{content:"";position:absolute;left:-14px;right:-26px;bottom:-12px;height:44px;background:#e5344a;clip-path:polygon(0 0,100% 50%,24% 74%,6% 100%,14% 56%)}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}
-.big{min-height:60px;padding:0 46px;border-radius:18px;background:#e5344a;color:#fff;font-size:24px;font-weight:900;box-shadow:0 5px 0 #a81a31}.big:active{translate:0 3px;box-shadow:0 2px 0 #a81a31}
-.plain{min-height:44px;padding:0 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;box-shadow:0 0 0 2px var(--ink)}a.plain{display:inline-grid;place-items:center;text-decoration:none}
-[aria-pressed=true].plain:not(.set),#heroes [aria-pressed=true]{background:var(--sun);box-shadow:0 0 0 3px var(--ink)}
-#opts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 26px;max-width:960px}
-.opt{display:flex;align-items:center;gap:10px;font-weight:800}.opt>div{display:flex;gap:7px}.opt .plain{padding:0 13px}
-#heroes{display:grid;grid-template-columns:repeat(18,1fr);gap:6px;width:min(1000px,100%)}
-#heroes button{display:grid;place-items:center;border-radius:10px;background:#ffffffb3;padding:2px 0}#heroes img{height:44px}
-#keys{font-size:14px}@media(hover:none){body:not(.gamepad) #keys{display:none}}
-#menu{display:grid;gap:12px;width:min(340px,100%)}.set{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px}.set i{padding:1px 11px;border-radius:8px;background:#16315c1f}.set[aria-pressed=true] i{background:var(--ink);color:#fff}
+/* ---- the pages over it, all else of them is in menu.css ---- */
+#who canvas{image-rendering:auto;animation:sail 3.5s ease-in-out infinite}
+@keyframes sail{50%{translate:0 -4%;rotate:-2deg}}
+.mn .mn-deck>#resume{min-height:54px;padding:0 20px;border-radius:10px;background:var(--mn-plate);font:400 22px/1 Poster,system-ui,sans-serif}
 #ends{display:grid;gap:8px;width:min(440px,100%)}
 .end{display:grid;grid-template-columns:1.3em 46px minmax(0,1fr);align-items:center;gap:12px;padding:6px 16px;border-radius:14px;background:var(--paper);color:var(--ink);text-align:left;border-left:12px solid var(--c)}.end>i{font-weight:900;font-size:26px}.end img{height:50px}.end b{font-size:18px}.end small{display:block;font-size:14px}
-#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px 30px;width:min(960px,100%);text-align:left}#list h3{font-size:19px;font-weight:900}
-#rules>.row{position:sticky;bottom:calc(-20px - var(--b));width:calc(100% + 24px);margin-inline:-12px;padding:10px 0 calc(14px + var(--b));background:var(--paper)}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px 30px;text-align:left}#list h3{font-size:19px;font-weight:900}
 @media(max-height:660px) and (min-width:761px){.plate{padding-block:2px}.plate>img{height:36px}#plates{gap:7px}#say{font-size:16px}#tray{grid-template-columns:80px minmax(0,1fr);padding:10px}#die{width:80px;height:80px;padding:11px;border-radius:18px}#whose{height:42px}#roll{min-height:70px}}
 /* ---- upright: who plays above, the die under the thumb ---- */
 @media(orientation:portrait),(max-width:760px) and (min-height:501px){
@@ -68,7 +53,6 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 #plates{width:min(100%,700px);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.plate .dots i{height:10px}.plate{display:grid;grid-template-columns:auto 1fr;padding:3px 6px 5px;gap:0 5px;border-radius:12px}.plate>img{height:30px;grid-row:2}.plate>div{display:contents}.plate b{grid-column:1/-1;font-size:13px;line-height:1.35}.dots{gap:3px}.dots i{height:7px}.plate em{position:absolute;right:-3px;top:-8px;width:25px;height:25px;font-size:15px;box-shadow:0 0 0 2px var(--ink)}
 #tray{align-self:auto;width:min(100% - 8px,600px);grid-template:"whose die acts" auto "say say say" auto/58px 76px minmax(0,1fr);gap:4px 12px;padding:10px 12px 6px}
 #die{width:76px;height:76px;padding:10px;border-radius:18px}#roll{min-height:70px}#whose{height:58px}#say{font-size:15px;min-height:1.5em;justify-content:center;text-align:center}
-#heroes{grid-template-columns:repeat(9,1fr);gap:5px}#heroes img{height:38px}.opt{width:min(480px,100%);justify-content:space-between}.opt .plain{padding:0 11px}#pilot{height:76px}#opts{gap:9px}
 }
 /* ---- phones lying down ---- */
 @media(orientation:landscape) and (max-height:500px){
@@ -76,31 +60,44 @@ h2{font-size:clamp(30px,7vmin,54px);line-height:1.1;font-weight:900}
 #bar{position:fixed;right:calc(8px + var(--r));top:calc(4px + var(--t));z-index:1}#bar b{display:none}#bar button{width:44px;height:42px}
 #plates{margin-top:48px;grid-template-columns:1fr 1fr;gap:6px;align-content:center}.plate{padding:2px 7px 3px 4px;gap:4px;border-radius:11px}.plate>img{height:30px}.plate b{font-size:13px}.dots{gap:3px}.dots i{height:6px}.plate em{width:24px;height:24px;font-size:14px}
 #tray{grid-template:"die say" auto "die acts" auto/68px minmax(0,1fr);gap:3px 10px;padding:7px 9px;border-radius:16px}#whose{display:none}#die{width:68px;height:68px;padding:9px;border-radius:16px}#roll{min-height:46px;font-size:19px;border-radius:13px}#say{font-size:14px;min-height:2.5em;line-height:1.25}
-.page{gap:8px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}h1{font-size:34px}.lead{font-size:14px}#pilot{height:44px}#pilot img{margin-bottom:-10px}#pilot::after{height:22px;bottom:-6px}.big{min-height:48px;font-size:19px;padding:0 30px}#opts{gap:6px 16px}.opt{font-size:14px;gap:7px}.opt>div{gap:5px}.opt .plain{padding:0 10px}#heroes img{height:34px}
-#menu{grid-template-columns:1fr 1fr;width:min(560px,100%)}#m-back{grid-column:1/-1}#ends{grid-template-columns:1fr 1fr;width:min(660px,100%)}.end{padding:2px 12px}.end img{height:38px}
+#ends{grid-template-columns:1fr 1fr;gap:5px;width:min(560px,100%)}.end{grid-template-columns:1em 32px minmax(0,1fr);gap:7px;padding:2px 8px;border-left-width:8px}.end>i{font-size:20px}.end img{height:34px}.end b{font-size:15px}.end small{font-size:12px;line-height:1.25}
 }
-#title[data-tight] .lead,#title[data-tight] #keys{display:none}#title[data-tight]{gap:9px;padding-block:calc(8px + var(--t)) calc(8px + var(--b))}#title[data-tight] h1{font-size:36px}#title[data-tight] #pilot{height:48px}#title[data-tight] #pilot img{margin-bottom:-10px}#title[data-tight] #pilot::after{height:24px;bottom:-6px}#title[data-tight] .big{min-height:48px}#title[data-tight] #opts{gap:7px 16px}
-[data-unfold]{background:var(--paper)!important;box-shadow:0 0 0 2px var(--ink)}[data-fold-close]{background:var(--sun)!important;min-width:120px}
+@media(max-width:620px),(max-height:500px){.mn .mn-deck>#resume{min-height:44px;padding:0 12px;font-size:19px}}
+@media(max-width:400px){.mn #title:has(#resume:not([hidden])) .mn-go{font-size:21px}.mn .mn-deck>#resume{padding:0 9px;font-size:17px}}
 @media(max-width:340px){.plate b{font-size:12px!important;letter-spacing:-.03em}}
-@media(max-width:400px){.opt{font-size:14px}.opt .plain{padding:0 9px;font-size:15px}.opt>div{gap:5px}html:not(:lang(zh)) .opt .plain{padding:0 7px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="sky" aria-hidden="true"></canvas>
-<main id="title" class="page"><div id="head"><div id="pilot"></div><h1 data-t="title"></h1></div><p class="lead" data-t="lead"></p>
-<div id="opts"><div id="o-sides" class="opt"></div><div id="o-people" class="opt"></div><div id="o-level" class="opt"></div><div id="o-planes" class="opt"></div><div id="o-take" class="opt"></div></div>
-<div id="heroes"></div>
-<div class="row"><button id="resume" class="big" data-t="resume" hidden></button><button id="start" class="big" data-first data-t="start"></button></div>
-<p id="keys"></p>
-<div class="row"><button id="read" class="plain" data-t="rules"></button><button id="lang" class="plain"></button><a class="plain hall" data-t="hall" hidden></a></div></main>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="hero"><div class="mn-cast">
+    <div class="mn-me" id="who"><canvas width="560" height="568" aria-hidden="true"></canvas><b></b><span data-t="lead"></span></div>
+    <div id="heroes" class="mn-cells" data-follow></div>
+    <div class="mn-lines"><div data-line><b data-t="level"></b><div id="levels"></div></div></div>
+  </div></div>
+  <div data-page="match"><div class="mn-lines">
+    <div data-line><b data-t="seats"></b><div id="sides"></div></div>
+    <div data-line id="alone"><b data-t="people"></b><div id="people"></div></div>
+    <div data-line><b data-t="planes"></b><div id="planes"></div></div>
+  </div></div>
+  <button id="resume" data-mn-hot="KeyC" data-t="resume" hidden></button><button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden>
+  <div data-setting><b data-t="take"></b><div id="takes"></div></div>
+  <div data-setting><b data-t="fast"></b><div id="fast"></div></div>
+  <div data-setting id="tongue"><b data-t="tongue"></b><div id="lang"></div></div>
+</div>
 <section id="game" hidden><canvas id="board"></canvas>
-<div id="bar"><b data-t="title"></b><button id="b-rules" aria-label="?">?</button><button id="pause"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<div id="bar"><b data-t="title"></b><button id="pause"><svg viewBox="0 0 24 24"><path d="M8.500 5v14M15.500 5v14"/></svg></button></div>
 <div id="plates"></div>
 <div id="tray"><div id="whose"></div><div id="say" role="status"></div><div id="die" role="img"></div><div id="acts"><button id="roll"></button></div></div></section>
-<section id="paused" class="page" hidden><h2 data-t="menu"></h2><div id="menu"><button id="m-back" class="big" data-t="back" data-first></button><button id="m-sound" class="plain set"></button><button id="m-fast" class="plain set"></button><button id="m-rules" class="plain" data-t="rules"></button><button id="m-quit" class="plain" data-t="quit"></button></div></section>
-<section id="done" class="page" hidden><h2 id="result"></h2><div id="ends"></div><p id="sum"></p><div class="row"><button id="again" class="big" data-t="again" data-first></button><button id="home" class="plain" data-t="quit"></button><a class="plain hall" data-t="hall" hidden></a></div></section>
-<section id="rules" class="page" hidden><h2 data-t="rules"></h2><div id="list"></div><div class="row"><button id="close" class="big" data-t="close" data-first></button></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="home" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p id="sum"></p><div id="ends"></div></div></section>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="back" data-first data-do-hot="back" data-t="back"></button><button id="anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="quit" data-do-hot="other" data-t="quit"></button><a class="hall" data-t="hall" hidden></a></div></section>
 <script src="flight.js"></script>
 </body>
 </html>
