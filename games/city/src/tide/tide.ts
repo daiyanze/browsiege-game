@@ -861,7 +861,8 @@ export class Tide implements ModeLayer {
     const odds = tierOdds(this.wave + 1);
     if (this.count('forYou')) for (const k of [1, 2]) odds[k] *= ITEM.forYou;
     for (const k of [1, 2]) odds[k] *= times(this.kit, 'rare');
-    const out: string[] = [];
+    const out = this.rules.fresh.filter((id) => !this.boosts[id]).slice(0, n);
+    for (const from of tiers) from.splice(0, from.length, ...from.filter((id) => !out.includes(id)));
     while (out.length < n) {
       const open = odds.map((w, k) => (tiers[k].length ? w : 0));
       let at = this.rng.next() * open.reduce((a, b) => a + b, 0);

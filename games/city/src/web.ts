@@ -69,6 +69,8 @@ function loadMod(mod: NonNullable<FrameConfig['mod']>): ModDef {
 
 function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
   let best = 0;
+  const rules = makeRules(mod ? [mod] : []);
+  if (f.fresh) rules.fresh = Object.keys(rules.own.boosts);
   // The frame has no storage. The page around it keeps the coins.
   purseIn(purseOf(f.coins), () => {});
   window.addEventListener('message', (e: MessageEvent<ToFrame>) => {
@@ -76,7 +78,7 @@ function framed(f: FrameConfig, mod: ModDef | null): OwnPage {
   });
   return {
     touch: f.touch,
-    rules: makeRules(mod ? [mod] : []),
+    rules,
     toHall: f.hall ? () => tell({ browsiege: 'hall' }) : null,
     save: (run) => {
       const before = best;

@@ -11,6 +11,8 @@ export interface FrameConfig {
   mod: { text: string; script: boolean } | null;
   /** Whether there is a list of games to go back to. */
   hall: boolean;
+  /** The shop shows the mod's own items first. */
+  fresh: boolean;
   /** How many byte coins the player has. */
   coins: number;
   /** Other keys that the player has chosen. */
