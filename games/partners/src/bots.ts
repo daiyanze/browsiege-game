@@ -1,9 +1,9 @@
 // The computer players. They get a `View`, so they know no more than a person in their seat would.
 import { Rng } from '../../../shared/engine';
-import { Game, REDS, combos, isRed10, rank, read, view, type Act, type Card, type Rule, type State, type View } from './rules';
-import { foes, holders, rounds, weigh, type Move } from './sense';
+import { REDS, combos, isRed10, rank, read, view, type Act, type Card, type Game, type View } from './rules';
+import { DOUBLE, foes, holders, rounds, tell, weigh, type Move } from './sense';
 
-export { W, foe, foes, rounds } from './sense';
+export { W, mind, foe, foes, rounds } from './sense';
 
 export interface Skill {
   /** How much chance there is in its choices. */
@@ -32,12 +32,6 @@ function ranked(v: View, noise: number, rng: Rng): Move[] {
 const asAct = (cards: Card[] | null): Act => (cards ? { do: 'play', cards } : { do: 'no' });
 const no: Act = { do: 'no' };
 
-/**
- * A hand of fewer rounds than this doubles, by how many red tens it holds. The holders win more often and lose less, so they
- * dare to with worse hands. They would gain with worse ones still, but then the sides would hardly ever be a secret.
- */
-const DOUBLE: Record<Rule, [number, number, number]> = { classic: [2.9, 3.2, 3.8], bounty: [2.9, 2.9, 3.2], even: [2.9, 2.9, 2.9] };
-
 /** Everything but the choice of cards: what could be done besides keeping quiet, and how gladly. Above 0 it is done. Null when cards are asked for. */
 function urge(v: View): { act: Act; by: number } | null {
   const red = v.hand.filter(isRed10).length;
@@ -62,13 +56,6 @@ function urge(v: View): { act: Act; by: number } | null {
     case 'over': return { act: no, by: -9 };
   }
 }
-/** What comes to mind first. */
-function quick(v: View, noise: number, rng: Rng): Act {
-  const u = urge(v);
-  if (!u) return asAct(ranked(v, noise, rng)[0].cards);
-  return u.by + (rng.next() - 0.5) * 2 * noise > 0 ? u.act : no;
-}
-
 // ---- looking ahead -------------------------------------------------------------------------------
 /** A deal in which every unknown card is somewhere it could be. */
 function guess(v: View, rng: Rng, holds: number[]): { hands: Card[][]; reds: [number, number] } {
@@ -94,15 +81,6 @@ const odds = holds.map((h, p) => (hands[p].length < v.count[p] ? h : 0));
   for (let p = 0; p < 4; p++) if (p !== v.me) while (hands[p].length < v.count[p]) hands[p].push(rest.pop()!);
   return { hands, reds };
 }
-const thought = (s: State): Game => { const g = new Game(s); g.trial = true; return g; };
-const copy = ({ s }: Game): Game => thought({ ...s, hands: [...s.hands], queue: [...s.queue], out: [...s.out], played: [...s.played], seen: [...s.seen], beat: s.beat, met: s.met.map((m) => [...m]), log: [] });
-/** Where the hand stands, if this is the deal. */
-function plain(v: View, hands: Card[][], reds: [number, number]): Game {
-  return thought({
-    seed: 0, rule: v.rule, hands, reds, phase: v.phase, ask: v.me, queue: [], first: v.first, top: v.top && { seat: v.top.seat, cards: v.top.cards }, passes: v.passes, out: [...v.out],
-    open: v.open, times: v.times, bold: v.bold, called: v.called, played: [...v.played], seen: [v.played.includes(REDS[0]), v.played.includes(REDS[1])], beat: v.beat.map((b) => [...b]), met: v.met.map((m) => [...m]), log: [], end: null,
-  });
-}
 /** What a computer player does when it is asked, a little at a time. The same view and seed give the same answer. */
 export function* think(v: View, skill: Skill, seed: number): Generator<void, Act> {
   const rng = new Rng(seed), u = urge(v);
@@ -119,12 +97,13 @@ export function* think(v: View, skill: Skill, seed: number): Generator<void, Act
   }
   const holds = holders(v);
   for (let d = 0; d < skill.dreams; d++) {
-    const { hands, reds } = guess(v, rng, holds), deal = plain(v, hands, reds);
+    // Told anew each time: somebody else may have asked in between.
+    const { hands, reds } = guess(v, rng, holds), f = tell(v);
+    f.tens(reds[0], reds[1], +v.played.includes(REDS[0]), +v.played.includes(REDS[1]));
+    hands.forEach((h, p) => { for (const c of h) f.hold(p, c); });
     for (const m of few) {
-      const g = copy(deal), luck = new Rng(seed + d);
-      g.act(v.me, m.act);
-      for (let n = 0; n < 300 && !g.s.end; n++) g.act(g.s.ask, quick(view(g, g.s.ask), 0.05, luck));
-      m.sum += (g.s.end?.points[v.me] ?? 0) / v.times;
+      if (m.act.do === 'play') for (const c of m.act.cards) f.take(c);
+      m.sum += f.play(v.me, +(m.act.do !== 'no'), seed + d) / v.times;
     }
     // Those that fall behind are not looked at any further.
     if (few.length > 3 && (d + 1 === skill.dreams >> 2 || d + 1 === skill.dreams >> 1)) few = few.sort((a, b) => b.sum - a.sum).slice(0, Math.max(3, few.length + 1 >> 1));
