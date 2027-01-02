@@ -1,6 +1,6 @@
 // A grid that never scrolls: it shows as many tiles as fit as a whole, and the rest is on further pages. How large
 // the tiles are and how many go side by side follows from the room there is.
-import { Pager } from 'syndroo';
+import { Pager } from '../../shared/engine';
 
 export interface Fit {
   /** The width of a tile in CSS pixels, at least and at most. */ min: number; max: number;
