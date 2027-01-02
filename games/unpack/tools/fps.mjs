@@ -9,8 +9,11 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 for (const look of ['eyes', 'above']) {
   const page = await browser.newPage({ viewport: { width: +w, height: +h } });
   await page.goto('file://' + resolve('dist/unpack/index.html'));
-  await page.click(`#maps [data-value=${map}]`);
-  await page.click(`#set-size [data-value="${size}"]`);
+  // They stand on pages of the menu that are not open.
+  const tap = (on) => page.$eval(on, (b) => b.click());
+  await page.waitForSelector('#cast button', { state: 'attached' });
+  await tap(`#maps [data-value=${map}]`);
+  await tap(`#set-size [data-value="${size}"]`);
   await page.evaluate((l) => { unpack.begin(l, 5); unpack.sim.s.t = 0.1; }, look);
   await page.evaluate(() => { let n = 0; setInterval(() => { const p = unpack.sim.s.people.find((q) => !q.team && q.hp > 0 && q.id); if (p) unpack.watch(p.id); if (unpack.sim.s.phase === 'buy') unpack.sim.s.t = 0.1; n++; }, 200); });
   await page.waitForTimeout(+secs * 1000);

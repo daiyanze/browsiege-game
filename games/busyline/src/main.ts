@@ -20,7 +20,8 @@ import { H, HOME, NAMES, W, inside } from './world';
 import { picOfArm } from './pics';
 import { Party, type Deal, type Live } from '../../../shared/online';
 import { bigger, online, type Opts, type Does } from './online';
-import { TEAM_COLOR, canvas, colorOf, figure, plan, setOwn, hue } from './paint';
+import { bust } from '../../../shared/content/folk';
+import { TEAM_COLOR, canvas, colorOf, plan, setOwn, hue } from './paint';
 import { Event, Input, Pack, Person, Sim, idle, throwAt } from './sim';
 import { Look, View } from './view';
 import { LANG, SIGNS, T, gun as wordsOf, named, withCars } from './words';
@@ -1178,7 +1179,7 @@ function choices(sheet: HTMLImageElement): void {
   pick('length', Object.keys(TRAFFIC) as Length[]);
   pick('size', SIZES);
   new Choice($('set-vehicles'), { of: [true, false], was: chosen.vehicles, change(v) { chosen.vehicles = v; save(); hints(); } });
-  const animal = (i: number): HTMLCanvasElement => canvas(58, 58, (g) => g.drawImage(figure(sheet, i, TEAM_COLOR[0]), 3, 8, 58, 58, 0, 0, 58, 58));
+  const animal = (i: number): HTMLCanvasElement => bust(sheet, i, TEAM_COLOR[0]);
   const named = (i: number): string => HERO_WORDS[LANG][CAST[i]][0], who = (): void => { $('who').querySelector('canvas')!.replaceWith(animal(chosen.hero)); $('who').querySelector('b')!.textContent = named(chosen.hero); };
   new Choice<number>($('cast'), {
     of: [...CAST.keys()], was: chosen.hero, name: named, change(i) { chosen.hero = i; save(); who(); },
