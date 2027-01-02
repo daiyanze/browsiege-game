@@ -237,6 +237,12 @@ for (const look of ['eyes', 'above']) {
   await page.goto('file://' + resolve('dist/unpack/index.html'));
   const get = (f) => page.evaluate(f);
   const tab = (id) => page.click(`[data-tab=${id}]`);
+  if (look === 'eyes') {
+    // Everybody is drawn alike wide, and a shot hits what is drawn: 0.0157 cells for a pixel (DOT in shared/content/folk.ts), without the rim of two.
+    const half = await get(() => [...document.querySelectorAll('#cast canvas')].map((c) => { const d = c.getContext('2d').getImageData(0, 44, 58, 14).data; let most = 0; for (let y = 0; y < 14; y++) { let l = 58, r = -1; for (let x = 0; x < 58; x++) if (d[(y * 58 + x) * 4 + 3] > 128) { l = Math.min(l, x); r = x; } most = Math.max(most, r - l + 1); } return ((most - 4) / 2) * 0.0157; }));
+    const wide = await get(() => unpack.BODY.wide);
+    check('the body is as wide as what a shot can hit', half.length === 36 && half.every((h) => Math.abs(h - wide) < 0.03), `drawn ${Math.min(...half).toFixed(2)} to ${Math.max(...half).toFixed(2)}, hit ${wide}`);
+  }
   await tab('map'); await page.click('#maps [data-value=shop]');
   await tab('match');
   await page.click(`#set-size [data-value="${look === 'eyes' ? 5 : 16}"]`);
@@ -303,7 +309,7 @@ if (!only || only === 'minds') {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     await page.goto('file://' + resolve('dist/unpack/index.html') + ask);
     red[ask] = await page.evaluate(() => {
-      unpack.begin(); unpack.film(60 * 21); for (let i = 0; i < 4; i++) unpack.tick(0.05);
+      unpack.begin('eyes', 5); unpack.film(60 * 21); for (let i = 0; i < 4; i++) unpack.tick(0.05);
       const d = document.querySelector('#radar').getContext('2d').getImageData(0, 0, 400, 296).data; let n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 10 && d[i + 1] < 110) n++;
       return n;

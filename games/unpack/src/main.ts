@@ -3,7 +3,7 @@ import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
-import sheetUrl from 'virtual:team';
+import sheetUrl from 'virtual:folk';
 import { Choice, Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power, showMind } from '../../../shared/engine';
 import { hands as inputs } from '../../../shared/content/inputs';
 import { gameMenu, type GameMenu } from '../../../shared/content/menu';
@@ -16,7 +16,8 @@ import { Bots } from './bots';
 import { BODY, Buy, GUNS, GunId, HZ, LENGTHS, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
 import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, ground, isWall, loadMap, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
-import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
+import { bust } from '../../../shared/content/folk';
+import { TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
 import { newMusic } from './music';
 import { Sound } from './sound';
@@ -944,7 +945,7 @@ function choices(): void {
     }), name, about];
   };
   new Choice<MapId>(maps, { of: Object.keys(MAPS) as MapId[], was: chosen.map, draw: plan, change(id) { chosen.map = id; save(); } });
-  const animal = (i: number): HTMLCanvasElement => canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58));
+  const animal = (i: number): HTMLCanvasElement => bust(sheet, i, TEAM_COLOR[0]);
   const who = (): void => { $('who').querySelector('canvas')!.replaceWith(animal(chosen.hero)); $('who').querySelector('b')!.textContent = heroName(CAST[chosen.hero]); };
   new Choice<number>($('cast'), {
     of: [...CAST.keys()], was: chosen.hero, name: (i) => heroName(CAST[i]), change(i) { chosen.hero = i; save(); who(); },
