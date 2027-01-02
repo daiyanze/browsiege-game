@@ -1,5 +1,5 @@
 // Computer players against each other: how often each side wins, how long a game is, how it ends, how long the hard one thinks.
-// bun games/chess/tools/balance.mjs [games] [skill of one] [skill of the other]   (skills 0, 1, 2; -1 plays anything it may)
+// bun games/chess/tools/balance.mjs [games] [skill of one] [skill of the other]   (skills 0 to 3; -1 plays anything it may)
 // The first one has white in every other game.
 import { build } from 'esbuild';
 import { from, purse, tell } from '../../../tools/auto/tell.mjs';
