@@ -145,7 +145,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
     const high = await page.evaluate(() => { const r = document.getElementById('sign').getBoundingClientRect(); return r.height / innerHeight; });
     if (high > 0.34) bad.push(`${id} takes ${high.toFixed(2)} of the height`);
   }
-  await page.evaluate(() => { localStorage['byte-coins'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
+  await page.evaluate(() => { localStorage['byte-purse'] = JSON.stringify({ n: 1234567, c: 7654321, day: '', net: 0, next: 1, seats: {} }); window.__hall.stand('bank'); });
   await page.waitForFunction(() => document.querySelector('#sign:not([hidden]) b')?.textContent === document.getElementById('helpName').textContent);
   await press(page, '#play'); await look('the help desk'); await press(page, '#helpAsk'); await look('the games it finds'); await press(page, '#askShut', '#play', '#helpBank'); await look('exchange'); await press(page, '#flip', '#steps > :last-child'); await look('exchange, the other way'); await press(page, '#trade'); await look('exchanged'); await press(page, '#bankShut');
   await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#sign b').textContent !== document.getElementById('helpName').textContent);
@@ -158,7 +158,7 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   await page.evaluate(() => { const l = document.getElementById('mateList'); for (let i = 0; i < 7; i++) { const b = document.createElement('button'); b.innerHTML = l.firstChild.innerHTML; l.append(b); } }); await look('a full room'); await press(page, '#talkLeave');
   // The wheel, the bag and the clothes, with everything in it and then with nothing.
   for (const full of [true, false]) {
-    await page.evaluate((all) => { localStorage['byte-coins'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['byte-kit'] = all ? JSON.stringify({ bag: Object.fromEntries(['burger', 'fries', 'granola', 'popcorn', 'fortune', 'plaster', 'battery', 'magnet', 'dice'].map((i) => [i, 9])), take: { food: 'popcorn', item: 'battery' } }) : '{}'; localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper', 'cactus', 'pinwheel', 'clock', 'marble', 'clover'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
+    await page.evaluate((all) => { localStorage['byte-purse'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['byte-kit'] = all ? JSON.stringify({ bag: Object.fromEntries(['burger', 'fries', 'granola', 'popcorn', 'fortune', 'plaster', 'battery', 'magnet', 'dice'].map((i) => [i, 9])), take: { food: 'popcorn', item: 'battery' } }) : '{}'; localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper', 'cactus', 'pinwheel', 'clock', 'marble', 'clover'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
     await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await press(page, '#play');
     for (const k of [1, 2, 3, 4, 5]) { await press(page, `#aisles > :nth-child(${k})`); for (let n = 0; n < 12; n++) { for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#shopList > :not([hidden])')[i]; e?.focus(); return !!e; }, i); i++) await look(`shop ${full}`); if (!(await page.evaluate(() => { const b = document.querySelector('#shop .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
     await press(page, '#shopShut'); await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden); await look(`the card ${full}`);
@@ -201,7 +201,7 @@ if (part('title')) {
     await page.waitForFunction(() => document.querySelector('#heads span')?.style.transform);
     check('in the hall the name is over the head, with P1', (await page.locator('#heads span').innerText()).replace(/\s+/, ' ') === `P1${(await kept(page)).name}` || (await page.locator('#heads b').innerText()) === 'P1', await page.locator('#heads span').innerText());
     check('in the colour one took', await page.evaluate(() => window.__hall.tint) === 3 && await page.locator('#heads b').evaluate((e) => getComputedStyle(e).color) === 'rgb(95, 208, 104)');
-    check('the bytes and the name are at the top right, and nothing at the left', await page.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.right > innerWidth - 50 && r.top < 30 && r.left > innerWidth / 2; }) && await page.locator('#self .bytes i').first().innerText() === '300');
+    check('the bytes and the name are at the top right, and nothing at the left', await page.evaluate(() => { const r = document.getElementById('top').getBoundingClientRect(); return r.right > innerWidth - 50 && r.top < 30 && r.left > innerWidth / 2; }) && await page.locator('#self .bytes i').first().innerText() === '30');
     check('the cog has no words', await page.locator('#cog').innerText() === '' && await page.locator('#cog').getAttribute('aria-label') === '设置');
     await page.keyboard.press('Escape');
     check('keyboard: Escape opens the settings', await shows(page, '#set'));
@@ -314,15 +314,15 @@ if (part('title')) {
     await page.context().close();
   });
   jobs.push(async () => { // One's points, the wardrobe before the hall, the keys below and the way into a game.
-    const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title' }), purse = () => page.evaluate(() => JSON.parse(localStorage['byte-coins'])), pressed = (s) => page.locator(`${s} [aria-pressed=true]`).innerText();
-    check('the title says what one has', await page.locator('#wealth .bytes i').allInnerTexts().then((t) => t.join()) === '300,0');
+    const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title' }), purse = () => page.evaluate(() => JSON.parse(localStorage['byte-purse'])), pressed = (s) => page.locator(`${s} [aria-pressed=true]`).innerText();
+    check('the title says what one has', await page.locator('#wealth .bytes i').allInnerTexts().then((t) => t.join()) === '30,0');
     check('and which keys there are', await page.locator('#title .key').allInnerTexts().then((t) => t.join('|').replace(/\s+/g, '')) === '↑↓←→选择|↵确定');
     await page.click('#wealth'); check('and leads to the exchange', await shows(page, '#bank')); await page.keyboard.press('Enter');
-    check('Enter exchanges', (await purse()).c === 300 && await page.locator('#wealth .bytes i').nth(1).innerText() === '300', JSON.stringify(await purse()));
+    check('Enter exchanges', (await purse()).c === 30 && await page.locator('#wealth .bytes i').nth(1).innerText() === '30', JSON.stringify(await purse()));
     await page.keyboard.press('Escape'); await page.click('#settings'); await page.click('#wipe');
-    check('one press resets nothing yet', (await purse()).c === 300 && await page.locator('#wipe').innerText() === '再按一次，全部重置');
+    check('one press resets nothing yet', (await purse()).c === 30 && await page.locator('#wipe').innerText() === '再按一次，全部重置');
     await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => document.getElementById('wipe').innerText === '重置点数', null, { timeout: 3000 }).catch(() => {}); check('and whoever goes elsewhere has not agreed', await page.locator('#wipe').innerText() === '重置点数');
-    await page.click('#wipe'); await page.keyboard.press('Enter'); check('the second press does', (await purse()).c === 0 && (await purse()).n === 300, JSON.stringify(await purse()));
+    await page.click('#wipe'); await page.keyboard.press('Enter'); check('the second press does', (await purse()).c === 0 && (await purse()).n === 30, JSON.stringify(await purse()));
     await page.keyboard.press('e'); check('keyboard: E goes to the next page of the settings', await pressed('#tabs') === '声音'); await page.keyboard.press('q');
     await page.keyboard.press('Escape'); await page.click('#enter');
     await page.locator('#list [data-hero=fox]').click(); check('before the hall one chooses an animal', (await kept(page)).hero === 'fox');
@@ -1113,8 +1113,8 @@ if (part('walk')) {
     await page.context().close();
   });
   // The prize wheel, the bag and the clothes. `luck` makes the wheel stop there.
-  const bag = (o) => (p) => p.addInitScript((v) => { if (window.top !== window) return; localStorage['hall-goods'] ??= JSON.stringify(v); localStorage['byte-coins'] ??= '{"n":5000}'; }, { own: [], on: {}, bag: {}, tickets: 2, day: new Date().toLocaleDateString('en-US').replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2'), seen: 0, part: 0, ...o });
-  const goods = (page) => page.evaluate(() => JSON.parse(localStorage['hall-goods'])), coins = (page) => page.evaluate(() => JSON.parse(localStorage['byte-coins']).n);
+  const bag = (o) => (p) => p.addInitScript((v) => { if (window.top !== window) return; localStorage['hall-goods'] ??= JSON.stringify(v); localStorage['byte-purse'] ??= '{"n":500}'; }, { own: [], on: {}, bag: {}, tickets: 2, day: new Date().toLocaleDateString('en-US').replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2'), seen: 0, part: 0, ...o });
+  const goods = (page) => page.evaluate(() => JSON.parse(localStorage['hall-goods'])), coins = (page) => page.evaluate(() => JSON.parse(localStorage['byte-purse']).n);
   const luck = (page, ...all) => page.evaluate((all) => { const was = Math.random; Math.random = () => (all.length ? all.shift() : was()); if (!all.length) Math.random = was; }, all);
   const won = (page) => page.waitForSelector('#prize:not([hidden])', { timeout: 20000 });
   walks.push(async () => { // Keys.
@@ -1131,9 +1131,9 @@ if (part('walk')) {
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter');
     check('keyboard: and it can be put on at once', (await goods(page)).on.hat === 'party' && await page.evaluate(() => window.__hall.on.hat) === 'party', await focus(page));
     await luck(page, 0.1); await page.keyboard.press('Enter'); await won(page);
-    check('bytes that are won go into the purse', await coins(page) === 5100, await coins(page));
+    check('bytes that are won go into the purse', await coins(page) === 510, await coins(page));
     await page.keyboard.press('Enter'); await page.waitForTimeout(200);
-    check('without a ticket it says how to get one', (await goods(page)).tickets === 0 && await coins(page) === 5100 && await page.locator('#luckSay').innerText() !== '' && !(await page.locator('#spin').innerText()).includes('…'));
+    check('without a ticket it says how to get one', (await goods(page)).tickets === 0 && await coins(page) === 510 && await page.locator('#luckSay').innerText() !== '' && !(await page.locator('#spin').innerText()).includes('…'));
     await page.keyboard.press('Escape'); await shows(page, '#luck', 'hidden'); await page.keyboard.press('b');
     check('keyboard: B uses the gadget at hand, right in the hall', await page.waitForFunction(() => { const b = JSON.parse(localStorage['hall-goods']).bag; return (b.confetti ?? 0) + (b.trail ?? 0) + (b.big ?? 0) + (b.balloon ?? 0) === 4; }, null, { timeout: 4000 }).then(() => true, () => false), JSON.stringify(await goods(page)));
     // The gift shop.
@@ -1141,13 +1141,13 @@ if (part('walk')) {
     for (const what of ['trail', 'big', 'balloon']) {
       await page.keyboard.press('e'); check(`keyboard: the gift shop opens for ${what}`, await shows(page, '#shop') && await focus(page) !== 'shopBuy', await focus(page));
       await page.evaluate((w) => { const b = (c) => document.querySelector(`#shop ${c}`), e = b(`[data-id=${w}]`); b('#aisles > :nth-child(4)').click(); for (let n = 0; n < 9; n++) b('.less').click(); for (let n = 0; n < 9 && e.hidden; n++) b('.more').click(); e.focus(); if (!document.getElementById('shopTake').hidden) document.getElementById('shopTake').click(); }, what);
-      check(`shop: ${what} is taken along, for nothing`, await page.locator('#shopTake').isHidden() && await coins(page) === 5100, JSON.stringify(await goods(page)));
+      check(`shop: ${what} is taken along, for nothing`, await page.locator('#shopTake').isHidden() && await coins(page) === 510, JSON.stringify(await goods(page)));
       await page.keyboard.press('Escape'); await shows(page, '#shop', 'hidden'); await page.keyboard.press('b'); await page.waitForFunction((w) => window.__hall.has.includes(w), what);
     }
     check('three things at once, and the seconds of each', await page.evaluate(() => [...window.__hall.has].sort().join()) === 'balloon,big,trail' && await page.locator('#works > div').count() === 3, await page.evaluate(() => window.__hall.has.join()));
     await page.keyboard.press('e'); await shows(page, '#shop'); await page.evaluate(() => { document.querySelector('#aisles > :nth-child(4)').click(); const e = document.querySelector('#shopList [data-id=board]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); });
     await page.keyboard.press('Enter'); const at = await focus(page), had = await coins(page); await page.keyboard.press('Enter');
-    check('shop: the first press only looks, the second buys', at === 'shopBuy' && had === 5100 && (await goods(page)).bag.board === 1 && (await goods(page)).held === 'board' && await coins(page) === 5040, `${at} ${await coins(page)}`);
+    check('shop: the first press only looks, the second buys', at === 'shopBuy' && had === 510 && (await goods(page)).bag.board === 1 && (await goods(page)).held === 'board' && await coins(page) === 504, `${at} ${await coins(page)}`);
     const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await page.keyboard.press('e'); check('keyboard: E turns to the clothes', await aisle() !== first);
     const x = await leafs(page, () => page.keyboard.press('x')); check('keyboard: X slides to the next page, to the side only', x.ok, x.why);
     await page.keyboard.press('Escape'); check('keyboard: Escape leaves the shop', await shows(page, '#shop', 'hidden'));
@@ -1163,12 +1163,12 @@ if (part('walk')) {
     check('keyboard: E and Q turn from the animals to the hats and back', await page.locator('#slots [aria-pressed=true]').innerText() === 'Hats' || await page.locator('#fit').isVisible(), await page.locator('#slots [aria-pressed=true]').innerText());
     await page.evaluate(() => document.querySelector('#list [data-id=crown]').focus());
     const shown = await page.evaluate(() => [localStorage['hall-goods'], window.__hall.on.hat]);
-    check('clothes: looking at one costs nothing', !JSON.parse(shown[0]).own.length && !shown[1] && await coins(page) === 5000);
-    await page.keyboard.press('Enter'); check('clothes: the first press only asks', await focus(page) === 'fitDo' && await coins(page) === 5000, await focus(page));
+    check('clothes: looking at one costs nothing', !JSON.parse(shown[0]).own.length && !shown[1] && await coins(page) === 500);
+    await page.keyboard.press('Enter'); check('clothes: the first press only asks', await focus(page) === 'fitDo' && await coins(page) === 500, await focus(page));
     await page.keyboard.press('Enter');
-    check('clothes: the second buys, and it is on', await coins(page) === 1000 && (await goods(page)).on.hat === 'crown' && await page.evaluate(() => window.__hall.on.hat) === 'crown');
+    check('clothes: the second buys, and it is on', await coins(page) === 100 && (await goods(page)).on.hat === 'crown' && await page.evaluate(() => window.__hall.on.hat) === 'crown');
     await page.evaluate(() => document.querySelector('#list [data-id=halo]').focus()); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-    check('clothes: too expensive is said', await coins(page) === 1000 && await shows(page, '#toast') && !(await goods(page)).own.includes('halo'));
+    check('clothes: too expensive is said', await coins(page) === 100 && await shows(page, '#toast') && !(await goods(page)).own.includes('halo'));
     await page.keyboard.press('q'); await page.keyboard.press('Escape');
     check('clothes: what was only tried on is off again', await page.evaluate(() => window.__hall.on.hat) === 'crown' && await shows(page, '#cast', 'hidden'));
     await page.keyboard.press('c'); await page.locator('#cast .name input').fill('queen');
@@ -1188,12 +1188,12 @@ if (part('walk')) {
     check(`${kind}: the shoulders turn to the clothes and back`, first !== second && await aisle() === first, second);
     await page.evaluate(() => { document.querySelector('#aisles > :nth-child(4)').click(); const e = document.querySelector('#shopList [data-id=soap]'); for (let n = 0; n < 9 && e.hidden; n++) document.querySelector('#shop .more').click(); e.focus(); }); const paid = await coins(page); await pad.press(yes, yes, no);
     check(`${kind}: and one buys`, (await goods(page)).bag.soap === 2 && await coins(page) < paid && await page.locator('#shop').isHidden(), JSON.stringify(await goods(page)));
-    await page.evaluate((n) => { localStorage['byte-coins'] = JSON.stringify({ n }); }, paid);
+    await page.evaluate((n) => { localStorage['byte-purse'] = JSON.stringify({ n }); }, paid);
     await pad.press('r2'); check(`${kind}: one button uses what is at hand`, await page.evaluate(() => window.__hall.has.join()) === 'soap', await page.evaluate(() => window.__hall.has.join()));
     await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await pad.press(yes, 'r1');
     check(`${kind}: the shoulders turn to the clothes`, await page.locator('#fit').isVisible());
     await pad.press('right', yes, yes);
-    check(`${kind}: and one buys a hat`, (await goods(page)).on.hat === 'party' && await coins(page) === 4400, JSON.stringify(await goods(page)));
+    check(`${kind}: and one buys a hat`, (await goods(page)).on.hat === 'party' && await coins(page) === 440, JSON.stringify(await goods(page)));
     await pad.press(no); check(`${kind}: and goes`, await shows(page, '#cast', 'hidden'));
     await page.context().close();
   });
@@ -1202,13 +1202,13 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden);
     await page.tap('#play'); await luck(page, 0.99, 0); await page.tap('#spin'); await won(page);
     const g = await goods(page);
-    check('phone: the big prize is something rare and 2,000 bytes', g.own.length === 1 && await coins(page) === 7000, JSON.stringify(g));
+    check('phone: the big prize is something rare and 200 bytes', g.own.length === 1 && await coins(page) === 700, JSON.stringify(g));
     await page.tap('#wearIt'); check('phone: put on', Object.values((await goods(page)).on).join() === g.own[0]);
     await page.tap('#luckShut'); await page.tap('#gadget');
     check('phone: a tap uses what is at hand', await page.evaluate(() => window.__hall.has.join()) === 'small' && await page.locator('#works > div').count() === 1);
     await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await page.tap('#play'); await page.tap('#slots > :nth-child(5)'); await press(page, '#list [data-id=stripes]');
     const before = await coins(page); await page.tap('#fitDo');
-    check('phone: a shirt is tried on, then bought', before === 7000 && await coins(page) === 6400 && (await goods(page)).on.coat === 'stripes');
+    check('phone: a shirt is tried on, then bought', before === 700 && await coins(page) === 640 && (await goods(page)).on.coat === 'stripes');
     await page.tap('#fitDo'); check('phone: and taken off', !(await goods(page)).on.coat);
     await page.tap('#shut');
     await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await page.tap('#play');
@@ -1223,7 +1223,7 @@ if (part('walk')) {
     check('phone: the dots are below, as at the mirror', await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y('#shopList').bottom <= y('#shop .dots').top && y('#shop .dots').bottom <= y('#shop .told').top; }));
     await page.tap('#aisles > :nth-child(4)'); await page.waitForTimeout(350);
     await page.tap('#shopList [data-id=confetti]'); const now = await coins(page); await page.tap('#shopBuy');
-    check('phone: in the shop a tap looks and the button buys', now === 6400 && await coins(page) < now && (await goods(page)).bag.confetti === 1, JSON.stringify(await goods(page)));
+    check('phone: in the shop a tap looks and the button buys', now === 640 && await coins(page) < now && (await goods(page)).bag.confetti === 1, JSON.stringify(await goods(page)));
     await page.tap('#shopShut');
     await page.context().close();
   });
@@ -1449,13 +1449,13 @@ if (part('walk')) {
     await page.context().close();
   });
   // The exchange, with a purse that somebody has filled in the games.
-  const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-coins'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
-  const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-coins']); return `${p.n} ${p.c}`; });
+  const purse = (n, c) => (p) => p.addInitScript(([a, b]) => { try { localStorage['byte-purse'] ??= JSON.stringify({ n: a, c: b, day: '', net: 0, next: 1, seats: {} }); } catch { /* A mod. */ } }, [n, c]);
+  const has = (page) => page.evaluate(() => { const p = JSON.parse(localStorage['byte-purse']); return `${p.n} ${p.c}`; });
   const toBank = async (page) => { await page.evaluate(() => window.__hall.stand('bank')); await page.waitForFunction(() => !document.getElementById('sign').hidden && document.querySelector('#sign b').textContent === document.getElementById('helpName').textContent); };
   // The bar and the sofas.
   const seated = (page) => page.evaluate(() => window.__hall.seat?.place ?? '');
   walks.push(async () => { // Keys.
-    const { page } = await open(DESK, 'en-US', purse(60, 100), { to: 'hall' }), stand = (id) => page.evaluate((i) => window.__hall.stand(i), id), act = (text) => page.waitForFunction((t) => document.querySelector('#act').textContent === t && !document.querySelector('#sign').hidden, text);
+    const { page } = await open(DESK, 'en-US', purse(6, 10), { to: 'hall' }), stand = (id) => page.evaluate((i) => window.__hall.stand(i), id), act = (text) => page.waitForFunction((t) => document.querySelector('#act').textContent === t && !document.querySelector('#sign').hidden, text);
     const far = () => page.evaluate(() => { const h = window.__hall, { x, z } = h.me; for (let i = 0; i < 20; i++) h.walk(0.02, 0, -1); const d = z - h.me.z; h.me.x = x; h.me.z = z; return d; });
     const slow = await far();
     check('there is nothing to drink at first', await page.locator('#glass').isHidden());
@@ -1463,9 +1463,9 @@ if (part('walk')) {
     await page.keyboard.press('e');
     check('bar: one sits down, and there is a list', await shows(page, '#drinks') && await seated(page) === 'bar' && await page.evaluate(() => document.activeElement.closest('#cups') !== null));
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
-    check('bar: a drink can be paid with cookies', await has(page) === '60 80' && await shows(page, '#drinks', 'hidden') && await page.evaluate(() => window.__hall.cup) === 1, await has(page));
+    check('bar: a drink can be paid with cookies', await has(page) === '6 8' && await shows(page, '#drinks', 'hidden') && await page.evaluate(() => window.__hall.cup) === 1, await has(page));
     await page.keyboard.press('e'); await shows(page, '#drinks'); await page.keyboard.press('Enter');
-    check('bar: only one at a time', await has(page) === '60 80' && /Finish/.test(await page.locator('#toast').innerText()));
+    check('bar: only one at a time', await has(page) === '6 8' && /Finish/.test(await page.locator('#toast').innerText()));
     await page.keyboard.press('Escape');
     check('bar: one stays on the stool', await shows(page, '#drinks', 'hidden') && await seated(page) === 'bar');
     await page.keyboard.press('f');
@@ -1478,7 +1478,7 @@ if (part('walk')) {
     check('and one is faster now', quick > slow * 1.15, `${slow} ${quick}`);
     await stand('bar'); await act('Order'); await page.keyboard.press('e'); await shows(page, '#drinks');
     await page.locator('#cups > :nth-child(3) button').first().click();
-    check('bar: nobody drinks on credit', await has(page) === '60 80' && await page.evaluate(() => window.__hall.cup) === 0 && await page.locator('#drinks').isVisible());
+    check('bar: nobody drinks on credit', await has(page) === '6 8' && await page.evaluate(() => window.__hall.cup) === 0 && await page.locator('#drinks').isVisible());
     await page.keyboard.press('Escape');
     await stand('sofa'); await act('Sit down');
     await page.keyboard.press('e'); await act('Get up');
@@ -1491,10 +1491,10 @@ if (part('walk')) {
     await page.context().close();
   });
   walks.push(async () => { // A finger.
-    const { page } = await open(PHONE, 'zh-CN', purse(500, 0), { to: 'hall' });
+    const { page } = await open(PHONE, 'zh-CN', purse(50, 0), { to: 'hall' });
     await page.evaluate(() => window.__hall.stand('bar')); await page.waitForFunction(() => document.querySelector('#act').textContent === '点一杯');
     await page.tap('#play'); await page.tap('#cups > :nth-child(2) button');
-    check('phone: a coffee', await has(page) === '450 0' && await shows(page, '#gulp'), await has(page));
+    check('phone: a coffee', await has(page) === '45 0' && await shows(page, '#gulp'), await has(page));
     await page.tap('#gulp');
     check('phone: and it is drunk', await page.evaluate(() => window.__hall.cup === 0 && window.__hall.fast === 1.35) && await shows(page, '#quick'));
     await page.evaluate(() => window.__hall.stand('sofa2')); await page.waitForFunction(() => document.querySelector('#act').textContent === '坐下');
@@ -1503,54 +1503,54 @@ if (part('walk')) {
     await page.context().close();
   });
   for (const kind of ['xbox', 'switch']) walks.push(async () => {
-    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(100, 100)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south';
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 10)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south';
     await page.evaluate(() => window.__hall.stand('bar')); await pad.frames(4);
     await pad.press(yes); await shows(page, '#drinks'); await pad.press(yes); await shows(page, '#drinks', 'hidden');
     check(`${kind}: the button to drink is named`, (await page.locator('#gulp .cap').innerText()) === (kind === 'switch' ? 'R' : 'RB'), await page.locator('#gulp .cap').innerText());
     await pad.press('r1');
-    check(`${kind}: a drink, bought and drunk`, await has(page) === '80 100' && await page.evaluate(() => window.__hall.fast) === 1.2, await has(page));
+    check(`${kind}: a drink, bought and drunk`, await has(page) === '8 10' && await page.evaluate(() => window.__hall.fast) === 1.2, await has(page));
     await page.evaluate(() => window.__hall.stand('sofa')); await pad.frames(4); await pad.press(yes);
     check(`${kind}: and a seat on the sofa`, await seated(page) === 'sofa');
     await page.context().close();
   });
   walks.push(async () => { // Keys.
-    const { page } = await open(DESK, 'en-US', purse(500, 2050), { to: 'hall' });
-    check('exchange: the top right shows the coins', (await page.locator('#self .bytes i').allInnerTexts()).join() === '500,2,050');
+    const { page } = await open(DESK, 'en-US', purse(50, 2050), { to: 'hall' });
+    check('exchange: the top right shows the coins', (await page.locator('#self .bytes i').allInnerTexts()).join() === '50,2.05K');
     await toBank(page);
     await page.keyboard.press('e'); await shows(page, '#help'); await page.keyboard.press('f');
-    check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2,050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
+    check('exchange: it opens with all cookies on the way to coins', await shows(page, '#bank') && await page.locator('#give').innerText().then((t) => /Cookies/.test(t) && /−2050/.test(t)) && await focus(page) === 'trade', await page.locator('#give').innerText());
     await page.locator('#amount').focus(); await page.keyboard.press('ArrowLeft'); const slid = await page.locator('#get').innerText(); await page.keyboard.press('ArrowRight');
-    check('exchange: the arrows move the slider', /\+(1,900|2,000)/.test(slid) && /\+2,050/.test(await page.locator('#get').innerText()), slid);
+    check('exchange: the arrows move the slider', /\+(1900|2000)/.test(slid) && /\+2050/.test(await page.locator('#get').innerText()), slid);
     await page.locator('#steps button').first().focus(); await page.keyboard.press('Enter');
-    check('exchange: one can take less', /\+1,050/.test(await page.locator('#get').innerText()), await page.locator('#get').innerText());
+    check('exchange: one can take less', /\+1950/.test(await page.locator('#get').innerText()), await page.locator('#get').innerText());
     await page.locator('#trade').focus(); await page.keyboard.press('Enter');
-    check('exchange: cookies become as many coins', await has(page) === '1550 1000' && await page.locator('#self .bytes i').first().textContent() === '1,550', await has(page));
+    check('exchange: cookies become as many coins', await has(page) === '2000 100' && await page.locator('#self .bytes i').first().textContent() === '2K', await has(page));
     await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-    check('exchange: with none left nothing happens, and it says so', await has(page) === '2550 0' && /nothing/.test(await page.locator('#toast').innerText()), await has(page));
+    check('exchange: with none left nothing happens, and it says so', await has(page) === '2100 0' && /nothing/.test(await page.locator('#toast').innerText()), await has(page));
     await page.locator('#flip').focus(); await page.keyboard.press('Enter');
-    for (let i = 0; i < 4; i++) await page.locator('#steps button').nth(3).click();
-    check('exchange: never more than there is', /−2,550/.test(await page.locator('#give').innerText()), await page.locator('#give').innerText());
-    await page.evaluate(() => { const f = document.createElement('iframe'); f.src = 'icon.png'; f.onload = () => { f.contentWindow.localStorage['byte-coins'] = JSON.stringify({ n: 40, c: 3, day: '', net: 0, next: 1, seats: {} }); }; document.body.append(f); });
+    for (let i = 0; i < 24; i++) await page.locator('#steps button').nth(3).click();
+    check('exchange: never more than there is', /−2100/.test(await page.locator('#give').innerText()), await page.locator('#give').innerText());
+    await page.evaluate(() => { const f = document.createElement('iframe'); f.src = 'icon.png'; f.onload = () => { f.contentWindow.localStorage['byte-purse'] = JSON.stringify({ n: 40, c: 3, day: '', net: 0, next: 1, seats: {} }); }; document.body.append(f); });
     check('exchange: what a game changes shows at once', await page.waitForFunction(() => document.querySelector('#self .bytes i').textContent === '40' && /−40/.test(document.querySelector('#give').textContent), null, { timeout: 4000 }).then(() => true, () => false));
     await page.keyboard.press('Escape');
     check('exchange: Escape leaves it', await shows(page, '#bank', 'hidden') && (await me(page)).here === 'bank');
     await page.context().close();
   });
   walks.push(async () => { // A finger, and a purse of the time before there was one for all games.
-    const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '720'; }), { to: 'hall' });
-    check('exchange: the bytes of 撤离 404 are taken along', (await page.locator('#self .bytes i').allInnerTexts()).join() === '720,0');
+    const { page } = await open(PHONE, 'zh-CN', (p) => p.addInitScript(() => { localStorage['exit404-bytes'] ??= '1200'; }), { to: 'hall' });
+    check('exchange: the bytes of 撤离 404 are taken along', (await page.locator('#self .bytes i').allInnerTexts()).join() === '120,0');
     await toBank(page);
     await page.tap('#play'); await page.tap('#helpBank');
     await page.tap('#steps button:nth-child(2)'); await page.tap('#trade');
-    check('phone: coins become cookies', await has(page) === '100 620', await has(page));
+    check('phone: coins become cookies', await has(page) === '30 90', await has(page));
     await page.tap('#flip'); await page.tap('#trade');
-    check('phone: and coins again', await has(page) === '720 0', await has(page));
+    check('phone: and coins again', await has(page) === '120 0', await has(page));
     await page.tap('#bankShut');
     check('phone: and it closes', await shows(page, '#bank', 'hidden'));
     await page.context().close();
   });
   for (const kind of ['xbox', 'switch']) walks.push(async () => {
-    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 300)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
+    const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await purse(10, 30)(p); return plug(p, kind); }, { to: 'hall' }), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
     await toBank(page); await pad.frames(4);
     await pad.press(yes); await shows(page, '#help'); await pad.press('west');
     await shows(page, '#bank');
@@ -1558,7 +1558,7 @@ if (part('walk')) {
     check(`${kind}: the cross goes to how many`, await page.evaluate(() => !!document.activeElement.closest('#steps')), await focus(page));
     await page.locator('#steps button').nth(1).focus(); await pad.press(yes);
     await page.locator('#trade').focus(); await pad.press(yes);
-    check(`${kind}: and cookies are exchanged`, await has(page) === '210 100', await has(page));
+    check(`${kind}: and cookies are exchanged`, await has(page) === '30 10', await has(page));
     await pad.press(no);
     check(`${kind}: one button leaves the exchange`, await shows(page, '#bank', 'hidden'));
     await page.context().close();
@@ -1600,7 +1600,7 @@ if (part('walk')) {
   // What one takes along into a game: with keys, with a pad and with a finger.
   const KIT = { bag: { burger: 1, dice: 2 }, take: {} };
   for (const how of ['keys', 'xbox', 'switch', 'touch']) walks.push(async () => {
-    const before = async (p) => { await p.addInitScript((k) => { if (window.top === window) { localStorage['byte-kit'] ??= JSON.stringify(k); localStorage['byte-coins'] ??= '{"n":5000}'; } }, KIT); return how === 'xbox' || how === 'switch' ? plug(p, how) : undefined; };
+    const before = async (p) => { await p.addInitScript((k) => { if (window.top === window) { localStorage['byte-kit'] ??= JSON.stringify(k); localStorage['byte-purse'] ??= '{"n":500}'; } }, KIT); return how === 'xbox' || how === 'switch' ? plug(p, how) : undefined; };
     const { page, more: pad } = await open(how === 'touch' ? PHONE : DESK, 'en-US', before, { to: 'hall' }), [yes, no] = how === 'switch' ? ['east', 'south'] : ['south', 'east'];
     const kit = () => page.evaluate(() => JSON.parse(localStorage['byte-kit'])), hit = (key, button, q) => (how === 'keys' ? page.keyboard.press(key) : how === 'touch' ? page.tap(q) : pad.press(button));
     await page.evaluate(() => window.__hall.stand('poker')); await page.waitForFunction(() => window.__hall.here?.id === 'poker' && !document.getElementById('sign').hidden);
@@ -1613,9 +1613,9 @@ if (part('walk')) {
     if (how !== 'touch') { check(`${how}: and down are the items`, await page.evaluate(() => !!document.activeElement.closest('[data-sort=item]'))); await page.evaluate(() => document.querySelector('#packRows [data-id=dice]').focus()); await hit('Enter', yes); }
     check(`${how}: dice too`, (await kit()).take.item === 'dice' && await page.locator('#packLine').innerText() !== '');
     await press(page, '#packShop'); check(`${how}: from there to the shop`, await shows(page, '#shop') && await page.locator('#aisles [aria-pressed=true]').innerText() === 'Food');
-    const had = await page.evaluate(() => JSON.parse(localStorage['byte-coins']).n); await page.evaluate(() => document.querySelector('#shopList [data-id=popcorn]').focus());
+    const had = await page.evaluate(() => JSON.parse(localStorage['byte-purse']).n); await page.evaluate(() => document.querySelector('#shopList [data-id=popcorn]').focus());
     if (how === 'touch') { await page.tap('#shopList [data-id=popcorn]'); await page.tap('#shopBuy'); } else { await hit('Enter', yes); await hit('Enter', yes); }
-    check(`${how}: what one buys comes along`, (await kit()).take.food === 'popcorn' && (await kit()).bag.popcorn === 1 && await page.evaluate(() => JSON.parse(localStorage['byte-coins']).n) === had - 80, JSON.stringify(await kit()));
+    check(`${how}: what one buys comes along`, (await kit()).take.food === 'popcorn' && (await kit()).bag.popcorn === 1 && await page.evaluate(() => JSON.parse(localStorage['byte-purse']).n) === had - 8, JSON.stringify(await kit()));
     await hit('Escape', no, '#shopShut'); check(`${how}: back where one was`, await shows(page, '#shop', 'hidden') && await shows(page, '#pack') && await page.locator('#packRows [data-id=popcorn]').getAttribute('aria-pressed') === 'true');
     await hit('Escape', no, '#packShut'); check(`${how}: and out`, await shows(page, '#pack', 'hidden') && await page.locator('#kitPics canvas').count() === 2);
     await page.evaluate(() => document.getElementById('play').click()); const inside = await inGame(page, 'slide');

@@ -1,7 +1,7 @@
 // The gift shop: everything there is to take along into a game, to use up in the hall or to wear, each with its price. Nothing here is drawn by lot.
 // The gadget one bought last is the one that is at hand in the hall; another can be taken along here.
 import { coins } from '../../shared/content/coins';
-import { COIN_SVG, COIN_WORDS } from '../../shared/content/coin-words';
+import { COIN_SVG, COIN_WORDS, short } from '../../shared/content/coin-words';
 import { GOODS, buy, goodOf, kit, take } from '../../shared/content/kit';
 import { TOOLS, WEARS, buyTool, buyWear, hold, priceOf, putOn, stuff, toolOf, wearOf } from './goods';
 import { doesOf, nameOf, say } from './goods-words';
@@ -67,7 +67,7 @@ export class Shop {
     const id = this.at[this.aisle], w = wearOf(id), s = stuff();
     if (w && s.own.includes(id)) { putOn(w.slot, s.on[w.slot] === id ? undefined : id); this.asks.sing('pick'); this.asks.looks(); return this.show(); }
     const price = costs(id);
-    if (!(w ? buyWear(id) : packed(id) ? buy(id) : buyTool(id))) { this.asks.sing('back'); return this.asks.say(coins() < price ? say('tooFew', { n: price - coins() }) : `${nameOf(id)} ×${s.bag[id] ?? kit().bag[id]}`); }
+    if (!(w ? buyWear(id) : packed(id) ? buy(id) : buyTool(id))) { this.asks.sing('back'); return this.asks.say(coins() < price ? say('tooFew', { n: short(price - coins(), true) }) : `${nameOf(id)} ×${s.bag[id] ?? kit().bag[id]}`); }
     this.asks.sing('win'); this.asks.say(`${say('bought')}: ${nameOf(id)}`);
     if (w) this.asks.looks();
     this.show();
@@ -76,15 +76,15 @@ export class Shop {
     const s = stuff(), k = kit(), id = this.at[this.aisle], good = goodOf(id), many = (i: string): number => s.bag[i] ?? k.bag[i] ?? 0, along = (i: string): boolean => { const g = packed(i); return g ? k.take[g.sort] === i : s.held === i; }, t = toolOf(id), w = wearOf(id), stop = prefs.lang === 'zh' ? '，' : ', ', own = !!w && s.own.includes(id);
     $('shop').setAttribute('aria-label', say('shop'));
     this.tabs.forEach((b, i) => { b.textContent = say(({ food: 'food', item: 'item', charm: 'charms', tool: 'gadgets', wear: 'outfits' } as const)[AISLES[i]]); b.setAttribute('aria-pressed', String(AISLES[i] === this.aisle)); });
-    $('shopPurse').innerHTML = COIN_SVG; $('shopPurse').append(coins().toLocaleString(prefs.lang)); $('shopPurse').setAttribute('aria-label', say('coins', { n: coins() }));
+    $('shopPurse').innerHTML = COIN_SVG; $('shopPurse').append(short(coins())); $('shopPurse').setAttribute('aria-label', say('coins', { n: short(coins()) }));
     for (const [i, b] of this.tiles) {
       const g = wearOf(i), n = many(i), has = !!g && s.own.includes(i), price = costs(i);
       b.children[1].textContent = nameOf(i);
-      if (has) b.children[2].textContent = s.on[g.slot] === i ? say('wears') : say('has'); else b.children[2].innerHTML = `${COIN_SVG}${price}`;
+      if (has) b.children[2].textContent = s.on[g.slot] === i ? say('wears') : say('has'); else b.children[2].innerHTML = `${COIN_SVG}${short(price)}`;
       b.children[3].textContent = n ? `×${n}` : '';
       b.classList.toggle('under', i === id); b.classList.toggle('has', has || (!!n && along(i)));
       if (g && g.slot !== 'charm') b.dataset.tier = String(g.tier);
-      b.setAttribute('aria-label', `${nameOf(i)}: ${has ? say('mine') : `${price} ${COIN_WORDS[prefs.lang].name}`}${n ? `, ×${n}` : ''}`);
+      b.setAttribute('aria-label', `${nameOf(i)}: ${has ? say('mine') : `${short(price)} ${COIN_WORDS[prefs.lang].name}`}${n ? `, ×${n}` : ''}`);
     }
     $('shopThing').textContent = nameOf(id);
     $('shopLine').textContent = good ? [doesOf(id), good.sort === 'food' || good.id === 'magnet' ? say('oneRound') : good.sort === 'charm' ? say('worn') : '', many(id) && along(id) ? say('atHand') : ''].filter(Boolean).join(stop) : t ? [doesOf(id), ...(t.secs ? [say('secs', { s: t.secs })] : []), ...(s.bag[id] && s.held === id ? [say('atHand')] : [])].join(stop) : [say(`tier${w!.tier}`), say(w!.slot), ...(own ? [say('mine')] : [])].join(stop);

@@ -5,7 +5,7 @@ import type { Goods } from './shop';
 export interface ShopWords {
   bytes: string; shop: string; open(s: number): string; buy: string; swap: string; owned: string; dear(n: number): string; ready: string; walk: string; tip: string;
   /** While the shop is shut: press B, or tap the button. */
-  wait(s: number): string; earned(got: number, all: number): string;
+  wait(s: number): string; earned(got: string, all: string): string;
   /** The keyboard, for the list of keys. */
   key: string; tap: string; fetch: [string, string];
   guns: Record<Extract<GunKind, 'capsLock' | 'copyPaste' | 'massMail' | 'endless' | 'magnifier' | 'cursor' | 'firewall' | 'flooder'>, string>;

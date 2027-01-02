@@ -1,6 +1,6 @@
 // The simulation. One loop drives everything, in steps as long as the last frame took; only entities near
 // the viewport are simulated, so cost stays flat no matter how long the page is.
-import { earn } from '../../../shared/content/coins';
+import { TENTH, earn } from '../../../shared/content/coins';
 import { Drops } from '../../../shared/content/pay';
 import { CITY_COINS } from './coins';
 import { Block, Bullet, Car, COLORS, Decal, Npc, NpcKind, Pickup, Profile, angDiff, clamp, dist, footDist, rectDist, truncate } from './types';
@@ -258,9 +258,13 @@ export class Game implements Host, View, TideHost, HandHost {
   /** Of this visit, or of this run of the tide. */
   coinsMade = 0;
   private drops: Drops | null = null;
-  /** Coins for the purse, seen to fall at a place of the page. With a mod there are none: it could hand out any number. */
-  coin(n: number, x: number, y: number): void {
-    if (this.rules.modded || !(n > 0)) return;
+  private part = 0;
+  /** `tenths` of a coin for the purse, seen to fall at a place of the page. With a mod there are none: it could hand out any number. */
+  coin(tenths: number, x: number, y: number): void {
+    if (this.rules.modded || !(tenths > 0)) return;
+    const all = this.part + tenths * TENTH, n = Math.floor(all + 1e-6);
+    this.part = Math.max(0, all - n);
+    if (!n) return;
     this.coinsMade += n;
     earn(n);
     this.own?.earn?.(n);

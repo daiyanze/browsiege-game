@@ -6,18 +6,18 @@ import type { Person, Sim } from './sim';
 /** Seconds to get ready before the first door opens, when there is a player. Bots alone need no more than a moment. */
 export let PREP = 20;
 export const PREP_BOTS = 2;
-/** Bytes that fall from popups by kind, and from someone who had turned. */
-export const DROPS = [8, 8, 25];
-export let DROP_TURNED = 40;
+/** Bytes that fall from popups by kind, and from someone who had turned. Parts of one wait until they make a whole. */
+export const DROPS = [0.8, 0.8, 2.5];
+export let DROP_TURNED = 4;
 /** Seconds they lie there, how far away they start to fly to a player, and how fast. */
 export const BYTE = { secs: 16, magnet: 105, speed: 520, most: 90 };
 
 export type Goods = Exclude<GunKind, 'rifle'> | 'freeze' | 'wall' | 'nade';
 /** On the shelves in this order. */
 export const PRICES: Record<Goods, number> = {
-  capsLock: 200, copyPaste: 250, shotgun: 200, smg: 400, endless: 500, massMail: 600, magnifier: 450, cursor: 400, firewall: 700, flooder: 900,
-  lagGun: 350, dart: 300, rocket: 500, loadBeam: 450, pinMine: 350, webCrawler: 600, hammer: 800, scrollSaw: 700, shield: 500, wifiRouter: 400,
-  freeze: 120, wall: 120, nade: 100,
+  capsLock: 20, copyPaste: 25, shotgun: 20, smg: 40, endless: 50, massMail: 60, magnifier: 45, cursor: 40, firewall: 70, flooder: 90,
+  lagGun: 35, dart: 30, rocket: 50, loadBeam: 45, pinMine: 35, webCrawler: 60, hammer: 80, scrollSaw: 70, shield: 50, wifiRouter: 40,
+  freeze: 12, wall: 12, nade: 10,
 };
 export const SHELVES = Object.keys(PRICES) as Goods[];
 export const isItem = (k: string): k is 'freeze' | 'wall' | 'nade' => k === 'freeze' || k === 'wall' || k === 'nade';

@@ -13,7 +13,7 @@ const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
 const deck = 'Ah Jh 9s 9c Kd Qd 7h 6h 10s 10c 8c 8d Qh 10h 4s 2h 9d'.split(' ').map((c) => ranks.indexOf(c.slice(0, -1)) * 4 + 'hdsc'.indexOf(c.slice(-1)));
 const call = { do: 'call' }, fold = { do: 'fold' }, raise = (n) => ({ do: 'raise', to: n });
 // When, who and what. Nobody: the next cards.
-const PLAN = [[0.35, -1], [1.3, 0, raise(400)], [1.9, 1, raise(900)], [2.4, 2, call], [2.8, 3, fold], [3.1, 4, fold], [3.5, 0, raise(3160)], [4.1, 1, call], [4.5, 2, call], [5.0, -1], [5.6, -1], [6.2, -1]];
+const PLAN = [[0.35, -1], [1.3, 0, raise(40)], [1.9, 1, raise(90)], [2.4, 2, call], [2.8, 3, fold], [3.1, 4, fold], [3.5, 0, raise(316)], [4.1, 1, call], [4.5, 2, call], [5.0, -1], [5.6, -1], [6.2, -1]];
 
 async function film(lang) {
   const page = await browser.newPage({ viewport: { width: 1088, height: 656 }, locale: lang === 'zh' ? 'zh-CN' : lang }), frames = `/tmp/poker-film-${lang}`;
@@ -23,7 +23,7 @@ async function film(lang) {
   await page.addStyleTag({ content: '#bar,#acts,#help{display:none!important}' });
   await page.evaluate((deck) => {
     const g = poker.Game.start(1);
-    Object.assign(g.s, { stacks: [3260, 2310, 1450, 1980, 900, 2100], button: 4, hand: 29, gone: [] });
+    Object.assign(g.s, { stacks: [326, 231, 145, 198, 90, 210], button: 4, hand: 29, gone: [] });
     g.deal(deck);
     for (const [p, what] of [[2, 'call'], [3, 'call'], [4, 'call'], [5, 'fold'], [0, 'call'], [1, 'call']]) g.act(p, { do: what });
     poker.sit(g, ['badger', 'croc', 'pig', 'fox', 'penguin', 'shark'].map((hero, i) => ({ hero, style: i ? ['reader', 'caller', 'liar', 'rock', 'hunter'][i - 1] : '' })));

@@ -85,7 +85,7 @@ export interface TideHost {
   mend(): void;
   /** A run is over. Pays city money and keeps the best result; returns the best wave before this run. */
   record(waves: number, kills: number, reward: number): Promise<number>;
-  /** Byte coins, seen to fall at a place of the page, and how many this run has brought. */
+  /** Byte coins in tenths, seen to fall at a place of the page, and how many this run has brought. */
   coin(n: number, x: number, y: number): void;
   coinsMade: number;
   /** Friends who play the same waves on their own pages, or null. */

@@ -359,7 +359,7 @@ if (part('mods')) {
     check('mods: the keyboard plays it at once', await f.evaluate(() => __siege.sim.s.pets.length === 1), JSON.stringify(await f.evaluate(() => [__siege.mode, __siege.cell, __siege.sim.s.pets.length])));
     await f.evaluate(() => { __siege.byHand(); const { sim } = __siege; sim.s.wave = 7; sim.call(); sim.s.queue = []; for (let i = 0; i < 120; i++) __siege.tick(1 / 30); });
     await page.waitForFunction(() => /signup\\":120/.test(localStorage.siege_mods_kept));
-    check('mods: the page keeps the result, but no score and no coins', await page.evaluate(() => !localStorage.scores && !localStorage['byte-coins'] && !localStorage.siege_levels) && !(await f.$('.coins-got')));
+    check('mods: the page keeps the result, but no score and no coins', await page.evaluate(() => !localStorage.scores && !localStorage['byte-purse'] && !localStorage.siege_levels) && !(await f.$('.coins-got')));
     await f.click('#list2'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
     await page.click('[data-mod="signup.json"]'); f = await inside(page);
     check('mods: and gives it back the next time', (await f.textContent('#best0')).includes('20'));
