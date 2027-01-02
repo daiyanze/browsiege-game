@@ -554,7 +554,7 @@ try {
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
     check('arrows move the choice', (await game.getAttribute('#grid [aria-pressed=true]', 'aria-label')) === '负鼠');
     await page.screenshot({ path: 'dist/out/89-escape-pick.png' });
-    await game.click('#grid button:nth-child(8)');
+    await game.click('#grid button:nth-child(8)'); await game.waitForTimeout(60); check('and the line below says who it is', await game.evaluate(() => document.querySelector('.mn-sum').textContent.startsWith(document.querySelector('#grid [aria-pressed=true]').ariaLabel)));
     check('a click chooses, and the words follow', (await game.textContent('#name')) === '企鹅');
     await game.click('#start');
     check('the round has the chosen hero', (await game.evaluate(() => window.__escape.sim.s.people[0].hero)) === 'penguin');

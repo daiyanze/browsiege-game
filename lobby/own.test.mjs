@@ -29,6 +29,8 @@ async function open(device, { locale = 'zh-CN', coins = 500, shop = null, before
   await page.addInitScript(([n, s]) => { localStorage['byte-purse'] ??= JSON.stringify({ n }); if (s) localStorage['own-shop'] ??= JSON.stringify(s); }, [coins, shop]);
   await page.goto(`http://localhost:${server.address().port}/`);
   await page.waitForFunction(() => !!window.__hall, null, { timeout: 40000 });
+  // What a key does is seen with the next picture, and the next key may be for what it opened.
+  const keys = page.keyboard, press = keys.press.bind(keys); keys.press = async (...a) => { await press(...a); await page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))); };
   return Object.assign(page, { more });
 }
 /** One is in the shop, and it stands. */

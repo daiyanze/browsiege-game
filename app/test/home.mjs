@@ -53,7 +53,9 @@ async function playing(page) {
 const field = (page) => page.waitForFunction(() => document.querySelector('#stage iframe').contentDocument.querySelector('iframe')?.contentWindow.__browsiege?.debug().tide?.phase === 'pick');
 const fill = (page) => page.evaluate(() => { const r = document.querySelector('#stage iframe').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round).join(); });
 
-if (part('title')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-DE'], ['iPhone 13', 'fr-FR'], ['iPhone SE', 'pt-BR'], ['iPhone 13 landscape', 'en-US']].map(async ([device, locale]) => {
+// Each builds the hall: a slow computer takes them one by one.
+const each = async (all, f) => { if (process.env.CI) for (const a of all) await f(a); else await Promise.all(all.map(f)); };
+if (part('title')) await each([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-DE'], ['iPhone 13', 'fr-FR'], ['iPhone SE', 'pt-BR'], ['iPhone 13 landscape', 'en-US']], async ([device, locale]) => {
   const page = await open(device, locale);
   const crowded = () => page.evaluate(() => {
     const on = [...document.querySelectorAll('.screen')].find((e) => !e.hidden), all = [...on.querySelectorAll('#menu button, #solo, #note, .card, h1')].filter((e) => e.getClientRects().length), at = (e) => e.getBoundingClientRect(), out = [];
@@ -66,7 +68,7 @@ if (part('title')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-
   await page.tap('#enter'); await until(page, 'modes');
   check(`${locale}: and so has the next page`, !(await crowded()) && await page.locator('#multi').isHidden(), await crowded());
   await page.context().close();
-}));
+});
 
 if (part('hands')) await Promise.all([async () => {
   const page = await open('iPhone 13', 'en-US');

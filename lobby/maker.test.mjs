@@ -141,7 +141,7 @@ const parts = { quick: async () => {
   await page.context().close();
   // As much as there may be.
   const many = await open(DESK, { first: seed({ decor: Array.from({ length: 300 }, (_, i) => ['rug', 20 + (i % 30) * 2.8, 48 + Math.floor(i / 30) * 2.5, 0, 0.5]), pillars: [] }) });
-  await add(many, 'palm'); check('there is an end to it, and one is told', (await kept(many)).decor.length === 300 && (await toast(many)).includes('300'), await toast(many)); await shot(many, 'many'); await many.context().close();
+  await add(many, 'palm'); const told = await toast(many); check('there is an end to it, and one is told', (await kept(many)).decor.length === 300 && told.includes('300'), told); await shot(many, 'many'); await many.context().close();
 }, walls: async () => { // A larger house.
   const page = await open(DESK);
   const made = () => page.evaluate(() => { window.__old = window.__hall; }), anew = () => page.waitForFunction(() => window.__hall && window.__hall !== window.__old && window.__hall.free, null, { timeout: 30000 }).then(() => page.waitForTimeout(500));

@@ -27,6 +27,8 @@ const URL = `http://localhost:${server.address().port}/`;
 // The microphone is one that beeps, and nobody has to be asked for it.
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const PHONE = 'iPhone 13', WIDE = 'iPhone 13 landscape', DESK = { viewport: { width: 1366, height: 768 } };
+/** How many pages at once. Each builds the hall, and a slow computer answers none of them until all are done. */
+const LANES = process.env.CI ? [0, 1] : [0, 1, 2];
 /** Opens the lobby and goes into its hall, or with `to` to 'title' or to the 'list' of all games. */
 async function open(device, locale = 'en-US', before = async () => {}, { to = 'list', together = true, kept = { hero: 'badger', name: 'Tester', tint: 1 } } = {}) {
   const page = await (await browser.newContext({ ...(devices[device] ?? device), locale })).newPage();
@@ -42,6 +44,8 @@ async function open(device, locale = 'en-US', before = async () => {}, { to = 'l
   return { page, more };
 }
 const ready = (page) => page.waitForFunction(() => !!window.__hall, null, { timeout: 30000 });
+/** The hall knows at once who stands where, but what its buttons do follows with the next picture. */
+const drawnTwice = (page) => page.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
 const press = (page, ...ids) => page.evaluate((all) => { for (const i of all) document.querySelector(i).click(); }, ids);
 /** A browser that cannot draw the hall. */
 const NO_GL = () => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : was.call(this, k, ...a); }; };
@@ -160,15 +164,15 @@ if (part('look')) await Promise.all([['iPhone 13', 'zh-CN'], ['iPhone SE', 'de-D
   // The wheel, the bag and the clothes, with everything in it and then with nothing.
   for (const full of [true, false]) {
     await page.evaluate((all) => { localStorage['byte-purse'] = JSON.stringify({ n: all ? 1234567 : 0, c: 0 }); localStorage['byte-kit'] = all ? JSON.stringify({ bag: Object.fromEntries(['burger', 'fries', 'granola', 'popcorn', 'fortune', 'plaster', 'battery', 'magnet', 'dice'].map((i) => [i, 9])), take: { food: 'popcorn', item: 'battery' } }) : '{}'; localStorage['hall-goods'] = JSON.stringify({ own: all ? ['crown', 'moustache', 'cape', 'space', 'medal', 'sweeper', 'cactus', 'pinwheel', 'clock', 'marble', 'clover'] : [], on: all ? { hat: 'crown', face: 'moustache', back: 'cape', coat: 'space', neck: 'medal', pal: 'sweeper' } : {}, bag: all ? Object.fromEntries(['confetti', 'rocket', 'soap', 'trail', 'balloon', 'board', 'big', 'small', 'drink1', 'drink2', 'drink3'].map((i) => [i, 88])) : {}, tickets: all ? 88 : 0, day: 'x', seen: 0, part: 0 }); }, full);
-    await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await press(page, '#play');
+    await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await drawnTwice(page); await press(page, '#play');
     for (const k of [1, 2, 3, 4, 5]) { await press(page, `#aisles > :nth-child(${k})`); for (let n = 0; n < 12; n++) { for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#shopList > :not([hidden])')[i]; e?.focus(); return !!e; }, i); i++) await look(`shop ${full}`); if (!(await page.evaluate(() => { const b = document.querySelector('#shop .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
-    await press(page, '#shopShut'); await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden); await look(`the card ${full}`);
+    await press(page, '#shopShut'); await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden); await drawnTwice(page); await look(`the card ${full}`);
     await press(page, '#kit'); for (let i = 0; await page.evaluate((i) => { const e = document.querySelectorAll('#packRows button')[i]; e?.focus(); return !!e; }, i); i++) await look(`pack ${full}`);
-    await press(page, '#packShut'); await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await look('the wheel in the hall');
+    await press(page, '#packShut'); await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await drawnTwice(page); await look('the wheel in the hall');
     await press(page, '#play'); await look(`wheel ${full}`);
     // One of each: something to wear with the most words, a tool, a drink, the big one.
     for (const [a, b] of full ? [[0.65, 0.9], [0.3, 0.99], [0.8, 0.9], [0.99, 0.5], [0.1, 0], [0.9, 0]] : [[0, 0]]) { await page.evaluate(([a, b]) => { const was = Math.random; let first = true; Math.random = () => (first ? (first = false, a) : b); document.getElementById('spin').click(); Math.random = was; }, [a, b]); await look('the wheel turns'); if (full) { await page.waitForSelector('#prize:not([hidden])', { timeout: 20000 }); await look(`won ${a}`); } }
-    await press(page, '#luckShut'); await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await page.waitForTimeout(300); await press(page, '#play'); await page.waitForSelector('#cast:not([hidden])');
+    await press(page, '#luckShut'); await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await drawnTwice(page); await page.waitForTimeout(300); await press(page, '#play'); await page.waitForSelector('#cast:not([hidden])');
     for (let k = 2; k <= 7; k++) { await press(page, `#slots > :nth-child(${k})`); for (let n = 0; n < 9; n++) { for (const x of await page.locator('#list .thing:not([hidden])').all()) { await x.evaluate((e) => e.focus()); await look(`clothes ${k} ${full}`); } if (!(await page.evaluate(() => { const b = document.querySelector('#cast .more'); if (b.disabled || b.hidden) return false; b.click(); return true; }))) break; } }
     await press(page, '#slots > :first-child', '#shut');
   }
@@ -395,7 +399,7 @@ if (part('title')) {
     check('phone: and leads back to the title', await shows(page, '#title'));
     await page.context().close();
   });
-  await Promise.all([0, 1, 2].map(async () => { for (let f; (f = jobs.shift());) await f(); }));
+  await Promise.all(LANES.map(async () => { for (let f; (f = jobs.shift());) await f(); }));
 }
 
 // Whether the dots below are there changes the room for the tiles, and that once changed back how many pages there are, for ever.
@@ -634,7 +638,7 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await a.evaluate(() => { localStorage['hall-goods'] = JSON.stringify({ own: ['crown', 'folder'], on: { hat: 'crown', pal: 'folder' }, bag: { balloon: 1, confetti: 1 }, held: 'balloon', tickets: 3, day: 'x', seen: 0, part: 0 }); });
   await a.bringToFront(); await a.keyboard.press('c'); await shows(a, '#cast'); await press(a, '#slots > :nth-child(2)', '#list [data-id=crown]', '#list [data-id=crown]', '#shut', '#gadget');
   await a.evaluate(() => { const was = Math.random; let n = 0; Math.random = () => [0.99, 0][n++] ?? was(); location.hash = ''; window.__hall.stand('wheel'); });
-  await a.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await press(a, '#play', '#spin');
+  await a.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await drawnTwice(a); await press(a, '#play', '#spin');
   await a.waitForSelector('#prize:not([hidden])', { timeout: 20000 }).catch(async () => { throw new Error(`the wheel does not stop: ${await a.evaluate(async () => { let n = 0; const on = () => { n++; requestAnimationFrame(on); }; on(); await new Promise((f) => setTimeout(f, 2000)); return JSON.stringify([n, document.visibilityState, document.hasFocus(), document.getElementById('luckSay').textContent, document.getElementById('spin').textContent, location.hash, localStorage['hall-goods']]); })}`); });
   await c.bringToFront();
   check(`${says}: the others see what one wears and has`, await c.waitForFunction(() => { const f = [...window.__hall.friends.values()].find((o) => o.tint === 1); return f && f.on.hat === 'crown' && f.on.pal === 'folder' && f.has.join() === 'balloon'; }).then(() => true, () => false), await c.evaluate(() => JSON.stringify([...window.__hall.friends.values()].map((f) => [f.on, f.has]))));
@@ -659,7 +663,8 @@ if (part('together')) for (const way of ['tabs', 'wires'].filter((w) => !+from &
   await press(a, '#cog', '#setTitle');
   check(`${says}: without the host the room stays, and somebody else has the door`, await until(c, 'P3 Cleo #b993ff') && await c.locator('#room').isVisible(), await names(c));
   const next = await c.locator('#room b').innerText(), d = await enter('owl', 5, 'Dora');
-  await d.keyboard.type(next);
+  // For a second or two after the host has left nobody answers yet at that door: then one types it again.
+  for (let i = 0; i < 4 && !(await names(d)).includes('Cleo'); i++) { await d.keyboard.type(next); await d.waitForFunction(() => /Cleo/.test(document.getElementById('heads').textContent), null, { timeout: 3000 }).catch(() => {}); }
   check(`${says}: and who comes now finds it by the code that is shown there`, await until(d, 'P1 Dora #ff9a3d | P3 Cleo #b993ff') || (await names(d)).includes('Cleo'), `${next} ${await names(d)}`);
   // One game, one table: ready on both pages, begun by the first, and the same run for both.
   // One of them saves power, which must not make the others late.
@@ -1182,7 +1187,7 @@ if (part('walk')) {
     await page.keyboard.press('Escape'); await shows(page, '#luck', 'hidden'); await page.keyboard.press('b');
     check('keyboard: B uses the gadget at hand, right in the hall', await page.waitForFunction(() => { const b = JSON.parse(localStorage['hall-goods']).bag; return (b.confetti ?? 0) + (b.trail ?? 0) + (b.big ?? 0) + (b.balloon ?? 0) === 4; }, null, { timeout: 4000 }).then(() => true, () => false), JSON.stringify(await goods(page)));
     // The gift shop.
-    await page.evaluate(() => { const g = JSON.parse(localStorage['hall-goods']); g.bag = { trail: 1, big: 1, balloon: 1 }; localStorage['hall-goods'] = JSON.stringify(g); window.__hall.stand('gifts'); }); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden);
+    await page.evaluate(() => { const g = JSON.parse(localStorage['hall-goods']); g.bag = { trail: 1, big: 1, balloon: 1 }; localStorage['hall-goods'] = JSON.stringify(g); window.__hall.stand('gifts'); }); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await drawnTwice(page);
     for (const what of ['trail', 'big', 'balloon']) {
       await page.keyboard.press('e'); check(`keyboard: the gift shop opens for ${what}`, await shows(page, '#shop') && await focus(page) !== 'shopBuy', await focus(page));
       await page.evaluate((w) => { const b = (c) => document.querySelector(`#shop ${c}`), e = b(`[data-id=${w}]`); b('#aisles > :nth-child(4)').click(); for (let n = 0; n < 9; n++) b('.less').click(); for (let n = 0; n < 9 && e.hidden; n++) b('.more').click(); e.focus(); if (!document.getElementById('shopTake').hidden) document.getElementById('shopTake').click(); }, what);
@@ -1222,11 +1227,11 @@ if (part('walk')) {
   });
   for (const kind of ['xbox', 'switch']) walks.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', async (p) => { await bag({ bag: { soap: 1 } })(p); return plug(p, kind); }, { to: 'hall' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
-    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await pad.press(yes);
+    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await drawnTwice(page); await pad.press(yes);
     check(`${kind}: the wheel opens`, await shows(page, '#luck'));
     await luck(page, 0.3, 0); await pad.press(yes); await won(page);
     check(`${kind}: and turns`, (await goods(page)).bag.confetti === 2, JSON.stringify(await goods(page)));
-    await pad.press(no); await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await pad.press(yes);
+    await pad.press(no); await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await drawnTwice(page); await pad.press(yes);
     check(`${kind}: the gift shop opens`, await shows(page, '#shop'));
     const aisle = () => page.locator('#aisles [aria-pressed=true]').innerText(), first = await aisle(); await pad.press('r1'); const second = await aisle(); await pad.press('l1', 'l1'); const x = await leafs(page, () => pad.press('r2')); await pad.press('r1');
     check(`${kind}: and the triggers turn the pages, to the side only`, x.ok, x.why);
@@ -1235,7 +1240,7 @@ if (part('walk')) {
     check(`${kind}: and one buys`, (await goods(page)).bag.soap === 2 && await coins(page) < paid && await page.locator('#shop').isHidden(), JSON.stringify(await goods(page)));
     await page.evaluate((n) => { localStorage['byte-purse'] = JSON.stringify({ n }); }, paid);
     await pad.press('r2'); check(`${kind}: one button uses what is at hand`, await page.evaluate(() => window.__hall.has.join()) === 'soap', await page.evaluate(() => window.__hall.has.join()));
-    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await pad.press(yes, 'r1');
+    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await drawnTwice(page); await pad.press(yes, 'r1');
     check(`${kind}: the shoulders turn to the clothes`, await page.locator('#fit').isVisible());
     await pad.press('right', yes, yes);
     check(`${kind}: and one buys a hat`, (await goods(page)).on.hat === 'party' && await coins(page) === 440, JSON.stringify(await goods(page)));
@@ -1244,19 +1249,19 @@ if (part('walk')) {
   });
   walks.push(async () => { // A finger.
     const { page } = await open(PHONE, 'zh-CN', bag({ bag: { small: 1 } }), { to: 'hall' });
-    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden);
+    await page.evaluate(() => window.__hall.stand('wheel')); await page.waitForFunction(() => window.__hall.here?.id === 'wheel' && !document.getElementById('sign').hidden); await drawnTwice(page);
     await page.tap('#play'); await luck(page, 0.99, 0); await page.tap('#spin'); await won(page);
     const g = await goods(page);
     check('phone: the big prize is something rare and 200 bytes', g.own.length === 1 && await coins(page) === 700, JSON.stringify(g));
     await page.tap('#wearIt'); check('phone: put on', Object.values((await goods(page)).on).join() === g.own[0]);
     await page.tap('#luckShut'); await page.tap('#gadget');
     check('phone: a tap uses what is at hand', await page.evaluate(() => window.__hall.has.join()) === 'small' && await page.locator('#works > div').count() === 1);
-    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await page.tap('#play'); await page.tap('#slots > :nth-child(5)'); await press(page, '#list [data-id=stripes]');
+    await page.evaluate(() => window.__hall.stand('mirror')); await page.waitForFunction(() => window.__hall.here?.id === 'mirror' && !document.getElementById('sign').hidden); await drawnTwice(page); await page.tap('#play'); await page.tap('#slots > :nth-child(5)'); await press(page, '#list [data-id=stripes]');
     const before = await coins(page); await page.tap('#fitDo');
     check('phone: a shirt is tried on, then bought', before === 700 && await coins(page) === 640 && (await goods(page)).on.coat === 'stripes');
     await page.tap('#fitDo'); check('phone: and taken off', !(await goods(page)).on.coat);
     await page.tap('#shut');
-    await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await page.tap('#play');
+    await page.evaluate(() => window.__hall.stand('gifts')); await page.waitForFunction(() => window.__hall.here?.id === 'gifts' && !document.getElementById('sign').hidden); await drawnTwice(page); await page.tap('#play');
     // From the first page of the clothes to the last and back, with a finger: everything slides to the side only.
     const cdp = await page.context().newCDPSession(page), wipe = async (from, to) => { for (const [type, x] of [['touchStart', from], ['touchMove', (from + to) / 2], ['touchMove', to]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: 330 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     // On a busy machine the finger takes its time: until the page is another one, and the slide is over.
@@ -1650,9 +1655,9 @@ if (part('walk')) {
     const before = async (p) => { await p.addInitScript((k) => { if (window.top === window) { localStorage['byte-kit'] ??= JSON.stringify(k); localStorage['byte-purse'] ??= '{"n":500}'; } }, KIT); return how === 'xbox' || how === 'switch' ? plug(p, how) : undefined; };
     const { page, more: pad } = await open(how === 'touch' ? PHONE : DESK, 'en-US', before, { to: 'hall' }), [yes, no] = how === 'switch' ? ['east', 'south'] : ['south', 'east'];
     const kit = () => page.evaluate(() => JSON.parse(localStorage['byte-kit'])), hit = (key, button, q) => (how === 'keys' ? page.keyboard.press(key) : how === 'touch' ? page.tap(q) : pad.press(button));
-    await page.evaluate(() => window.__hall.stand('poker')); await page.waitForFunction(() => window.__hall.here?.id === 'poker' && !document.getElementById('sign').hidden);
+    await page.evaluate(() => window.__hall.stand('poker')); await page.waitForFunction(() => window.__hall.here?.id === 'poker' && !document.getElementById('sign').hidden); await drawnTwice(page);
     check(`${how}: at a card table there is nothing to take along`, await page.locator('#kit').isHidden());
-    await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden);
+    await page.evaluate(() => window.__hall.stand('slide')); await page.waitForFunction(() => window.__hall.here?.id === 'slide' && !document.getElementById('kit').hidden); await drawnTwice(page);
     await hit('g', 'l3', '#kit'); check(`${how}: one asks what to take along`, await shows(page, '#pack') && await page.locator('#packRows [data-sort=food] button').count() === 2);
     await hit('ArrowRight', 'right', '#packRows [data-id=burger]'); if (how !== 'touch') await hit('Enter', yes);
     check(`${how}: a burger comes along`, (await kit()).take.food === 'burger' && await page.locator('#packRows [data-id=burger]').getAttribute('aria-pressed') === 'true', JSON.stringify(await kit()));
@@ -1672,7 +1677,7 @@ if (part('walk')) {
   });
   // Three at a time: every one of them draws the whole hall without a graphics card.
   console.log(`      ${walks.length} walks`); walks.splice(0, 99, ...walks.slice(+from, +to));
-  await Promise.all([0, 1, 2].map(async () => { for (let f; (f = walks.shift());) await f(); }));
+  await Promise.all(LANES.map(async () => { for (let f; (f = walks.shift());) await f(); }));
 }
 
 if (part('hands')) {

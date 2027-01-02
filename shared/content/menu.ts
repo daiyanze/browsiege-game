@@ -337,7 +337,7 @@ export function gameMenu(o: MenuOptions): GameMenu {
   h.textContent = inFive(SAYS.rules);
   // What `show` and the game's own `shown` write is no news: a game that hides a line that is hidden already would go round for ever.
   const watch = new MutationObserver(() => { show(); watch.takeRecords(); });
-  watch.observe(document.body, { subtree: true, attributeFilter: ['hidden'] });
+  watch.observe(document.body, { subtree: true, attributeFilter: ['hidden', 'aria-pressed'] });
   show();
   return { show, back: () => more.back!(), open: go };
 }

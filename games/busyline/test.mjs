@@ -303,7 +303,8 @@ if (!['page', 'desk', 'phone'].includes(only)) {
     { const b = new Sim(1021, 8, 'short', 0, 36, true), minds = new Bots(b, 116), at = {}; let raids = 0;
       for (let n = 0; n < HZ * 300 && b.s.over === null; n++) { b.step(minds.think()); if (n % 60 || n < HZ * 40) continue; for (const q of b.s.people) { if (q.hp <= 0 || q.car >= 0) continue; const o = (at[q.kit.job] ??= [0, 0, 0]), h = b.ground.houseAt(q.x, q.z), m = minds.minds[q.id]; o[0]++; if (h && q.y > h.base + FLOOR * 0.9) o[1]++; if (b.flagAt(q) >= 0) o[2]++; if (q.kit.job === 'assault' && m.perch?.house && minds.loud[q.team].has(m.perch.house)) raids++; } }
       const up = (j) => at[j][1] / at[j][0], ring = (j) => at[j][2] / at[j][0]; check('snipers are upstairs most and leave the flag to the others, assaults are at it most and go up to whoever shoots from a window', up('sniper') > 0.35 && ring('sniper') < 0.12 && ring('assault') > ring('sniper') && raids > 0, `${JSON.stringify(at)} ${raids}`); check('the others go up into houses on their way, too', ['medic', 'support', 'engineer'].every((j) => up(j) > 0.15), ['medic', 'support', 'engineer'].map((j) => up(j).toFixed(2)).join()); }
-    check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
+    // Who dies in a plane may come down beyond the edge.
+    check('everybody stays on the map and out of walls', s.people.every((p) => (p.car >= 0 || p.hp <= 0 || (p.x > 0.2 && p.z > 0.2 && p.x < W - 0.2 && p.z < H - 0.2)) && (p.hp <= 0 || p.car >= 0 || p.y > a.sim.ground.ground(p.x, p.z) - 0.3)));
     const sim = new Sim(4, 8, 'short'), bots = new Bots(sim, 5);
     while (sim.s.over === null && sim.s.tick < HZ * 2400) sim.step(bots.think());
     const foot = new Sim(4, 8, 'short', 0, 36, false), minds = new Bots(foot, 5), odd = [];

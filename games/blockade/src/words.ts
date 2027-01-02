@@ -104,7 +104,7 @@ const en: Words = {
 const fr: Words = {
   many_: 'Navires', anew: 'Recommencer', title: NAME.other,
   kinds: { dd: 'Destroyer', ca: 'Croiseur', bb: 'Cuirassé', cv: 'Porte-avions' },
-  about: { dd: 'Petit, rapide, discret. Approche-toi avec tes torpilles, passe incognito, cherche ceux qui se cachent.', ca: 'Tire vite et sait tout faire. Il a un turbo et se corrige tout seul.', bb: 'Le plus solide, les plus gros canons, la plus longue portée, et il bloque les avions. Lent à virer et à recharger.', cv: 'Pas de gros canons, mais trois escadrilles en papier que tu pilotes.' },
+  about: { dd: 'Petit, rapide, discret. Approche avec tes torpilles, passe incognito, trouve les cachés.', ca: 'Tire vite et sait tout faire. Il a un turbo et se corrige tout seul.', bb: 'Le plus solide, gros canons, longue portée, et il bloque les avions. Lent à virer et recharger.', cv: 'Pas de gros canons, mais trois escadrilles en papier que tu pilotes.' },
   stats: ['Santé', 'Vitesse', 'Portée', 'Discrétion'],
   charts: { strip: 'Barre latérale', popups: 'Îles pop-up', hero: 'Grande bannière' },
   skills: { smoke: 'Incognito', boost: 'Turbo', radar: 'Chercher', heal: 'Correctif', guard: 'Bloqueur' },
@@ -170,7 +170,7 @@ const de: Words = {
 const pt: Words = {
   many_: 'Navios', anew: 'Recomeçar', title: NAME.other,
   kinds: { dd: 'Contratorpedeiro', ca: 'Cruzador', bb: 'Encouraçado', cv: 'Porta-aviões' },
-  about: { dd: 'Pequeno, rápido e difícil de ver. Chegue perto com torpedos, fique anônimo e busque quem se esconde.', ca: 'Atira rápido e serve para tudo. Tem turbo e se corrige sozinho.', bb: 'O mais resistente, maiores canhões, maior alcance, e bloqueia aviões. Vira e recarrega devagar.', cv: 'Sem canhões grandes, mas com três esquadrões de papel que você pilota.' },
+  about: { dd: 'Pequeno, rápido e discreto. Chegue perto com torpedos, fique anônimo, ache os escondidos.', ca: 'Atira rápido e serve para tudo. Tem turbo e se corrige sozinho.', bb: 'O mais resistente, maiores canhões e alcance, e bloqueia aviões. Vira e recarrega devagar.', cv: 'Sem canhões grandes, mas com três esquadrões de papel que você pilota.' },
   stats: ['Vida', 'Velocidade', 'Alcance', 'Discrição'],
   charts: { strip: 'Barra lateral', popups: 'Ilhas pop-up', hero: 'Bannerzão' },
   skills: { smoke: 'Anônimo', boost: 'Turbo', radar: 'Buscar', heal: 'Correção', guard: 'Bloqueio' },

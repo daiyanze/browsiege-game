@@ -16,15 +16,16 @@ const SOFT = /^--(use-gl|use-angle)=(angle|swiftshader)|^--enable-unsafe-swiftsh
 /** Without this some computers with Linux make letters up to 6 % wider than a phone or a Mac does, and a word that fits there is cut off here. */
 const EVEN = process.platform === 'linux' ? ['--font-render-hinting=none'] : [];
 
-/** The whole browser, as a phone, makes a page in a sandboxed frame two or three times too small (130x221 for 390x664), unless the frame is drawn together with the page around it. */
+/** The whole browser, as a phone, makes a page in a sandboxed frame two or three times too small (130x221 for 390x664), unless the frame is drawn together with the page around it.
+ *  `launch({ apart: true })` leaves the frame by itself, for a test in which it hangs. */
 const ONE = ['--disable-site-isolation-trials'];
 
 /** What to try, one after the other. `whole` is a browser that can have windows and extensions; installed Chrome takes no extensions any more. */
 const ways = (whole, card) => process.env.CHROME ? [{ executablePath: process.env.CHROME }]
   : [card && !whole ? { channel: 'chromium' } : {}, ...CLOUD.slice(whole ? 1 : 0).filter(existsSync).map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }];
 
-async function first({ soft, ...options }, open) {
-  const card = CARD && !soft, given = { ...options, args: [...(options.args ?? []).filter((a) => !card || !SOFT.test(a)), ...EVEN, ...(card ? ONE : [])] };
+async function first({ soft, apart, ...options }, open) {
+  const card = CARD && !soft, given = { ...options, args: [...(options.args ?? []).filter((a) => !card || !SOFT.test(a)), ...EVEN, ...(card && !apart ? ONE : [])] };
   let why;
   // Only one that is not there is passed over. One that is there and does not start is worth knowing of.
   for (const way of ways(options.headless === false, card)) try { return await open({ ...way, ...given }); } catch (e) { why = e; if (!/executable doesn't exist|is not found at/i.test(e.message)) throw e; }
@@ -45,7 +46,8 @@ async function plain(browser) {
   if (process.env.NO_PICTURES) all.screenshot = function (o) { return o?.path ? Promise.resolve(Buffer.alloc(0)) : screenshot.call(this, o); };
   all.setDefaultTimeout = function (ms) { return setDefaultTimeout.call(this, ms * slow); };
   // "A moment later" means that the page has drawn what was done to it, and there a moment can be less than one picture.
-  if (slow > 1) { const wait = all.waitForTimeout; all.waitForTimeout = async function (ms) { await wait.call(this, ms); await Promise.race([this.evaluate(() => new Promise((f) => { let n = 3; const on = () => (n-- ? requestAnimationFrame(on) : f()); on(); })).catch(() => {}), new Promise((f) => setTimeout(f, 5000))]); }; }
+  // Up to 50 ms it is the beat of a row of taps, which has to stay as it is.
+  if (slow > 1) { const wait = all.waitForTimeout; all.waitForTimeout = async function (ms) { await wait.call(this, ms); if (ms > 50) await Promise.race([this.evaluate((long) => new Promise((f) => { let n = long ? 3 : 1; const on = () => (n-- ? requestAnimationFrame(on) : f()); on(); }), ms >= 100).catch(() => {}), new Promise((f) => setTimeout(f, 5000))]); }; }
   // The page asks its frame, so that both are in here.
   if (slow > 1) for (const [name, at] of [['waitForFunction', 2], ['waitForSelector', 1]]) {
     const wait = frame[name];

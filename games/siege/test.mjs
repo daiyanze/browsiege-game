@@ -339,7 +339,7 @@ if (part('mods')) {
   // The list and the frame are the same for all games: test/mods.mjs tries them. Here is what this game makes of a mod.
   // An endless loop in a browser of its own: the next frame could land where it still runs.
   const stuck = (async () => {
-    const own = await chromium.launch({ args: ['--site-per-process'] }), page = await own.newPage();
+    const own = await chromium.launch({ args: ['--site-per-process'], apart: true }), page = await own.newPage();
     await page.goto(url); await page.waitForFunction('window.__siege');
     await page.click('#modgo'); await bring(page, 'loop.js', 'for (;;);');
     await page.waitForFunction(() => !__siege.shelf.playing && !document.querySelector('#modbad').hidden, null, { timeout: 20000 });
