@@ -245,6 +245,7 @@ dist/           全部构建结果，一款一个文件夹
 | 滚到底 | [`games/run/`](games/run/README.md) | 横版射击过关 |
 | 关闭重复标签页 | [`games/pairs/`](games/pairs/README.md) | 连连看，60 关 |
 | 滑动验证 | [`games/slide/`](games/slide/README.md) | 选道射击，左右躲避和升级 |
+| 切横幅 | [`games/slash/`](games/slash/README.md) | 手机当刀的体感游戏，试玩中，还没进大厅 |
 | 守住首页 | [`games/siege/`](games/siege/README.md) | 塔防 |
 | 拆包 | [`games/unpack/`](games/unpack/README.md) | 回合制射击，外文名 Zip Bomb |
 | 加载更多 | [`games/patch/`](games/patch/README.md) | 回合制英雄策略，探图、建城、六角格打仗 |
