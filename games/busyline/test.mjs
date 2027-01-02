@@ -5,6 +5,8 @@ import { build } from 'esbuild';
 
 let failures = 0;
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra !== '' ? `  (${extra})` : ''}`); if (!ok) failures++; };
+/** On GitHub's computers, where the processor draws, with a sixth of the dots: the page is as large as ever, and a picture comes sooner. */
+const ROUGH = process.env.CI ? { deviceScaleFactor: 0.4 } : {};
 const only = process.argv[2];
 
 if (!['page', 'desk', 'phone'].includes(only)) {
@@ -319,7 +321,7 @@ if (only !== 'rules') {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const errors = [], asked = [];
   if (only !== 'phone') {
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const page = await browser.newPage({ ...ROUGH, viewport: { width: 960, height: 540 } });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (/^https?:/.test(r.url())) asked.push(r.url()); });
   await page.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);
@@ -353,8 +355,8 @@ if (only !== 'rules') {
   await until(() => window.busyline.sim.s.people[0].hp > 0);
   check('one comes in with what was chosen', await get(() => { const { kit } = window.busyline.sim.s.people[0]; return kit.main === 'refresher' && kit.toss === 'pinMine'; }) && !await page.isVisible('#deploy'));
   const x = await get(() => window.busyline.sim.s.people[0].x);
-  await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW');
-  check('W walks ahead', await get(() => window.busyline.sim.s.people[0].x) > x + 0.5);
+  await page.keyboard.down('KeyW'); const ahead = await page.waitForFunction((x) => window.busyline.sim.s.people[0].x > x + 0.5, x, { timeout: 5000 }).then(() => true, () => false); await page.keyboard.up('KeyW');
+  check('W walks ahead', ahead);
   await page.mouse.move(480, 270); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
   check('the mouse shoots', await get(() => { const p = window.busyline.sim.s.people[0]; return p.ammo.refresher.mag < 32; }));
   // Down, helped up, and the key of the own job.
@@ -487,7 +489,7 @@ if (only !== 'rules') {
   if (only !== 'desk') {
 
   // The same with two thumbs, on a phone lying on its side and then upright.
-  const phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
+  const phone = await (await browser.newContext({ ...ROUGH, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage();
   phone.on('pageerror', (e) => errors.push(e.message));
   await phone.addInitScript(() => { Element.prototype.requestFullscreen = undefined; }); // a full screen cannot be given another size
   await phone.goto(new URL('../../dist/busyline/index.html', import.meta.url).href);

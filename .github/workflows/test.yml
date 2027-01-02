@@ -34,7 +34,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.parts != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
