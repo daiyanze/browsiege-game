@@ -1,9 +1,9 @@
-"""Draws the fighters of Busy Line: python3 games/busyline/tools/folk.py [preview.png]
+"""Draws the fighters of Busy Line and Zip Bomb: python3 shared/tools/folk.py [preview.png]
 
 Every animal keeps the head that was drawn for it and has legs of its own (legs.py), on the same slim body, so that all are as wide and as
 tall as what a shot can hit. The body is worked out as round shapes with light from the upper left and
 then set in pixels, seen from five sides; the game mirrors three of them. Nothing of this is a model in
-the game, only pictures. Writes games/busyline/assets/folk.png: on top the body in five views (front,
+the game, only pictures. Writes shared/assets/folk.png: on top the body in five views (front,
 front and side, side, back and side, back) of four frames (stand, step, step, blow), below it the heads in the
 same five views, in the order of shared/content/cast.ts, then the legs of each in the five views of three frames (stand,
 step, step), which take the place of everything below LOW. What is magenta takes the colour of the team, what is cyan
@@ -14,13 +14,12 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 from legs import HIPS, LEGS
-sys.path.insert(0, 'shared/tools')
 import heads
 from heads import HEADS, INK, TOP, fur, over, rim, views
 
 heads.WIDE, heads.LEAN = 32, 4.5   # bigger heads than in hoops
 
-W, H, FOOT = 64, 104, 100          # as FRAME in games/busyline/src/paint.ts
+W, H, FOOT = 64, 104, 100          # as FRAME in shared/content/folk.ts
 LOW = 30                           # how high the picture of the legs is
 NECK = 49                          # how high the chin is
 
@@ -139,7 +138,7 @@ def main():
             out[below + at // 20 * tall:below + (at // 20 + 1) * tall, at % 20 * W:(at % 20 + 1) * W] = leg
         out[-1, k] = (*fur(sheet, k), 255)
     img = Image.fromarray(out)
-    img.save('games/busyline/assets/folk.png', optimize=True)
+    img.save('shared/assets/folk.png', optimize=True)
     if len(sys.argv) > 1:
         see = Image.new('RGBA', (15 * W, 12 * H), (150, 176, 140, 255))
         for k in range(n):

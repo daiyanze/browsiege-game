@@ -2,8 +2,8 @@
 // do are those of the unpacking and come from there; only what this game does differently is here.
 import { ARMOR, BLAST, BODY as OTHERS, BURST, FIRST, FLY, GUNS as OWNED, Gun, GunId as Owned, HAMMER, LAG, MAINS as OLD_MAINS, NIGHT, PIN, PISTOLS, QUIET, SMOKE, Skill, TOSSES, TossId, WHITE, isToss } from '../../unpack/src/data';
 
-/** Slimmer than in the unpacking, as wide as they are drawn. */
-export const BODY = { ...OTHERS, wide: 0.27, headWide: 0.25 };
+/** The same people as in the unpacking, in a copy of its own for mods. */
+export const BODY = { ...OTHERS };
 export { ARMOR, BLAST, BURST, FIRST, FLY, HAMMER, LAG, NIGHT, PIN, PISTOLS, QUIET, SMOKE, TOSSES, WHITE, isToss };
 export type { Owned, Skill, TossId };
 /** Guns that only this game has, so that a supporter and an engineer choose between as many as the others. */

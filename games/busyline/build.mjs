@@ -11,7 +11,7 @@ export default async function makeBusyline() {
   writeFileSync(`${out}/index.html`, pageOf('busyline'));
   const team = { name: 'team', setup(b) {
     b.onResolve({ filter: /^virtual:folk$/ }, () => ({ path: 'team', namespace: 'team' }));
-    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('games/busyline/assets/folk.png'), loader: 'dataurl' }));
+    b.onLoad({ filter: /.*/, namespace: 'team' }, () => ({ contents: readFileSync('shared/assets/folk.png'), loader: 'dataurl' }));
   } };
   await build({ bundle: true, format: 'iife', target: ['chrome111', 'safari16.4'], minify: true, legalComments: 'inline', logLevel: 'warning', entryPoints: ['games/busyline/src/main.ts'], outfile: `${out}/busyline.js`, plugins: [team, samples('busyline')], ...WHOLE });
 }
