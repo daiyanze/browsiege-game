@@ -419,6 +419,15 @@ bun run auto --list             # 游戏的编号
 - 弹窗潮的电脑玩家在 `games/city/tools/tide/player.js`，会躲新招才算数：加了要躲的怪，也要教它躲，不然难度会显得偏高。开放世界的在 `games/city/tools/player.js`，只走路不开车。
 - 各游戏自己的脚本照旧能单独跑，参数见各款的 README。
 
+### 电脑的重活用 WebAssembly
+
+国际象棋、中国象棋、五子棋、红心大战、大老二、斗地主和红十的电脑要往后算很多步，这部分写在各款的 `src/mind.ts`，由引擎的 `bunx syndroo wasm` 编译成 `src/mind.wasm.ts`。
+
+- 改了 `mind.ts` 要重新编译：`bunx syndroo wasm games/<代号>/src/mind.ts`，两个文件一起提交。忘了的话，各款测试的 `wasm` 部分会不过。
+- 仍然写 TypeScript，但只用函数、数字和一块内存，不用对象和数组，写法见引擎文档“重的计算”。同一个文件也直接当 JavaScript 跑，浏览器不支持 WebAssembly 时就用它，做的决定一样。规则改了（包括 Mod 能改的数值），`rules.ts` 和 `mind.ts` 两边都要改。
+- 它一次只记一个局面，所以每次问之前要重新告诉它。
+- 麻将、德州扑克和 21 点没有换：电脑平均一步 0.3 到 2 毫秒，快了也看不出来。
+
 ### 每款游戏都能加 Mod
 
 **所有游戏都要能加 Mod，新游戏从第一版就做**（Grant 2026-12-31 定）。开放世界和弹窗潮有自己的一套，见上面“Mod”一节；其他游戏都用引擎的 `syndroo/mods` 和这里的 `shared/mods/`。

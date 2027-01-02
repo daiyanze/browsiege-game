@@ -3,7 +3,7 @@
 四个人的红心大战。每张红心是一个赞，黑桃 Q 是 13 个，到 50（可选 100）赞结束，赞最少的人赢。一个人收齐 26 个赞就“爆红”，自己记 0，别人各记 26。你对三个电脑，三档难度，五种语言。
 
 - `bun build.mjs --hearts` 生成 `dist/hearts/`（`index.html` 和 `hearts.js`），直接打开就能玩。
-- `src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`page.html` 是排版。座位 0 是你，1 在右，2 在对面，3 在左；出牌往左走，所以下一个是 `(p + 3) % 4`。
+- `src/rules.ts` 是规则，`bots.ts` 是电脑，`mind.ts` 是电脑在心里把一局打到底的部分，编译成 WebAssembly（`mind.wasm.ts`），改完要重新编译，见根目录 README“电脑的重活用 WebAssembly”，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`page.html` 是排版。座位 0 是你，1 在右，2 在对面，3 在左；出牌往左走，所以下一个是 `(p + 3) % 4`。
 - 各地打法不同的地方在 `HOUSE`：第一墩能不能出赞、黑桃 Q 算不算破红心、到多少赞结束。
 - 每个座位只能拿到 `view()` 给的内容，电脑也一样，测试会换掉别人的牌看它的决定变不变。以后联机也只发这个，不能把整个状态 `s` 发给别人。
 - 难的电脑按看到的牌猜 20 种发法，每种出法打到底再比；没有别人拿到赞时，还会另算一遍“全收”划不划算。普通和难的发现有人要爆红会去拦。
@@ -12,7 +12,7 @@
 - 字节币：每打完一轮给一次，拿的赞越少给得越多，赢了再按轮数加，数字在 `src/coins.ts`。中途离开后接着打，不会重复给。
 - 四人牌桌、座位动作和样式用 `shared/content/` 的 `seats.ts`、`hand.ts`、`cards.css`，和“红十”是同一份，改了两款都要测。手牌的选法和它不一样（最多三张、再点一下就出），所以写在 `main.ts` 里；桌上四个方向的牌、收墩和传牌也是。
 - 调平衡：`bun games/hearts/tools/balance.mjs [局数] [一个人的水平] [其他人的水平] [到多少赞]`，水平 0 到 2，-1 是总出第一张能出的牌。也在 `bun run auto hearts` 里。
-- 测试：`bun games/hearts/test.mjs`，加 `rules`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。
+- 测试：`bun games/hearts/test.mjs`，加 `rules`、`wasm`、`bots`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，几份能同时跑；`words` 后面加语言只跑一种。真手机、Safari 和真手柄没测过。
 
 ## Mod
 
