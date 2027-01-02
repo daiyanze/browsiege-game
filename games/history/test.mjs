@@ -163,7 +163,7 @@ if (part('page') || part('words')) {
     for (const [name, device] of [['upright', 'iPhone 13'], ['lying', 'iPhone 13 landscape']]) {
       const [c, page] = await open(devices[device]); await page.tap('#start'); await page.waitForSelector('#stick'); await calm(page);
       const cdp = await c.newCDPSession(page), send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-      const spot = async (b, id) => { const r = await page.locator(`#${b}`).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }; };
+      const spot = async (b, id) => { await page.waitForSelector(`#${b}`, { timeout: 5000 }); const r = await page.locator(`#${b}`).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }; };
       const at = await state(page), a = await spot('stick', 1); await send('touchStart', a); const far = { ...a, x: a.x + 45 }; await send('touchMove', far); await page.waitForTimeout(300); const hit = await spot('b-hit', 2); await send('touchStart', far, hit); await page.waitForTimeout(100);
       let s = await state(page); check(`${name}: a thumb walks while the other hits`, s.x > at.x + 15 && await page.evaluate(() => island.sim.me.wait > 0), `${Math.round(s.x - at.x)}`); await send('touchEnd');
       const press = async (b) => { const p = await spot(b, 3); await send('touchStart', p); await page.waitForTimeout(60); await send('touchEnd'); await page.waitForTimeout(80); };
