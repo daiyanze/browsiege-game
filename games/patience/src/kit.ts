@@ -1,5 +1,6 @@
 // What every patience is made of: piles of cards, moves, and what a game has to say about them. No page here.
 import { Rng } from '../../../shared/engine';
+import type { Quick } from './quick';
 
 /** `c % 52` is suit * 13 + rank; games with several decks count on from there. A card that lies face down is `-1 - c`. */
 export type Card = number;
@@ -54,8 +55,8 @@ export interface Rules {
   guess(s: State, mode: number): number;
   /** What a move costs next to that; half a point if not given. */
   step?: number;
-  /** Looks at this many of the best positions after each move instead of the best of all. For games with a very long way. */
-  beam?: number;
+  /** A search of its own instead of the one in solve.ts. For games with a very long way. */
+  quick?: Quick;
   /** The same for positions that are the same game. */
   key(s: State, mode: number): string;
   /** More than `covered` or `nowhere` about a card that did not move: a word and its numbers. */
