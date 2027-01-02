@@ -1,13 +1,14 @@
 // The page around the climb: the settings, the clock, keys, gamepad and thumbs, and the end.
 import { mod } from './mod';
-import { beside, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:climb';
 import '../../../shared/content/saving';
-import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
+import { effect, signal } from 'dicranum';
+import { Loop, Thumbs, keep, kept } from '../../../shared/engine';
 import { hands as inputs } from '../../../shared/content/inputs';
-import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
+import { climbMenu } from './menu';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import PICTURES from 'virtual:climbers';
 import { Pay } from '../../../shared/content/pay';
@@ -46,23 +47,25 @@ const called = (r: Racer) => names.get(r.id) ?? T.names[r.hero];
 const last = kept('climb');
 const whole = (v: unknown, least: number, most: number, or: number) => (Number.isInteger(v) && (v as number) >= least && (v as number) <= most ? (v as number) : or);
 const click = () => { sound.wake(); sound.play('pick'); };
-const picked = { press: click, change() { settings(); save(); } };
-/** Who the player is. Its buttons are made when the pictures are there. */
-let hero: Choice<HeroId>;
-let menu: GameMenu | undefined;
-let racers = whole(last.racers, RACERS.least, RACERS.most, RACERS.most);
-const floors = new Choice<number>($('floors'), { of: HEIGHTS, usual: 30, was: last.floors, ...picked });
-const level = new Choice($('levels'), { of: LEVELS.map((_, n) => n), usual: 1, was: last.level, ...picked });
-const limit = new Choice($('limit'), { of: [true, false], was: last.limit, ...picked });
+const among = <V,>(v: unknown, of: readonly V[], or: V) => (of.includes(v as V) ? (v as V) : or);
+/** What is chosen on the title. */
+const hero = signal<HeroId>(among(last.hero, CAST, 'badger'));
+const racers = signal(whole(last.racers, RACERS.least, RACERS.most, RACERS.most));
+const floors = signal(among<number>(last.floors, HEIGHTS, 30));
+const level = signal(among(last.level, LEVELS.map((_, n) => n), 1));
+const limit = signal(last.limit !== false);
+let menus: ReturnType<typeof climbMenu> | undefined;
 const best: Record<string, number> = {};
 for (const h of HEIGHTS) { const v = (last.best as Record<string, unknown> | undefined)?.[h]; if (typeof v === 'number' && v > 0) best[h] = v; }
 const pay = new Pay();
-const chosen = () => ({ racers, floors: floors.value, level: level.value, limit: limit.value });
+const chosen = () => ({ racers: racers.value, floors: floors.value, level: level.value, limit: limit.value });
 const save = () => keep('climb', { hero: hero.value, ...chosen(), best });
 
 // ---- what the player does --------------------------------------------------------------------------
 type Act = 'left' | 'right' | 'up' | 'down' | 'jump';
 const thumbs = new Thumbs<Act>($('pad'), $('stick'), () => sound.wake(), 46, 0);
+// The menus hear a key before the engine does. It would close its own pause with Escape as well, and open its controls.
+addEventListener('keydown', (e) => { if (menus?.menu.key(e) && (e.code === 'Escape' || io.controls.keys('guide').includes(e.code))) e.stopImmediatePropagation(); }, true);
 const io = inputs<Act, Act>({
   id: 'climb', lines: () => lines,
   keys: { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', Space: 'jump', KeyJ: 'jump' },
@@ -75,15 +78,16 @@ const io = inputs<Act, Act>({
   },
   settings: gameSettings('climb', [sound], () => { sound.wake(); sound.play('pick'); }), party,
   around: {
-    screens: { title: $('title'), paused: $('pause'), done: $('done') },
+    // The menus are dicranum's and hear the player themselves, so the engine has nothing to go through there.
+    screens: { title: document.createElement('div'), paused: document.createElement('div'), done: document.createElement('div') },
     alone: () => !live,
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
       $('tip').hidden = true;
       $('skip').hidden = now !== 'play' || !sim.s.racers[mine_].done || !!live;
-      if (now === 'title') settings();
       thumbs.clear();
       if (now === 'play') loop.rest();
+      menus?.show(now as 'title');
     },
     begin: () => start(),
   },
@@ -151,16 +155,12 @@ function fresh(): void {
 }
 
 const portrait = (h: HeroId) => { const i = figures.picture(h).cloneNode() as HTMLImageElement; i.alt = ''; return i; };
-function settings(): void {
-  $('who').querySelector('img')!.src = figures.picture(hero.value).src;
-  $('who').querySelector('b')!.textContent = T.names[hero.value];
-  $<HTMLInputElement>('racers').value = `${racers}`;
-  $('n-many').textContent = T.racers(racers);
-  $('n-best').textContent = best[floors.value] ? T.best(exact(best[floors.value])) : T.none;
-  $('n-about').textContent = T.about(floors.value * PACE[level.value]);
-  $('n-limit').textContent = limit.value ? T.limitOn : T.limitOff;
-  menu?.show();
-}
+/** What the end says beside its buttons. */
+const result = signal(''), side = document.createElement('div'), told = document.createElement('p'), list = document.createElement('ol');
+side.className = 'gm-side'; told.id = 'story'; list.id = 'list';
+side.append(told, list);
+/** Whoever was still jumping as it ended must not begin the next race with that. */
+let still = false;
 /** Where somebody ended who never got up. */
 const reached = (r: Racer) => Math.min(sim.set.floors - (r.done ? 0 : 1), Math.floor(sim.tower.floorAt(r.y) + 0.02));
 function finish(): void {
@@ -171,13 +171,13 @@ function finish(): void {
   scored({ g: 'climb', r: sim.rankOf(mine_) === 1 && sim.s.racers[mine_].done ? 'won' : 'lost', u: 'place', n: [sim.rankOf(mine_), sim.s.racers.length], m: String(floors), s: (sim.s.racers[mine_].done || sim.s.tick) / HZ, h: hero.value });
   const me = sim.s.racers[mine_];
   const rank = sim.rankOf(mine_);
-  $('result').textContent = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
+  result.value = !me.done ? T.late : rank === 1 ? T.won : T.placed(rank);
   let story = me.done ? T.took(exact(me.done / HZ)) : T.reached(reached(me));
   if (me.done && !(best[floors] <= me.done / HZ)) { best[floors] = me.done / HZ; save(); story = T.record(exact(me.done / HZ)); }
-  $('story').textContent = story;
+  told.textContent = story;
   pay.prize(value.prize(sim, floors, mine_));
-  pay.show($('story'));
-  $('list').replaceChildren(...sim.ranking().map((r, n) => {
+  pay.show(told);
+  list.replaceChildren(...sim.ranking().map((r, n) => {
     const li = document.createElement('li');
     li.className = r.id === mine_ ? 'mine' : r.done ? '' : 'out';
     const [a, b, c] = [0, 1, 2].map(() => document.createElement('span'));
@@ -188,14 +188,12 @@ function finish(): void {
     return li;
   }));
   sound.play(me.done && rank <= 3 ? 'won' : 'lost');
+  still = true;
   shell.show('done');
-  $('done').scrollTop = 0;
   // The list may be longer than a phone: the player's own line in the middle of it.
-  const [box, own] = [$('list'), $('list').querySelector<HTMLElement>('.mine')!];
-  box.scrollTop = own.offsetTop - box.offsetTop - box.clientHeight / 2 + own.offsetHeight / 2;
-  // Whoever was still jumping as it ended must not begin the next race with that.
-  $('done').inert = true;
-  setTimeout(() => { $('done').inert = false; if (shell.now === 'done') $('again').focus({ preventScroll: true }); }, 700);
+  const own = list.querySelector('.mine')!.getBoundingClientRect(), all = side.getBoundingClientRect();
+  side.scrollTop += own.top + own.height / 2 - all.top - all.height / 2;
+  setTimeout(() => { still = false; if (shell.now !== 'done') return; $('done').inert = false; menus!.menu.first(); }, 700);
 }
 
 // ---- what happened, for the ears and in words ------------------------------------------------------------
@@ -265,9 +263,9 @@ function hud(dt: number): void {
 }
 
 function frame(dt: number): void {
-  music.page('game');
-  // Whoever was still jumping as it ended clicks nothing with that.
-  if ($('done').inert) controls.read(); else io.look(dt);
+  // Not `music.page`, which keeps the pages it finds at first: those of these menus come and go.
+  music.scene(shell.now === 'play' || shell.now === 'paused' ? 'game' : null, shell.now === 'paused');
+  menus!.look(dt);
   if (pad.active && shell.now === 'play' && !$('skip').hidden && pad.pressed('north')) sim.stop();
   // With friends the race goes on while one looks at the pause page.
   if (shell.now !== 'play' && !(shell.now === 'paused' && live && !party!.alone)) return;
@@ -297,37 +295,31 @@ const loop = new Loop(frame, HZ);
 for (const el of document.querySelectorAll<HTMLElement>('[data-t]')) el.textContent = T[el.dataset.t as 'title'];
 for (const el of document.querySelectorAll<HTMLElement>('[data-l]')) el.setAttribute('aria-label', T[el.dataset.l as 'title']);
 // On the website, <html data-hall> says where the list of games is.
-{
-  const { hall } = document.documentElement.dataset;
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
-}
+const hall = document.querySelector<HTMLAnchorElement>('a.hall')!;
+if (document.documentElement.dataset.hall) { hall.hidden = false; hall.href = document.documentElement.dataset.hall; }
 
 // ---- the start -----------------------------------------------------------------------------------------------
 void figures.load(PICTURES as Record<HeroId, string[]>).then(() => {
-  const pressed = (el: HTMLElement, fn: () => void) => el.addEventListener('click', () => { click(); fn(); });
-  hero = new Choice<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => portrait(h), name: (h) => T.names[h], ...picked });
-  const many = (n: number) => { racers = Math.max(RACERS.least, Math.min(RACERS.most, n)); settings(); };
-  $('racers').addEventListener('input', () => many(+$<HTMLInputElement>('racers').value));
-  pressed($('less'), () => many(racers - 1));
-  pressed($('more'), () => many(racers + 1));
-  for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
-  $('same').addEventListener('click', () => start(sim.set.seed));
-  $('on').addEventListener('click', () => shell.resume());
   $('hold').addEventListener('click', () => shell.pause());
   $('skip').addEventListener('click', () => sim.stop());
-  for (const id of ['other', 'leave']) $(id).addEventListener('click', () => { live = null; party?.done(); shell.show('title'); });
   setTouch(touch);
   addEventListener('resize', fit);
   // For the tests, which look at the state and cannot wait for a whole race, and for the film.
   Object.assign(globalThis, { climb: { guide, party, get live() { return live; }, get me() { return mine_; }, get sim() { return sim; }, get mode() { return shell.now; }, stage, frame, film() { loop.stop(); }, race(who: HeroId, seed: number) { hero.value = who; start(seed); } } });
-  shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'climb', samples, mod, party, loop, sound: io.settings, keys: ['climb', 'climb-keys', 'climb-settings'], set: () => ({ climb: { hero: hero.value, ...chosen() } }), put: beside('#start', 'position:sticky;bottom:0') });
-  menu = gameMenu({
-    io, paused: '#pause', done: '#done',
-    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], race: ['比赛', 'Race', 'Course', 'Rennen', 'Corrida'] },
-    sum: () => [T.names[hero.value], T[(['easy', 'normal', 'hard', 'mixed'] as const)[level.value]!], T.racers(racers), T.floor(floors.value)],
-    rules: () => [T.intro, ...T.tips.map((t) => t.replace('{up}', touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : io.key('W')))), T.limitOn],
+  let button: HTMLButtonElement | null = null;
+  mods({ id: 'climb', samples, mod, party, loop, sound: io.settings, keys: ['climb', 'climb-keys', 'climb-settings'], set: () => ({ climb: { hero: hero.value, ...chosen() } }), title: '#modhold', put: (b) => { button = b; $('modhold').append(b); } });
+  const how = () => (touch ? T.upTouch : T.upKey(pad.active ? `${pad.cap('lstick')}↑` : io.key('W')));
+  menus = climbMenu({
+    io, chosen: { hero, racers, floors, level, limit }, portrait, climbs: how, mods: button, lead: $('modhold').querySelector('.lead')!, hall,
+    about: () => `${T.about(floors.value * PACE[level.value])} · ${best[floors.value] ? T.best(exact(best[floors.value])) : T.none}`,
+    end: { result, side, waits: () => still },
+    start: () => start(), same: () => start(sim.set.seed), resume: () => shell.resume(), leave: () => { live = null; party?.done(); shell.show('title'); },
   });
+  // Behind the menus lies a picture that is out of focus. Made small once and drawn large, it costs no filter in every picture.
+  void $<HTMLImageElement>('behind').decode().then(() => { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 64; c.height = 40; g.drawImage($<HTMLImageElement>('behind'), 0, 0, 64, 40); $('menus').style.setProperty('--gm-art', `url(${c.toDataURL()})`); });
+  let first = true;
+  effect(() => { hero.value; chosen(); if (first) first = false; else { click(); save(); } });
+  shell.show('title');
   loop.start();
 });

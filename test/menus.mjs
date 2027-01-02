@@ -1,12 +1,13 @@
 // The menus that are the same in every game (shared/content/menu.ts), in the games that have them: each option with keys and with a
 // gamepad, a key of its own for what is used often, what fits on which screen, and the letters of the headings.
-// Needs the builds: `bun build.mjs --climb --unpack --admin`. `bun test/menus.mjs climb` tries one game.
+// The climb has other menus, and games/climb/menu.test.mjs asks the same of them.
+// Needs the builds: `bun build.mjs --unpack --admin`. `bun test/menus.mjs unpack` tries one game.
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'], brawl: ['hero'], run: ['hero'], history: ['mode'], closeall: ['hero'], combo: ['hero'], fighter: ['team'], escape: ['hero', 'map'], blockade: ['ship', 'match', 'flag', 'coat'], plug: ['hero'], busyline: ['hero', 'match', 'view'], football: ['match'], hoops: ['hero', 'skill', 'match', 'cup', 'drill'], pool: ['kind', 'hero'], siege: ['road', 'team'], legion: ['squad', 'match'] };
+const PAGES = { unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'], brawl: ['hero'], run: ['hero'], history: ['mode'], closeall: ['hero'], combo: ['hero'], fighter: ['team'], escape: ['hero', 'map'], blockade: ['ship', 'match', 'flag', 'coat'], plug: ['hero'], busyline: ['hero', 'match', 'view'], football: ['match'], hoops: ['hero', 'skill', 'match', 'cup', 'drill'], pool: ['kind', 'hero'], siege: ['road', 'team'], legion: ['squad', 'match'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325], [568, 320]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;

@@ -94,7 +94,7 @@ export async function makeLobby({ level, make, web, edit = false, app = '' }) {
   const page = (id, text) => {
     const put = text.replace(/<meta name="claude:search"[^>]*>\n/, '').replace(/<meta name="viewport"[^>]*>/, (m) => `${m}\n<script src="inside.js"></script>`);
     if (!put.includes('src="inside.js"')) throw new Error(`${id}: no viewport to put inside.js behind`);
-    if (put.includes('data-from=')) throw new Error(`${id}: a style that it shares is not in it`);
+    if (/data-(from|bundle)=/.test(put)) throw new Error(`${id}: a style that it shares is not in it`);
     writeFileSync(`${out}/games/${id}.html`, put);
   };
   for (const { id } of games.filter((g) => g.id !== 'tide')) {

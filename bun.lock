@@ -6,6 +6,7 @@
       "name": "browsiege",
       "dependencies": {
         "@anthropic-ai/sdk": "^1.25.0",
+        "dicranum": "0.3.1-preview.25",
         "syndroo": "0.9.0",
       },
       "devDependencies": {
@@ -140,6 +141,8 @@
     "assemblyscript": ["assemblyscript@0.28.22", "", { "dependencies": { "binaryen": "131.0.0-nightly.20260721", "long": "^5.2.4" }, "bin": { "asc": "bin/asc.js", "asinit": "bin/asinit.js" } }, "sha512-gRD9Rhsp4XLXLjowSxKycpUiqTfLAyCVxGWcV2jXbuBuFG3VDrvdd7DVMs8hulbWgosgCOYHIpJD//oku3KcJw=="],
 
     "binaryen": ["binaryen@131.0.0-nightly.20260721", "", { "bin": { "wasm-as": "bin/wasm-as", "wasm2js": "bin/wasm2js", "wasm-dis": "bin/wasm-dis", "wasm-opt": "bin/wasm-opt", "wasm-merge": "bin/wasm-merge", "wasm-shell": "bin/wasm-shell", "wasm-reduce": "bin/wasm-reduce", "wasm-metadce": "bin/wasm-metadce", "wasm-ctor-eval": "bin/wasm-ctor-eval" } }, "sha512-AAQIkhfbYXh4FBObwBrlO+5L+6Rp6OOMOjh6AdT0M+GLNLyrwKWgtW+EzmizNgx9CWDfTJPfDtKoZi62QESbtg=="],
+
+    "dicranum": ["dicranum@0.3.1-preview.25", "", { "peerDependencies": { "preact": ">=10", "react": ">=18", "react-dom": ">=18", "svelte": ">=5.29", "vue": ">=3.3" }, "optionalPeers": ["preact", "react", "react-dom", "svelte", "vue"] }, "sha512-PRy+CUSbH3IG0o4wQmRqlYQcbYd1jDVpxauOiXZDWV+wRCw+cSxQbqGFDVfCnRq5P701HAb+0nhMqR8bcSqeJg=="],
 
     "dns-packet": ["dns-packet@5.6.1", "", { "dependencies": { "@leichtgewicht/ip-codec": "^2.0.1" } }, "sha512-l4gcSouhcgIKRvyy99RNVOgxXiicE+2jZoNmaNmZ6JXiGajBOJAesk1OBlJuM5k2c+eudGdLxDqXuPCKIj6kpw=="],
 
