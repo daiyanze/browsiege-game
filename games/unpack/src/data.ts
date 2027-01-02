@@ -153,8 +153,8 @@ export const BODY = {
   hp: 100, r: 0.3, speed: 3.5, walk: 0.5, duck: 0.45,
   /** Eyes, top of the head, and where the head begins; the same three when ducked. */
   eye: 1.05, top: 1.25, neck: 0.78, eyeLow: 0.68, topLow: 0.86, neckLow: 0.5,
-  /** How wide a body and a head are for a shot, from the middle. */
-  wide: 0.34, headWide: 0.3,
+  /** How wide a body and a head are for a shot, from the middle: as wide as shared/content/folk.ts draws them. */
+  wide: 0.27, headWide: 0.25,
   jump: 4.4, gravity: 13,
 };
 

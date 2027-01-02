@@ -1,5 +1,5 @@
 // Everything that is painted into canvases before it goes onto the 3D shapes: the walls of the
-// page, its floor, the covers, and the people with a rim in the colour of their team.
+// page, its floor, the covers and the signs. The people are in shared/content/folk.ts.
 import { picOf } from './arsenal';
 import type { GunId } from './data';
 import { H, SITES, W, map } from './map';
@@ -218,45 +218,5 @@ export const teamRing = (team: 0 | 1): HTMLCanvasElement => canvas(128, 128, (g)
 
 /** Around the player, seen from above. */
 export const ownRing = (): HTMLCanvasElement => canvas(256, 256, (g) => { g.lineWidth = 18.6; g.strokeStyle = '#ffd21f'; g.beginPath(); g.arc(128, 128, 111.7, 0, 7); g.stroke(); });
-
-export const FRAME = { w: 58, h: 68, foot: 64 };
-
-/** Rows of a frame that the vest covers. */
-const VEST = [45, 57];
-
-/** One hero's twelve frames with a rim and a vest in the colour of the team: down, right and up, each with 0 1 2 and the blow. */
-export function figure(sheet: CanvasImageSource, row: number, rim: string): HTMLCanvasElement {
-  const { w, h } = FRAME;
-  const cut = canvas(w * 12, h, (g) => g.drawImage(sheet, 0, row * h, w * 12, h, 0, 0, w * 12, h));
-  const flat = canvas(w * 12, h, (g, a, b) => { g.drawImage(cut, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rim; g.fillRect(0, 0, a, b); });
-  return canvas(w * 12, h, (g) => {
-    // Clipped frame by frame, or the rim of one would show at the edge of the next.
-    for (let i = 0; i < 12; i++) {
-      g.save();
-      g.beginPath();
-      g.rect(i * w, 0, w, h);
-      g.clip();
-      for (const [x, y] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, -1], [-1, 1], [1, 1]]) g.drawImage(flat, i * w, 0, w, h, i * w + x, y, w, h);
-      g.restore();
-    }
-    // The vest keeps the dark lines and the shades of what it covers.
-    const c = cut.getContext('2d')!, band = c.getImageData(0, VEST[0], w * 12, VEST[1] - VEST[0]), d = band.data;
-    const n = parseInt(rim.slice(1), 16), tone = [n >> 16, (n >> 8) & 255, n & 255];
-    for (let i = 0; i < d.length; i += 4) {
-      const light = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
-      if (d[i + 3] > 128 && light > 0.16) for (let k = 0; k < 3; k++) d[i + k] = tone[k] * (0.72 + light * 0.4);
-    }
-    c.putImageData(band, 0, VEST[0]);
-    g.drawImage(cut, 0, 0);
-  });
-}
-
-/** The colour that covers most of a figure, for its paws. */
-export function furOf(fig: HTMLCanvasElement): string {
-  const d = fig.getContext('2d')!.getImageData(0, 24, FRAME.w, 40).data, n = new Map<number, number>();
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && d[i] + d[i + 1] + d[i + 2] > 130) { const c = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; n.set(c, (n.get(c) ?? 0) + 1); }
-  const best = [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0x888888;
-  return '#' + best.toString(16).padStart(6, '0');
-}
 
 export const picture = (id: string): HTMLCanvasElement => picOf(id as GunId).img;
