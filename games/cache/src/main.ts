@@ -1,17 +1,17 @@
 // The page around the boards: what is chosen, fingers, keys and gamepad on the board, the numbers beside it, and the end.
 import { mod } from './mod';
-import { beside as next, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:cache';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Shell, keep, kept } from '../../../shared/engine';
 import { Party, type Deal, type Live } from '../../../shared/online';
-import { fitted } from '../../../shared/content/fit';
 import { keyNames } from '../../../shared/content/guide';
-import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { shellHands } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { image } from '../../../shared/content/image';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
-import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
+import { gameSettings } from '../../../shared/content/settings';
 import type { HeroId } from '../../../shared/content/cast';
 import team from 'virtual:team';
 import { best } from './bot';
@@ -67,11 +67,11 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   skill: { keys: ['KeyF', 'KeyK'], pad: ['west', 'r1'] },
   hint: { keys: ['KeyH'], pad: ['north'] },
   drop: { keys: ['Backspace', 'KeyX'], pad: ['east'] },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
 }, {
   save: 'cache-keys', names: keyNames(),
-  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
-  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else if (!fit?.close()) party?.back(); },
+  front: () => io?.front ?? null,
+  back: () => { if (!io.close()) io.more.back?.(); },
   alone: () => !live || party!.alone,
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
@@ -82,8 +82,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
-const asks = shellGuide(shell, () => lines, () => !settings.front && !party?.sheet), { guide } = asks;
-const fit = fitted('title', { levels: 'level', heroes: 'hero' });
+const io = shellHands(shell, () => lines, { settings, party }), { guide } = io;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -256,7 +255,6 @@ function finish(): void {
   $('sum').textContent = T.points(count(p.score));
   $('record').hidden = !top || !p.score;
   // Whoever goes from level to level wants the next one, and whoever has lost the same again.
-  $('next').className = won ? 'big' : 'plain'; $('again').className = !!$('next').hidden || !won ? 'big' : 'plain';
   $('next').toggleAttribute('data-first', won && !$('next').hidden); $('again').toggleAttribute('data-first', !won || !!$('next').hidden);
   const facts: [string, string][] = [...(s.mode === 'level' && won ? [[T.left, `${s.steps}`] as [string, string]] : []), ...(s.mode === 'rush' || s.mode === 'calm' ? [[T.best, count(tops[s.mode] ?? 0)] as [string, string]] : []), [T.longest, `${p.best}`], [T.made, `${p.specials}`], [T.cleared, `${p.cleared}`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
@@ -269,16 +267,7 @@ function finish(): void {
 function leave(): void { if (sim.s.mode === 'calm' && me().score > 0) { finish(); return; } away(); shell.show('title'); }
 
 // ---- words and numbers ------------------------------------------------------------------------------
-/** `{pick}` is the key or button that an action has now. */
-function line(el: Element, text: string): void {
-  el.replaceChildren(...text.split(/(\{.+?\})/).map((bit) => {
-    if (bit[0] !== '{') return bit;
-    const k = document.createElement('kbd'), a = bit.slice(1, -1);
-    if (a === 'move') k.textContent = controls.cap('move', shell.device === 'pad' ? 'pad' : 'keys'); else k.dataset.act = a;
-    return k;
-  }));
-}
-function hints(): void { for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']); controls.caps(); delete shown.s; }
+function hints(): void { controls.caps(); delete shown.s; }
 const shown: Record<string, string> = {};
 /** Only what is new goes into the page. */
 function put(key: string, text: string, write: () => void): void { if (shown[key] !== text) { shown[key] = text; write(); } }
@@ -299,15 +288,16 @@ function hud(): void {
   for (const e of Array.from($('others').children) as HTMLElement[]) { const o = s.people[Number(e.dataset.id)]; put(`o${o.id}`, `${o.score} ${o.score === top}`, () => { e.querySelector('b')!.textContent = count(o.score); e.classList.toggle('top', o.score === top && top > 0); }); }
 }
 function chosen(): void {
-  $('modes').hidden = !!party; $('levels').hidden = mode.value !== 'level'; $('versus').hidden = mode.value !== 'duel';
+  $('modes').parentElement!.hidden = !!party; $('levels').hidden = mode.value !== 'level'; $('versus').hidden = mode.value !== 'duel';
   const top = tops[mode.value];
   $('about').textContent = T.modes[mode.value][1] + (top ? `${lang === 'zh' ? '，' : '. '}${T.best} ${count(top)}` : '');
-  const h = hero.value, k = skillOf(h), d = document.createElement('div'), b = document.createElement('b'), m = document.createElement('small');
+  const h = hero.value, k = skillOf(h), d = document.createElement('span'), b = document.createElement('b'), m = document.createElement('small');
   b.textContent = `${T.names[h]} · ${T.skills[k][0]}`; m.textContent = T.need(need(k, mode.value));
-  d.append(b, document.createElement('br'), T.skills[k][1], document.createElement('br'), m);
-  $('knack').replaceChildren(view.head(h), d);
-  $('heroes').dataset.now = T.names[h]; $('levels').dataset.now = T.level(level.value + 1);
+  d.append(T.skills[k][1], document.createElement('br'), m);
+  $('knack').replaceChildren(view.head(h), b, d);
 }
+const rules = document.createElement('ul');
+rules.id = 'rules';
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
   $('name').textContent = document.title = name;
@@ -315,9 +305,8 @@ function say(): void {
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
-  $('sound').textContent = SETTING_WORDS[lang].title;
   const pics: Parameters<View['icon']>[0][] = [3 | ROW, 1 | POP, ALL, 2 | ROW, 4 | LOCK, 'dust'];
-  $('rules').replaceChildren(...T.rules.map((t, i) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.append(view.icon(pics[i], 36), s); return li; }));
+  rules.replaceChildren(...T.rules.map((t, i) => { const li = document.createElement('li'), s = document.createElement('span'); s.textContent = t; li.append(view.icon(pics[i], 36), s); return li; }));
   hints();
 }
 
@@ -355,9 +344,7 @@ function step(): void {
 }
 function turn(dt: number): void {
   music.page('game');
-  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet && !fit.open;
   shell.read(dt);
-  if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || !sim) return;
   if (shell.playing) steer(dt);
   if (shell.going) {
@@ -375,7 +362,6 @@ const loop = new Loop(turn, HZ);
 void image(team).then((sheet) => {
   view = new View($<HTMLCanvasElement>('stage'), $<HTMLCanvasElement>('back'), sheet, T.apps);
   hero.show();
-  $('heroes').dataset.once = $('levels').dataset.once = '';
   for (const [id, text] of [['levels', T.levels], ['many', T.many], ['efforts', T.effort], ['heroes', T.hero]]) $(id).setAttribute('aria-label', text);
   say();
   for (const id of ['start', 'again', 'anew']) $(id).addEventListener('click', () => start());
@@ -384,7 +370,6 @@ void image(team).then((sheet) => {
   $('pause').addEventListener('click', () => shell.pause());
   $('skill').addEventListener('click', skill);
   $('tipper').addEventListener('click', help);
-  $('sound').addEventListener('click', () => settings.open());
   settings.page(controls, { pick: T.pick, skill: T.skill, hint: T.hint }, true);
   $('leave').addEventListener('click', leave);
   $('other').addEventListener('click', () => { away(); shell.show('title'); });
@@ -396,9 +381,12 @@ void image(team).then((sheet) => {
   Object.assign(globalThis, { gems: { guide, words: T, party, settings, controls, sound, view, turn, start, end: finish, act, room, stars, get at() { return at; }, get held() { return held; }, get aims() { return aims; }, get hint() { return hint; }, get me() { return mine; }, get live() { return live; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return shell.now; }, byHand(d: typeof driver) { loop.stop(); driver = d; }, set driver(d: typeof driver) { driver = d; }, swaps: () => swaps(me().cells)[0] } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  guideButtons(asks, '#on');
-  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache', 'cache-keys'], set: () => ({ cache: { mode: mode.value, hero: hero.value, many: many.value, effort: effort.value, level: level.value } }), put: next('#start') });
+  mods({ id: 'cache', samples, mod, party, loop, sound, keys: ['cache', 'cache-keys'], set: () => ({ cache: { mode: mode.value, hero: hero.value, many: many.value, effort: effort.value, level: level.value } }) });
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], mode: ['玩法', 'Mode', 'Mode', 'Modus', 'Modo'] },
+    sum: () => [T.names[hero.value], T.modes[mode.value][0], ...(mode.value === 'level' ? [T.level(level.value + 1)] : [])],
+    rules: () => [T.intro, rules],
+  });
   loop.start();
-  // Enter is enough to begin. Not before the title has found its size, which takes the focus away.
-  setTimeout(() => { if (shell.device === 'keys' && shell.now === 'title' && document.activeElement === document.body) $('start').focus({ preventScroll: true }); }, 60);
 });

@@ -105,9 +105,24 @@ function rowsOf(controls: Controls<any>, lines: readonly Line[], device: Device)
   });
 }
 
-/** The page for a game with a `Shell`, which has all the rest. Give that `names: keyNames()` and `save`, and `guide.front` and `guide.close` to its `front` and `back`. */
-export function shellGuide(shell: Shell<any, any>, lines: () => readonly Line[], when?: () => boolean): Pick<Hands<any, any>, 'guide' | 'caps'> {
-  return { guide: gameGuide(shell, { rows: (device) => rowsOf(shell.controls, [...lines(), pauses(true), ...(shell.controls.keys('mute').length ? [MUTE] : [])], device), when }), caps: (root) => shell.controls.caps(root) };
+/**
+ * The same for a game that makes its own `Shell`, for `gameMenu`. Give that `names: keyNames()` and `save`, and `front: () => io.front` and `back: () => { if (!io.close()) io.more.back?.(); }`.
+ * `mute` is for its command: the button of the gamepad that does it opens the settings where a page is open.
+ */
+export function shellHands(shell: Shell<any, any>, lines: () => readonly Line[], o: { settings: GameSettings; party?: { sheet: HTMLElement | null; back(): boolean } | null; when?: () => boolean }): Pick<Hands<any, any>, 'guide' | 'caps' | 'controls' | 'pad' | 'settings' | 'front' | 'close' | 'more'> & { shell: Shell<any, any>; settings: GameSettings; mute(): void; begins: true } {
+  const { controls } = shell, { settings, party } = o, more: Hands<any, any>['more'] = { sheets: [], had: false }, own = () => more.sheets.find((x) => x.front);
+  let reading = false;
+  const look = controls.read.bind(controls);
+  controls.read = () => { reading = true; try { look(); } finally { reading = false; } };
+  const guide = gameGuide(shell, { rows: (device) => rowsOf(controls, [...lines(), pauses(true), ...(controls.keys('mute').length ? [MUTE] : [])], device), when: () => !settings.front && !party?.sheet && !own() && o.when?.() !== false && !(reading && shell.playing) });
+  const io = {
+    begins: true as const, shell, controls, pad: controls.pad as Pad<any>, guide, settings, more, caps: (root?: ParentNode) => controls.caps(root),
+    get front() { return guide.front ?? settings.front ?? party?.sheet ?? own()?.front ?? null; },
+    close() { if (guide.close()) return true; if (settings.front) { settings.close(); return true; } const top = own(); if (top) { top.close(); return true; } return !!party?.back(); },
+    mute() { if (!reading || !more.view?.()) settings.muted = !settings.muted; },
+  };
+  addEventListener('keydown', () => { more.had = !!io.front; }, true);
+  return io;
 }
 
 type Common<K extends string, B extends string> = Omit<Parameters<typeof plain<K, B>>[0], 'on' | 'pause' | 'stop' | 'around'>;

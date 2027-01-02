@@ -191,8 +191,7 @@ try {
   await sleep(1500); phone.shot('1-title');
 
   await go('escape');
-  await ins("document.getElementById('start').click()"); await sleep(400);
-  await ins("document.getElementById('leave').click()"); await sleep(2500);
+  await ins("document.getElementById('start').click()"); await sleep(2500);
   check('Exit 404 runs', await ins(`return document.body.classList.contains('playing') && ${HIDDEN('paused')}`), `${await ev(FPS)} frames a second`);
   phone.shot('2-escape');
   phone.away(); await sleep(1500); phone.start(); await sleep(1500);
@@ -205,7 +204,7 @@ try {
 
   await go('siege');
   await sleep(500);
-  await ins("document.querySelector('[data-level]').click()"); await sleep(800);
+  await ins("document.getElementById('start').click()"); await sleep(800);
   await ins("document.getElementById('go').click()"); await sleep(2000);
   check('Hold the Homepage runs', await ins(`return document.body.classList.contains('playing') && ${HIDDEN('paused')} && ${HIDDEN('done')}`), `${await ev(FPS)} frames a second`);
   phone.shot('3-siege');
@@ -217,20 +216,16 @@ try {
   const OPEN = "['paused', 'pause'].some((id) => { const e = document.getElementById(id); return e && (id === 'paused' || e.tagName === 'SECTION') && !e.hidden && e.getClientRects().length > 0; })";
   for (const g of GAMES.filter((x) => !['tide', 'escape', 'siege'].includes(x.id))) {
     await go(g.id); await sleep(900);
-    // The patiences ask first which one.
-    if (g.id === 'patience') { await insUntil("document.querySelector('#games button')"); await ins("document.querySelector('#games button').click()"); }
     // With too few coins for a seat, a card game offers its practice table instead.
-    const start = "document.querySelector('button#start:enabled:not([hidden]), #start [data-look], #practice')";
+    const start = "document.querySelector('#start:enabled:not([hidden]), #practice:not([hidden])')";
     await insUntil(`${start}?.getClientRects().length`);
     await ins(`${start}.click()`); await sleep(g.id === 'busyline' || g.id === 'unpack' ? 2500 : 1200);
-    const then = { busyline: 'enter', plug: 'leave' }[g.id];
+    const then = { busyline: 'enter' }[g.id];
     if (then) await ins(`document.getElementById('${then}').click()`);
     await sleep(1500);
     const at = await ins(`return { on: ['playing', 'on'].some((c) => document.body.classList.contains(c)) || !${HIDDEN(['partners', 'hearts', 'maximize', 'mahjong'].includes(g.id) ? 'game' : 'stage')}, stopped: ${OPEN}, wide: innerWidth > innerHeight }`, 60000);
     phone.shot(`g-${g.id}`);
     check(`${g.name.en} runs`, at.on && !at.stopped && at.wide === (g.way === 'landscape'), `${await ev(FPS, 60000)} frames a second, ${at.wide ? 'wide' : 'upright'}`);
-    // These keep every card that is played, so one step back leaves them.
-    if (['hearts', 'maximize', 'mahjong'].includes(g.id)) { await phone.back(); await home(); continue; }
     await phone.back(); await sleep(700);
     // With partners there is nothing to pause. The first step back warns.
     check('back stops it first', await ins(g.id === 'partners' ? "return !!document.querySelector('[role=status][style*=fixed]')" : `return ${OPEN}`, 60000));

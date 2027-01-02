@@ -1,5 +1,6 @@
 // The sea battle: the rules on their own, then the page with keys and mouse.
 // Needs `bun build.mjs --blockade` first. `rules`, `page`, `bridge`, `touch`, `pad` or `words` runs one part.
+import { pick, settings, shut } from '../../test/menu-way.mjs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -138,15 +139,15 @@ if (part('page')) {
   page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()); });
   await page.goto(url); await page.waitForFunction(() => globalThis.ready);
   {
-    // By keyboard alone: to the closet, another flag, another coat, and back.
-    await page.focus('#dress'); await page.keyboard.press('Enter');
-    await page.focus('#flags button:nth-child(22)'); await page.keyboard.press('Enter');
-    await page.focus('#paints button:nth-child(24)'); await page.keyboard.press('Enter');
+    // By keyboard alone: another flag, another coat, and back.
+    await page.keyboard.press('e'); await page.keyboard.press('e');
+    await page.focus('#flags button:nth-child(21)'); await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('e'); await page.focus('#paints button:nth-child(23)'); await page.keyboard.press('ArrowRight');
     await page.screenshot({ path: 'dist/out/blockade-dress.png' });
-    await page.keyboard.press('Escape');
-    check('a flag and a coat can be picked, and are kept', (await page.textContent('#worn')) === '旗帜 鲨鱼 · 涂漆 松鼠' && await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('squirrel'); }));
+    await page.keyboard.press('q'); await page.keyboard.press('q'); await page.keyboard.press('q');
+    check('a flag and a coat can be picked, and are kept', await page.evaluate(() => { const k = JSON.stringify({ ...localStorage }); return blockade.mode === 'title' && k.includes('shark') && k.includes('squirrel'); }));
   }
-  await page.click('#kinds button:nth-child(1)'); await page.click('#modes [data-value=few]'); await page.click('#sizes button:nth-child(1)');
+  await pick(page, '#kinds button:nth-child(1)'); await pick(page, '#modes [data-value=few]'); await pick(page, '#sizes button:nth-child(1)');
   await page.click('#start');
   await page.waitForFunction(() => blockade.mode === 'play');
   check('the round is what was picked', await page.evaluate(() => { const { sim } = blockade; return sim.ships[0].kind === 'dd' && sim.alive(0).length === 1 && sim.alive(1).length === 4; }));
@@ -220,7 +221,7 @@ if (part('page')) {
   await page.click('#other'); check('back to the settings', (await at()).mode === 'title');
   {
     // The carrier: 2 launches, the mouse steers, a click begins the run and the next lets go, F calls them back.
-    await page.click('#kinds button:nth-child(4)'); await page.click('#modes [data-value=duel]'); await page.click('#sizes button:nth-child(1)'); await page.click('#start');
+    await pick(page, '#kinds button:nth-child(4)'); await pick(page, '#modes [data-value=duel]'); await pick(page, '#sizes button:nth-child(1)'); await page.click('#start');
     await page.waitForFunction(() => blockade.mode === 'play'); await page.evaluate(() => { blockade.stop(); blockade.sim.chart.height = () => -30; globalThis.wing = () => { const q = blockade.sim.air.squads.find((s) => s.by === 0); return q && { what: q.what, planes: q.planes, run: q.run, home: q.home, yaw: q.yaw, speed: q.speed, x: q.x, z: q.z }; }; });
     const wing = () => page.evaluate(() => wing());
     check('five a side with a carrier when one is picked', await page.evaluate(() => [0, 1].every((t) => blockade.sim.alive(t).filter((s) => s.kind === 'cv').length === 1 && blockade.sim.alive(t).length === 5)));
@@ -234,7 +235,7 @@ if (part('page')) {
     check('a click begins the run, the next one lets three go', going.run > 0 && let3.planes === 6 && !let3.run && await page.evaluate(() => blockade.sim.torps.filter((t) => t.by === 0).length === 3), JSON.stringify([going, let3]));
     await page.keyboard.press('f'); await run(3); await page.mouse.move(480, 300); await run(60); const eye = await page.evaluate(() => { const e = blockade.view.focus, s = blockade.sim.ships[0]; return Math.hypot(e.x - s.x, e.z - s.z); });
     check('F calls them home and the view goes back to the ship', !(await wing())?.run && eye < 60, eye.toFixed(0));
-    await page.keyboard.press('Escape'); await page.click('#quit'); await page.click('#modes [data-value=few]'); await page.click('#sizes button:nth-child(1)');
+    await page.keyboard.press('Escape'); await page.click('#quit'); await pick(page, '#modes [data-value=few]'); await pick(page, '#sizes button:nth-child(1)');
   }
   {
     const over = [];
@@ -337,8 +338,8 @@ if (part('bridge')) {
     const duel = await page.evaluate(() => { const { sim, cam, want, towards } = blockade, s = sim.ships[0], f = sim.ships.find((q) => q.team && q.kind === 'bb'); sim.chart.height = () => -30; cam.glass = 1; const hp = f.hp; for (const q of sim.ships) if (q !== s && q !== f) Object.assign(q, { x: 420, z: 420 });
       for (let i = 0; i < 260; i++) { Object.assign(f, { x: s.x + 60, z: s.z - 120, yaw: 1.2, speed: 3, seen: 30 }); f.fires = []; s.hp = s.max; const l = sim.lead(s, f, blockade.speed.ca), [yaw, pitch] = towards(l.x, l.z); cam.yaw = yaw + 0.008; cam.pitch = pitch; want.fire = i > 120 ? 2 : 0; run(1); } return { auto: blockade.aim.auto, foe: blockade.aim.foe === f, dealt: Math.round(hp - f.hp), hits: s.did.hits }; });
     check('from behind shells hit what the middle is on', duel.auto && duel.foe && duel.hits > 0, JSON.stringify(duel)); await page.screenshot({ path: 'dist/out/blockade-bridge.png' });
-    await page.keyboard.press('Escape'); await page.click('#paused [data-eyes=high]'); await page.click('#on'); await run(2); const back = await eye(); await page.keyboard.press('Escape'); await page.click('#paused [data-eyes=behind]'); await page.click('#quit');
-    const kept = await page.evaluate(() => [document.querySelector('#title [data-eyes=behind]').getAttribute('aria-pressed'), blockade.set.eyes]); check('the pause and the title have the choice, too, and it is kept', back.eyes === 'high' && back.y > 200 && kept[0] === 'true' && kept[1] === 'behind', JSON.stringify(kept));
+    await page.keyboard.press('Escape'); await settings(page); await page.click('[data-eyes=high]'); await shut(page); await page.click('#on'); await run(2); const back = await eye(); await page.keyboard.press('Escape'); await settings(page); await page.click('[data-eyes=behind]'); await shut(page); await page.click('#quit');
+    const kept = await page.evaluate(() => [document.querySelector('[data-eyes=behind]').getAttribute('aria-pressed'), blockade.set.eyes]); check('the settings have the choice, too, and it is kept', back.eyes === 'high' && back.y > 200 && kept[0] === 'true' && kept[1] === 'behind', JSON.stringify(kept));
     await page.mouse.move(500, 300); await page.evaluate(() => { blockade.set.kind = 'cv'; blockade.start(3); blockade.stop(); run(10); }); await page.keyboard.press('2'); await run(40); const up = await page.evaluate(() => { const q = blockade.sim.air.squads.find((s) => s.by === 0), e = blockade.view.eye; return { yaw: q.yaw, d: Math.hypot(e.x - q.x, e.z - q.z), over: e.y - q.y }; });
     await page.mouse.move(760, 300); await run(50); const turned = await wing(); await page.mouse.down(); await page.mouse.up(); await run(25); const going = await wing(); await page.mouse.down(); await page.mouse.up(); await run(3); const let3 = await wing(); await page.screenshot({ path: 'dist/out/blockade-cockpit.png' });
     check('one flies from behind the planes: they go where one looks, attack and drop', up.d > 20 && up.d < 50 && up.over > 0 && turned.yaw > up.yaw + 0.25 && going.run > 0 && let3.planes === 6, JSON.stringify([up, turned, going, let3]));
@@ -356,8 +357,8 @@ if (part('touch')) {
   const put = async (id, x, y) => { const was = down.has(id); down.set(id, [x, y]); await send(was ? 'touchMove' : 'touchStart'); }, lift = async (id) => { down.delete(id); await send('touchEnd'); };
   const run = (n) => page.evaluate((k) => run(k), n), at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, u: blockade.cam.u, v: blockade.cam.v, zoom: blockade.cam.zoom, far: blockade.cam.far, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
   const tap = async (b) => { await page.tap(`#pad [data-b=${b}]`); await run(2); };
-  await page.tap('#dress'); await page.tap('#flags button:nth-child(5)'); await page.tap('#dressed');
-  await page.tap('#kinds button:nth-child(2)'); await page.tap('#modes [data-value=few]'); await page.tap('#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
+  await pick(page, '#flags button:nth-child(5)');
+  await pick(page, '#kinds button:nth-child(2)'); await pick(page, '#modes [data-value=few]'); await pick(page, '#sizes button:nth-child(1)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(20); const first = await at();
   await put(1, 90, 300); await put(1, 134, 300); await run(70); const turned = await at();
   await put(2, 560, 200); await put(2, 640, 200); await run(2); const looked = await at(); await lift(1); await lift(2);
@@ -381,7 +382,7 @@ if (part('touch')) {
   check('touch: the small map opens, and a tap sets a course', open && !(await page.isVisible('#chart')) && (await page.textContent('#warn')).includes('自动航行') && !/[A-Z]/.test(await page.textContent('#warn')), await page.textContent('#warn') + (await at()).mode);
   await page.screenshot({ path: 'dist/out/blockade-phone.png' });
   await tap('pause'); check('touch: pause, without a word about keys', (await at()).mode === 'paused' && !/单击|Shift|Esc/.test(await page.innerText('#paused')));
-  await page.tap('#quit'); await page.tap('#kinds button:nth-child(4)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
+  await page.tap('#quit'); await pick(page, '#kinds button:nth-child(4)'); await page.tap('#start'); await page.waitForFunction(() => blockade.mode === 'play'); await own(page);
   await run(5); await tap('k1'); await run(50); const up = await page.evaluate(() => wing());
   await put(1, 90, 300); await put(1, 136, 300); await run(40); await lift(1); const right = await page.evaluate(() => wing());
   await tap('fire'); await run(25); const going = await page.evaluate(() => wing()), crowd = await crowded(page); await tap('fire'); const dropped = await page.evaluate(() => wing());
@@ -417,9 +418,8 @@ if (part('pad')) {
   pad.frames = null; const step = (n = 2) => page.evaluate((k) => run(k), n), ORDER = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
   const hold = async (b, on = true) => { await page.evaluate(([i, v]) => { gamepad.buttons[i] = { pressed: v, value: +v }; }, [ORDER.indexOf(b), on]); await step(1); }, press = async (...all) => { for (const b of all) { await hold(b); await hold(b, false); } }, stick = async (x, y, right = false, n = 2) => { await page.evaluate(([x, y, at]) => { gamepad.axes[at] = x; gamepad.axes[at + 1] = y; }, [x, y, right ? 2 : 0]); await step(n); };
   const at = () => page.evaluate(() => { const s = blockade.sim.ships[0]; return { yaw: s.yaw, u: blockade.cam.u, v: blockade.cam.v, zoom: blockade.cam.zoom, far: blockade.cam.far, bell: blockade.want.bell, ammo: blockade.want.ammo, torp: blockade.want.torp, wide: blockade.want.wide, shots: s.did.shots, mode: blockade.mode, control: s.control, used: s.skills.map((k) => k.on > 0) }; });
-  await press('south'); const first = await page.evaluate(() => document.activeElement.id);
-  await page.evaluate(() => document.querySelector('#kinds button:nth-child(1)').focus()); await press('right'); await press('south'); await page.evaluate(() => document.getElementById('start').focus()); await press('south'); await page.evaluate(() => blockade.stop());
-  check('pad: the title has the focus on the button to begin, and that begins', first === 'start' && (await at()).mode === 'play' && await page.evaluate(() => blockade.sim.ships[0].kind === 'ca'), first);
+  await page.evaluate(() => document.querySelector('#kinds button:nth-child(1)').focus()); await press('right'); await press('menu'); await page.evaluate(() => blockade.stop());
+  check('pad: the cross picks a ship, and the menu button begins', (await at()).mode === 'play' && await page.evaluate(() => blockade.sim.ships[0].kind === 'ca'));
   await step(20); const a = await at(); await stick(1, 0, false, 70); const b = await at(); await stick(0, 0); await stick(0.8, 0, true, 15); const c = await at(); await stick(0, 0, true);
   check('pad: the left stick steers, the right one aims', b.yaw > a.yaw + 0.05 && c.u > b.u + 0.1);
   await press('down', 'down'); const slow = await at(); await press('up'); const up1 = await at(); check('pad: up and down are the bells', slow.bell === 3 && up1.bell === 4);
@@ -472,7 +472,7 @@ if (part('words')) {
     await page.evaluate(() => { blockade.show('paused'); }); await look('pause');
     await page.evaluate(() => { blockade.show('play'); const { sim } = blockade; for (const s of sim.ships) if (s.team) sim.hurt(s, 1e9, 0); run(200); }); await look('end');
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); if (r?.g !== 'blockade' || r.r !== 'won' || r.u !== 'score' || !(r.n[0] > 0) || r.n[1] !== 0 || !r.h) bad.push(`end: not on the scoreboard: ${JSON.stringify(r)}`); }
-    { const s = await page.evaluate(() => { const e = document.querySelector('#done .coins-got'), r = e?.getBoundingClientRect(), q = document.getElementById('again').getBoundingClientRect(); return { ok: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0 && q.top >= r.bottom - 1 && q.bottom <= innerHeight, text: e?.textContent }; }); if (!s.ok || !/\d/.test(s.text)) bad.push(`end: the coins do not fit: ${JSON.stringify(s)}`); }
+    { const s = await page.evaluate(() => { const e = document.querySelector('#done .coins-got'), r = e?.getBoundingClientRect(), q = document.getElementById('again').getBoundingClientRect(); return { ok: !!r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0 && q.bottom <= innerHeight, text: e?.textContent }; }); if (!s.ok || !/\d/.test(s.text)) bad.push(`end: the coins do not fit: ${JSON.stringify(s)}`); }
     check(`words: ${lang} is translated and fits`, !bad.length && !wrong.length, [...new Set([...bad, ...wrong])].slice(0, 8).join(' | ')); await context.close(); rmSync(file);
   }));
   await browser.close();

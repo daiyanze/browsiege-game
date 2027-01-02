@@ -1,5 +1,4 @@
 // The page around the game: the table with its four rivers, my hand, the pace of the computer players, and the count after every hand.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:mahjong';
@@ -8,7 +7,8 @@ import FACES from 'virtual:faces';
 import { layCarpet } from '../../../shared/content/carpet';
 import { CAST, type HeroId } from '../../../shared/content/cast';
 import { tappable } from '../../../shared/content/hand';
-import { guideButtons, hands as inputs, settingButtons } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { Seats } from '../../../shared/content/seats';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
@@ -22,7 +22,7 @@ import { drawFaces, tile } from './face';
 import { fanName } from './fans';
 import { FANS, type Fan } from './gb';
 import { LOTS, type Lot } from './sc';
-import { MENU, lines } from './guide';
+import { lines } from './guide';
 import { Game, HOUSE, RULES_OF, kindsOf, sight, type Act, type Meld, type News, type Rule, type State, type Win } from './rules';
 import { music } from './music';
 import { sound } from './sound';
@@ -40,6 +40,11 @@ const TIME: Partial<Record<News['do'], number>> = { deal: 1, swap: 1.1, void: 0.
 const SHOUT = 1.1, HURRY = 0.4;
 /** What a suit is called on the small sign of who does without it. */
 const SUITS = ['萬', '●', 'Ⅲ'];
+
+/** Those with something to choose, the one in front first. */
+const front = (): HTMLElement | undefined => ['paused', 'done', 'title'].map($).find((p) => !p.hidden);
+/** Nothing goes on while the page is open. */
+let paused = false;
 
 const last = kept('mahjong'), page = document.documentElement, LANGS = Object.keys(WORDS) as Lang[];
 const known = (l: unknown) => LANGS.find((x) => x === String(l).slice(0, 2));
@@ -133,7 +138,7 @@ function drawTable(): void {
 }
 
 /** Whether something is asked of me. */
-const mine = () => !!game && !sent && !$('game').hidden && $('done').hidden && $('rules').hidden && $('look').hidden && game.turns().includes(ME);
+const mine = () => !!game && !sent && !$('game').hidden && $('done').hidden && !paused && game.turns().includes(ME);
 const choosing = () => mine() && (game!.s.phase === 'turn' || game!.s.phase === 'swap');
 function drawHand(): void {
   const s = game!.s, focus = (document.activeElement as HTMLElement | null)?.dataset.c, tiles = mineSorted(), may = choosing() && s.phase === 'turn' ? new Set(game!.may(ME).drops) : null, apart = s.phase === 'turn' && s.turn === ME ? s.drawn : -1;
@@ -203,7 +208,7 @@ function choices(): Choice[] {
   const may = on ? game!.may(ME) : null, call = (c: Call, a: Act, tiles?: Kind[]): Choice => ({ id: c + (tiles ?? ''), text: T.calls[c], tiles, act: () => act(a), go: c === 'win' });
   if (may && s.phase === 'claim') {
     const taken = kindOf(s.last!.c), chow = (k: Kind) => call('chow', { do: 'chow', k }, [k, k + 1, k + 2].filter((x) => x !== taken));
-    if (rows) return [{ id: 'back', text: T.back, act: () => { rows = false; drawActs(true); } }, ...may.chows.map(chow)];
+    if (rows) return [{ id: 'back', text: T.undo, act: () => { rows = false; drawActs(true); } }, ...may.chows.map(chow)];
     return [...(may.win ? [] : [help]), { id: 'pass', text: T.pass, act: () => act({ do: 'pass' }), cap: 'east' as const },
       ...(may.chows.length > 1 ? [{ id: 'chow', text: T.calls.chow, act: () => { rows = true; drawActs(true); } }] : may.chows.map((k) => ({ ...chow(k), id: 'chow', tiles: undefined }))),
       ...(may.pung ? [call('pung', { do: 'pung' })] : []), ...may.kongs.map((k) => ({ ...call('kong', { do: 'kong', k }), id: `kong${k}` })), ...(may.win ? [call('win', { do: 'win' })] : [])];
@@ -346,46 +351,45 @@ function step(): void {
 }
 const tick = (dt: number): void => {
   if (turns && !game) heard();
-  if (!game || $('game').hidden || !$('look').hidden) return;
+  if (!game || $('game').hidden || paused) return;
   scene.tick(dt);
   board.tick(dt);
   if (shouts.length) { for (const x of shouts) x.t -= dt; if (shouts.some((x) => x.t <= 0)) { shouts = shouts.filter((x) => x.t > 0); drawTable(); } }
   // The others have seen enough of how the hand ended.
-  if (turns?.waits && !$('done').hidden && $('rules').hidden) { heard(); return; }
-  if (!$('rules').hidden || !$('done').hidden) return;
+  if (turns?.waits && !$('done').hidden) { heard(); return; }
+  if (!$('done').hidden) return;
   // Somebody who is far behind the others hurries after them.
   wait = turns && turns.waits > 6 ? 0 : wait - dt;
   if (wait <= 0) step();
 };
 
 // ---- a gamepad and the keyboard -----------------------------------------------------------------------
-/** Whether the buttons in the bar are being chosen from, and where in the hand one was last. */
-let bar = false, stood = 99;
-const plays = (byPad: boolean): boolean => mine() && !(byPad && bar);
+/** Where in the hand one was last. */
+let stood = 99;
+const plays = (): boolean => mine();
 const io = inputs({
-  id: 'mahjong', lines: () => lines(T), on: () => plays(false),
-  round: () => !$('game').hidden && ['rules', 'look', 'done', 'title'].every((p) => $(p).hidden),
+  id: 'mahjong', lines: () => lines(T), on: () => plays(),
+  round: () => !$('game').hidden && !front(),
   change: () => {
     if (pad.active) sound.wake();
     document.body.classList.toggle('gamepad', pad.active);
-    bar &&= pad.active;
     io.caps();
-    $('how').textContent = io.named(T.pad);
     if (game) draw();
   },
   pause: (byPad) => {
-    if ((byPad && party?.sheet) || close()) return;
-    if (!byPad) { if (rows) { rows = false; drawActs(true); } return; }
-    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) ($('resume').hidden ? begin : resume)(); else { bar = !bar; (document.activeElement as HTMLElement | null)?.blur(); }
-  }, pauseKeys: [], menu: MENU,
+    if (byPad && party?.sheet) return;
+    if (!byPad) { if (own?.back()) return; if (rows && !front()) { rows = false; drawActs(true); } else pause(!paused); return; }
+    if (!$('done').hidden) $('again').click(); else if (!$('title').hidden) begin(); else pause(!paused);
+  }, pauseKeys: [],
   runs: {
-    hint: { keys: ['KeyH'], pad: ['west'], run: (byPad) => { if (plays(byPad)) suggest(); } },
-    play: { pad: ['north'], run: (byPad) => { if (plays(byPad)) go(); } },
+    hint: { keys: ['KeyH'], pad: ['west'], run: () => { if (plays()) suggest(); } },
+    play: { pad: ['north'], run: () => { if (plays()) go(); } },
   },
   settings: tuned, party,
 });
 const { pad, guide } = io;
-const menu = new Menu(pad, () => io.front ?? ['rules', 'look', 'done', 'title'].map($).find((p) => !p.hidden) ?? (bar ? $('bar') : null), () => { if (!io.close() && !folds.close() && !close()) bar = false; });
+const menu = new Menu(pad, () => io.front ?? front() ?? null, () => { if (io.close() || own?.back()) return; if (paused) pause(false); });
+let own: GameMenu | undefined;
 const nudges = new Nudges(pad);
 const handTiles = () => [...$('hand').querySelectorAll<HTMLElement>('.card')], buttons = () => [...$('acts').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
 /** Moves among my tiles or among the buttons, whichever are asked for now. Up and down goes from one to the other. */
@@ -405,7 +409,7 @@ function command(dt: number): void {
   if (!pad.active || pad.pressed('menu')) return;
   if (io.front) return menu.read(dt);
   menu.read(dt);
-  if (bar || !mine()) return;
+  if (!mine()) return;
   const here = document.activeElement as HTMLElement | null, way = nudges.read(dt), c = here?.closest('#hand') ? Number(here.dataset.c) : -1;
   if (!here?.closest('#hand,#acts') || (!choosing() && c >= 0)) { if (choosing()) { const t = handTiles(); t[Math.min(stood, t.length - 1)]?.focus(); } else stand(); }
   if (way) steer(way[0], way[1]);
@@ -415,7 +419,7 @@ function command(dt: number): void {
 const loop = new Loop((dt) => { music.page('game'); command(dt); tick(dt); });
 
 // ---- pages ----------------------------------------------------------------------------------------
-function show(id: 'title' | 'game'): void { bar = false; if (mod) document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'rules', 'look']) $(p).hidden = p !== id; $('resume').hidden = !saved; }
+function show(id: 'title' | 'game'): void { paused = false; document.body.classList.toggle('playing', id === 'game'); for (const p of ['title', 'game', 'done', 'paused']) $(p).hidden = p !== id; $('resume').hidden = !saved; }
 /** Shows a hand that has just been dealt, or one that was left. */
 function sit(dealt: boolean): void {
   sound.wake();
@@ -442,6 +446,13 @@ function together(deal: Deal<HeroId, Opts>): void {
 }
 /** Away from the table. */
 function leave(): void { turns = null; sent = false; party?.done(); game = null; show('title'); }
+/** Nothing goes on while the page is open. With friends the others play on, and what they did is shown afterwards. */
+function pause(on: boolean): void {
+  if (!game || $('game').hidden || !$('done').hidden || on === paused) return;
+  paused = on;
+  $('paused').hidden = !on;
+  if (on) $('back').focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur();
+}
 function begin(seed = (Math.random() * 2 ** 31) | 0): void {
   if (party) { leave(); sound.wake(); return party.ready(hero.value, { level: level.value, rule: rule.value, length: length.value, swaps }); }
   const others = CAST.filter((h) => h !== hero.value);
@@ -502,63 +513,56 @@ function finish(): void {
 }
 
 function button(text: string, run: () => void, cls = ''): HTMLButtonElement { const b = el('button', cls, text) as HTMLButtonElement; b.onclick = run; return b; }
-/** Not one of several, but on or off. */
-const turn = button('', () => { swaps = !swaps; save(); options(); }, 'plain');
-$('swaps').append(turn);
 function options(): void {
   for (const [id, label] of [['kind', T.rule], ['levels', T.level], ['lengths', T.length], ['swaps', T.swaps]]) $(id).setAttribute('aria-label', label);
-  rule.show(); level.show(); length.show();
-  turn.textContent = T.swaps; turn.setAttribute('aria-pressed', String(swaps));
-  $('swaps').hidden = rule.value !== 'sc';
+  rule.show(); level.show(); length.show(); three.show();
+  $('swaps').parentElement!.hidden = rule.value !== 'sc';
+  own?.show();
 }
-const SHOW = '3m 5z 7p 1s 6z 5m';
 // ---- what there is to choose
-const rule = new OneOf<Rule>($('kind'), { of: RULES_OF, was: last.rule, draw(v, b) { b.className = 'plain'; return T.kinds[v]; }, change() { save(); options(); } });
-const level = new OneOf($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw(v, b) { b.className = 'plain'; return T.levels[v]; }, change: () => save() });
-const length = new OneOf($('lengths'), { of: HOUSE.lengths, was: last.length, draw(v, b) { b.className = 'plain'; return T.hands(v); }, change: () => save() });
-const hero = new OneOf<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => save() });
+const rule = new OneOf<Rule>($('kind'), { of: RULES_OF, was: last.rule, draw: (v) => T.kinds[v], change() { save(); options(); } });
+const level = new OneOf($('levels'), { of: SKILLS.map((_, i) => i), usual: 1, was: last.level, draw: (v) => T.levels[v], change: () => { save(); own?.show(); } });
+const length = new OneOf($('lengths'), { of: HOUSE.lengths, was: last.length, draw: (v) => T.hands(v), change: () => { save(); own?.show(); } });
+const hero = new OneOf<HeroId>($('heroes'), { of: CAST, usual: 'badger', was: last.hero, draw: (h) => pic(h), name: (h) => T.name(h), change: () => { save(); chosen(); } });
+const three = new OneOf<boolean>($('swaps'), { of: [true, false], was: swaps, draw: (v) => (v ? T.on : T.off), change(v) { swaps = v; save(); } });
+
+const list = el('div');
+list.id = 'list';
+/** Who is chosen, large. */
+function chosen(): void { $('who').querySelector('img')!.src = FACES[hero.value][0]; $('who').querySelector('b')!.textContent = T.name(hero.value); own?.show(); }
 
 function talk(): void {
   T = WORDS[lang];
   if (!page.dataset.hall) page.lang = lang === 'zh' ? 'zh-CN' : lang;
   drawFaces(lang);
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !page.dataset.hall; if (page.dataset.hall) a.href = page.dataset.hall; }
-  const next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
-  $('lang').hidden = !!page.dataset.hall;
-  $('lang').textContent = TONGUES[next];
-  $('lang').lang = next;
+  $('lang').replaceChildren(...LANGS.map((l) => { const b = el('button', '', TONGUES[l]) as HTMLButtonElement; b.onclick = () => { lang = l; save(); talk(); }; b.lang = l; b.setAttribute('aria-pressed', String(l === lang)); return b; }));
+  $('pause').setAttribute('aria-label', T.paused);
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  $('how').textContent = io.named(T.pad);
   options();
   hero.show();
-  $('list').replaceChildren(...T.tableRules.map((r) => {
+  list.replaceChildren(...T.tableRules.map((r) => {
     const a = el('article');
     a.append(el('h3', '', r.head), el('p', '', r.text));
     if (r.cards) { const d = el('div'); d.append(...r.cards.split(' ').map((t) => { const m = el('span', 'meld'); m.append(...tilesOf(parse(t)).map((c) => face(c))); return m; })); a.append(d); }
     return a;
   }));
   looks.fill(T);
-  $('show').replaceChildren(...parse(SHOW).map(kind));
+  looks.mark();
+  chosen();
 }
-const rules = () => { $('rules').hidden = false; $('rules').scrollTop = 0; $('close').focus({ preventScroll: true }); };
 const looks = new LookPage(look, dress);
 /** Puts on another cloth, frame or view, and keeps it. */
 function dress(change: Partial<Style>): void { Object.assign(look, change); save(); $('game').classList.toggle('tilt', look.tilt); scene.dress(quiet.matches); looks.mark(); }
-let from: HTMLElement | null = null;
-const choose = (e: Event) => { from = e.currentTarget as HTMLElement; $('look').hidden = false; $('look').scrollTop = 0; looks.mark(); $('l-close').focus({ preventScroll: true }); };
-$('t-look').onclick = $('b-look').onclick = choose;
-$('l-close').onclick = () => { $('look').hidden = true; from?.focus({ preventScroll: true }); };
-/** Closes what lies on top. False if there is nothing. */
-function close(): boolean { const id = !$('rules').hidden ? 'close' : !$('look').hidden ? 'l-close' : ''; if (id) $(id).click(); return !!id; }
 $('start').onclick = () => begin();
 $('resume').onclick = resume;
 $('again').onclick = () => { if (turns && game!.s.phase === 'scored') { turns.next(); ($('again') as HTMLButtonElement).disabled = true; } else if (!turns && game!.deal()) { mark(); sit(true); } else begin(); };
-$('home').onclick = $('b-quit').onclick = () => { mark(); leave(); };
-$('read').onclick = $('b-rules').onclick = rules;
-$('close').onclick = () => { $('rules').hidden = true; };
-$('lang').onclick = () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]; save(); talk(); };
+$('home').onclick = $('m-quit').onclick = () => { mark(); leave(); };
+$('pause').onclick = () => pause(true);
+$('back').onclick = () => pause(false);
+$('anew').onclick = () => begin();
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.code === 'Enter' || io.front) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat && e.code === 'Enter' || io.front || front()) return;
   if (!mine()) return;
   const here = document.activeElement as HTMLElement | null, c = here?.closest('#hand') ? Number(here.dataset.c) : -1;
   const moves: Record<string, () => void> = {
@@ -569,18 +573,19 @@ addEventListener('keydown', (e) => {
   if (moves[e.code]) { e.preventDefault(); moves[e.code](); }
 });
 talk();
-dress({});
 show('title');
 ruled(mod, Game, RULES);
-mods({ id: 'mahjong', samples, mod, party, loop, sound: tuned, pauses: false, keys: ['mahjong', 'mahjong-keys', 'mahjong-settings'], set: () => ({ mahjong: { lang, level: level.value, rule: rule.value, length: length.value, swaps, hero: hero.value, look } }) });
-settingButtons(tuned);
-guideButtons({ guide, caps: io.caps }, '#close');
+mods({ id: 'mahjong', samples, mod, party, loop, sound: tuned, keys: ['mahjong', 'mahjong-keys', 'mahjong-settings'], set: () => ({ mahjong: { lang, level: level.value, rule: rule.value, length: length.value, swaps, hero: hero.value, look } }) });
+own = gameMenu({
+  io, paused: '#paused', done: '#done', menu, open: () => front() ?? null, stop: () => pause(true),
+  pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+  sum: () => [T.name(hero.value), T.levels[level.value]!, T.kinds[rule.value], T.hands(length.value)], rules: () => [list], shown: () => looks.mark(),
+});
+dress({});
 loop.start();
 // For the tests and the film.
 Object.assign(window, { mahjong: { guide,
-  scene, board, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
+  scene, board, look, dress, begin, Game, kindsOf, parse, tilesOf, party, get turns() { return turns; }, get game() { return game; }, get paused() { return paused; }, get mine() { return mine(); }, get picked() { return [...picked]; }, get now() { return now; }, act, suggest,
   set(g: Game, names: HeroId[]) { game = g; who = names; sit(false); wait = 0; }, film: () => loop.stop(), frame: (dt: number) => { command(dt); tick(dt); },
   options(o: { rule?: Rule; length?: number; swaps?: boolean; level?: number }) { swaps = o.swaps ?? swaps; if (o.rule) rule.value = o.rule; if (o.length) length.value = o.length; if (o.level !== undefined) level.value = o.level; options(); },
 } });
-/** The animals, then what is played, become buttons where the title has no room for them. */
-const folds = fitted('title', { match: 'match', heroes: 'hero' });

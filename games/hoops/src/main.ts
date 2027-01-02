@@ -1,11 +1,11 @@
 // The page around the court: picking an animal, the keys, the clocks and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:hoops';
 import '../../../shared/content/saving';
 import { Choice, Loop, Rng, Thumbs, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
@@ -92,10 +92,11 @@ const io = inputs<Key, Act>({
     change(now) {
       document.body.classList.toggle('playing', now === 'play');
       thumbs.clear();
+      // A game of a cup or with friends counts as it is.
+      if (now === 'paused') $('restart').hidden = !!playing || !!live || !!party;
       if (now === 'title') lists();
       if (now === 'play') loop.rest();
     },
-    back: () => { if (shell.now === 'title' && tab !== 'hero') turnTo('hero'); },
     begin: () => start(),
   },
 });
@@ -273,8 +274,28 @@ function equip(): void {
     return b;
   }));
 }
+/** The court seen from above: half of it with one hoop, or all of it with two. */
+function court(g: Ground): HTMLCanvasElement {
+  const c = document.createElement('canvas'), d = c.getContext('2d')!;
+  c.width = 120; c.height = 64;
+  const half = (): void => {
+    d.fillStyle = '#7a5bc0'; d.fillRect(3, 21, 22, 22);
+    d.strokeRect(3.5, 21.5, 22, 21);
+    d.beginPath(); d.moveTo(3, 9.5); d.lineTo(14, 9.5); d.arc(14, 32, 22.5, -Math.PI / 2, Math.PI / 2); d.lineTo(3, 54.5); d.stroke();
+    d.fillStyle = '#17151f'; d.fillRect(6, 27, 1, 10); d.fillStyle = '#ff2d3f'; d.fillRect(7, 30, 5, 5); d.clearRect(8, 31, 3, 3); d.fillStyle = '#7a5bc0'; d.fillRect(8, 31, 3, 3);
+  };
+  d.fillStyle = '#e0a95f'; d.fillRect(g === 'half' ? 30 : 0, 0, g === 'half' ? 60 : 120, 64);
+  d.strokeStyle = '#fff';
+  d.save();
+  if (g === 'half') d.translate(30, 0);
+  d.strokeRect(3.5, 3.5, g === 'half' ? 53 : 113, 57);
+  half();
+  d.restore();
+  if (g === 'full') { d.save(); d.translate(120, 0); d.scale(-1, 1); half(); d.restore(); d.beginPath(); d.moveTo(60.5, 3); d.lineTo(60.5, 61); d.moveTo(69.5, 32); d.arc(60.5, 32, 9, 0, 7); d.stroke(); }
+  return c;
+}
 /** A row of buttons of which one is down. */
-function row<V extends string | number>(id: string, values: readonly V[], name: (v: V) => string, now: () => V, pick: (v: V) => void): () => void {
+function row<V extends string | number>(id: string, values: readonly V[], name: (v: V) => string | (string | Node)[], now: () => V, pick: (v: V) => void): () => void {
   const all = new Choice<V>($(id), {
     of: values, was: now(), draw: name,
     // The one that is down already counts as well: it starts a drill again.
@@ -288,17 +309,18 @@ function turnTo(t: typeof tab): void {
   tab = t;
   if (t === 'match') cupped = drilled = false; else if (t === 'cup') { cupped = true; drilled = false; } else if (t === 'drill') drilled = true;
   lists();
-  (document.querySelector(`#tabs [data-tab=${t}]`) as HTMLElement).focus();
+  if (t === 'hero' || t === 'skill') document.querySelector(`#p-${t} .mn-cast`)!.prepend($('card'));
 }
-/** Brings the tabs, the settings and the cup up to date. */
+/** What is going to be played, for the bar below. */
+let summary: string[] = [];
+/** Brings the settings and the cup up to date. */
 function lists(): void {
-  for (const t of TABS) { $(`p-${t}`).hidden = t !== tab; document.querySelector(`#tabs [data-tab=${t}]`)!.setAttribute('aria-pressed', String(t === tab)); }
   rows.forEach((f) => f());
   $('look').classList.toggle('off', ground === 'full');
   $('wide').hidden = ground !== 'full';
   const c = CUPS[cup], run = runs[cup], open = run && !run.end ? run : null;
   goalList('todo', false);
-  $('sum').textContent = drilled ? `${T.tabs.drill} · ${T.drills[drill]}` : cupped ? (open ? T.cup.next(T.rounds[2 - toGo(open)], teamName(foeOf(open))) : `${T.cups[cup]} · ${T.size(c.size)} · ${T.levels[level]}`) : [T.size(size), T.grounds[ground], T.minutes(minutes), T.levels[level]].join(' · ');
+  summary = drilled ? [T.tabs.drill, T.drills[drill]] : cupped ? (open ? [T.cup.next(T.rounds[2 - toGo(open)], teamName(foeOf(open)))] : [T.cups[cup], T.size(c.size), T.levels[level]]) : [T.size(size), T.grounds[ground], T.minutes(minutes), T.levels[level]];
   $('start').textContent = !cupped || drilled ? T.play : open ? (open.past.length ? T.cup.on : T.play) : T.cup.begin;
   $('cup-info').textContent = [T.size(c.size), T.grounds[c.ground], T.cup.teams(c.teams)].join(' · ');
   $('anew').hidden = !open;
@@ -453,7 +475,7 @@ const PARTS: Button[] = ['shoot', 'pass', 'move', 'guard', 'run'];
 const cap = (i: number): string => (pad.active ? io.button(FACES[PARTS[i]]) : controls.cap(act(PARTS[i]), 'keys'));
 function nameKeys(): void {
   const steer = controls.keys('left').includes('ArrowLeft') && controls.keys('up').includes('ArrowUp') ? T.arrows : (['up', 'left', 'down', 'right'] as const).map((w) => controls.cap(w, 'keys')).join('');
-  for (const b of document.querySelectorAll('.keyset')) b.textContent = T.keys(`${steer} + ${(set ? [0, 1, 2, 3] : [2, 1, 0, 3]).map((i) => controls.cap(act(PARTS[i]), 'keys')).join('')}`);
+  for (const b of document.querySelectorAll('.keyset')) b.textContent = `${steer} + ${(set ? [0, 1, 2, 3] : [2, 1, 0, 3]).map((i) => controls.cap(act(PARTS[i]), 'keys')).join('')}`;
   PARTS.forEach((b, i) => { for (const k of document.querySelectorAll(`[data-k=${b}]`)) k.textContent = cap(i); });
   for (const k of document.querySelectorAll('[data-k=steer]')) k.textContent = steer;
   if (rows.length) { goalList('todo', false); if (sim?.s.drill) goalList('goals', true); }
@@ -524,7 +546,7 @@ const loop = new Loop(frame, HZ);
 /** Puts the words of this language into the page. */
 function speak(): void {
   for (const e of document.querySelectorAll<HTMLElement>('[data-t]')) e.textContent = T[e.dataset.t as 'title'];
-  for (const e of document.querySelectorAll<HTMLElement>('.set [data-set]')) e.textContent = T.set[e.dataset.set as 'size'];
+  for (const e of document.querySelectorAll<HTMLElement>('[data-set]')) e.textContent = T.set[e.dataset.set as 'size'];
   $('anew').textContent = T.cup.fresh;
   $('drill-about').textContent = T.drill.about;
   $('drill-other').textContent = T.drill.other;
@@ -536,7 +558,7 @@ function speak(): void {
     key.dataset.k = b;
     const at = document.createElement('span');
     at.append(key, cell('b', i === 4 ? T.run.short : T.short.ball[i], 'ph'));
-    return i > 3 ? [at, cell('span', T.run.how, 'all')] : [at, ...T.how[i].map((w) => cell('span', w))];
+    return i > 3 ? [at, cell('span', T.run.how, 'all')] : [at, ...T.how[i].map((w, k) => { const e = cell('span', w); e.dataset.when = T.when[k]; return e; })];
   }));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
@@ -561,7 +583,7 @@ void load().then(() => {
   }));
   new Choice<HeroId>($('heroes'), { of: HEROES, was: hero, name: nameOf, press() { sound.wake(); sound.play('pick'); }, twice: start, change(h) { choose(h); save(); } });
   rows = [
-    row('grounds', GROUNDS, (g) => T.grounds[g], () => ground, (g) => { ground = g; }),
+    row('grounds', GROUNDS, (g) => [court(g), el('b', T.grounds[g])], () => ground, (g) => { ground = g; }),
     row('sizes', SIZES, T.size, () => size, (n) => { size = n; }),
     row('minutes', LENGTHS, T.minutes, () => minutes as 4, (n) => { minutes = n; }),
     row('levels', [0, 1, 2], (n) => T.levels[n], () => level, (n) => { level = n; }),
@@ -570,9 +592,8 @@ void load().then(() => {
     row('drills2', DRILLS, (d) => T.drills[d], () => drill, (d) => { if (shell.now !== 'paused') return; drill = d; startDrill(); }),
     row('cups', CUPS.map((_, i) => i), (i) => T.cups[i], () => cup, (i) => { cup = i; }),
   ];
-  $('tabs').replaceChildren(...TABS.map((t) => { const b = el('button', T.tabs[t]); b.dataset.tab = t; b.addEventListener('click', () => { sound.wake(); sound.play('pick'); turnTo(t); }); return b; }));
   // With friends it is always a single game.
-  if (party) for (const t of ['cup', 'drill']) (document.querySelector(`[data-tab=${t}]`) as HTMLElement).hidden = true;
+  if (party) for (const t of ['cup', 'drill']) { delete $(`p-${t}`).dataset.page; $(`p-${t}`).hidden = true; }
   $('anew').addEventListener('click', () => { runs[cup] = null; save(); lists(); });
   choose(hero);
   lists();
@@ -580,6 +601,7 @@ void load().then(() => {
   nameKeys();
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
+  $('restart').addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
   $('hold').addEventListener('click', () => shell.pause());
   setTouch(touch);
@@ -591,7 +613,14 @@ void load().then(() => {
   ruled(mod, Sim, RULES);
   mods({ id: 'hoops', samples, mod, party, loop, sound: io.settings, keys: ['hoops', 'hoops-keys', 'hoops-settings'], set: () => ({ hoops: kept2() }) });
   // Beside the button for mods, where the title has a place for both.
-  guideButtons(io, '#on', '#title', (b) => { Object.assign(b.style, { position: 'static', padding: '', fontSize: '' }); document.querySelector('#title header')!.append(b); });
-  fitted('title');
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: {
+      hero: ['角色', 'Animal', 'Animal', 'Tier', 'Animal'], skill: ['技能', 'Skills', 'Atouts', 'Talente', 'Talentos'], match: ['单场', 'Match', 'Match', 'Spiel', 'Partida'],
+      cup: ['杯赛', 'Cup', 'Coupe', 'Pokal', 'Copa'], drill: ['练习', 'Practice', 'Exercice', 'Training', 'Treino'],
+    },
+    sum: () => summary, turned: turnTo,
+    rules: () => [T.intro, T.drill.about],
+  });
   loop.start();
 });

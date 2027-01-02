@@ -4,11 +4,10 @@ import { HERO_WORDS } from '../../../shared/content/words';
 
 export interface Rule { head: string; text: string }
 const zh = {
+  seat: '桌子', tongue: '语言', anew: '重新开始',
   title: '老虎机', lead: '四台老虎机，每人刷 40 次，最后 Cookie 最多的赢。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
-  start: '开始', resume: '继续上一局', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则和机会', quit: '回到首页', close: '知道了',
-  scene: '背景', scenes: ['灰蓝', '松绿', '沙色', '夜晚', '橙色'], menu: '菜单', paused: '菜单', back: '回到机器', hints: '显示中奖机会', on: '开', off: '关',
-  keys: '空格或 ↓ 刷新，按住 R 强制刷新，1 2 3 固定一列，T 规则和机会，Esc 菜单',
-  pad: '{yes} 或 {rstick} 往下 刷新，按住 {north} 强制刷新，← → 选列，{west} 固定，{up} 规则和机会，{menu} 菜单',
+  start: '开始', resume: '继续上一局', levels: ['轻松', '普通', '难'], level: '电脑水平', rules: '规则和机会', quit: '换一场', close: '知道了',
+  scene: '背景', scenes: ['灰蓝', '松绿', '沙色', '夜晚', '橙色'], menu: '菜单', paused: '暂停', back: '回到机器', hints: '显示中奖机会', on: '开', off: '关',
   you: '你', no: (n: number, of: number) => `第 ${n} / ${of} 次`, cash: '你的 Cookie',
   pin: '固定', pinned: '已固定', column: (n: number) => `第 ${n} 列`, refresh: '刷新', force: '强制刷新', left: (n: number) => `剩 ${n} 次`, lever: '往下拉，刷新', forced: '强刷',
   behind: (place: number, n: string, who: string) => `第 ${place} 名，差${who} ${n}`, ahead: (n: string) => `第 1 名，领先 ${n}`, level1: '并列第 1 名',
@@ -31,11 +30,10 @@ const zh = {
 };
 export type Words = typeof zh;
 const en: Words = {
+  seat: 'Table', tongue: 'Language', anew: 'Start over',
   title: 'Slot Machines', lead: 'Four slot machines, 40 pulls each. Most cookies wins.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
-  start: 'Start', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer level', rules: 'Rules and odds', quit: 'Home', close: 'Got it',
-  scene: 'Background', scenes: ['Slate', 'Pine', 'Sand', 'Night', 'Orange'], menu: 'Menu', paused: 'Menu', back: 'Back to the machine', hints: 'Show my chances', on: 'On', off: 'Off',
-  keys: 'Space or ↓ refresh, hold R force refresh, 1 2 3 pin a reel, T rules and odds, Esc menu',
-  pad: '{yes} or {rstick} down refresh, hold {north} force refresh, ← → choose a reel, {west} pin, {up} rules and odds, {menu} menu',
+  start: 'Start', resume: 'Continue', levels: ['Easy', 'Normal', 'Hard'], level: 'Computer level', rules: 'Rules and odds', quit: 'Other game', close: 'Got it',
+  scene: 'Background', scenes: ['Slate', 'Pine', 'Sand', 'Night', 'Orange'], menu: 'Menu', paused: 'Paused', back: 'Back to the machine', hints: 'Show my chances', on: 'On', off: 'Off',
   you: 'You', no: (n, of) => `Pull ${n} of ${of}`, cash: 'Your cookies',
   pin: 'Pin', pinned: 'Pinned', column: (n) => `Reel ${n}`, refresh: 'Refresh', force: 'Force refresh', left: (n) => `${n} left`, lever: 'Pull down to refresh', forced: 'Forced',
   behind: (place, n, who) => `No. ${place}, ${n} behind ${who}`, ahead: (n) => `First, ${n} ahead`, level1: 'Tied for first',
@@ -57,11 +55,10 @@ const en: Words = {
   ],
 };
 const fr: Words = {
+  seat: 'Table', tongue: 'Langue', anew: 'Recommencer',
   title: 'Machines à sous', lead: 'Quatre machines à sous, 40 tirages chacun. Le plus de cookies gagne.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
-  start: 'Jouer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles et chances', quit: 'Accueil', close: 'Compris',
-  scene: 'Fond', scenes: ['Ardoise', 'Pin', 'Sable', 'Nuit', 'Orange'], menu: 'Menu', paused: 'Menu', back: 'Retour à la machine', hints: 'Afficher mes chances', on: 'Oui', off: 'Non',
-  keys: 'Espace ou ↓ actualiser, maintenir R forcer, 1 2 3 épingler, T règles et chances, Échap menu',
-  pad: '{yes} ou {rstick} vers le bas actualiser, maintenir {north} forcer, ← → choisir, {west} épingler, {up} règles et chances, {menu} menu',
+  start: 'Jouer', resume: 'Continuer', levels: ['Facile', 'Normal', 'Difficile'], level: 'Niveau de l’ordinateur', rules: 'Règles et chances', quit: 'Autre partie', close: 'Compris',
+  scene: 'Fond', scenes: ['Ardoise', 'Pin', 'Sable', 'Nuit', 'Orange'], menu: 'Menu', paused: 'Pause', back: 'Retour à la machine', hints: 'Afficher mes chances', on: 'Oui', off: 'Non',
   you: 'Vous', no: (n, of) => `Tirage ${n} sur ${of}`, cash: 'Vos cookies',
   pin: 'Épingler', pinned: 'Épinglé', column: (n) => `Rouleau ${n}`, refresh: 'Actualiser', force: 'Forcer', left: (n) => `reste ${n}`, lever: 'Tirez vers le bas pour actualiser', forced: 'Forcé',
   behind: (place, n, who) => `${place}e, à ${n} de ${who}`, ahead: (n) => `1er, ${n} d’avance`, level1: 'Premier ex æquo',
@@ -83,11 +80,10 @@ const fr: Words = {
   ],
 };
 const de: Words = {
+  seat: 'Tisch', tongue: 'Sprache', anew: 'Neu beginnen',
   title: 'Spielautomaten', lead: 'Vier Spielautomaten, 40 Züge für jeden. Wer am meisten Cookies hat, gewinnt.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
-  start: 'Start', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke der Computer', rules: 'Regeln und Chancen', quit: 'Startseite', close: 'Alles klar',
-  scene: 'Hintergrund', scenes: ['Schiefer', 'Kiefer', 'Sand', 'Nacht', 'Orange'], menu: 'Menü', paused: 'Menü', back: 'Zurück zum Automaten', hints: 'Meine Chancen zeigen', on: 'An', off: 'Aus',
-  keys: 'Leertaste oder ↓ neu laden, R halten erzwingen, 1 2 3 Walze halten, T Regeln und Chancen, Esc Menü',
-  pad: '{yes} oder {rstick} nach unten neu laden, {north} halten erzwingen, ← → Walze wählen, {west} Walze halten, {up} Regeln und Chancen, {menu} Menü',
+  start: 'Start', resume: 'Weiterspielen', levels: ['Leicht', 'Normal', 'Schwer'], level: 'Stärke der Computer', rules: 'Regeln und Chancen', quit: 'Anderes Spiel', close: 'Alles klar',
+  scene: 'Hintergrund', scenes: ['Schiefer', 'Kiefer', 'Sand', 'Nacht', 'Orange'], menu: 'Menü', paused: 'Pause', back: 'Zurück zum Automaten', hints: 'Meine Chancen zeigen', on: 'An', off: 'Aus',
   you: 'Du', no: (n, of) => `Zug ${n} von ${of}`, cash: 'Deine Cookies',
   pin: 'Halten', pinned: 'Fest', column: (n) => `Walze ${n}`, refresh: 'Neu laden', force: 'Erzwingen', left: (n) => `noch ${n}`, lever: 'Zum Neuladen nach unten ziehen', forced: 'Erzwungen',
   behind: (place, n, who) => `Platz ${place}, ${n} hinter ${who}`, ahead: (n) => `Erster, ${n} voraus`, level1: 'Gemeinsam Erster',
@@ -109,11 +105,10 @@ const de: Words = {
   ],
 };
 const pt: Words = {
+  seat: 'Mesa', tongue: 'Idioma', anew: 'Recomeçar',
   title: 'Caça-níqueis', lead: 'Quatro caça-níqueis, 40 rodadas cada. Quem tiver mais cookies vence.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
-  start: 'Começar', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras e chances', quit: 'Início', close: 'Entendi',
-  scene: 'Fundo', scenes: ['Ardósia', 'Pinho', 'Areia', 'Noite', 'Laranja'], menu: 'Menu', paused: 'Menu', back: 'Voltar à máquina', hints: 'Mostrar minhas chances', on: 'Sim', off: 'Não',
-  keys: 'Espaço ou ↓ atualizar, segurar R forçar, 1 2 3 fixar, T regras e chances, Esc menu',
-  pad: '{yes} ou {rstick} para baixo atualizar, segurar {north} forçar, ← → escolher, {west} fixar, {up} regras e chances, {menu} menu',
+  start: 'Começar', resume: 'Continuar', levels: ['Fácil', 'Normal', 'Difícil'], level: 'Nível do computador', rules: 'Regras e chances', quit: 'Outra partida', close: 'Entendi',
+  scene: 'Fundo', scenes: ['Ardósia', 'Pinho', 'Areia', 'Noite', 'Laranja'], menu: 'Menu', paused: 'Pausa', back: 'Voltar à máquina', hints: 'Mostrar minhas chances', on: 'Sim', off: 'Não',
   you: 'Você', no: (n, of) => `Rodada ${n} de ${of}`, cash: 'Seus cookies',
   pin: 'Fixar', pinned: 'Fixado', column: (n) => `Rolo ${n}`, refresh: 'Atualizar', force: 'Forçar', left: (n) => `restam ${n}`, lever: 'Puxe para baixo para atualizar', forced: 'Forçado',
   behind: (place, n, who) => `${place}º, ${n} atrás de ${who}`, ahead: (n) => `1º, ${n} à frente`, level1: 'Empate em 1º',
