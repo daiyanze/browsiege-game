@@ -13,8 +13,6 @@ const BOARD = ['gomoku', 'chess', 'xiangqi'];
 const LATER = ['slide', 'cache'];
 /** Two players or practice is asked anew each time. */
 const ANEW = { fighter: ['kinds', 'dummies'] };
-/** Its animals are on a page of their own, after the title. */
-const AFTER = { plug: async (page) => { await page.click('#start'); } };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
 if (process.env.IDS) { console.log('IDS', ...ids); process.exit(); }
 let failures = 0;
@@ -26,12 +24,13 @@ for (const id of ids) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const groups = () => page.evaluate(() => [...new Set(Array.from(document.querySelectorAll('[data-value]'), (b) => b.closest('[role=group]')))].filter((g) => !g.closest('[hidden]')).map((g) => ({ id: g.id || g.parentElement.id, all: g.querySelectorAll('[data-value]:not(:disabled)').length, on: Array.from(g.querySelectorAll('[aria-pressed=true]'), (b) => b.dataset.value) })));
-  const open = async () => { await page.goto(pathToFileURL(file).href); await page.waitForSelector('[data-value]', { state: 'attached' }).catch(() => {}); await AFTER[id]?.(page); await page.waitForTimeout(300); };
+  const open = async () => { await page.goto(pathToFileURL(file).href); await page.waitForSelector('[data-value]', { state: 'attached' }).catch(() => {}); await page.waitForTimeout(300); };
   await open();
   const first = await groups();
   check(`${id}: one is chosen in each of ${first.length} groups`, first.length > 0 && first.every((g) => g.on.length === 1), JSON.stringify(first));
   const taken = {};
-  for (const g of first) {
+  // From the last to the first: what one plays may take away what comes after it.
+  for (const g of first.toReversed()) {
     if (g.all < 2) continue;
     // By its keys, as somebody without a mouse does. A group may be folded away, which is a matter of test/fit.mjs.
     const got = await page.evaluate((g) => {

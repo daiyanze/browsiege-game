@@ -1,5 +1,6 @@
 // Load More: the rules on their own, then whole days played by hand with fingers, the mouse, keys and a gamepad.
 // Needs `bun build.mjs --patch` first. `rules`, `looks`, `touch`, `mouse`, `keys` or `pad` runs one part.
+import { rules as read, settings as tune, shut as leave } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -147,7 +148,7 @@ if (part('looks')) {
     for (const l of ['zh', 'en', 'fr', 'de', 'pt']) {
       const does = (f, a) => page.evaluate(f, a), tap = (k) => does((k) => document.querySelector(`[data-k="${k}"]`).click(), k);
       await tap(`l-${l}`); await look(`${l} title`);
-      await tap('how'); await look(`${l} how`); await tap('close');
+      await read(page); await look(`${l} rules`); await leave(page);
       await does(START); await look(`${l} map`);
       if (l === 'de') await page.screenshot({ path: `dist/out/patch-${name}-map.png` });
       await does(() => { const g = patch.game.g; g.towns[0].built.push('market', 'post', 'd1b', 'd2a'); g.towns[0].stock[1] = 8; g.towns[0].stock[2] = 7; const h = g.heroes[0]; h.exts = ['blocker', 'admin']; h.keys = ['zoom', 'wipe', 'undo']; h.skills = { melee: 2, armor: 1, trade: 3 }; g.towns[0].guard[0] = { unit: 'banner', up: false, n: 12 }; patch.openTown(); });
@@ -159,7 +160,7 @@ if (part('looks')) {
       await does(CLASH); await page.waitForFunction(() => patch.ready, null, { timeout: 9000 }); await look(`${l} battle`);
       await does(() => { const b = patch.game.battle, h = b.s.stacks.find((s) => s.kind === 'hero' && s.side === 0); b.s.now = h.id; h.done = false; patch.refresh(); }); await look(`${l} hero’s turn`);
       if (l === 'de') await page.screenshot({ path: `dist/out/patch-${name}-battle.png` });
-      await does(() => document.getElementById('pause').click()); await look(`${l} pause`); await tap('home');
+      await does(() => document.getElementById('pause').click()); await look(`${l} pause`); await does(() => document.getElementById('home').click());
     }
     check(`${name}: everything fits in all five languages`, !wrong.length, [...new Set(wrong)].slice(0, 14).join(' | '));
   }));
@@ -317,7 +318,7 @@ if (part('pad')) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'fr-FR' })).newPage(), pad = await plug(page, kind), yes = kind === 'switch' ? 'east' : 'south', no = kind === 'switch' ? 'south' : 'east';
     await page.goto(url); await page.waitForTimeout(200);
     const step = (d) => pad.press(d.toLowerCase()), map = along(page, step, () => patch.cursor, 44), field = along(page, step, () => patch.spot, 13);
-    await pad.press('view'); await pad.press(yes); await page.waitForTimeout(100);
+    await pad.press('menu'); await page.waitForTimeout(100);
     check(`${kind}: a button starts the game`, await page.evaluate(() => !!patch.game));
     check(`${kind}: the hints name its buttons`, /ZR|RT/.test(await page.textContent('#hint')), (await page.textContent('#hint')).slice(0, 60));
     const quick = { '#b-town': 'l2', '#b-end': 'north', '#auto': 'view', '#flee': 'r3', '[data-k=shut]': no, '[data-k=wait]': 'north', '[data-k=guard]': 'west' };

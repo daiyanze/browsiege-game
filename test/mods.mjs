@@ -15,17 +15,13 @@ const asked = process.argv.slice(2), all = readdirSync('games').filter((id) => e
 if (process.env.IDS) { console.log('IDS', ...games); process.exit(); }
 /** How a round begins in the frame, where it is not a click on #start. */
 const BEGIN = {
-  siege: async (f) => f.click('[data-level=shop]'),
-  busyline: async (f) => { await f.click('[data-look=above]'); await f.click('#enter'); },
+  siege: async (f) => { await f.click('[data-level=shop]'); await f.click('#start'); },
+  busyline: async (f) => { await f.click('#start'); await f.click('#enter'); },
   /** Without coins there is only the free table. */
   blackjack: (f) => f.click('#practice'),
   poker: (f) => f.click('#practice'),
-  escape: async (f) => { await f.click('#start'); await f.click('#leave'); await f.click('#ready'); },
-  patience: async (f) => { await f.click('#games button'); await f.click('#start'); },
-  plug: async (f) => { await f.click('#start'); await f.click('#leave'); },
-};
-/** Where the title has another name. */
-const TITLE = { busyline: '#start', patience: '#list' };
+  escape: async (f) => { await f.click('#start'); await f.click('#ready'); },
+  };
 /** Nothing happens in these before the player does something: what that is, again and again. */
 const act = (f) => f.evaluate(() => { const b = [...document.querySelectorAll('#acts button:not([disabled])')].filter((b) => b.getClientRects().length); b[Math.floor(Math.random() * b.length)]?.click(); }).catch(() => 0);
 const ACT = {
@@ -53,7 +49,7 @@ async function kindOf(id) {
   return Object.values(new Function(`${outputFiles[0].text};return it`)()).find((v) => v && typeof v.check === 'function' && typeof v.call === 'string');
 }
 for (const id of games) {
-  const url = pathToFileURL(`dist/${id}/index.html`).href, mods = samplesOf(id), title = TITLE[id] ?? '#title', kind = await kindOf(id), say = (what, ok, extra) => check(`${id}: ${what}`, ok, extra);
+  const url = pathToFileURL(`dist/${id}/index.html`).href, mods = samplesOf(id), title = '#title', kind = await kindOf(id), say = (what, ok, extra) => check(`${id}: ${what}`, ok, extra);
   say('has a sample', mods.length > 0);
   for (const m of mods) {
     const mod = modIn(`games/${id}/mods/${m.file}`), faults = kind.check(mod);

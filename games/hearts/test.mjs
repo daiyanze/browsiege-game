@@ -1,5 +1,6 @@
 // Hearts: the rules and the computer players on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
 // Needs `bun build.mjs --hearts` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+import { rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -158,14 +159,14 @@ if (pages.length) {
       await queen(page); await turn(page); await page.focus(`[data-c="${QS}"]`); await key('Enter', 'Enter');
       check('keys: Enter picks and plays', (await laid(page)) === QS);
       await queen(page); await turn(page); await key('h'); check('keys: H gives a hint', !!(await picked(page)) && (await page.textContent('#say')).length > 3);
-      await page.focus('#b-rules'); await key('Enter'); check('keys: the rules open', await page.isVisible('#rules')); await key('Escape'); check('keys: and close', await page.isHidden('#rules'));
+      await key('Escape'); check('keys: Escape pauses', await page.isVisible('#paused')); await key('i'); check('keys: the rules open', await page.isVisible('.mn-rules')); await key('Escape'); check('keys: and close', await page.isHidden('.mn-rules')); await key('Escape'); check('keys: and it goes on', await page.isHidden('#paused'));
       check('keys: nothing went wrong', !page.wrong.length, page.wrong.join());
     },
     async pad() {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message));
       const pad = await plug(page, 'xbox'); await page.goto(url);
-      await pad.press('up'); check('pad: its own names are shown', /A/.test(await page.textContent('#how')) && await page.isVisible('#how'), await page.textContent('#how'));
+      await pad.press('up'); check('pad: its own names are shown', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
       await pad.press('menu'); check('pad: the menu button begins', await page.isVisible('#game')); await turn(page); await pad.frames(3);
       for (const b of ['south', 'right', 'south', 'right', 'up']) await pad.press(b);
       check('pad: three cards are picked', (await picked(page)).split(',').length === 3, await picked(page));
@@ -174,7 +175,7 @@ if (pages.length) {
       await queen(page); await turn(page); await pad.frames(3); await pad.press('west'); check('pad: the left one gives a hint', !!(await picked(page)));
       await pad.press('east'); check('pad: the right one puts it back', !(await picked(page)));
       await page.focus(`[data-c="${QS}"]`); await pad.press('south'); await pad.press('north'); check('pad: and a card is played', (await laid(page)) === QS);
-      await pad.press('menu'); await pad.frames(3); await pad.press('south'); check('pad: the bar can be reached', await page.isVisible('#rules')); await pad.press('east'); await pad.frames(3); await pad.press('east');
+      await pad.press('menu'); await pad.frames(3); await page.focus('#paused [data-opens=rules]'); await pad.press('south'); check('pad: the rules from the pause', await page.isVisible('.mn-rules')); await pad.press('east'); await pad.frames(3); await pad.press('east'); check('pad: and on', await page.isHidden('#paused'));
       await page.evaluate(() => { const g = hearts.game; g.s.phase = 'scored'; while (g.s.tricks.length < 13) g.s.tricks.push(g.s.tricks[0]); g.s.trick = []; g.s.rounds.push({ took: [26, 0, 0, 0], points: [0, 26, 26, 26], viral: 0 }); g.s.total = [21, 44, 40, 40]; g.s.ask = -1; hearts.set(g, ['badger', 'opossum', 'owl', 'fox']); });
       await page.waitForSelector('#done:not([hidden])'); await page.screenshot({ path: 'dist/out/hearts-viral.png' }); await pad.frames(3); await pad.press('south'); check('pad: the next round begins', await page.isHidden('#done') && await page.evaluate(() => hearts.game.s.phase !== 'scored'));
       check('pad: nothing went wrong', !page.wrong.length, page.wrong.join());
@@ -204,14 +205,14 @@ if (pages.length) {
         const file = `dist/hearts/test-${lang}.html`, bad = [];
         writeFileSync(file, readFileSync('dist/hearts/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
         const page = await open({ locale: 'ja-JP', reducedMotion: 'reduce' }, pathToFileURL(file).href);
-        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && document.getElementById('lang').hidden && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
+        if (!(await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') === 'games.html' && !document.getElementById('lang').checkVisibility() && !document.body.innerText.includes('undefined')))) bad.push('not its own page');
         for (const [name, [width, height]] of Object.entries(screens)) {
           await page.setViewportSize({ width, height });
           const look = async (what) => {
             await page.waitForTimeout(60);
             bad.push(...(await page.evaluate(() => {
               const out = [], box = (e) => e.getBoundingClientRect(), seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = box(e); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }), say = (e) => `${e.id || e.className} "${e.textContent.slice(0, 24)}"`;
-              const page = document.querySelector('.page:not([hidden])');
+              const page = [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).at(-1);
               if (page) { if (page.scrollWidth > page.clientWidth + 1) out.push('scrolls sideways'); for (const e of page.querySelectorAll('button, h1, h2, h3, p, b, i')) if (e.textContent && e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).display !== 'inline') out.push(`cut: ${say(e)}`); return out; }
               for (const e of seen('#bar > *, #info > *, .who, .trick .card, .mid, .note, #hand .card, #acts button, #say')) { const r = box(e); if (e.textContent && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`outside: ${say(e)}`); }
               for (const e of seen('#acts button, .who, #info > span')) if (e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${say(e)}`);
@@ -223,8 +224,9 @@ if (pages.length) {
             if (name === 'tiny' && what === 'play') bad.push(...await steadyWrong(page, 'hearts', lang));
             if (process.env.SHOTS || name === 'tiny') await page.screenshot({ path: `dist/out/hearts-${lang}-${name}-${what}.png` });
           };
-          await page.reload(); await look('title');
-          await page.click('#read'); await look('rules'); await page.click('#close');
+          await page.reload();
+          // The title, the rules and the pause on phones: test/menus.mjs, with a finger.
+          if (width > 800) { await look('title'); await rules(page); await look('rules'); await shut(page); }
           await page.evaluate(() => { hearts.film(); hearts.begin(5); for (let i = 0; i < 9; i++) hearts.frame(0.1); hearts.set(hearts.game, ['badger', 'chameleon', 'kangaroo', 'rooster']); hearts.frame(0.1); });
           await page.evaluate(() => { document.querySelector('#hand').classList.remove('dealt'); hearts.frame(0.1); }); await look('pass');
           await page.evaluate(() => { document.querySelector('#acts button').click(); document.querySelector('#acts .go').click(); for (let i = 0; i < 60 && hearts.stage !== 'got'; i++) hearts.frame(0.1); }); await look('got');

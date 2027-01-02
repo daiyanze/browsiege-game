@@ -1,5 +1,6 @@
 // The combo game: the rules on their own, then the page with a keyboard and on an emulated phone.
 // Needs `bun build.mjs --combo` first. `rules`, `keys`, `touch` or `words` runs one part.
+import { rules, shut } from '../../test/menu-way.mjs';
 import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -406,8 +407,7 @@ if (part('words')) {
       };
       await look('title', true);
       const links = await p.evaluate(() => [...document.querySelectorAll('a.hall')].filter((a) => !a.hidden && a.getAttribute('href') === 'games.html').length);
-      await p.evaluate(() => { document.querySelector('details').open = true; });
-      await look('list');
+      await rules(p); await look('list', true); await shut(p);
       await p.evaluate(() => { document.getElementById('start').click(); });
       const all = COMBOS.slice();
       for (let n = 0; n < all.length; n += 4) {

@@ -284,7 +284,7 @@ async function language(browser, lang) {
     for (const h of HEROES) {
       await page.evaluate((id) => { document.querySelector(`#heroes [data-value=${id}]`).click(); document.getElementById('start').click(); }, h);
       if (touch) { await page.waitForFunction(() => document.getElementById('b-jump').textContent); await look(h, '#pad [data-b]', true); }
-      await page.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); });
+      await page.evaluate((touch) => (touch ? document.getElementById('hold').click() : document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }))), touch);
       if (h === 'badger') { await look('pause', '#pause *', false); await shot('pause'); }
       await page.click('#leave');
     }

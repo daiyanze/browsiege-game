@@ -1,5 +1,6 @@
 // Twenty-one as a race: the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
 // Needs `bun build.mjs --blackjack` first. `rules`, `bots`, `page`, `coins`, `keys`, `pad`, `touch` or `words` runs one part.
+import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -185,8 +186,8 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     // Left in the middle and taken up again.
     await page.reload(); await page.click('#practice'); await stage(page, EVEN, 7, DEAL, BETS);
     await page.click('#pause'); check('the menu stops the game', (await now(page)).paused);
-    await page.click('#m-help'); await page.click('#m-back'); check('the helper can be switched off', (await page.locator('#help .tip').count()) === 0);
-    await page.click('#pause'); await page.click('#m-help'); await page.click('#m-rules'); check('the rules say who bets how', (await page.locator('#list .foe img').count()) === 4); await page.click('#close'); await page.click('#m-quit');
+    await pick(page, '#helps [aria-pressed=false]'); await shut(page); await page.click('#back'); check('the helper can be switched off', (await page.locator('#help .tip').count()) === 0);
+    await page.click('#pause'); await pick(page, '#helps [aria-pressed=false]'); await shut(page); await rules(page); check('the rules say who bets how', (await page.locator('#list .foe img').count()) === 4); await shut(page); await page.click('#m-quit');
     const was = await page.evaluate(() => JSON.parse(localStorage.getItem('blackjack')).table.s.hands.join());
     await page.reload(); await page.click('#resume');
     check('a game goes on after the page was closed', (await page.evaluate(() => blackjack.game.s.hands.join())) === was && (await now(page)).hand === 7);
@@ -197,7 +198,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(page, [50, 100, 0, 0, 0, 0], 20, '10h 10d 9s 5h 9h 10c', [[0, bet(16)], [1, bet(16)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
     await page.evaluate(() => blackjack.hurry()); await page.waitForSelector('#done:not([hidden])');
     { const r = await page.evaluate(() => JSON.parse(localStorage.getItem('scores'))?.rounds.at(-1)); check('the round is on the scoreboard', r?.g === 'blackjack' && ['won', 'lost', 'draw'].includes(r.r) && !!r.n?.length, JSON.stringify(r)); }
-    check('who has the least at the end is second', /第 2 名/.test(await page.textContent('#result')) && /练习桌/.test(await page.textContent('#back')), await page.textContent('#result'));
+    check('who has the least at the end is second', /第 2 名/.test(await page.textContent('#result')) && /练习桌/.test(await page.textContent('#returned')), await page.textContent('#result'));
     await page.click('#again'); check('and plays again', (await now(page)).hand === 1);
     await stage(page, [150, 100, 0, 0, 0, 0], 20, '10h 10d 9s 10c 9h 10c', [[0, bet(16)], [1, bet(16)], NEXT, [0, stand], [1, stand], NEXT, NEXT]);
     await page.evaluate(() => blackjack.hurry()); await page.waitForSelector('#done:not([hidden])');
@@ -221,7 +222,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     // To the end: everything I have comes back.
     const mine = await page.evaluate(() => { const g = blackjack.game; g.s.gone = [5, 4, 2, 1]; const n = g.s.stacks[0]; blackjack.hurry(); return n; });
     await page.waitForSelector('#done:not([hidden])'); p = await purse();
-    check('coins: they come back at the end, once', p.n === 150 && p.c === mine && !p.seats.blackjack && (await page.textContent('#back')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#back')}`);
+    check('coins: they come back at the end, once', p.n === 150 && p.c === mine && !p.seats.blackjack && (await page.textContent('#returned')).includes(mine.toLocaleString('zh-CN')), `${p.n} ${mine} ${await page.textContent('#returned')}`);
     await page.click('#swap'); p = await purse(); check('coins: and are changed on a press', p.n === 150 + mine && p.c === 0 && !(await page.isVisible('#swap')) && (await page.isVisible('#again')));
     await page.click('#again'); check('coins: again is a new seat', (await purse()).n === 50 + mine && (await purse()).c === 0);
     await page.click('#pause'); await page.click('#m-quit'); await page.click('#practice'); p = await purse(); check('coins: a table that was given up is paid back', p.n + p.c === 150 + mine && !p.seats.blackjack, JSON.stringify(p));
@@ -256,7 +257,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     page.on('pageerror', (e) => errors.push(e.message));
     const pad = await plug(page, 'switch');
     await page.goto(url); await page.waitForTimeout(300); await pad.press('up');
-    check('pad: the title names its buttons', /A 要牌、下注，B 停牌，Y 加倍，X 分牌/.test(await page.textContent('#keys')), await page.textContent('#keys'));
+    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
     await page.evaluate(() => document.getElementById('practice').focus()); await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, EVEN, 1, DEAL); await pad.frames(2);
     let a = await now(page); await pad.press('right'); check('pad: the cross changes the bet', (await now(page)).to > a.to);
@@ -284,7 +285,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const cdp = await page.context().newCDPSession(page), touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
     const spot = async (sel, x = 0.5) => { const b = await f.locator(sel).boundingBox(); return [b.x + b.width * x, b.y + b.height / 2]; };
     const tap = async (sel) => { await touch('touchStart', await spot(sel)); await touch('touchEnd'); await page.waitForTimeout(60); };
-    check(`${name}: no words about keys`, !(await f.isVisible('#keys')));
+    check(`${name}: no words about keys`, !(await f.locator('#title [data-mn-hint]').count()));
     await tap('#practice'); check(`${name}: a finger starts`, (await now(f))?.hand === 1);
     await stage(f, EVEN, 1, DEAL);
     const s = await now(f), at = await spot('#range', 0.3), end = await spot('#range', 0.7);
@@ -296,7 +297,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await stage(f, EVEN, 1, DEAL, BETS); await tap('#b-hit'); check(`${name}: takes a card`, (await now(f)).hands[0].cards.length === 3); await tap('#b-stand'); await tap('#b-go'); check(`${name}: stands and skips`, (await now(f)).end);
     await stage(f, EVEN, 1, PAIR, BETS); await tap('#b-split'); await tap('#b-double'); check(`${name}: splits and doubles`, (await now(f)).hands[0].bet === 20 && (await now(f)).hands.length === 2);
     await tap('#view'); check(`${name}: the view`, !(await f.evaluate(() => blackjack.look.tilt)));
-    await tap('#pause'); await tap('#m-back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
+    await tap('#pause'); await tap('#back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }));
 
@@ -312,16 +313,16 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
       const shot = (what) => page.screenshot({ path: `dist/out/blackjack-${lang}-${size.replaceAll(' ', '')}-${what}.png` });
       const look = async (what) => { await page.waitForTimeout(what === 'many' ? 1400 : 500); await page.evaluate(() => { for (let i = 0; i < 40; i++) blackjack.scene.tick(0.1); }); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'blackjack'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await shot(what); };
-      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
-      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
+      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
+      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || document.getElementById('lang').checkVisibility() || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title'); await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n = 12345; p.c = 64; localStorage.setItem('byte-purse', JSON.stringify(p)); }); await page.reload(); await wide('title-rich');
-      await page.click('#read'); await wide('rules'); await page.click('#close'); await page.click('#t-look'); await wide('look'); await page.click('#l-close');
+      await rules(page); await wide('rules'); await shut(page); await settings(page); await wide('look'); await shut(page);
       await stage(page, RICH, 12, SMALL, LAST.slice(1, 5), 1, LONG, true); await look('bet'); await page.click('#b-all'); await look('sure');
       await stage(page, RICH, 5, SMALL, LAST, 0, LONG, true); await look('play');
       await stage(page, RICH, 5, PAIRS, SPLIT, 0, LONG, true); await look('split');
       await stage(page, RICH, 5, PAIRS, SPLITS, 0, LONG, true); await page.evaluate(() => { blackjack.game.next(); blackjack.redraw(); }); await look('splits');
       await stage(page, RICH, 5, SMALL, MANY, 0, LONG, true); await look('many'); await page.evaluate(() => { const g = blackjack.game; while (!g.s.end) g.next(); blackjack.redraw(); }); await look('end');
-      await page.click('#pause'); await wide('menu'); await page.click('#m-back');
+      await page.click('#pause'); await wide('menu'); await page.click('#back');
       await page.evaluate(() => { const g = blackjack.game; g.s.gone = [4, 5, 1, 0]; blackjack.hurry(); blackjack.frame(1); });
       await wide('done');
       check(`${lang}, ${size}: everything fits`, !bad.length && !page.wrong.length, [...new Set([...bad, ...page.wrong])].slice(0, 12).join('; '));

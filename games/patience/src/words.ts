@@ -1,6 +1,7 @@
 // Every word of the patiences, in the five languages of the website.
 const SUITS = ['红桃', '方块', '黑桃', '梅花'];
 const zh = {
+  tongue: '语言',
   title: '纸牌接龙',
   lead: '十一种接龙，每一局都有办法赢。',
   card: (sign: string, suit: number) => `${SUITS[suit]} ${sign}`,
@@ -11,7 +12,7 @@ const zh = {
   start: '开始', resume: '继续上一局', fresh: '新的一局',
   today: '每日一局', todayDone: (n: number) => `今天完成了，连续 ${n} 天`, streak: (n: number) => `每日一局，已连续 ${n} 天`,
   number: '局号', numberHint: (n: number) => `1 到 ${n}`, go: '玩这局',
-  rules: '怎么玩', close: '知道了', menu: '菜单', paused: '菜单', back: '回到牌桌', restart: '重来这一局', quit: '换难度或局号', others: '换个玩法', hall: '返回列表', going: '有一局没玩完',
+  rules: '怎么玩', close: '知道了', menu: '菜单', paused: '暂停', back: '回到牌桌', restart: '重来这一局', quit: '换一局', others: '换个玩法', hall: '返回列表', going: '有一局没玩完',
   undo: '撤回', hint: '提示', again: '重来',
   auto: '自动收牌', warn: '走不通时提醒', on: '开', off: '关',
   restarted: '这一局重新开始了', restore: '回到刚才',
@@ -26,8 +27,6 @@ const zh = {
   swapped: (a: number, b: number) => `第 ${a} 局在这个难度没验证出解法，换成了第 ${b} 局`,
   won: '全部收好了！', wonAbout: (steps: number, time: string) => `${steps} 步，用时 ${time}`,
   best: (steps: number) => `这个难度最少 ${steps} 步`, record: '这个难度的最少步数！', total: (n: number) => `这个难度共赢了 ${n} 局`, and: '，',
-  keys: '方向键选牌，回车自动走，空格拿起来自己放，Z 撤回，H 提示，Esc 菜单',
-  padKeys: '{yes} 自动走　{west} 拿起来自己放　{no} 撤回　{north} 提示　{menu} 菜单',
   /** The same in every game. */
   rulesAll: [
     ['点和拖', '点一下牌，它自己去合适的地方。想自己决定，就拖过去。'],
@@ -140,6 +139,7 @@ const s = (n: number) => (n === 1 ? '' : 's');
 /** Card names: rank, then suit, joined as the language does it. */
 const named = (suits: string[], of: string) => (sign: string, suit: number) => `${sign}${of}${suits[suit]}`;
 const en: Words = {
+  tongue: 'Language',
   title: 'Solitaire',
   lead: 'Eleven kinds of solitaire. Every deal can be won.',
   card: named(['hearts', 'diamonds', 'spades', 'clubs'], ' of '),
@@ -150,7 +150,7 @@ const en: Words = {
   start: 'Start', resume: 'Continue', fresh: 'New deal',
   today: 'Daily deal', todayDone: (n) => `Done today, ${n} day${s(n)} in a row`, streak: (n) => `Daily deal, ${n} day${s(n)} in a row`,
   number: 'Deal', numberHint: (n) => `1 to ${n}`, go: 'Play it',
-  rules: 'How to play', close: 'Got it', menu: 'Menu', paused: 'Menu', back: 'Back to the table', restart: 'Restart this deal', quit: 'Change level or deal', others: 'Other games', hall: 'All games', going: 'Game in progress',
+  rules: 'How to play', close: 'Got it', menu: 'Menu', paused: 'Paused', back: 'Back to the table', restart: 'Restart this deal', quit: 'Other game', others: 'Other games', hall: 'All games', going: 'Game in progress',
   undo: 'Undo', hint: 'Hint', again: 'Restart',
   auto: 'Move safe cards home', warn: 'Warn when it is lost', on: 'On', off: 'Off',
   restarted: 'This deal starts over', restore: 'Take it back',
@@ -165,8 +165,6 @@ const en: Words = {
   swapped: (a, b) => `We found no way to win deal ${a} at this level, so this is deal ${b}`,
   won: 'All cleared!', wonAbout: (n, time) => `${n} move${s(n)} in ${time}`,
   best: (n) => `Best at this level: ${n} moves`, record: 'Your best at this level!', total: (n) => `${n} win${s(n)} at this level`, and: '. ',
-  keys: 'Arrows choose, Enter moves, Space picks up, Z undo, H hint, Esc menu',
-  padKeys: '{yes} move   {west} pick up   {no} undo   {north} hint   {menu} menu',
   rulesAll: [
     ['Tap or drag', 'Tap a card and it goes where it fits. Drag it to choose the place yourself.'],
     ['When you are stuck', 'If the game can no longer be won, you are told, and one press takes you back to where it still could. You can turn this off in the menu.'],
@@ -274,6 +272,7 @@ const en: Words = {
   },
 };
 const fr: Words = {
+  tongue: 'Langue',
   title: 'Solitaire',
   lead: 'Onze réussites. Chaque donne peut être gagnée.',
   card: named(['cœur', 'carreau', 'pique', 'trèfle'], ' de '),
@@ -284,7 +283,7 @@ const fr: Words = {
   start: 'Jouer', resume: 'Continuer', fresh: 'Nouvelle donne',
   today: 'Donne du jour', todayDone: (n) => `Réussie, ${n} jour${n > 1 ? 's' : ''} de suite`, streak: (n) => `Donne du jour, ${n} jour${n > 1 ? 's' : ''} de suite`,
   number: 'Donne', numberHint: (n) => `1 à ${n}`, go: 'La jouer',
-  rules: 'Règles', close: 'Compris', menu: 'Menu', paused: 'Menu', back: 'Retour à la table', restart: 'Recommencer la donne', quit: 'Changer de niveau ou de donne', others: 'Autres réussites', hall: 'Tous les jeux', going: 'Partie en cours',
+  rules: 'Règles', close: 'Compris', menu: 'Menu', paused: 'Pause', back: 'Retour à la table', restart: 'Recommencer la donne', quit: 'Autre partie', others: 'Autres réussites', hall: 'Tous les jeux', going: 'Partie en cours',
   undo: 'Annuler', hint: 'Indice', again: 'Rejouer',
   auto: 'Ranger les cartes sans risque', warn: 'Prévenir si c’est perdu', on: 'Oui', off: 'Non',
   restarted: 'La donne recommence', restore: 'Revenir en arrière',
@@ -299,8 +298,6 @@ const fr: Words = {
   swapped: (a, b) => `Aucune solution trouvée pour la donne ${a} à ce niveau. Voici la donne ${b}`,
   won: 'Tout est rangé !', wonAbout: (n, time) => `${n} coup${n > 1 ? 's' : ''} en ${time}`,
   best: (n) => `Record à ce niveau : ${n} coups`, record: 'Votre record à ce niveau !', total: (n) => `${n} victoire${n > 1 ? 's' : ''} à ce niveau`, and: '. ',
-  keys: 'Flèches : choisir, Entrée : jouer, Espace : prendre, Z : annuler, H : indice, Échap : menu',
-  padKeys: '{yes} jouer   {west} prendre   {no} annuler   {north} indice   {menu} menu',
   rulesAll: [
     ['Toucher ou glisser', 'Touchez une carte, elle va où elle peut. Faites-la glisser pour choisir vous-même.'],
     ['En cas de blocage', 'Si la partie ne peut plus être gagnée, le jeu vous prévient et peut revenir au dernier coup gagnable. Cela se désactive dans le menu.'],
@@ -408,6 +405,7 @@ const fr: Words = {
   },
 };
 const de: Words = {
+  tongue: 'Sprache',
   title: 'Solitär',
   lead: 'Elf Patiencen. Jede Runde ist lösbar.',
   card: (sign, suit) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][suit]} ${sign}`,
@@ -418,7 +416,7 @@ const de: Words = {
   start: 'Start', resume: 'Weiterspielen', fresh: 'Neues Spiel',
   today: 'Spiel des Tages', todayDone: (n) => `Heute geschafft, ${n} ${n === 1 ? 'Tag' : 'Tage'} in Folge`, streak: (n) => `Spiel des Tages, ${n} ${n === 1 ? 'Tag' : 'Tage'} in Folge`,
   number: 'Spiel', numberHint: (n) => `1 bis ${n}`, go: 'Spielen',
-  rules: 'Regeln', close: 'Verstanden', menu: 'Menü', paused: 'Menü', back: 'Zurück zum Tisch', restart: 'Von vorn beginnen', quit: 'Stufe oder Spiel ändern', others: 'Andere Patiencen', hall: 'Alle Spiele', going: 'Angefangenes Spiel',
+  rules: 'Regeln', close: 'Verstanden', menu: 'Menü', paused: 'Pause', back: 'Zurück zum Tisch', restart: 'Von vorn beginnen', quit: 'Anderes Spiel', others: 'Andere Patiencen', hall: 'Alle Spiele', going: 'Angefangenes Spiel',
   undo: 'Zurück', hint: 'Tipp', again: 'Von vorn',
   auto: 'Sichere Karten ablegen', warn: 'Warnen, wenn verloren', on: 'An', off: 'Aus',
   restarted: 'Das Spiel beginnt von vorn', restore: 'Rückgängig',
@@ -433,8 +431,6 @@ const de: Words = {
   swapped: (a, b) => `Für Spiel ${a} fanden wir auf dieser Stufe keine Lösung. Das hier ist Spiel ${b}`,
   won: 'Alles aufgeräumt!', wonAbout: (n, time) => `${n} ${n === 1 ? 'Zug' : 'Züge'} in ${time}`,
   best: (n) => `Bestwert auf dieser Stufe: ${n} Züge`, record: 'Dein Bestwert auf dieser Stufe!', total: (n) => `${n} ${n === 1 ? 'Sieg' : 'Siege'} auf dieser Stufe`, and: '. ',
-  keys: 'Pfeile: wählen, Enter: ziehen, Leertaste: aufnehmen, Z: zurück, H: Tipp, Esc: Menü',
-  padKeys: '{yes} ziehen   {west} aufnehmen   {no} zurück   {north} Tipp   {menu} Menü',
   rulesAll: [
     ['Tippen oder ziehen', 'Tippe eine Karte an und sie geht dorthin, wo sie passt. Ziehe sie, wenn du selbst wählen willst.'],
     ['Wenn nichts mehr geht', 'Ist das Spiel nicht mehr zu gewinnen, sagen wir es dir, und du kommst mit einem Druck zum letzten lösbaren Stand. Im Menü lässt sich das abschalten.'],
@@ -542,6 +538,7 @@ const de: Words = {
   },
 };
 const pt: Words = {
+  tongue: 'Idioma',
   title: 'Paciência',
   lead: 'Onze paciências. Toda partida tem solução.',
   card: named(['copas', 'ouros', 'espadas', 'paus'], ' de '),
@@ -552,7 +549,7 @@ const pt: Words = {
   start: 'Jogar', resume: 'Continuar', fresh: 'Nova partida',
   today: 'Partida do dia', todayDone: (n) => `Feita hoje, ${n} dia${s(n)} seguido${s(n)}`, streak: (n) => `Partida do dia, ${n} dia${s(n)} seguido${s(n)}`,
   number: 'Partida', numberHint: (n) => `1 a ${n}`, go: 'Jogar esta',
-  rules: 'Como jogar', close: 'Entendi', menu: 'Menu', paused: 'Menu', back: 'Voltar à mesa', restart: 'Recomeçar a partida', quit: 'Mudar nível ou partida', others: 'Outras paciências', hall: 'Todos os jogos', going: 'Partida em andamento',
+  rules: 'Como jogar', close: 'Entendi', menu: 'Menu', paused: 'Pausa', back: 'Voltar à mesa', restart: 'Recomeçar a partida', quit: 'Outra partida', others: 'Outras paciências', hall: 'Todos os jogos', going: 'Partida em andamento',
   undo: 'Desfazer', hint: 'Dica', again: 'Recomeçar',
   auto: 'Guardar cartas seguras', warn: 'Avisar se não dá mais', on: 'Sim', off: 'Não',
   restarted: 'A partida recomeçou', restore: 'Voltar atrás',
@@ -567,8 +564,6 @@ const pt: Words = {
   swapped: (a, b) => `Não achamos solução para a partida ${a} neste nível. Esta é a ${b}`,
   won: 'Tudo guardado!', wonAbout: (n, time) => `${n} jogada${s(n)} em ${time}`,
   best: (n) => `Melhor neste nível: ${n} jogadas`, record: 'Seu melhor neste nível!', total: (n) => `${n} vitória${s(n)} neste nível`, and: '. ',
-  keys: 'Setas escolhem, Enter joga, Espaço pega, Z desfaz, H dica, Esc menu',
-  padKeys: '{yes} jogar   {west} pegar   {no} desfazer   {north} dica   {menu} menu',
   rulesAll: [
     ['Tocar ou arrastar', 'Toque numa carta e ela vai para onde cabe. Arraste para escolher o lugar.'],
     ['Quando travar', 'Se não dá mais para ganhar, o jogo avisa e volta com um toque para onde ainda dava. Você pode desligar isso no menu.'],

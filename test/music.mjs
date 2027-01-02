@@ -50,8 +50,8 @@ await Promise.all([0, 1, 2].map(async (lane) => { for (const id of ids.filter((_
 const GAMES = {
   slide: { later: ['boss', () => { slide.sim.s.boss = { x: 0, ox: 0, slot: 0, hp: 9e9, max: 9e9, t: 0, doing: 'come', lanes: [], hit: 0, n: 0 }; }] },
   bubbles: { later: ['hurry', () => { bubbles.sim.s.phase = 'play'; bubbles.sim.s.shut = 1; }] },
-  siege: { begin: '#levels button', next: '#ready', later: ['wave', () => { __siege.sim.call(); }] },
-  patience: { begin: '#games button', next: '#start' }, plug: { next: '#leave' }, escape: { next: '#leave' }, blockade: { mute: 'KeyN' }, busyline: { begin: '#looks [data-look=above]' },
+  siege: { later: ['wave', () => { __siege.sim.call(); }] },
+  blockade: { mute: 'KeyN' },
 };
 /** They have no page of the pause. */
 const NO_PAUSE = ['hearts', 'mahjong', 'maximize', 'partners'];

@@ -5,7 +5,7 @@ import type { HeroId, ItemId } from './data';
 const NAME = { zh: '全部关闭', other: 'Close All' };
 type Hero = { name: string; about: string; forward: string; up: string; down: string; /** Everything at once. */ load: string };
 export interface Words {
-  title: string; intro: string;
+  level_: string; anew: string; title: string; intro: string;
   heroes: Record<HeroId, Hero>;
   items: Record<ItemId, { name: string; about: string }>;
   /** Beside a hero: what the special is called, and what the four bars are. */
@@ -32,7 +32,7 @@ export interface Words {
 }
 
 const zh: Words = {
-  title: NAME.zh,
+  level_: '难度', anew: '重新开始', title: NAME.zh,
   intro: '带两个队友一路打过去，把弹窗全关掉，最后关掉“强制重启”。',
   heroes: {
     badger: { name: '蜜獾', about: '各项均衡：键锤横扫一片，会扑上去咬，还能打地洞。', forward: '横扫', up: '钻天', down: '打洞', load: '一键全删' },
@@ -62,7 +62,7 @@ const zh: Words = {
 };
 
 const en: Words = {
-  title: NAME.other,
+  level_: 'Difficulty', anew: 'Start over', title: NAME.other,
   intro: 'Fight your way across the page with two teammates, shut every popup, then shut down Forced Restart.',
   heroes: {
     badger: { name: 'Honey badger', about: 'good at everything: sweeps crowds with the key, bites, and tunnels under them.', forward: 'Key sweep', up: 'Sky drill', down: 'Tunnel', load: 'Delete all' },
@@ -92,7 +92,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME.other,
+  level_: 'Difficulté', anew: 'Recommencer', title: NAME.other,
   intro: 'Traversez la page avec deux coéquipiers, fermez tous les pop-\u2060ups, puis éteignez Redémarrage Forcé.',
   heroes: {
     badger: { name: 'Ratel', about: 'bon partout\u202f: il balaie, il mord et creuse sous les ennemis.', forward: 'Balayage', up: 'Vrille', down: 'Tunnel', load: 'Tout supprimer' },
@@ -123,7 +123,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME.other,
+  level_: 'Stufe', anew: 'Neu beginnen', title: NAME.other,
   intro: 'Kämpf dich mit zwei Mitstreitern über die Seite, schließ alle Pop-\u2060ups und schalte dann den Zwangsneustart ab.',
   heroes: {
     badger: { name: 'Honigdachs', about: 'kann alles gut: fegt mit der Taste, beißt zu und gräbt sich durch.', forward: 'Tastenfeger', up: 'Himmelsbohrer', down: 'Tunnel', load: 'Alles löschen' },
@@ -153,7 +153,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME.other,
+  level_: 'Dificuldade', anew: 'Recomeçar', title: NAME.other,
   intro: 'Atravesse a página com dois parceiros, feche todos os pop-\u2060ups e, no fim, desligue o Reinício Forçado.',
   heroes: {
     badger: { name: 'Ratel', about: 'bom em tudo: varre com a tecla, morde e cava por baixo.', forward: 'Varrida', up: 'Broca', down: 'Túnel', load: 'Excluir tudo' },

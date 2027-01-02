@@ -1,5 +1,6 @@
 // The card game where the two is highest: the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
 // Needs `bun build.mjs --maximize` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part, `words fr` one language.
+import { pick, rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -120,7 +121,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await last(p2, [7, 0, 12, 18]);
     check('page: a match ends at the goal, the fewest win', (await p2.textContent('#result')) === '你赢了这场' && (await p2.evaluate(() => maximize.over)), await p2.textContent('#result'));
     await p2.click('#again'); check('page: another begins from nothing', (await p2.evaluate(() => [maximize.total.join(), maximize.round].join('|'))) === '0,0,0,0|1');
-    await p2.click('#b-quit'); await p2.locator('#goal button').nth(1).click(); await p2.click('#start'); await last(p2, [0, 0, 0, 0]);
+    await p2.click('#pause'); await p2.click('#m-quit'); await pick(p2, '#goal button:nth-child(2)'); await p2.click('#start'); await last(p2, [0, 0, 0, 0]);
     check('page: or only one hand is played', (await p2.evaluate(() => maximize.over)) && !p2.wrong.length, p2.wrong.join('; '));
     await p2.context().close();
   }
@@ -140,7 +141,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('pad')) {
     const page = await open({ viewport: { width: 1280, height: 760 } }, url, (p) => plug(p, 'switch')), pad = page.more;
     await pad.press('up');
-    check('pad: the title names its buttons', /L R 选牌型，Y 提示，X 出牌，B 不要/.test(await page.textContent('#how')), await page.textContent('#how'));
+    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
     await page.focus('#start'); await pad.press('east'); check('pad: the right button deals', await page.isVisible('#game'));
     await stage(page); await pad.frames(3);
     await pad.press('right', 'right', 'east'); check('pad: the cross goes along the hand, the right button picks', (await now(page)).up.split(',').length === 1 && (await now(page)).up !== '', (await now(page)).up);
@@ -151,8 +152,8 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await pad.press('north'); check('pad: the upper one plays', (await now(page)).hand === 8);
     await stage(page); await pad.frames(3); await pad.press('west'); check('pad: the left one is a hint', (await now(page)).up === FULL);
     await pad.press('south'); check('pad: the lower one passes', (await now(page)).last === 'no');
-    await pad.press('menu'); check('pad: the menu button leads to the bar', (await pad.focus()) === 'b-rules', await pad.focus());
-    await pad.press('east'); const shown = await page.isVisible('#rules'); await pad.press('south'); check('pad: rules, and back', shown && !(await page.isVisible('#rules')) && !page.wrong.length, page.wrong.join('; '));
+    await pad.press('menu'); check('pad: the menu button pauses', (await pad.focus()) === 'back', await pad.focus()); await page.focus('#paused [data-opens=rules]');
+    await pad.press('east'); const shown = await page.isVisible('.mn-rules'); await pad.press('south'); const shut1 = !(await page.isVisible('.mn-rules')); await pad.press('south'); check('pad: rules, and back', shown && shut1 && !(await page.isVisible('#paused')) && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }
   if (part('touch')) await Promise.all(['iPhone SE', 'iPhone SE landscape', 'iPhone 13', 'Pixel 7 landscape'].map(async (name) => {
@@ -163,7 +164,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await f.waitForSelector('#start');
     const cdp = await page.context().newCDPSession(page), touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] }), tap = async (at) => { await touch('touchStart', at); await touch('touchEnd'); };
     const spot = async (e) => { const b = await (typeof e === 'string' ? f.locator(e) : e).boundingBox(); return [b.x + Math.min(b.width / 2, 9), b.y + Math.min(b.height / 2, 11)]; };
-    await f.evaluate(() => document.getElementById('start').scrollIntoView()); await tap(await spot('#start')); await stage(f); await page.waitForTimeout(800);
+    await tap(await spot('#start')); await stage(f); await page.waitForTimeout(800);
     const [a, b] = [await spot(`[data-c="${cards('2s')[0]}"]`), await spot(`[data-c="${cards('Kc')[0]}"]`)];
     await touch('touchStart', a); for (let i = 1; i <= 8; i++) await touch('touchMove', [a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8]); await touch('touchEnd');
     check(`${name}: a finger drawn over three cards picks them`, (await now(f)).up.split(',').length === 3, (await now(f)).up);
@@ -189,9 +190,9 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
     writeFileSync(file, readFileSync('dist/maximize/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`));
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), bad = [], shot = (what) => page.screenshot({ path: `dist/out/maximize-${lang}-${size.replaceAll(' ', '')}-${what}.png` });
-      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth || [...e.querySelectorAll('button:not(#heroes *), .end b, .end i')].some((b) => b.scrollWidth > b.clientWidth + 1 && b.clientWidth)))) bad.push(`${what} is too wide: ${await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].flatMap((e) => [e, ...e.querySelectorAll('button:not(#heroes *), .end b, .end i')]).filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth).map((b) => `${b.id || b.textContent} ${b.scrollWidth}/${b.clientWidth}`).slice(0, 3).join(', '))}`); await shot(what); };
-      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
-      await wide('title'); await page.click('#read'); await wide('rules'); await page.click('#close');
+      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth || [...e.querySelectorAll('button:not(#heroes *), .end b, .end i')].some((b) => b.scrollWidth > b.clientWidth + 1 && b.clientWidth)))) bad.push(`${what} is too wide: ${await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).flatMap((e) => [e, ...e.querySelectorAll('button:not(#heroes *), .end b, .end i')]).filter((b) => b.clientWidth && b.scrollWidth > b.clientWidth).map((b) => `${b.id || b.textContent} ${b.scrollWidth}/${b.clientWidth}`).slice(0, 3).join(', '))}`); await shot(what); };
+      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || document.getElementById('lang').checkVisibility() || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
+      await wide('title'); await rules(page); await wide('rules'); await shut(page);
       await page.click('#start'); await page.evaluate(() => maximize.film());
       await stage(page, ['badger', 'flamingo', 'capybara', 'chameleon'], [27, 28, 29, 26]); await page.waitForTimeout(800); // until the cards are dealt
       bad.push(...[...(await wrong(page)), ...(await uprightWrong(page, 'maximize'))].map((x) => `turn: ${x}`)); await shot('turn');

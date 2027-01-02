@@ -122,11 +122,11 @@ if (part('mouse')) {
   const { page, now, at, rich, shot, done } = await open({ viewport: { width: 1280, height: 720 } });
   await shot('title');
   check('mouse: the title offers four squads and four sizes', await page.locator('#squads button').count() === 4 && await page.locator('#sizes button').count() === 4);
-  await page.click('#squads [data-value=drawn]'); await page.click('#sizes [data-value="1"]'); await page.click('#start'); await page.waitForTimeout(150);
+  await page.click('[data-tab=squad]'); await page.click('#squads [data-value=drawn]'); await page.click('[data-tab=match]'); await page.click('#sizes [data-value="1"]'); await page.click('#start'); await page.waitForTimeout(150);
   check('mouse: one against one with a drawn squad', await page.evaluate(() => { const L = __legion, s = L.sim.s; return s.players.length === 2 && L.ME === 0 && s.players[0].squad === 'drawn' && document.querySelectorAll('#shop button').length === 6; }));
   await page.click('#shop button >> nth=0'); await page.mouse.click(...await at(2.5, 2)); check('mouse: and it is played like any other', (await now()).pets[0]?.x === 2.5); await shot('one');
   await page.reload(); await page.waitForFunction('window.__legion');
-  await page.click('#sizes [data-value="4"]'); await page.click('#squads [data-value=night]'); await page.click('#levels [data-value=normal]'); await page.click('#start');
+  await page.click('[data-tab=match]'); await page.click('#sizes [data-value="4"]'); await page.click('[data-tab=squad]'); await page.click('#squads [data-value=night]'); await page.click('[data-tab=match]'); await page.click('#levels [data-value=normal]'); await page.click('#start');
   await page.waitForTimeout(250);
   let s = await now();
   check('mouse: a round starts with the squad that was picked', s.mode === 'play' && s.squad === 'night');
@@ -179,6 +179,7 @@ if (part('words')) for (const lang of ['zh', 'en', 'fr', 'de', 'pt']) {
 if (part('touch')) for (const [name, size] of [['upright', { width: 390, height: 844 }], ['small', { width: 360, height: 640 }], ['lying', { width: 844, height: 390 }]]) {
   const { page, now, at, rich, shot, done } = await open({ viewport: size, hasTouch: true, isMobile: true });
   const tap = async (sel) => page.locator(sel).tap();
+  await tap('[data-tab=match]');
   check(`${name}: the button that starts is on the screen`, !(await reach(page, ['#start', '#sizes button', '#levels button'])).length); await shot(`${name}-title`);
   await tap('#start'); await page.waitForTimeout(250);
   const lost = [];

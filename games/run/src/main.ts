@@ -1,11 +1,11 @@
 // The page around the shooter: picking a hero, the keys, the thumbs and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:run';
 import '../../../shared/content/saving';
 import { Choice, Loop, Thumbs, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { Drops, Pay, onScreen } from '../../../shared/content/pay';
@@ -166,8 +166,6 @@ function again(): void {
   endIn = 0;
   shell.show('play');
 }
-/** Writes what the hero that was chosen is like. */
-function about(): void { $('about').textContent = T.heroes[hero.value].join(T.colon); }
 function finish(): void {
   guide.close();
   live = null;
@@ -186,7 +184,6 @@ function finish(): void {
   ].flatMap(([a, b]) => { const t = document.createElement('dt'); const d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
   const anew = won || !!party;
   $('again').hidden = anew;
-  $('new').className = anew ? 'big' : 'plain';
   guide.close();
   shell.show('done');
 }
@@ -206,10 +203,8 @@ function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'intro'];
   $('name').textContent = name;
   $('hold').setAttribute('aria-label', T.paused);
-  keyLine($('keys'), T.keys);
   keyLine($('more'), [...T.keys, ...T.more]);
   const buttons = (list: [string, string][]) => list.map(([k, what]): [string, string] => [forPad(k), what]);
-  keyLine($('buttons'), buttons(T.keys));
   keyLine($('more-buttons'), buttons([...T.keys, ...T.more]));
   io.caps();
   $('thumbs').replaceChildren(...T.moreThumbs.map((w) => { const one = document.createElement('span'); one.textContent = w; return one; }));
@@ -280,17 +275,16 @@ const loop = new Loop(turn, HZ);
 void load().then(() => {
   say();
   hero = new Choice<HeroId>($('heroes'), {
-    of: HEROES, usual: 'badger', was: last.hero, press: click, twice: start, change() { about(); save(); },
+    of: HEROES, usual: 'badger', was: last.hero, press: click, twice: start, change: () => save(),
     draw(h) {
-      const i = figures.picture(h).cloneNode() as HTMLImageElement, n = document.createElement('b');
+      const i = figures.picture(h).cloneNode() as HTMLImageElement, n = document.createElement('b'), what = document.createElement('small');
       i.alt = '';
-      n.textContent = T.heroes[h][0];
-      return [i, n];
+      [n.textContent, what.textContent] = T.heroes[h];
+      return [i, n, what];
     },
   });
-  about();
   $('start').addEventListener('click', start);
-  $('new').addEventListener('click', start);
+  for (const id of ['new', 'fresh']) $(id).addEventListener('click', start);
   $('again').addEventListener('click', again);
   $('on').addEventListener('click', () => shell.resume());
   $('hold').addEventListener('click', () => shell.pause());
@@ -301,9 +295,12 @@ void load().then(() => {
   Object.assign(globalThis, { run: { guide, get sim() { return sim; }, get mode() { return shell.now; }, get live() { return live; }, get mine() { return ME; }, party, set sim(v: Sim) { sim = v; }, turn, start, byHand(d: typeof driver) { loop.stop(); driver = d; } } });
   shell.show('title');
   ruled(mod, Sim, RULES);
-  mods({ id: 'run', samples, mod, party, loop, sound: io.settings, keys: ['run', 'run-keys', 'run-settings'], set: () => ({ run: { hero: hero.value, level: level.value } }), // The line of buttons is full on a small phone: in the corner it takes no room.
-    put: (b) => { b.style.cssText = 'position:absolute;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))'; $('title').append(b); } });
-  guideButtons(io, '#on');
-  fitted('title');
+  mods({ id: 'run', samples, mod, party, loop, sound: io.settings, keys: ['run', 'run-keys', 'run-settings'], set: () => ({ run: { hero: hero.value, level: level.value } }) });
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.heroes[hero.value][0], T[level.value]],
+    rules: () => [T.intro, ...T.moreThumbs.filter(() => touch)],
+  });
   loop.start();
 });

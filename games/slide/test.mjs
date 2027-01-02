@@ -1,5 +1,6 @@
 // The lane shooter: the rules on their own, then the page with keys and mouse, on an emulated phone and with a gamepad.
 // Needs `bun build.mjs --slide` first. `rules`, `keys`, `touch`, `pad` or `words` runs one part.
+import { rules, settings, shut } from '../../test/menu-way.mjs';
 import { chromium, devices } from '../../shared/tools/browser.mjs';
 import { build } from 'esbuild';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -224,7 +225,7 @@ if (part('pad')) {
   await pad.hold('left', true); await page.waitForTimeout(500); await pad.hold('left', false); const b = await x(page);
   check('stick and cross steer', a > 0.6 && b < a - 0.6, `${a.toFixed(1)} ${b.toFixed(1)}`);
   await pad.press('menu'); check('the menu button pauses', (await phase(page)).startsWith('paused'));
-  const said = await page.locator('#paused .gp').innerText(); check('and the page says so with its own names', !/[{}[\]]/.test(said) && !(await page.locator('#paused .pc').isVisible()), said);
+  const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' ')); check('and the page says so with its own names', !/Esc|R/.test(said) && said.length > 4, said);
   await pad.press('south'); check('the yes button goes on', (await phase(page)).startsWith('play'));
   await toPick(page); await pad.press('north'); await page.waitForTimeout(100); check('north shows others', await page.isDisabled('#redraw'));
   await pad.press('right'); await pad.press('south'); await page.waitForTimeout(100); check('an upgrade is taken', (await phase(page)) === 'play run 1', await phase(page));
@@ -236,18 +237,18 @@ if (part('settings')) {
   // How loud, other keys, and what the lobby has set for all games, with its own script in front as in the lobby.
   const level = (page) => page.evaluate(() => +slide.sound.level.toFixed(2)), row = (page, act) => page.locator(`#settings [data-ask=${act}]:not([data-on])`);
   const { page, errors } = await open({ viewport: { width: 960, height: 600 } });
-  await page.click('#start'); await clear(page); await page.keyboard.press('Escape'); await page.click('#sound');
+  await page.click('#start'); await clear(page); await page.keyboard.press('Escape'); await settings(page);
   for (let i = 0; i < 5; i++) await page.click('#settings [data-set=sound][data-by="-1"]');
   check('settings: half as loud', (await level(page)) === 0.25 && (await page.locator('#settings output[data-set=sound]').innerText()) === '50%', String(await level(page)));
   await row(page, 'left').click(); await page.keyboard.press('KeyJ');
   await page.screenshot({ path: 'dist/out/slide-settings.png' });
   await page.keyboard.press('Escape'); check('Escape closes only them', (await phase(page)).startsWith('paused') && await page.isHidden('#settings'));
-  const hint = () => page.evaluate(() => document.querySelector('#paused .pc').textContent);
-  check('the hint has the new key, and not the arrows that are gone', (await hint()).startsWith('J D 移动'), await hint()); await page.keyboard.press('Escape');
+  const hint = () => page.evaluate(() => document.querySelector('[data-guide]').textContent);
+  await page.keyboard.press('KeyO'); check('the page of controls has the new key, and not the arrows that are gone', /J ?D/.test(await hint()) && !(await hint()).includes('←'), await hint()); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await page.waitForTimeout(100); check('so has the one while playing', (await page.locator('#help').textContent()).startsWith('J D 移动'), await page.locator('#help').textContent());
   const a = await x(page); await page.keyboard.down('KeyJ'); await page.waitForTimeout(300); await page.keyboard.up('KeyJ'); check('and it steers', (await x(page)) < a - 0.6);
   await page.reload(); await page.waitForSelector('#title:not([hidden])'); check('all is kept', (await level(page)) === 0.25 && (await row(page, 'left').textContent()) === 'J');
-  check('and so is the hint', (await hint()).startsWith('J D 移动'), await hint());
+  await page.keyboard.press('KeyO'); check('and so is the page of controls', /J ?D/.test(await hint()), await hint()); await page.keyboard.press('Escape');
   check('no errors', !errors.length, errors.join(' | '));
 
   const { outputFiles: [tune] } = await build({ entryPoints: ['lobby/src/tune.ts'], bundle: true, format: 'iife', write: false }), file = resolve('dist/slide/in-lobby.html');
@@ -262,7 +263,7 @@ if (part('settings')) {
 }
 if (part('words')) {
   const html = readFileSync('dist/slide/index.html', 'utf8');
-  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]),.panel:not([hidden]) :is(button,a,h1,h2),#slider b,#state,#gun,.bag,#goal')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 && !e.matches('#slider b,#goal,.bag') || (e.matches('.panel') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => e.id || e.textContent));
+  const tight = (page) => page.evaluate(() => [...document.querySelectorAll('.mn-panel:not([hidden]),.mn-panel:not([hidden]) :is(.mn-page,button,a,h1,h2),#slider b,#state,#gun,.bag,#goal')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 && !e.matches('#slider b,#goal,.bag') || (e.matches('.mn-panel,.mn-page') && e.scrollHeight > e.clientHeight + 1)); }).map((e) => e.id || e.textContent));
   await Promise.all(['zh', 'en', 'fr', 'de', 'pt'].map(async (lang) => {
     const file = resolve(`dist/slide/words-${lang}.html`), bad = [];
     writeFileSync(file, html.replace('lang="zh-CN"', `lang="${lang}" data-hall="games.html"`));
@@ -278,12 +279,6 @@ if (part('words')) {
       for (let i = 0; i < 17; i += 3) { await page.evaluate((i) => { const all = Object.keys(slide.words.guns); slide.sim.s.arms = [0, 1, 2].map((k) => ({ gun: all[(i + k) % 17], lv: 5, cd: 9, n: 0 })); document.querySelector('#pause').click(); }, i); await look(`guns ${i}`); await page.evaluate(() => document.querySelector('#on').click()); }
       await page.evaluate(() => { const s = slide.sim.s; for (const hero of ['fox', 'duck', 'penguin', 'rabbit', 'lion', 'panda', 'owl']) s.team.push({ ...s.team[0], hero }); s.hp = 90; }); await page.waitForTimeout(150); await look('team');
       await toEnd(page); await look('done');
-      if (kind === 'pc') {
-        const said = () => page.evaluate(() => document.querySelector('#title .pc').textContent), before = await said(), both = `${lang === 'fr' ? 'Q' : 'A'} D${{ zh: ' 或', en: ' or' }[lang] ?? ','} ← →`;
-        await page.evaluate(() => { slide.controls.ask('left', 'keys'); }); await page.keyboard.press('KeyJ'); const after = await said();
-        await page.evaluate(() => slide.settings.reset());
-        if (!before.startsWith(both) || after !== before.replace(both, 'J D') || await said() !== before) bad.push(`hint: ${before} / ${after} / ${await said()}`);
-      }
       if (lang !== 'zh' && /[\u4e00-\u9fff]/.test(await page.evaluate(() => document.body.textContent))) bad.push('Chinese left over');
       bad.push(...errors); await page.close();
     }

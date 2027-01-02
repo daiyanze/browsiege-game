@@ -7,7 +7,7 @@ import type { Arm, CarKind, Gear, GunId, Item, Job, NewGun, Owned, POINTS } from
 const NAME = { zh: '占线', other: 'Busy Line' };
 
 export interface Words {
-  title: string;
+  level_: string; alike: string; start: string; anew: string; quit_: string; title: string;
   /** What stands between ~two of these~, here and below, is left out in a match without what fights and flies. May hold <b class="us"> and <b class="them">. */
   /** What stands in for the intro where there is only room for a line. */
   lead: string;
@@ -67,7 +67,7 @@ export interface Words {
 }
 
 const zh: Words = {
-  title: NAME.zh,
+  level_: '难度', alike: '只换样子，能力都一样', start: '开打', anew: '重新开始', quit_: '换一场', title: NAME.zh,
   lead: '占下更多的点，先把对面的流量耗光。',
   intro: '一张大地图，五个点。站在点里把它抢过来，占得多的一方会让对面的流量一直掉，倒下的人每次重生也要扣流量，流量先到 0 的一方输。倒下后 30 秒内，医疗兵能把你救起来，不扣流量，队友可以先把你拖到安全的地方。倒下的人会留下装备包，30 秒内谁都能捡，捡了就换成那一整套。楼可以进、可以炸塌~，车和飞机都能开~。每队有一辆基地车，开到自己的据点旁，工程兵能把它展开成通信基站，队友在旁边补弹药，支援兵开卡车往那里送物资。有基站时小地图才显示敌人，没有时只显示狙击兵侦察到的。<b class="us">蓝色▼是队友</b>，<b class="them">红色◆是敌人</b>，黄边▼是你的小队。',
   looks: { eyes: '第一人称 3D', above: '斜俯视' }, turnTo: { eyes: '换成第一人称 3D', above: '换成斜俯视' },
@@ -125,7 +125,7 @@ const zh: Words = {
 };
 
 const en: Words = {
-  title: NAME.other,
+  level_: 'Difficulty', alike: 'Only the looks differ', start: 'Start', anew: 'Restart', quit_: 'Other match', title: NAME.other,
   lead: 'Hold more points and drain the other team’s traffic.',
   intro: 'One big map, five points. Stand on a point to take it. The team that holds more drains the other team’s traffic, and every comeback costs traffic too. First to hit 0 loses. A medic can get you back up within 30 seconds, and that costs nothing. Teammates can drag you to safety first. Whoever goes down leaves a pack for 30 seconds. Anybody can take it, and it replaces all that they carry. Houses can be entered and blown up~, and every vehicle can be driven~. Each team has one base truck. Drive it to a point you hold, and an engineer turns it into a relay station where everybody gets ammo. Supports bring supplies there by truck. Only with a station does the map show enemies; without one, just those that snipers mark. <b class="us">Blue ▼ are teammates</b>, <b class="them">red ◆ are enemies</b>, and a yellow rim marks your squad.',
   looks: { eyes: 'First person 3D', above: 'From above' }, turnTo: { eyes: 'Switch to first person', above: 'Switch to view from above' },
@@ -183,7 +183,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME.other,
+  level_: 'Difficulté', alike: 'Seule l’apparence change', start: 'Lancer', anew: 'Recommencer', quit_: 'Autre partie', title: NAME.other,
   lead: 'Tenez plus de points et videz le trafic adverse.',
   intro: 'Une grande carte, cinq points. Restez sur un point pour le prendre. L’équipe qui en tient le plus vide le trafic de l’autre, et chaque retour en jeu coûte aussi du trafic. Le premier à 0 perd. Un médecin peut vous relever dans les 30 secondes, sans coût. Vos alliés peuvent d’abord vous traîner à l’abri. Chaque joueur à terre laisse un sac pendant 30 secondes : quiconque le prend change tout son équipement. On peut entrer dans les maisons et les détruire~, et piloter tous les véhicules~. Chaque équipe a un camion-base. Conduisez-le près d’un de vos points : un ingénieur en fait une station relais où tout le monde se ravitaille. Les soutiens y apportent des provisions en camion. La carte ne montre les ennemis qu’avec une station ; sinon, seulement ceux que les snipers repèrent. <b class="us">▼ bleu : coéquipiers</b>, <b class="them">◆ rouge : ennemis</b>, bord jaune : votre escouade.',
   looks: { eyes: 'Vue subjective 3D', above: 'Vue de haut' }, turnTo: { eyes: 'Passer en vue subjective', above: 'Passer en vue de haut' },
@@ -241,7 +241,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME.other,
+  level_: 'Stufe', alike: 'Nur das Aussehen ist anders', start: 'Starten', anew: 'Neustart', quit_: 'Anderes Spiel', title: NAME.other,
   lead: 'Halte mehr Punkte und lass den Gegnern den Traffic ausgehen.',
   intro: 'Eine große Karte, fünf Punkte. Stell dich auf einen Punkt, um ihn zu erobern. Wer mehr Punkte hält, lässt den Traffic der Gegner sinken, und auch jede Rückkehr kostet Traffic. Wer zuerst bei 0 ist, verliert. Ein Sanitäter kann dir 30 Sekunden lang wieder aufhelfen, das kostet nichts. Vorher können dich andere in Sicherheit ziehen. Wer zu Boden geht, lässt 30 Sekunden lang einen Rucksack liegen. Jeder kann ihn nehmen und tauscht damit die ganze Ausrüstung. Häuser kann man betreten und sprengen~, alle Fahrzeuge kann man fahren~. Jedes Team hat einen Basiswagen. Fahrt ihn zu einem eigenen Punkt, dann macht ein Techniker daraus eine Relaisstation, an der alle Munition bekommen. Versorger bringen mit Lastern Vorräte dorthin. Nur mit einer Station zeigt die Karte Gegner, sonst nur die, die Scharfschützen markieren. <b class="us">Blau ▼ ist dein Team</b>, <b class="them">Rot ◆ sind Gegner</b>, gelber Rand: dein Trupp.',
   looks: { eyes: 'Ego-Sicht 3D', above: 'Von oben' }, turnTo: { eyes: 'Zur Ego-Sicht', above: 'Zur Sicht von oben' },
@@ -299,7 +299,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME.other,
+  level_: 'Dificuldade', alike: 'Só a aparência muda', start: 'Começar', anew: 'Recomeçar', quit_: 'Outra partida', title: NAME.other,
   lead: 'Tenha mais pontos e esgote o tráfego do outro time.',
   intro: 'Um mapa enorme, cinco pontos. Fique em um ponto para tomá-lo. O time que tem mais pontos derruba o tráfego do outro, e cada volta ao jogo também custa tráfego. Quem chegar a 0 primeiro perde. Um médico pode levantar você em até 30 segundos, sem custo. Antes disso, aliados podem arrastar você para um lugar seguro. Quem cai deixa uma mochila por 30 segundos. Qualquer um pode pegá-la, e ela troca todo o equipamento. Dá para entrar nas casas e derrubá-las~, e dirigir todos os veículos~. Cada time tem um caminhão-base. Leve-o até um ponto seu, e um engenheiro o transforma em estação de sinal, onde todos pegam munição. Suportes levam suprimentos de caminhão. O mapa só mostra inimigos com uma estação; sem ela, só os que os atiradores marcam. <b class="us">▼ azul: seu time</b>, <b class="them">◆ vermelho: inimigos</b>, borda amarela: seu esquadrão.',
   looks: { eyes: 'Primeira pessoa 3D', above: 'Vista de cima' }, turnTo: { eyes: 'Mudar para primeira pessoa', above: 'Mudar para vista de cima' },

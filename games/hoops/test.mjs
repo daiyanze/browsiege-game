@@ -758,7 +758,7 @@ async function keys() {
     const t = await p.evaluate(() => hoops.sim.s.tick);
     await p.waitForTimeout(150);
     check('Escape stops the game', await p.evaluate(() => hoops.mode === 'paused') && t === await p.evaluate(() => hoops.sim.s.tick));
-    await p.click('#pause .keyset');
+    await p.click('#pause [data-opens=settings]'); await p.click('#settings .keyset'); await p.keyboard.press('Escape');
     await p.click('#on');
     await ready(p);
     await p.keyboard.down('j'); await p.waitForTimeout(1150); await p.keyboard.up('j');
@@ -863,12 +863,12 @@ async function languages() {
           const out = [];
           if (!zh && /[\u3000-\u9fff\uff00-\uffef]/.test(document.body.innerText)) out.push('Chinese');
           const seen = (e) => e.getBoundingClientRect().width > 0;
-          for (const e of document.querySelectorAll('.page:not([hidden]), #title')) if (seen(e) && e.scrollHeight > e.clientHeight + 1) out.push(`too long by ${e.scrollHeight - e.clientHeight}: ${e.id}`);
-          for (const e of document.querySelectorAll('.page button, #tabs button, #kit span, #stats b, #groups button')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.textContent}`);
-          for (const e of document.querySelectorAll('.panel :is(h1,h2,p,button,a,td,th,kbd,b), #pad [data-b], #tip')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.left < -1 || r.right > innerWidth + 1)) out.push(`cut: ${e.textContent}`); }
+          for (const e of document.querySelectorAll('[data-page]:not([hidden]), #title')) if (seen(e) && e.scrollHeight > e.clientHeight + 1) out.push(`too long by ${e.scrollHeight - e.clientHeight}: ${e.id}`);
+          for (const e of document.querySelectorAll('[data-page] button, .mn-tabs button, #kit span, #stats b, #groups button')) if (seen(e) && e.scrollWidth > e.clientWidth + 1) out.push(`too wide: ${e.textContent}`);
+          for (const e of document.querySelectorAll('.mn-panel :is(h1,h2,p,button,a,td,th,kbd,b), #pad [data-b], #tip')) { const r = e.getBoundingClientRect(); if (seen(e) && (r.left < -1 || r.right > innerWidth + 1)) out.push(`cut: ${e.textContent}`); }
           const round = [...document.querySelectorAll('#stick, #pad [data-b]')].filter(seen).map((e) => { const r = e.getBoundingClientRect(); return [e.id, r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; });
           for (const [i, a] of round.entries()) for (const b of round.slice(i + 1)) if (Math.hypot(a[1] - b[1], a[2] - b[2]) < a[3] + b[3]) out.push(`over one another: ${a[0]} ${b[0]}`);
-          const panel = document.querySelector('.panel:not([hidden])');
+          const panel = document.querySelector('.mn-panel:not([hidden])');
           if (panel && ![...panel.querySelectorAll('a.hall')].some((a) => seen(a) && a.getAttribute('href') === 'games.html')) out.push('no way back');
           return out;
         }, lang === 'zh-CN')) wrong.add(`${where} ${viewport.width}: ${w}`);

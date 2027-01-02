@@ -23,7 +23,7 @@ const fakePad = () => {
 
 async function game(id) {
   /** The games with the shared menus (shared/content/menu.ts): their buttons are in the bar below, on a phone behind the three dots. test/menus.mjs measures them. */
-  const mn = readFileSync(`games/${id}/page.html`, 'utf8').includes('<body class="mn"'), OPENS = mn ? '[data-opens=guide],.mn-more' : '[data-guide-open]';
+  const mn = id !== 'city', OPENS = mn ? '[data-opens=guide],.mn-more' : '[data-guide-open]';
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
   const ready = (page) => page.waitForFunction((s) => document.querySelector('[data-guide]') && [...document.querySelectorAll(s)].some((b) => b.offsetParent), OPENS, { timeout: 40000 });
