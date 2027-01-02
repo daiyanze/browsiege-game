@@ -154,8 +154,8 @@ export function leave(game: string, id?: number): { paid: number; over: number }
 // ---- what a round is worth ---------------------------------------------------------------------------
 // A win at normal difficulty comes to about 200 coins a minute, see `bun run auto`.
 
-export type Effort = 'practice' | 'easy' | 'normal' | 'hard';
-export const TIMES: Record<Effort, number> = { practice: 0, easy: 0.5, normal: 1, hard: 1.5 };
+export type Effort = 'practice' | 'easy' | 'normal' | 'hard' | 'expert';
+export const TIMES: Record<Effort, number> = { practice: 0, easy: 0.5, normal: 1, hard: 1.5, expert: 2 };
 /**
  * `made`: for what the player did, also in a round that was lost. `prize`: for the win. Without having done anything there is no
  * prize, or standing still while the others win would pay.

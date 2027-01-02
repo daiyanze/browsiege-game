@@ -812,7 +812,8 @@ function run(g: Game): void {
   $('stage').append(f);
 }
 function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
-function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); frame?.remove(); frame = null; table = null; talk.hush(''); wake(); }
+/** A frame that goes takes the focus of the whole page with it. Without it the hall would think that another window is in front, and rest. */
+function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); const front = document.hasFocus(); frame?.remove(); frame = null; if (front) window.focus(); table = null; talk.hush(''); wake(); }
 function close(): void {
   const was = game;
   if (over.includes('talk')) { over = []; before.length = 0; quiets = []; }
@@ -946,6 +947,8 @@ function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind
 // The buttons all make the same sound. The tiles and the keys have their own.
 document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#phrases, #talkTabs, #askRows, #askGames, #mateList, #games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .no, .leaf, #facts .does, #shelf .does') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo', 'askMore', 'send', 'talkOld', 'talkNew', 'askShut', 'helpShut', 'talkShut', 'micBtn', 'talkMic', 'denMic'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
+// Whoever presses here is here, wherever the focus went.
+addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); }, { capture: true, passive: true });
 let then = performance.now(), away = false, asleep = false, pulse = 0;
 /** After a game, or when it could not be loaded. */
 function wake(): void { clearInterval(pulse); clearInterval(ear); rests(false); rouse(); }
@@ -1018,13 +1021,13 @@ let view = $<HTMLCanvasElement>('view');
 const ways = $('ways'), signs = $('sign');
 let hall: Hall | null = null, making = false, broken = false, thing: Place | null = null, sat: Chair | null = null, drawn = 0;
 /** What is still true of the hall when it is not there. `at` is where one stands next. */
-let kept: { me: Hall['me']; cup: number; fast: number; at?: string } | null = null;
+let kept: { me: Hall['me']; cup: number; fast: number; eased: Hall['eased']; at?: string } | null = null;
 /** Another canvas, as one keeps its context for good. */
 function blank(): void { const other = view.cloneNode() as HTMLCanvasElement; hall!.close(); view.replaceWith(other); view = other; }
 /** Gives up the hall with its pictures, which take some hundred megabytes, so that a game has them. `build` makes it again. */
 function giveUp(): void {
   if (!hall) return;
-  kept = { me: { ...hall.me, moves: false }, cup: hall.cup, fast: hall.fast };
+  kept = { me: { ...hall.me, moves: false }, cup: hall.cup, fast: hall.fast, eased: hall.eased };
   blank();
   hall = thing = sat = null;
   map2.set({});
@@ -1058,11 +1061,12 @@ async function build(anew = false): Promise<void> {
     const [w] = await Promise.all([said(), sheet.decode(), document.fonts.load('40px Poster', 'A大').catch(() => [])]);
     // A game was quicker.
     if (game) { making = false; return; }
-    const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast } : kept;
+    const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast, eased: hall.eased } : kept;
     if (hall) blank();
     hall = new Hall(view, sheet, CAST[prefs.hero].row, Object.keys(CAST).sort((a, b) => CAST[a].row - CAST[b].row), w, touch.matches, tuned(), EDIT);
     marked(w);
     hall.leapt = (off) => sing(off ? 'jump' : 'land');
+    if (was) hall.eased = was.eased;
     hall.size(innerWidth, innerHeight);
     if (was) { hall.cup = was.cup; hall.fast = was.fast; if (!enters) { Object.assign(hall.me, was.me); push(hall.me); if (was.at) hall.stand(was.at); } }
     kept = null; enters = false; boost();
