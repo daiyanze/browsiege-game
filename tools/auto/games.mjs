@@ -705,6 +705,22 @@ export const GAMES = [
     },
   },
   {
+    id: 'flight', name: '飞行棋', coins: 'level 1',
+    jobs: (long) => {
+      const job = (key, who, planes, off, play) => ({ key, script: 'games/flight/tools/balance', n: long ? 8000 : 1600, lot: long ? 1000 : 400, args: (n) => [n, who, planes, off, ...(play ? ['play'] : [])] });
+      return [...[0, 1, 2].map((l) => job(`level ${l}`, `1,${l},${l},${l}`, 2, 56, true)), job('mixed', '0,1,2', 4, 56), job('even', '1,1,1,1', 2, 56), job('four', '1,1,1,1', 4, 56, true), job('two', '1,1', 2, 56, true), job('three', '1,1,1', 2, 56, true), job('six', '1,1,1,1', 4, 6, true), job('pairs', '1,1,1,1', 4, 246, true)];
+    },
+    judge(r, c) {
+      c.sound('没打完的局', Object.values(r).reduce((n, x) => n + x.stuck, 0));
+      for (const [k, t] of Object.entries({ 'level 1': '四方，每人 2 架', four: '四方，每人 4 架', three: '三方，每人 2 架', two: '两方，每人 2 架', six: '四方 4 架，只有 6 能起飞', pairs: '四方 4 架，双数能起飞' })) c.fact(t, `${mins(r[k].secs, r[k].matches)} 分钟，掷 ${Math.round(r[k].rolls / r[k].matches)} 次，撞 ${(r[k].hits / r[k].matches).toFixed(1)} 次`);
+      c.levels([0, 1, 2].map((l) => [r[`level ${l}`].won[0], r[`level ${l}`].matches]), [[0.28, 0.6], [0.2, 0.3], [0.1, 0.25]], '玩家一直是普通水平，四个人里拿第一');
+      const m = r.mixed;
+      c.bars('轻松、普通、困难同桌，各赢多少', Object.values(m.won).map((won, i) => ({ name: DIFF[i], won, n: m.matches })), [0.05, 0.62]);
+      c.bars('水平一样时，每个位置赢多少', Object.values(r.even.seat).map((won, i) => ({ name: ['下', '左', '上', '右'][i], won, n: r.even.matches })), [0.21, 0.29]);
+      c.between('一局的分钟数（每人 2 架）', r['level 1'].secs / r['level 1'].matches / 60, [3, 8], (v) => v.toFixed(1));
+    },
+  },
+  {
     id: 'lobby', name: '主线“开游戏厅”', coins: '',
     jobs: (long) => [{ key: 'all', script: 'lobby/tools/own', n: long ? 24 : 8, lot: 2, args: (n) => [n, 100] }],
     judge({ all }, c) {
