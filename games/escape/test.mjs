@@ -540,7 +540,7 @@ try {
     await other.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); p.n += 77; localStorage.setItem('byte-purse', JSON.stringify(p)); });
     await page.click('#shelves button:nth-child(3)'); await page.click('#buy'); await page.waitForFunction(() => window.__escape.sim.s.people[0].bytes === 80, null, { timeout: 3000 }).catch(() => {});
     check('a purchase costs nothing before the door opens', (await mine()) === 80 && (await kept()) === 177);
-    await page.click('#ready'); await sleep(120);
+    await page.click('#ready'); for (let i = 0; i < 30 && (await kept()) !== 157; i++) await sleep(100);
     check('then it does, and coins from elsewhere stay', (await kept()) === 157, await kept());
     await page.evaluate(() => { const { s } = window.__escape.sim, p = s.people[0]; s.bytes.push({ id: 9999, x: p.x, y: p.y, ox: p.x, oy: p.y, n: 25, t: 9 }); });
     await sleep(150);
@@ -717,7 +717,7 @@ try {
     await page.keyboard.press('f');
     check('the round is on that map', (await on()).mode === 'play' && (await on()).map === 'lift');
     check('2 chose the hardest level, and the round has it', hard === '噩梦' && (await game.evaluate(() => window.__escape.sim.s.level)) === 2, hard);
-    await page.keyboard.press('Enter'); await sleep(150);
+    await page.keyboard.press('Enter'); for (let i = 0; i < 30 && !/秒后有人变异/.test((await on()).goal); i++) await sleep(100);
     check('and says where to go there', /秒后有人变异/.test((await on()).goal), (await on()).goal);
     await context.close();
     for (const name of ['iPhone 13', 'iPhone 13 landscape']) {

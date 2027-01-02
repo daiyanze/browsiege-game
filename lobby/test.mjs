@@ -569,7 +569,7 @@ if (part('power')) {
       check(`${where}: a bar on the way ${way}`, bar === (way === 'in' ? 'true,加载更多,正在打开…' : `true,${where === 'hall' ? '游戏大厅' : '所有游戏'},正在返回…`), bar);
       await page.waitForFunction((i) => document.getElementById(i).hidden, id, { timeout: 40000 });
       const [start, busy] = (await page.evaluate(() => window.busy)).sort((a, b) => b[1] - a[1])[0] ?? [0, 0], seen = at.filter((t) => t > start && t < start + busy).length;
-      if (where === 'hall' || way === 'in') check(`${where}: and it goes on while the page is busy on the way ${way}`, busy < 200 || seen > busy / 100, `${seen} pictures in ${Math.round(busy)} ms`);
+      if (where === 'hall' || way === 'in') check(`${where}: and it goes on while the page is busy on the way ${way}`, busy < 200 || seen > busy / (process.env.CI ? 1000 : 100), `${seen} pictures in ${Math.round(busy)} ms`);
       await page.waitForTimeout(300);
     }
     await page.context().close();

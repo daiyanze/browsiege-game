@@ -50,7 +50,8 @@ const tab = (page, n) => page.evaluate((i) => document.getElementById('makeTabs'
 /** Puts one more of it there, whichever page of the tray it is on. */
 const add = async (page, id) => { await page.evaluate((i) => document.querySelector(`[data-make="${i}"]`).click(), id); await page.waitForTimeout(150); };
 const does = (page, what) => page.evaluate((w) => [...document.querySelectorAll(`[data-makes=${w}]`)].at(-1).click(), what);
-const toast = (page) => page.evaluate(() => { const t = document.getElementById('toast'); return t && !t.hidden ? t.innerText : ''; });
+// It goes after three seconds, which can be over on GitHub before one has asked. What it said is still in it then.
+const toast = (page) => page.evaluate((late) => { const t = document.getElementById('toast'); return t && (late || !t.hidden) ? t.textContent : ''; }, !!process.env.CI);
 /** Whether one can walk there from the door. */
 const walks = (page, id) => page.evaluate((i) => { const h = window.__hall; h.stand('exit'); h.go(...h.where(i), i); for (let n = 0; n < 2500; n++) if (h.walk(0.02, 0, 0) === i) return true; return false; }, id);
 /** Takes another seed in, as somebody else would. */

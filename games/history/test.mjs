@@ -161,7 +161,7 @@ if (part('page') || part('words')) {
       await pad.press('menu'); check('and pauses', (await state(page)).screen === 'paused'); await pad.press('east'); check('and back', (await state(page)).screen === 'play'); await pad.unplug(); check('unplugging pauses', (await state(page)).screen === 'paused'); await c.close();
     }
     for (const [name, device] of [['upright', 'iPhone 13'], ['lying', 'iPhone 13 landscape']]) {
-      const [c, page] = await open(devices[device]); await page.tap('#start'); await calm(page);
+      const [c, page] = await open(devices[device]); await page.tap('#start'); await page.waitForSelector('#stick'); await calm(page);
       const cdp = await c.newCDPSession(page), send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
       const spot = async (b, id) => { const r = await page.locator(`#${b}`).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, id }; };
       const at = await state(page), a = await spot('stick', 1); await send('touchStart', a); const far = { ...a, x: a.x + 45 }; await send('touchMove', far); await page.waitForTimeout(300); const hit = await spot('b-hit', 2); await send('touchStart', far, hit); await page.waitForTimeout(100);
