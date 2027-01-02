@@ -11,7 +11,7 @@ import { maker, type MakerKey } from './maker-words';
 import { cup } from './hall/art';
 import type { Own } from './own/own';
 import { fine } from './own/page';
-import { GOODS } from './own/sim';
+import { GOODS, STAGES, mostOf } from './own/sim';
 import { own } from './own/words';
 
 type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
@@ -30,7 +30,7 @@ type Tab = keyof typeof TRAY | 'game' | 'goods';
 const FREE: Tab[] = ['place', 'green', 'decor', 'look'];
 /** In a shop of one's own one buys: first the games, and then what goes with them. */
 const SHOP: Tab[] = ['game', 'goods', 'green', 'decor', 'look'];
-const GOODIES = ['snack', 'bar', 'sofa', 'sofa2'];
+const GOODIES = ['snack', 'bar', 'gifts', 'spring', 'sofa', 'sofa2'], STANDS = ['snack', 'bar', 'gifts', 'spring'];
 const TABS: Tab[] = [...FREE, 'game', 'goods'];
 /** The keys and the buttons of the gamepad for what one can do here, and what is printed on the key. Two of them do one thing with nothing in hand and another with something. */
 export const MAKE: Record<string, [code: string, cap: string, button: PadButton]> = {
@@ -111,8 +111,8 @@ export class Maker {
   constructor(private asks: Asks) {
     for (const t of TABS) { const b = document.createElement('button'); b.onclick = () => { this.turnTab(t); b.blur(); }; $('makeTabs').append(b); }
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tray]')) b.onclick = () => this.byTab(Number(b.dataset.tray));
-    for (const id of [...Object.values(TRAY).flat(), 'snack', 'bar', ...asks.games]) {
-      const b = document.createElement('button'), pic = id.startsWith('carpet') || id.startsWith('light') ? swatch(id) : id === 'snack' || id === 'bar' ? sketch(id) : document.createElement('i'), name = document.createElement('span'), i = [...TRAY.place, ...TRAY.green, ...TRAY.decor].indexOf(id as 'free');
+    for (const id of [...Object.values(TRAY).flat(), ...STANDS, ...asks.games]) {
+      const b = document.createElement('button'), pic = id.startsWith('carpet') || id.startsWith('light') ? swatch(id) : STANDS.includes(id) ? sketch(id) : document.createElement('i'), name = document.createElement('span'), i = [...TRAY.place, ...TRAY.green, ...TRAY.decor].indexOf(id as 'free');
       if (i >= 0) pic.style.backgroundPosition = `${(i / (PICTURES - 1)) * 100}% 0`;
       if (asks.games.includes(id)) pic.className = 'game';
       b.dataset.make = id; b.append(pic, name, document.createElement('em')); b.onclick = (e) => { this.take(id); if (e.detail) b.blur(); };
@@ -166,8 +166,8 @@ export class Maker {
     const { shop } = this; if (!shop) return true; if (has) return false;
     const say = (text: string): false => { this.asks.sing('back'); this.asks.say(text); return false; }, n = (of: (id: string) => boolean): number => (this.layout.more ?? []).filter(([o]) => of(o)).length, good = GOODS[id];
     if (shop.zoneOf(id) && n((o) => !!shop.zoneOf(o)) >= shop.most) return say(own('most', { n: shop.most }));
-    if (good?.from !== undefined && shop.stage < good.from) return say(own('later'));
-    if (good?.most && n((o) => o === id) >= good.most) return say(own('mostOf', { name: this.nameOf(id), n: good.most }));
+    if (good?.from !== undefined && shop.stage < good.from) return say(own('later', { name: this.nameOf(id), stage: own(STAGES[good.from].id) }));
+    if (n((o) => o === id) >= mostOf(id, shop.stage)) return say(own('mostOf', { name: this.nameOf(id), n: mostOf(id, shop.stage) }));
     const price = shop.price(id); return price <= shop.fund || say(own('dear', { n: fine(price - shop.fund, true) }));
   }
   private cost(id: string, back = false): void { if (this.shop) this.layout.paid = (this.layout.paid ?? 0) + (back ? -this.shop.back(id) : this.shop.price(id)); }
@@ -244,7 +244,7 @@ export class Maker {
   // ---- what there is ----
   private things(): Thing[] {
     return [
-      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : ['bar', 'mirror', 'till', 'snack'].includes(p.of) ? 3.5 : 2.2 })),
+      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'spring' ? 3 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : ['bar', 'mirror', 'till', 'snack'].includes(p.of) ? 3.5 : 2.2 })),
       ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: maker(p.kind), n, h: DECOR_SIZES[p.kind][2] * p.k })),
       ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: maker('pillar'), x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
       ...(ROOM ? [] : [{ kind: 'fountain', of: 'fountain', id: 'fountain', name: maker('fountain'), x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 } satisfies Thing]),
@@ -403,14 +403,14 @@ export class Maker {
     this.leaf = Math.min(this.leaf, this.leaves - 1);
     const now = this.tab === 'game' ? this.asks.games.slice(this.leaf * this.fits, (this.leaf + 1) * this.fits) : this.tray(this.tab), { shop } = this;
     for (const b of this.tiles) { const id = b.dataset.make!; b.hidden = !now.includes(id); if (b.hidden) continue; const pic = b.firstElementChild as HTMLElement; if (pic.className === 'game') pic.style.backgroundImage = `url(${this.asks.cover(id)})`;
-      b.children[1].textContent = id in DECOR_SIZES || (TRAY.place as readonly string[]).includes(id) || this.tab === 'look' || id === 'pillar' ? maker(id as MakerKey) : this.nameOf(id);
+      b.children[1].textContent = id in DECOR_SIZES || (TRAY.place as readonly string[]).includes(id) || this.tab === 'look' || id === 'pillar' ? maker(id as MakerKey) : id === 'gifts' ? own('giftsTile') : this.nameOf(id);
       b.children[2].textContent = shop ? fine(shop.price(id)) : ''; b.classList.toggle('dear', !!shop && shop.price(id) > shop.fund); if (this.tab === 'look') b.setAttribute('aria-pressed', String(id === `carpet${LOOK.carpet}` || id === `light${LOOK.light}`)); }
     $('makeTiles').dataset.tab = this.tab;
     $('makeSide').hidden = !t;
     const off: Record<string, boolean> = { undo: !this.back.length, redo: !this.ahead.length, turn: !t || t.kind === 'pillar' || t.kind === 'fountain', twice: !t || t.kind === 'fountain' || t.of === 'till', drop: !t || !this.loose(t), bigger: t?.kind !== 'decor', smaller: t?.kind !== 'decor' };
     for (const [k, no] of Object.entries(off)) for (const b of document.querySelectorAll<HTMLButtonElement>(`[data-makes=${k}]`)) { if (b.closest('#makeSide')) b.hidden = no; else b.classList.toggle('off', no); }
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-makes=seeds],[data-makes=walk],#makeSlot')) b.hidden = !!shop;
-    document.querySelector('#makeTop h2')!.textContent = shop ? own(shop.stage ? 'front' : 'nook') : maker('title'); document.querySelector('[data-makes=open] span')!.textContent = shop ? own('ready') : maker('open');
+    document.querySelector('#makeTop h2')!.textContent = shop ? own(STAGES[shop.stage].id) : maker('title'); document.querySelector('[data-makes=open] span')!.textContent = shop ? own('ready') : maker('open');
     $('makeCount').classList.toggle('fund', !!shop);
     $('makeCount').textContent = shop ? `${own('fund')} ${fine(shop.fund)} · ${own('games')} ${shop.room.games.length} / ${shop.most}` : `${DECOR.length + PILLARS.length} / ${MOST.decor}`;
     const c = $('makeCheck'), n = this.said.length; c.classList.toggle('bad', n > 0); c.querySelector('span')!.textContent = n ? maker('wrong', { n }) : maker('fine');
@@ -623,6 +623,9 @@ const PICTURES = TRAY.place.length + TRAY.green.length + TRAY.decor.length;
 function sketch(id: string): HTMLCanvasElement {
   const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 180; c.height = 120; g.fillStyle = '#4a2c50'; g.fillRect(0, 0, 180, 120);
   if (id === 'bar') { [1, 2, 3].forEach((n, i) => g.drawImage(cup(n), 18 + i * 50, 24, 54, 72)); return c; }
+  const box = (c: string, x: number, y: number, w: number, h: number): void => { g.fillStyle = c; g.fillRect(x, y, w, h); }, round = (c: string, x: number, y: number, w: number, h: number): void => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 7); g.fill(); };
+  if (id === 'gifts') { for (const [x, y, k, a, b] of [[30, 50, 1, '#ff8fc7', '#fff6e2'], [98, 34, 1.3, '#4fa3ff', '#ffd23f']] as [number, number, number, string, string][]) { box(a, x, y, 48 * k, 50 * k); box(b, x + 19 * k, y, 10 * k, 50 * k); box(b, x - 3, y, 54 * k, 11 * k); round(b, x + 15 * k, y - 6, 9 * k, 7 * k); round(b, x + 33 * k, y - 6, 9 * k, 7 * k); } return c; }
+  if (id === 'spring') { round('#efe2cb', 90, 92, 62, 20); round('#6cc6e4', 90, 88, 54, 15); box('#efe2cb', 80, 54, 20, 36); round('#e3b04f', 90, 56, 34, 11); round('#8adcf2', 90, 53, 29, 8); box('#efe2cb', 85, 30, 10, 22); round('#a8e8f8', 90, 30, 14, 5); for (let i = 0; i < 10; i++) round('#e2f8ff', 46 + i * 9.8, 34 + Math.abs(i - 4.5) * 5, 3, 4.5); return c; }
   for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#fff6e2' : '#e8483f'; g.beginPath(); g.moveTo(54 + i * 12, 46); g.lineTo(66 + i * 12, 46); g.lineTo(64 + i * 9, 108); g.lineTo(55 + i * 9, 108); g.fill(); }
   for (let i = 0; i < 14; i++) { g.fillStyle = i % 3 ? '#fffbe8' : '#ffe9a8'; g.beginPath(); g.arc(58 + (i % 7) * 11 - (i > 6 ? 3 : 0), i > 6 ? 30 : 42, 9, 0, 7); g.fill(); }
   return c;
