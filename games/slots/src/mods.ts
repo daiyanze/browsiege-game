@@ -9,7 +9,7 @@ export const KIND = new ModKind({
   call: 'Slots', api: 1,
   parts: {
     /** Pulls of a match, the bet, a forced one in times of it and how many there are, what everybody begins with, and pulls for nothing and what they multiply. */
-    house: group({}, { pulls: num(5, 200, true), bet: num(1, 1000, true), force: num(1, 50, true), forces: num(0, 100, true), stack: num(100, 1000000, true), free: num(1, 20, true), times: num(1, 20, true) }),
+    house: group({}, { pulls: num(5, 200, true), bet: num(1, 1000, true), force: num(1, 50, true), forces: num(0, 100, true), stack: num(10, 1000000, true), free: num(1, 20, true), times: num(1, 20, true) }),
     /** What three alike give, in times of the bet. */
     pay: group({}, { W: share, L: share, F: share, G: share, C: share, P: share, D: share }),
     on: hooks('start', 'pull', 'miss', 'win', 'free', 'over'),

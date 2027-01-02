@@ -14,24 +14,24 @@ if (part('rules')) {
   const box = {}; globalThis.localStorage = { getItem: (k) => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } };
   const { Pay, coins, earn, purseIn, purseOf } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
   const p = new Pay(); p.begin('normal');
-  check('what is made is paid at once, and once', p.made(10) === 10 && p.made(10) === 0 && p.made(25.7) === 15 && coins() === 325 && p.got === 25);
-  check('going back to an earlier save pays nothing twice', p.made(5) === 0 && p.made(25.7) === 0 && p.made(30) === 5);
-  check('a prize is paid once', p.prize(100) === 100 && p.prize(100) === 0 && p.got === 130 && coins() === 430);
-  p.begin('normal'); check('no prize for whoever did nothing', p.prize(100) === 0 && coins() === 430);
-  p.begin('easy'); check('easy pays half', p.made(10) === 5 && p.prize(100) === 50);
-  p.begin('hard'); check('hard pays half as much again', p.made(10) === 15 && p.prize(100) === 150);
+  check('what is made is paid at once, and once', p.made(100) === 10 && p.made(100) === 0 && p.made(257) === 15 && coins() === 55 && p.got === 25);
+  check('going back to an earlier save pays nothing twice', p.made(50) === 0 && p.made(257) === 0 && p.made(300) === 5);
+  check('a prize is paid once', p.prize(1000) === 100 && p.prize(1000) === 0 && p.got === 130 && coins() === 160);
+  p.begin('normal'); check('no prize for whoever did nothing', p.prize(1000) === 0 && coins() === 160);
+  p.begin('easy'); check('easy pays half', p.made(100) === 5 && p.prize(1000) === 50);
+  p.begin('hard'); check('hard pays half as much again', p.made(100) === 15 && p.prize(1000) === 150);
   { const had = coins(); p.begin('practice'); check('practice pays nothing', p.made(1000) === 0 && p.prize(1000) === 0 && coins() === had && p.got === 0); }
-  p.begin('normal', 200); check('a round that goes on is paid from where it was', p.made(200) === 0 && p.made(240) === 40);
-  p.begin('easy'); { let n = 0; for (let i = 1; i <= 101; i++) n += p.made(i); check('halves are not lost on the way', n === 50, String(n)); }
-  const page = box['byte-coins']; let kept = '';
+  p.begin('normal', 2000); check('a round that goes on is paid from where it was', p.made(2000) === 0 && p.made(2400) === 40);
+  p.begin('easy'); { let n = 0; for (let i = 1; i <= 1010; i++) n += p.made(i); check('parts of a coin are not lost on the way', n === 50, String(n)); }
+  const page = box['byte-purse']; let kept = '';
   const hear = purseIn(purseOf(40), (t) => { kept = t; });
   check('a purse kept elsewhere is used instead', coins() === 40 && earn(5) === 45 && JSON.parse(kept).n === 45);
-  check('and the storage of the page is left alone', box['byte-coins'] === page);
+  check('and the storage of the page is left alone', box['byte-purse'] === page);
   hear(purseOf(7)); check('what changes there is heard here', coins() === 7);
 }
 
 /**
- * How each round goes: what the player does, the coins for that alone, the end put in place, and the prize with it. At the difficulty of a first visit: easy in
+ * How each round goes: what the player does, the coins for that alone in tenths, the end put in place, and the prize with it. At the difficulty of a first visit: easy in
  * bubbles, legion and plug, normal elsewhere. `idle`: what the round is worth to somebody who has done nothing when the end is put in place, if that can be told.
  */
 const GAMES = {
@@ -68,7 +68,7 @@ const GAMES = {
   mahjong: { deed: null, made: 840, end: () => { const g = mahjong.Game.start(1, 'gb', 4); while (g.s.phase !== 'scored') { const p = g.turns()[0]; g.act(p, g.s.phase === 'turn' ? { do: 'drop', tile: g.may(p).drops.at(-1) } : { do: 'pass' }); } Object.assign(g.s, { phase: 'over', hand: 3, total: [90, -40, -30, -20], won: [1, 0, 0, 0] }); mahjong.set(g, ['badger', 'opossum', 'owl', 'fox']); }, prize: 800 },
   partners: { deed: null, made: 60, end: () => { const g = partners.Game.of([[28, 29], [0, 21], [4, 22], [8, 23]], 0); while (g.s.phase !== 'play') g.act(g.s.ask, { do: 'no' }); g.act(0, { do: 'play', cards: [28, 29] }); partners.set(g, ['badger', 'flamingo', 'capybara', 'chameleon']); }, prize: 480 },
 };
-const purse = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n - 300);
+const purse = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n - 30);
 const names = Object.keys(GAMES).filter(part).filter((g) => { const there = existsSync(`dist/${g}/index.html`); if (!there) check(`${g}: is built`, false); return there; });
 if (names.length) {
   const browser = await chromium.launch();
@@ -85,16 +85,16 @@ if (names.length) {
         if (g.key) { await page.keyboard.down(g.key); await page.waitForTimeout(200); await page.keyboard.up(g.key); }
         if (g.deed) await page.evaluate(g.deed);
         if (g.deed && g.made) {
-          const paid = await page.waitForFunction((n) => JSON.parse(localStorage.getItem('byte-coins') ?? '{"n":300}').n - 300 >= n, g.made, { timeout: 5000 }).then(() => true, () => false);
-          check(`${tag}: a deed is paid while the round goes on`, paid && await purse(page) < g.made + 60, `${await purse(page)} for ${g.made}`);
+          const paid = await page.waitForFunction((n) => JSON.parse(localStorage.getItem('byte-purse') ?? '{"n":30}').n - 30 >= n, Math.floor(g.made / 10), { timeout: 5000 }).then(() => true, () => false);
+          check(`${tag}: a deed is paid while the round goes on`, paid && await purse(page) < g.made / 10 + 6, `${await purse(page)} for ${g.made / 10}`);
         }
       }
       await page.evaluate(g.end);
       await page.waitForSelector('.coins-got', { timeout: 20000 });
-      const got = await purse(page), text = (await page.textContent('.coins-got')).trim(), least = g.made + g.prize;
+      const got = await purse(page), text = (await page.textContent('.coins-got')).trim(), least = Math.floor((g.made + g.prize) / 10) - 1;
       if (idle) check(`${tag}: a win of the others pays nothing`, got === 0, `${got}`);
-      else check(`${tag}: the prize comes with the end`, got >= least && got <= least * 1.25 + 60, `${got}, at least ${least}`);
-      check(`${tag}: the last page tells it`, text.replace(/[^\d ]/g, '').trim().split(/ +/)[0] === String(got) && text.replace(/\D/g, '').endsWith(String(got + 300)), text);
+      else check(`${tag}: the prize comes with the end`, got >= least && got <= least * 1.25 + 7, `${got}, at least ${least}`);
+      check(`${tag}: the last page tells it`, text.replace(/[^\d ]/g, '').trim().split(/ +/)[0] === String(got) && text.replace(/\D/g, '').endsWith(String(got + 30)), text);
       check(`${tag}: and the line can be read`, await page.evaluate(() => { const e = document.querySelector('.coins-got'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.height > 10 && r.height < 70 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
       if (!idle) await page.screenshot({ path: `dist/out/pay-${name}.png` });
     } catch (e) { check(`${tag}: the round can be played`, false, String(e.message).split('\n').slice(0, 2).join(' ')); }

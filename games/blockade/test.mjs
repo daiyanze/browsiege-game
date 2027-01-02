@@ -308,6 +308,14 @@ if (part('bridge')) {
       return Object.fromEntries(Object.entries(sums).map(([k, v]) => { let most = 0; for (let i = 15; i < v.length - 15; i++) { const m = v.slice(i - 15, i + 16).reduce((a, b) => a + b) / 31; most = Math.max(most, Math.abs(v[i] - m) / m); } return [k, +most.toFixed(3)]; }));
     });
     check('the white water and the smoke do not blink', got.water < 0.045 && got.smoke < 0.03, JSON.stringify(got));
+    // A number that is none makes a graphics card show a whole puff at once. That was how the end of the smoke blinked, on the title as well.
+    const odd = await page.evaluate(() => {
+      const { view } = blockade, render = view.stage.render, kinds = ['water', 'smoke', 'air', 'mist'], was = {}, bad = {}, seen = {}; view.stage.render = () => {};
+      for (const k of kinds) { was[k] = view[k].put; view[k].put = function (c) { seen[k] = (seen[k] ?? 0) + 1; if (![c.x, c.y, c.z, c.w, c.h, c.fade ?? 1, c.turn ?? 0].every(Number.isFinite) || c.fade < 0 || c.fade > 1.001) bad[k] = (bad[k] ?? 0) + 1; return was[k].call(this, c); }; }
+      const all = {}; for (const mode of ['title', 'battle']) { if (mode === 'title') document.querySelector('#quit').click(); else { blockade.start(7); blockade.stop(); } for (let i = 0; i < 900; i++) blockade.frame(1 / 60); all[mode] = [blockade.mode, { ...bad }, { ...seen }]; for (const o of [bad, seen]) for (const k in o) delete o[k]; }
+      view.stage.render = render; for (const k in was) view[k].put = was[k]; return all;
+    });
+    check('no puff is ever without a number for how thick it is', odd.title[0] === 'title' && odd.battle[0] !== 'title' && odd.title[2].smoke > 1000 && odd.battle[2].smoke > 1000 && !Object.keys(odd.title[1]).length && !Object.keys(odd.battle[1]).length, JSON.stringify(odd));
   }
   {
     // V, the mouse turns the view round the ship, the middle of the picture is where the guns point.

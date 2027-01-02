@@ -36,14 +36,14 @@ if (part('rules')) {
   check('all three may not be pinned', !g.may(0, { pins: 7, force: false }));
   const [r] = g.pull([{ pins: 5, force: true }, idle, idle, idle]);
   check('pinned reels stay', r.stops[0] === before[0] && r.stops[2] === before[2]);
-  check('a forced one costs and pays five times', r.bet === 100 && g.s.seats[0].cash === cash - 100 + r.all && g.s.seats[0].forces === 7);
+  check('a forced one costs and pays five times', r.bet === 10 && g.s.seats[0].cash === cash - 10 + r.all && g.s.seats[0].forces === 7);
   check('not twice running', !g.may(0, { pins: 1, force: false }));
   let threw = false; try { g.pull([{ pins: 1, force: false }, idle, idle, idle]); } catch { threw = true; } check('and it cannot be done', threw);
   // The same choices bring the same, also after coming back.
   const copy = new Game(JSON.parse(JSON.stringify(g.s))); check('coming back changes nothing', JSON.stringify(copy.pull(four())) === JSON.stringify(g.pull(four())));
   // Frees.
   let free; for (let s = 1; !free; s++) { const x = Game.start(s); while (!x.over && !free) { const at = x.s.seats[0].cash, y = x.pull(four())[0]; if (y.free.length) free = { y, at, now: x.s.seats[0] }; } }
-  check('free pulls: five, double, for nothing', free.y.free.length === 5 && free.y.free.every((f) => f.won === times(f.stops) * 40) && free.now.cash === free.at - 20 + free.y.all && !free.now.can);
+  check('free pulls: five, double, for nothing', free.y.free.length === 5 && free.y.free.every((f) => f.won === times(f.stops) * 4) && free.now.cash === free.at - 2 + free.y.all && !free.now.can);
   for (const [i, k] of SKILLS.entries()) { let bad = 0, fair = true; for (let s = 1; s <= 200; s++) { const x = Game.start(s); while (!x.over) { const m = x.s.seats.map((q, p) => decide(q, k, s, p, x.s.pull)); if (!m.every((a, p) => x.may(p, a))) { bad++; break; } x.pull(m); } if (x.s.seats.some((q) => q.forces)) fair = false; } check(`level ${i} keeps to the rules and uses every forced one`, !bad && fair); }
   const b = returns(); check('what comes back is as the page says', b.plain > 0.7 && b.plain < 0.76 && b.best > 0.92 && b.best < 0.96, JSON.stringify(b));
   check('advice is worth it', chance(lions, advice(lions)).mean >= c.mean);
@@ -62,9 +62,9 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('page')) {
     const page = await open({ viewport: { width: 1280, height: 800 } });
     await page.click('#heroes button:nth-child(3)'); await page.click('#start');
-    check('a match begins', (await page.evaluate(() => document.body.classList.contains('playing'))) && (await now(page)).cash === 1500);
+    check('a match begins', (await page.evaluate(() => document.body.classList.contains('playing'))) && (await now(page)).cash === 150);
     await page.click('#b-pull'); let s = await now(page);
-    check('the reels turn, and the end is not given away', s.busy && s.shown === 1480 && s.pull === 1);
+    check('the reels turn, and the end is not given away', s.busy && s.shown === 148 && s.pull === 1);
     await page.waitForTimeout(150); await page.screenshot({ path: 'dist/out/slots-turning.png' });
     await calm(page); s = await now(page); check('then it is shown', s.shown === s.cash);
     await miss(page); await page.click('#tabs button:nth-child(1)'); await page.click('#tabs button:nth-child(2)'); s = await now(page);
@@ -84,7 +84,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     const seed = await page.evaluate(() => { for (let s = 1; ; s++) { const g = slots.Game.start(s); const x = g.pull(Array(4).fill({ pins: 0, force: false }))[0]; if (x.free.length && x.all) return s; } });
     await page.evaluate((s) => { slots.begin(s); slots.pull(); }, seed);
     await page.waitForFunction(() => /1 \/ 5|2 \/ 5/.test(document.getElementById('say').textContent), null, { timeout: 9000 }); await page.screenshot({ path: 'dist/out/slots-free.png' });
-    await calm(page); s = await now(page); check('free pulls add up to what was won', s.shown === s.cash && s.cash > 1480, `${s.shown} ${s.cash}`);
+    await calm(page); s = await now(page); check('free pulls add up to what was won', s.shown === s.cash && s.cash > 148, `${s.shown} ${s.cash}`);
     // Grant 2026-12-30: nothing may look coarser than the animals. Every picture has details of a single dot, and none is off the grid.
     const dots = await page.evaluate(async () => {
       const i = new Image(); i.src = /url\("(.*)"\)/.exec(getComputedStyle(slots.machines[0].reels[0]).backgroundImage)[1]; await i.decode();
@@ -114,32 +114,32 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   }
   // Byte coins into cookies and back. The purse itself is tested by test/coins.mjs.
   if (part('coins')) {
-    const page = await open({ viewport: { width: 1280, height: 800 } }), purse = () => page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-coins')); return { n: p.n, c: p.c, seat: p.seats.slots ?? null }; });
-    const give = async (n) => { await page.evaluate((n) => localStorage.setItem('byte-coins', JSON.stringify({ n, c: 0, day: '', net: 0, next: 1, seats: {} })), n); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); };
+    const page = await open({ viewport: { width: 1280, height: 800 } }), purse = () => page.evaluate(() => { const p = JSON.parse(localStorage.getItem('byte-purse')); return { n: p.n, c: p.c, seat: p.seats.slots ?? null }; });
+    const give = async (n) => { await page.evaluate((n) => localStorage.setItem('byte-purse', JSON.stringify({ n, c: 0, day: '', net: 0, next: 1, seats: {} })), n); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); };
     const coin = '#table button:nth-child(1)', free = '#table button:nth-child(2)', chosen = (q) => page.getAttribute(q, 'aria-pressed');
     const play = () => page.evaluate(() => { while (!slots.game.over) { slots.pull(); slots.hurry(); } });
-    check('coins: 300 are not enough, so it is the practice table', (await page.isDisabled(coin)) && (await chosen(free)) === 'true' && /1,200/.test(await page.textContent('#purse')));
+    check('coins: 30 are not enough, so it is the practice table', (await page.isDisabled(coin)) && (await chosen(free)) === 'true' && /120/.test(await page.textContent('#purse')));
     await page.click('#start'); await play(); await page.waitForSelector('#done', { state: 'visible' });
-    check('coins: practice leaves the purse alone', (await purse()).n === 300 && !(await purse()).seat && /练习桌/.test(await page.textContent('#got')));
-    await give(2000); check('coins: with 2,000 they are offered, and it says what is changed', (await chosen(coin)) === 'true' && /1,500 块现在用字节币换/.test(await page.textContent('#purse')));
-    await page.click('#start'); let p = await purse(); check('coins: 1,500 are changed', p.n === 500 && p.c === 0 && p.seat.put === 1500);
-    await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); let s = await now(page); check('coins: the purse knows what is left after a pull', (await purse()).seat.left === s.cash && s.cash !== 1500);
+    check('coins: practice leaves the purse alone', (await purse()).n === 30 && !(await purse()).seat && /练习桌/.test(await page.textContent('#got')));
+    await give(200); check('coins: with 200 they are offered, and it says what is changed', (await chosen(coin)) === 'true' && /150 块现在用字节币换/.test(await page.textContent('#purse')));
+    await page.click('#start'); let p = await purse(); check('coins: 150 are changed', p.n === 50 && p.c === 0 && p.seat.put === 150);
+    await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); let s = await now(page); check('coins: the purse knows what is left after a pull', (await purse()).seat.left === s.cash && s.cash !== 150);
     await page.click('#pause'); await page.click('#m-quit'); check('coins: leaving keeps the match', (await page.isVisible('#resume')) && (await purse()).seat.left === s.cash);
-    await page.reload(); await page.click('#resume'); check('coins: going on changes nothing twice', (await now(page)).cash === s.cash && (await purse()).n === 500 && (await purse()).seat.id === p.seat.id);
+    await page.reload(); await page.click('#resume'); check('coins: going on changes nothing twice', (await now(page)).cash === s.cash && (await purse()).n === 50 && (await purse()).seat.id === p.seat.id);
     await play(); s = await now(page); await page.waitForSelector('#done', { state: 'visible' }); await page.screenshot({ path: 'dist/out/slots-coins.png' });
-    p = await purse(); check('coins: all that is left comes back', p.n === 500 && p.c === s.cash && !p.seat && (await page.textContent('#got')).includes(s.cash.toLocaleString('zh-CN')), `${JSON.stringify(p)} ${s.cash}`);
-    await page.click('#swap'); p = await purse(); check('coins: and is changed into byte coins, once', p.n === 500 + s.cash && p.c === 0 && (await page.isHidden('#swap')));
+    p = await purse(); check('coins: all that is left comes back', p.n === 50 && p.c === s.cash && !p.seat && (await page.textContent('#got')).includes(s.cash.toLocaleString('zh-CN')), `${JSON.stringify(p)} ${s.cash}`);
+    await page.click('#swap'); p = await purse(); check('coins: and is changed into byte coins, once', p.n === 50 + s.cash && p.c === 0 && (await page.isHidden('#swap')));
     // A match left behind, then another.
-    await give(1500); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); s = await now(page); await page.click('#pause'); await page.click('#m-quit');
+    await give(150); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); s = await now(page); await page.click('#pause'); await page.click('#m-quit');
     await page.click(free); await page.click('#start'); p = await purse(); check('coins: another match gives back what the old one left', p.n === 0 && p.c === s.cash && !p.seat);
     // Changed back elsewhere while this page still shows the old match.
-    await give(1500); await page.click(coin); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); await page.click('#pause'); await page.click('#m-quit');
-    await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('byte-coins')); v.c += v.seats.slots.left; v.seats = {}; localStorage.setItem('byte-coins', JSON.stringify(v)); });
+    await give(150); await page.click(coin); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); await page.click('#pause'); await page.click('#m-quit');
+    await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('byte-purse')); v.c += v.seats.slots.left; v.seats = {}; localStorage.setItem('byte-purse', JSON.stringify(v)); });
     await page.click('#resume'); check('coins: what was given back cannot be played again', (await page.isVisible('#title')) && (await page.isHidden('#resume')));
     // More than a day may bring.
-    await page.evaluate(() => { const d = new Date(); localStorage.setItem('byte-coins', JSON.stringify({ n: 0, c: 1500, day: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, net: 10000, next: 9, seats: {} })); });
-    const seed = await page.evaluate(() => { for (let s = 1; ; s++) { const g = slots.Game.start(s); while (!g.over) g.pull(Array(4).fill({ pins: 0, force: false })); if (g.s.seats[0].cash > 1500) return s; } });
-    await page.evaluate((s) => slots.begin(s), seed); await play(); await page.waitForSelector('#done', { state: 'visible' }); check('coins: own cookies come first, and beyond the limit it only counts', (await purse()).n === 0 && (await purse()).c === 1500 && /上限/.test(await page.textContent('#got')) && !page.wrong.length, page.wrong.join('; '));
+    await page.evaluate(() => { const d = new Date(); localStorage.setItem('byte-purse', JSON.stringify({ n: 0, c: 150, day: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, net: 1000, next: 9, seats: {} })); });
+    const seed = await page.evaluate(() => { for (let s = 1; ; s++) { const g = slots.Game.start(s); while (!g.over) g.pull(Array(4).fill({ pins: 0, force: false })); if (g.s.seats[0].cash > 150) return s; } });
+    await page.evaluate((s) => slots.begin(s), seed); await play(); await page.waitForSelector('#done', { state: 'visible' }); check('coins: own cookies come first, and beyond the limit it only counts', (await purse()).n === 0 && (await purse()).c === 150 && /上限/.test(await page.textContent('#got')) && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }
   if (part('keys')) {
@@ -205,7 +205,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       const look = async (what) => { bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); await shot(what); };
       const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
       if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
-      await wide('poor'); await page.evaluate(() => { localStorage.setItem('byte-coins', JSON.stringify({ n: 123456, c: 1000, day: '', net: 0, next: 1, seats: {} })); }); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); await wide('title'); if (await page.evaluate(() => { const b = document.getElementById('start').getBoundingClientRect(); return b.bottom > innerHeight || b.height < 42; })) bad.push('Start is out of sight'); if (await page.evaluate(() => document.getElementById('purse').getBoundingClientRect().bottom > document.querySelector('.go').getBoundingClientRect().top + 1)) bad.push('Start hides what it costs'); await page.click('#read'); await wide('rules'); await page.click('#close');
+      await wide('poor'); await page.evaluate(() => { localStorage.setItem('byte-purse', JSON.stringify({ n: 123456, c: 1000, day: '', net: 0, next: 1, seats: {} })); }); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); await wide('title'); if (await page.evaluate(() => { const b = document.getElementById('start').getBoundingClientRect(); return b.bottom > innerHeight || b.height < 42; })) bad.push('Start is out of sight'); if (await page.evaluate(() => document.getElementById('purse').getBoundingClientRect().bottom > document.querySelector('.go').getBoundingClientRect().top + 1)) bad.push('Start hides what it costs'); await page.click('#read'); await wide('rules'); await page.click('#close');
       // The longest names, large sums, and everything that the line below the reels can say.
       await page.evaluate(() => { slots.film(); slots.sit(slots.Game.start(5), ['badger', 'chameleon', 'capybara', 'flamingo'], 1); }); await look('first');
       await miss(page); await page.evaluate(() => { slots.game.s.seats.forEach((s, p) => { s.cash = [12340, 12460, 10380, 9980][p]; slots.machines[p].cash = s.cash; }); slots.frame(0); }); await look('miss');

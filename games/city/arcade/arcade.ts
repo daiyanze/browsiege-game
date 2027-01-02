@@ -29,7 +29,7 @@ export interface PlayOptions {
 }
 
 /** What one message may bring at the most. */
-const MOST = 200;
+const MOST = 100;
 const POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
 /** Text that may stand inside a <script> of a page. */

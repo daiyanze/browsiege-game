@@ -328,8 +328,9 @@ const pay = new Pay();
 function reward(first: boolean): void {
   const paid = kept('patience-paid') as Record<string, unknown>, key = `${game.id} ${mode}`, had = Array.isArray(paid[key]) ? (paid[key] as number[]) : [];
   pay.begin('normal');
-  if (!had.includes(no)) { pay.made(solved(game.id, mode)); keep('patience-paid', { ...paid, [key]: [...had, no].slice(-REMEMBER) }); }
-  if (first) pay.made(pay.got + DAILY);
+  const fresh = had.includes(no) ? 0 : solved(game.id, mode);
+  pay.made(fresh + (first ? DAILY : 0));
+  if (fresh) keep('patience-paid', { ...paid, [key]: [...had, no].slice(-REMEMBER) });
 }
 function finish(n: number): void {
   scored({ g: 'patience', r: 'won', u: 'moves', n: [steps.length], m: `${game.id}${mode || ''}`, s: time });

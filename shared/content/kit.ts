@@ -10,11 +10,11 @@ export interface Good extends Boost { sort: Sort; price: number }
 const good = (sort: Sort, id: string, price: number, gives: Record<string, number>): Good => ({ id, sort, price, gives });
 /** Food lasts a round. A thing goes off once, or lasts a round. A charm is bought once, is worn, and is never used up. */
 export const GOODS: readonly Good[] = [
-  good('food', 'burger', 60, { health: 0.06 }), good('food', 'fries', 60, { speed: 0.03 }), good('food', 'granola', 80, { damage: 0.02 }),
-  good('food', 'popcorn', 80, { drop: 0.1 }), good('food', 'fortune', 100, { rare: 0.1 }),
-  good('item', 'plaster', 80, { heal: 1 }), good('item', 'battery', 80, { again: 1 }), good('item', 'magnet', 60, { reach: 0.2 }), good('item', 'dice', 100, { reroll: 1 }),
-  good('charm', 'cactus', 1500, { health: 0.02 }), good('charm', 'pinwheel', 1500, { speed: 0.01 }), good('charm', 'clock', 2000, { cooldown: 0.02 }),
-  good('charm', 'marble', 2000, { drop: 0.03 }), good('charm', 'clover', 3000, { rare: 0.03 }),
+  good('food', 'burger', 6, { health: 0.06 }), good('food', 'fries', 6, { speed: 0.03 }), good('food', 'granola', 8, { damage: 0.02 }),
+  good('food', 'popcorn', 8, { drop: 0.1 }), good('food', 'fortune', 10, { rare: 0.1 }),
+  good('item', 'plaster', 8, { heal: 1 }), good('item', 'battery', 8, { again: 1 }), good('item', 'magnet', 6, { reach: 0.2 }), good('item', 'dice', 10, { reroll: 1 }),
+  good('charm', 'cactus', 150, { health: 0.02 }), good('charm', 'pinwheel', 150, { speed: 0.01 }), good('charm', 'clock', 200, { cooldown: 0.02 }),
+  good('charm', 'marble', 200, { drop: 0.03 }), good('charm', 'clover', 300, { rare: 0.03 }),
 ];
 export const goodOf = (id: string): Good | undefined => GOODS.find((g) => g.id === id);
 /** The limits that all games share. A game takes those that mean something there. */

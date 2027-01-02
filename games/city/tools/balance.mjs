@@ -27,7 +27,7 @@ for (let i = from; i < from + +n; i++) {
   const r = await page.evaluate(`${code};playCity({ most: 900 })`);
   const coins = await page.evaluate(() => window.__browsiege.coinsMade);
   await page.close();
-  pay.add(r.done ? 'won' : 'lost', coins, r.secs);
+  pay.add(r.done ? 'won' : 'lost', coins * 10, r.secs);
   sum.pages++; sum.chapters += +r.done; sum.secs += r.secs;
   for (const [k, t] of Object.entries(r.told)) { const s = (sum.kinds[k] ??= { n: 0, done: 0, failed: 0, late: 0, dead: 0, secs: 0, left: 0, timed: 0, spare: { min: 1e9 } }); for (const q in t) if (q === 'spare') s.spare.min = Math.min(s.spare.min, t.spare.min); else s[q] += t[q]; }
   console.log(`${name} ${i}: ${r.done ? 'all done' : `left over: ${JSON.stringify(r.open)}`} after ${Math.round(r.secs)} s  ${Object.entries(r.told).map(([k, t]) => `${k} ${t.done}/${t.n}`).join(' ')}`);

@@ -538,7 +538,7 @@ export class Renderer {
     if (b.t < 3 && Math.floor(b.t * 8) % 2) return;
     const x = b.ox + (b.x - b.ox) * mix;
     const y = b.oy + (b.y - b.oy) * mix;
-    const z = b.n > 10 ? 20 : 14;
+    const z = b.n > 1 ? 20 : 14;
     g.fillStyle = '#0004'; g.beginPath(); g.ellipse(x, y + 2, z * 0.5, z * 0.22, 0, 0, TAU); g.fill();
     byteIcon(g, x, y - z * 0.6 - Math.abs(Math.sin(this.t * 4 + b.id)) * 4, z, this.t * 0.6 + b.id * 0.37);
   }
