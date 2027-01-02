@@ -859,6 +859,17 @@ if (part('near')) {
   check('phone: one press and one is in it', await shows(b, '#den') && await text(b, '#denCode') === code && await soon(a, () => document.querySelectorAll('#denList > :not(.free)').length === 2));
   // With a gamepad, while the one who leads is in a game.
   await to(c); await pad.press('south'); await shows(c, '#party'); check('the list says how many are in it', await rooms(c, 1) && await says(c, '2/8'), await text(c, '#nearList'));
+  // With a lock on it. The phone is in it and sees that it is, but cannot open it.
+  check('phone: who does not lead has no lock, and reads that all can come in', await b.locator('#denLock').isHidden() && /点一下就能进/.test(await text(b, '#denWho')), await text(b, '#denWho'));
+  await a.bringToFront(); await a.keyboard.press('z'); check('keys: whoever leads locks it', await a.locator('#denLock').getAttribute('aria-pressed') === 'true' && /need the code/.test(await text(a, '#denWho')) && await soon(b, () => /上锁了/.test(document.getElementById('denWho').textContent)), await text(a, '#denWho'));
+  if (process.env.SHOT) { await a.screenshot({ path: `${process.env.SHOT}/lock-a.png` }); await b.screenshot({ path: `${process.env.SHOT}/lock-b.png` }); }
+  check('the list says that it is locked, and not the code', await says(c, 'needs the code') && !(await text(c, '#nearList')).includes(code), await text(c, '#nearList'));
+  if (process.env.SHOT) await c.screenshot({ path: `${process.env.SHOT}/lock-c.png` });
+  await c.bringToFront(); await c.evaluate(() => document.querySelector('#nearList button').focus()); await pad.press('south');
+  check('gamepad: a press asks for the code', await shows(c, '#pads') && /Ann.*locked/.test(await text(c, '#partySay')) && await c.evaluate(() => !!document.activeElement.closest('#pads')) && await c.locator('#den').isHidden(), `${await text(c, '#partySay')} ${await focus(c)}`);
+  await c.keyboard.type(code); check('with it one is in', await shows(c, '#den') && await text(c, '#denCode') === code && await soon(c, () => /Locked/.test(document.getElementById('denWho').textContent)), await text(c, '#partySay'));
+  await c.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('#den .back').click(); }); await to(c); await pad.press('south'); await shows(c, '#near'); await rooms(c, 1);
+  await a.bringToFront(); await a.click('#denLock'); check('and it can be unlocked again', await says(c, code) && await soon(b, () => /点一下就能进/.test(document.getElementById('denWho').textContent)), await text(c, '#nearList')); await c.bringToFront();
   await pad.press('r1'); check('gamepad: the shoulders change to the code', await shows(c, '#pads') && await c.locator('#near').isHidden()); await pad.press('l1'); check('gamepad: and back', await shows(c, '#near'));
   await a.evaluate(() => { location.hash = 'slide'; }); check('and what they play', await says(c, 'playing '), await text(c, '#nearList')); await a.evaluate(() => document.getElementById('out').click());
   await says(c, 'waiting'); await c.evaluate(() => document.getElementById('host').focus());
@@ -869,8 +880,12 @@ if (part('near')) {
   // The one who leads goes. For somebody who looks it stays the same room.
   const { page: d } = await come(DESK, 'Dora', 4); await ready(d); await to(d); await d.keyboard.press('Enter'); await rooms(d, 1);
   await d.evaluate(() => { window.most = 0; const list = document.getElementById('nearList'); window.same = list.firstChild; new MutationObserver(() => { window.most = Math.max(window.most, list.children.length); }).observe(list, { childList: true }); });
-  await a.bringToFront(); await a.keyboard.press('Escape'); await a.keyboard.press('Escape'); await shows(a, '#title');
+  await a.bringToFront(); await a.keyboard.press('z'); await says(d, 'needs the code'); await a.keyboard.press('Escape'); await a.keyboard.press('Escape'); await shows(a, '#title');
   check('when somebody else leads, the room is there once, by the new name', await says(d, 'Bea|Cleo') && await rooms(d, 1) && await d.evaluate(() => window.most) <= 1, `${await text(d, '#nearList')} ${await d.evaluate(() => window.most)}`);
+  check('and it is still locked', await says(d, 'needs the code'), await text(d, '#nearList'));
+  const next = await soon(b, () => !document.getElementById('denLock').hidden) && await b.locator('#denLock').isVisible();
+  if (next) await b.tap('#denLock'); else { await c.bringToFront(); await pad.press('l2'); }
+  check(`${next ? 'phone: a tap' : 'gamepad: the trigger'} of the new one opens it`, await soon(d, () => !/needs the code/.test(document.getElementById('nearList').textContent)), await text(d, '#nearList'));
   await d.bringToFront(); await d.evaluate(() => document.getElementById('host').focus());
   for (let i = 0; i < 3 && !await d.evaluate(() => !!document.activeElement.closest('#nearList')); i++) await d.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
   await d.keyboard.press('Enter'); check('keys: the arrows and Enter lead into it', await shows(d, '#den') && await soon(c, () => document.querySelectorAll('#denList > :not(.free)').length === 3), await text(d, '#partySay'));
@@ -889,12 +904,20 @@ if (part('near')) {
   await tell(a, { no: 'blocked' }); check('without leave it says what to do', /settings/.test(await text(a, '#nearLine')), await text(a, '#nearLine')); await tell(a, { no: 'offline' }); check('and without a network too', /local network/.test(await text(a, '#nearLine'))); await tell(a, { no: '' });
   await a.keyboard.press('Escape'); check('who goes on looks no longer', await soon(a, () => window.airEars.size === 0)); await a.context().close();
   await Promise.all([[PHONE, 'zh-CN'], ['iPhone SE', 'de-DE'], [WIDE, 'fr-FR'], [WIDE, 'pt-BR'], [DESK, 'en-US'], [{ viewport: { width: 480, height: 480 } }, 'de-DE'], [{ viewport: { width: 800, height: 500 } }, 'fr-FR']].map(async ([device, locale]) => {
-    const name = `${device.viewport ? Object.values(device.viewport).join('x') : device} ${locale}`, { page } = await come(device, 'Eve', 5, { locale });
+    const name = `${device.viewport ? Object.values(device.viewport).join('x') : device} ${locale}`, { page } = await come(device, 'Eve', 5, { locale, more: async (p) => { if (device.viewport && device !== DESK) await p.addInitScript(() => { if (window.top === window) window.lobbyServer = { now: async () => window.served, on: () => () => {}, lock: async (on) => { window.locks = on; } }; window.served = { code: 'XYZW', people: 2, lock: false }; }); } });
     await press(page, '#together'); await rooms(page, 6);
     const cut = () => page.evaluate(() => [...document.querySelectorAll('#party :is(button,h2,p)')].filter((e) => e.getClientRects().length && !e.closest('#nearList')).filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || (e.matches('button') && r.height < 43); }).map((e) => `${e.id || e.textContent} ${JSON.stringify(e.getBoundingClientRect())}`).concat((() => { const l = document.getElementById('near').getBoundingClientRect(), d = document.querySelector('#party .deck').getBoundingClientRect(), s = document.getElementById('partySay').getBoundingClientRect(); return l.height && (l.bottom > s.top + 1 || s.bottom > d.top + 1) ? [`over each other ${l.bottom} ${s.top} ${s.bottom} ${d.top}`] : []; })()).join());
     const first = await cut(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/near-${name.replace(/ /g, '-')}.png` });
     await tell(page, { no: 'blocked' }); const no = await cut(); await tell(page, { no: '' }); await press(page, '#byCode'); const then = await cut();
     check(`${name}: nothing is cut off, in the list and with the code`, !first && !no && !then, [first, no, then].join(' | '));
+    // The buttons of a server on this computer are in the list's page, and those of a room in the next.
+    if (device.viewport && device !== DESK) { const w = await page.locator('#serveLock').isVisible(); await press(page, '#serveLock'); check(`${name}: a server has a lock too`, w && await page.evaluate(() => window.locks === true)); }
+    await page.evaluate(() => { window.served = null; }); if (!device.viewport || device === DESK) {
+      await press(page, '#host'); await shows(page, '#den'); await press(page, '#denLock');
+      const out = []; for (const size of device === DESK ? [[1366, 768], [800, 500], [480, 480]] : [null]) { if (size) await page.setViewportSize({ width: size[0], height: size[1] }); await page.waitForTimeout(80); out.push(await page.evaluate(() => [...document.querySelectorAll('#den :is(button,p,b)')].filter((e) => e.getClientRects().length && !e.closest('#denList')).filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && e.clientWidth || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight; }).map((e) => e.id || e.textContent).concat(new Set([...document.querySelectorAll('#den .does button')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().top))).size > 1 ? ['two rows'] : []).join())); }
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/den-${name.replace(/ /g, '-')}.png` });
+      check(`${name}: a locked room has room for its lock`, await page.locator('#denLock').isVisible() && out.every((o) => !o), out.join(' | '));
+    }
     await page.context().close();
   }));
 }

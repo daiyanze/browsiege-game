@@ -12,13 +12,14 @@ import { CHAIRS, chairAt, here, there } from './hall/plan';
 import type { Outfit } from './wear/dress';
 
 declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** From those too, but not from older ones: how the rooms of others are seen without a code. */ lobbyNear?: Air | 'tabs'; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs'; /** Only from the program for the computer: a room here that needs nobody in it, see desktop/house.js. */ lobbyServer?: Server } }
-export interface House { code: string; people: number }
-export interface Server { now(): Promise<House | null>; start(words: { /** Who starts it, for the list of the others. */ name: string; room: string; open: string; stop: string; quit: string }): Promise<House | { no: string }>; stop(): Promise<void>; on(fn: (now: House | null) => void): () => void }
+export interface House { code: string; people: number; lock: boolean }
+export interface Server { now(): Promise<House | null>; start(words: { /** Who starts it, for the list of the others. */ name: string; room: string; open: string; stop: string; quit: string }): Promise<House | { no: string }>; stop(): Promise<void>; /** Whether one needs its code although one sees it in the list. */ lock(on: boolean): Promise<void>; on(fn: (now: House | null) => void): () => void }
 /** How the devices find each other. A page in a browser has no way to do that by itself, so there one plays alone. */
 const way: Meet | null = window.lobbyWires ? meetWires(window.lobbyWires) : window.lobbyMeet === 'tabs' ? meetTabs('browsiege') : null;
 if (window.lobbyWires) sayAddress(window.lobbyWires);
 export const canMeet = !!way;
 const air: Around | null = !way || !window.lobbyNear ? null : window.lobbyNear === 'tabs' ? aroundTabs('browsiege') : around(window.lobbyNear);
+export const canSee = !!air;
 /** The rooms in the same network, until it is closed. Null where only the code leads into one. */
 export const nearby = (): Nearby | null => air && new Nearby(air, ROOM);
 
@@ -37,8 +38,10 @@ export class Company {
   private last = '';
   /** What others in the network see of this room, while one leads it. */
   private sign: Beacon | null;
+  /** Everybody knows it, so that it stays so when another one leads. */
+  private shut = false;
   private constructor(private line: Room, private self: Self, private told: Told) {
-    this.sign = air && new Beacon(line, air, { name: self.name, data: { in: self.in } });
+    this.sign = air && new Beacon(line, air, { name: self.name, data: this.shown });
     line.on('seats', () => {
       for (const id of this.known.keys()) if (!line.seats.some((s) => s.id === id)) this.known.delete(id);
       // Whoever has just come knows nobody yet.
@@ -78,10 +81,18 @@ export class Company {
   /** One looks different now, or has gone into a game. */
   be(self: Self): void {
     self.sat = !self.in ? 0 : self.in === this.self.in ? this.self.sat : 1 + Math.max(0, ...[...this.known.values()].map((m) => m.sat));
-    if (this.sign && self.in !== this.self.in) this.sign.data = { in: self.in };
-    if (this.sign && self.name !== this.self.name) this.sign.name = self.name;
-    this.self = self; this.tell(); this.told.mates(); }
-  private tell(): void { this.line.say({ t: 'me', ...this.self }); }
+    this.self = self;
+    if (this.sign) { this.sign.data = this.shown; this.sign.name = self.name; }
+    this.tell(); this.told.mates(); }
+  /** What the list of the others says of it besides the name. */
+  private get shown(): { in: string; lock?: true } { return { in: this.self.in, ...(this.shut && { lock: true }) }; }
+  /** Whether others see it in their list, but only come in with the code. */
+  get locked(): boolean { return this.shut; }
+  /** Only whoever leads can, and only where there is such a list. A server is locked where it was started. */
+  get locks(): boolean { return !!this.sign && this.lead === this.me; }
+  lock(on: boolean): void { if (this.locks) { this.bolt(on); this.tell(); } }
+  private bolt(on: boolean): void { if (on === this.shut) return; this.shut = on; if (this.sign) this.sign.data = this.shown; this.told.mates(); }
+  private tell(): void { this.line.say({ t: 'me', ...this.self, lock: this.shut }); }
   /** To those at the table with this game on it, or to one of them. */
   hand(game: string, d: unknown, to?: number, fast = false): void { this.line.say({ t: 'table', g: game, d }, { to, fast }); }
   /** For all to see: something out of the bag, or what the wheel gave. */
@@ -112,6 +123,7 @@ export class Company {
     if (d?.t === 'table') this.told.table(from, String(d.g), d.d);
     if (d?.t === 'go' && this.known.get(from)?.den) this.told.starts(from, GAMES.some((g) => g.id === d.g) ? d.g : '');
     if (d?.t !== 'me' || from === SERVER) return;
+    if (from === this.lead) this.bolt(d.lock === true);
     this.known.set(from, {
       name: Array.from(String(d.name ?? '').replace(/[\p{C}\p{Z}]+/gu, ' ').trim()).slice(0, 12).join(''),
       hero: Object.hasOwn(CAST, String(d.hero)) ? String(d.hero) : 'badger',

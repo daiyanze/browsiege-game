@@ -15,6 +15,7 @@ const near = around({ show: (name, parts) => parentPort.postMessage({ near: { na
 const house = openHouse(wires, GAMES, (now) => parentPort.postMessage(now), { around: near, name: process.argv[2] ?? '' });
 house.then((h) => parentPort.postMessage(h.now), (e) => { parentPort.postMessage({ no: e instanceof LanError ? e.why : 'offline' }); setTimeout(() => process.exit(0), 100); });
 parentPort.on('message', ({ data }) => {
+  if (data === 'lock' || data === 'unlock') void house.then((h) => h.lock(data === 'lock'));
   if (data !== 'stop') return;
   // What was said last still goes out.
   void house.then((h) => { h.close(); setTimeout(() => process.exit(0), 200); });

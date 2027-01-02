@@ -430,6 +430,7 @@ const den = new Den({
   play(id, all) { calls = all ? id : ''; location.hash = id; },
 });
 $('denHall').onclick = () => enter();
+$('denLock').onclick = () => { company?.lock(!company.locked); };
 $('denChat').onclick = () => chat(); $('denMic').onclick = () => void talk.mic();
 /** Somebody has pressed start. Whoever waits comes along, and whoever does something else only hears of it. */
 function starts(from: number, id: string): void {
@@ -448,10 +449,16 @@ $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
 $('multi').onclick = () => { closet.drop(); meet('modes'); };
 /** Where one was before one looked for friends. One can also do that when one is in the hall already. */
 let metFrom: 'title' | 'modes' | 'hallway' = 'modes';
-function meet(from: typeof metFrom): void { if (!canMeet) return toast(t().netOnly); metFrom = from; go('party'); typed = ''; code(); const sees = near.look(true); $('wayTabs').hidden = !sees; $('joinName').hidden = sees; byNear(sees); say(sees ? t().nearHow : t().sameNet); }
+function meet(from: typeof metFrom): void { if (!canMeet) return toast(t().netOnly); metFrom = from; go('party'); typed = ''; code(); const sees = near.look(true); $('wayTabs').hidden = !sees; $('joinName').hidden = sees; byNear(sees); housed(); say(sees ? t().nearHow : t().sameNet); }
 /** The rooms that are there, where they can be seen, or the letters of a code. */
 function byNear(list: boolean): void { $('near').hidden = !list; $('typing').hidden = list; $('byList').setAttribute('aria-pressed', String(list)); $('byCode').setAttribute('aria-pressed', String(!list)); }
-const near: Near = new Near((to, no) => { if (busy) return; if (no) { say(t()[no]); return sing('back'); } void meetUp(to); });
+const near: Near = new Near((r, locked) => {
+  if (busy) return;
+  if (r.no) { say(t()[r.no]); return sing('back'); }
+  if (!locked) return void meetUp(r.code);
+  // One sees it, but has to have been told the code.
+  byNear(false); typed = ''; code(); say(put(t().nearAsk, { name: r.name })); $('pads').querySelector('button')!.focus({ preventScroll: true });
+});
 $('byList').onclick = () => byNear(true); $('byCode').onclick = () => byNear(false);
 $('multi').hidden = !canMeet;
 const say = (text: string): void => { $('partySay').textContent = text; };
@@ -477,10 +484,12 @@ function housed(): void {
   $('host').textContent = house ? t().goIn : t().hostDo;
   $('serve').textContent = house ? t().serveStop : t().serve;
   $('serveLine').textContent = t().serveLine;
+  $('serveLock').hidden = !house || !near.sees; $('serveLock').textContent = house?.lock ? t().unlock : t().lock;
   $('serve').hidden = !server; $('serveLine').hidden = !server || !!house;
 }
 server?.on((now) => { house = now; housed(); });
 void server?.now().then((now) => { house = now; housed(); });
+$('serveLock').onclick = () => { if (busy || !house) return; const on = !house.lock; void server?.lock(on); say(on ? t().lockOn : t().lockOff); };
 $('serve').onclick = async () => {
   if (busy || !server) return;
   busy = true; sing('tick');

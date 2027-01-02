@@ -19,5 +19,6 @@ if (location.href.startsWith('browsiege://games/')) contextBridge.exposeInMainWo
   now: () => ipcRenderer.invoke('server', 'now'),
   start: (words) => ipcRenderer.invoke('server', 'start', words),
   stop: () => ipcRenderer.invoke('server', 'stop'),
+  lock: (on) => ipcRenderer.invoke('server', 'lock', on),
   on(fn) { const f = (_, now) => fn(now); ipcRenderer.on('server', f); return () => { ipcRenderer.off('server', f); }; },
 });

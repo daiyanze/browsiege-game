@@ -2,7 +2,7 @@
 // everybody into the same game. One gets here from the title, and back here when the game is over. What is played is
 // worked out on every device from the same list of people, see `choice`, so nobody has to be asked.
 import { CAST, GAMES } from 'virtual:cast';
-import type { Company, Mate } from './company';
+import { canSee, type Company, type Mate } from './company';
 import { TINTS } from './hall/hall';
 import { prefs } from './prefs';
 import { WORDS } from './words';
@@ -80,6 +80,8 @@ export class Den {
     if (!c) return;
     const all = c.all, now = this.now = choice(all, c.lead), g = GAMES.find((o) => o.id === now.game), free = all.filter((m) => m.den && !m.in).length;
     $('denCode').textContent = c.code;
+    $('denWho').textContent = c.served || !canSee ? t.sameNet : c.locked ? t.lockOn : t.lockOff;
+    const bolt = $('denLock'), says = c.locked ? t.unlock : t.lock; bolt.hidden = !c.locks; bolt.setAttribute('aria-pressed', String(c.locked)); bolt.setAttribute('aria-label', says); bolt.querySelector('span')!.textContent = says;
     this.cards.forEach((e, i) => {
       const m = all[i];
       e.classList.toggle('free', !m);

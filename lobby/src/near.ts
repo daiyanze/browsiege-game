@@ -11,8 +11,8 @@ const t = () => WORDS[prefs.lang];
 export class Near {
   private find: Nearby | null = null;
   private rows = new Map<string, HTMLButtonElement>();
-  /** `picks` gets the code of a room, or why one cannot go in. */
-  constructor(private picks: (code: string, no: Found['no']) => void) {}
+  /** `picks` gets the room, and whether one has to type its code. */
+  constructor(private picks: (room: Found, locked: boolean) => void) {}
   /** The room of the server on this computer is not in it: it has a button of its own. */
   look(on: boolean): boolean {
     if (!on) { this.find?.close(); this.find = null; return false; }
@@ -20,6 +20,7 @@ export class Near {
     this.show();
     return !!this.find;
   }
+  get sees(): boolean { return !!this.find; }
   /** Each room keeps its button, so that one stays on it while others come and go. */
   show(): void {
     const rooms = this.find?.rooms ?? [], list = $('nearList'), no = this.find?.no ?? '', had = list.contains(document.activeElement);
@@ -28,13 +29,14 @@ export class Near {
       let b = this.rows.get(r.id);
       if (!b) { b = document.createElement('button'); b.append(...['b', 'em', 'small'].map((k) => document.createElement(k))); this.rows.set(r.id, b); list.append(b); const at = b; b.onfocus = () => at.scrollIntoView({ block: 'nearest' }); }
       // It came over the network, so only what is known is taken.
-      const d = (r.data && typeof r.data === 'object' ? r.data : {}) as { in?: unknown }, game = GAMES.find((g) => g.id === d.in);
+      const d = (r.data && typeof r.data === 'object' ? r.data : {}) as { in?: unknown; lock?: unknown }, locked = d.lock === true, game = GAMES.find((g) => g.id === d.in);
       const [name, people, line] = b.children;
-      name.textContent = r.name || r.code;
+      name.textContent = r.name || (locked ? '?' : r.code);
       people.textContent = `${r.people}/${r.seats}`;
-      line.textContent = [r.no === 'full' ? t().nearFull : r.no === 'closed' ? t().nearShut : r.no === 'version' ? t().nearOld : game ? t().playing.replace('{game}', game.name[prefs.lang]) : r.served ? t().nearServer : t().nearFree, r.code].join(' · ');
+      line.textContent = [r.no === 'full' ? t().nearFull : r.no === 'closed' ? t().nearShut : r.no === 'version' ? t().nearOld : game ? t().playing.replace('{game}', game.name[prefs.lang]) : r.served ? t().nearServer : t().nearFree, locked ? t().nearLocked : r.code].join(' · ');
       b.classList.toggle('shut', !!r.no);
-      b.onclick = () => this.picks(r.code, r.no);
+      b.classList.toggle('locked', locked);
+      b.onclick = () => this.picks(r, locked);
     }
     $('nearLine').textContent = no === 'blocked' ? t().nearBlocked : no === 'offline' ? t().offline : rooms.length ? '' : this.find?.searching ? t().nearSeek : t().nearNone;
     $('nearLine').hidden = !$('nearLine').textContent;

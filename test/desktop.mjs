@@ -60,6 +60,8 @@ else {
   const airs = new Set(), near = makeNear((e) => { for (const f of [...airs]) f(e); }), list = new Nearby(around({ show: (n, p) => near.show('page', n, p), look: near.look, on(f) { airs.add(f); return () => airs.delete(f); } }), ROOM);
   const listed = async (n) => { for (let i = 0; i < 100 && list.rooms.length !== n; i++) await new Promise((f) => setTimeout(f, 50)); return list.rooms.length === n; };
   check('others see it without the code', await listed(1) && list.rooms[0].code === room.code && list.rooms[0].name === 'Ann' && list.rooms[0].served, JSON.stringify(list.rooms));
+  await page.evaluate(() => window.lobbyServer.lock(true)); for (let i = 0; i < 60 && !list.rooms[0]?.data?.lock; i++) await new Promise((f) => setTimeout(f, 50));
+  check('a server can be locked, and everybody hears of it', list.rooms[0]?.data?.lock === true && await page.evaluate(() => window.lobbyServer.now().then((n) => n.lock)), JSON.stringify(list.rooms));
   await page.evaluate(() => { window.heard = []; window.lobbyNear.on((e) => window.heard.push(e)); window.lobbyNear.look(true); });
   near.show('page', 'other-1', ['hello']);
   check('the page sees what others show, but not what is its own', await page.waitForFunction(() => window.heard.some((e) => e.from === 'other-1' && e.parts.join() === 'hello') && window.heard.length === 1, null, { timeout: 5000 }).then(() => true, () => false), await page.evaluate(() => JSON.stringify(window.heard)));

@@ -41,7 +41,7 @@ const house = makeHouse({
 });
 ipcMain.handle('server', (e, what, words) => {
   if (!own(e)) throw new Error('not for this page');
-  return what === 'start' ? house.start(words) : what === 'stop' ? house.stop() : house.now;
+  return what === 'start' ? house.start(words) : what === 'stop' ? house.stop() : what === 'lock' ? house.lock(words === true) : house.now;
 });
 function show() { if (!window) return open(); if (window.isMinimized()) window.restore(); window.focus(); }
 function open() {
