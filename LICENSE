@@ -1,0 +1,110 @@
+Browsiege 素材声明
+Copyright (c) 2026-2027 Yanze Dai. 保留所有权利。
+
+仓库公开，是为了让人能看到它，不表示里面的东西可以免费拿去用。
+
+
+一、不能用的
+
+下面这些归 Yanze Dai 所有，没有书面同意，不得复制、修改、发布、出售，
+也不得用在别的游戏、网站、应用、商品或素材包里：
+
+- 角色、头像、图标、物品、武器、敌人、地图和界面的图，包括由代码画出来的
+- 大厅的图和录像（lobby/）、各游戏的封面和截图
+- 为游戏制作的声音，第三部分列出的除外
+- 蜜獾等角色形象，Browsiege 的名字和标志
+- 游戏里的文字：角色名、地图名、说明和剧情
+
+改了颜色、裁了一块、照着描一遍，也算。
+
+
+二、另有说明的
+
+- 四套换装（games/city/packs/badger-*）：只供个人使用，可以出现在直播、视频和
+  截图里。不得转卖，不得把图片单独拿去做商品。条款在各自的 LICENSE.txt。
+- 空白模板（games/city/packs/my-pack/）：可以随意修改、发布和售卖，不用署名。
+
+
+三、别人的东西
+
+下面这些不归本项目所有，按各自的许可使用，本声明不限制它们：
+
+- 得意黑 Smiley Sans（shared/assets/fonts/、lobby/fonts/、app/web/fonts/）：
+  SIL OFL 1.1，atelierAnchor，全文在 shared/assets/fonts/OFL.txt
+- 思源黑体 Noto Sans SC（games/city/web/noto.woff2）：SIL OFL 1.1
+- 炮声和水花声（games/blockade/assets/）里取自 Freesound 的录音：CC0，
+  出处在同一个文件夹的 README.md
+- 台球声（games/pool/assets/）：CC0，出处在同一个文件夹的 README.md
+- package.json 里列出的依赖：各自的许可
+
+
+四、代码
+
+这份声明说的是素材。代码目前也没有给出开源许可。
+
+
+五、想用的话
+
+先到 https://github.com/daiyanze/browsiege/issues 写明想用哪一个、用在哪里。
+下载和玩游戏，写文章、录视频、直播时展示游戏画面，都不用问。
+
+
+----------------------------------------------------------------------
+
+Browsiege: notice about the assets
+Copyright (c) 2026-2027 Yanze Dai. All rights reserved.
+
+This repository is public so that it can be seen. That does not make what is
+in it free to use.
+
+
+1. Not to be used
+
+These belong to Yanze Dai. Without written permission you may not copy,
+change, publish or sell them, or use them in another game, site, app, product
+or asset pack:
+
+- Characters, portraits, icons, items, weapons, enemies, maps and the pictures
+  of the interface, those drawn by code too
+- The pictures and films of the lobby (lobby/), covers and screenshots
+- Sounds made for the games, apart from those in part 3
+- The honey badger and the other characters, the name Browsiege and its logo
+- The writing in the games: names of characters and maps, descriptions, story
+
+A new colour, a crop or a tracing is still a copy.
+
+
+2. With terms of their own
+
+- The four outfits (games/city/packs/badger-*): for personal use, and they may
+  be seen in streams, videos and screenshots. They may not be resold, nor their
+  pictures used on products. The terms are in the LICENSE.txt of each.
+- The blank template (games/city/packs/my-pack/): change, publish and sell it as
+  you like, without credit.
+
+
+3. By others
+
+These do not belong to this project. They come under their own licences, which
+this notice does not limit:
+
+- Smiley Sans (shared/assets/fonts/, lobby/fonts/, app/web/fonts/):
+  SIL OFL 1.1, atelierAnchor; the full text is in shared/assets/fonts/OFL.txt
+- Noto Sans SC (games/city/web/noto.woff2): SIL OFL 1.1
+- The recordings from Freesound in the guns and splashes of
+  games/blockade/assets/: CC0; README.md there says where they are from
+- The sounds of games/pool/assets/: CC0; README.md there says where they are from
+- The packages named in package.json: their own licences
+
+
+4. The code
+
+This notice is about the assets. No open source licence has been given for the
+code either.
+
+
+5. To use something
+
+Ask first at https://github.com/daiyanze/browsiege/issues and say what you want
+to use and where. Downloading and playing the games, and showing them in an
+article, a video or a stream, needs no permission.
