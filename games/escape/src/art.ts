@@ -128,7 +128,7 @@ export function gunArt(kind: GunKind): GunPic {
 }
 
 // ---- the page -----------------------------------------------------------------------
-const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26, seat: 26 };
+const PROP_H: Record<Prop['kind'], number> = { image: 34, video: 36, button: 22, search: 20, comment: 26, ad: 42, chart: 30, cart: 38, text: 14, cookie: 26, box: 26, stair: 26, seat: 26, slit: WALL_H };
 
 export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasElement; h: number } {
   const h = p.up ? p.up * STEP : PROP_H[p.kind];
@@ -166,7 +166,17 @@ export function propArt(p: Prop, n: number, res: number): { img: HTMLCanvasEleme
     g.fillText(s, x, y, w - 14);
   };
   const bar = (x: number, y: number, bw: number, color: string, bh = 5) => { g.fillStyle = color; g.fillRect(x, y, bw, bh); };
-  if (p.kind === 'seat') {
+  if (p.kind === 'slit') {
+    // Steel with dark slots right through it, one in every cell, across the thin side.
+    const flat = p.w >= p.h;
+    face('#aeb9d2', '#5f6b8c', 3);
+    g.fillStyle = '#dfe6f5'; g.fillRect(1, flat ? d - 5 : 1, flat ? w - 2 : 4, flat ? 5 : d - 2);
+    for (let i = 0; i < Math.max(p.w, p.h); i++) {
+      g.fillStyle = '#1a1226';
+      if (flat) { g.fillRect(i * CELL + 13, 2, 14, d - 5); g.fillRect(i * CELL + 7, d + 13, CELL - 14, 11); g.fillStyle = '#ffd447'; g.fillRect(i * CELL + 7, d + 24, CELL - 14, 3); }
+      else g.fillRect(2, i * CELL + 13, w - 4, 14);
+    }
+  } else if (p.kind === 'seat') {
     // A bench as in a train: a cushion for each, with a yellow rail.
     face('#2f7de1', '#1b4a92', 7);
     for (let i = 0; i < p.w; i++) { g.fillStyle = '#5b9bf0'; g.beginPath(); g.roundRect(i * CELL + 5, 6, CELL - 10, d - 16, 6); g.fill(); }

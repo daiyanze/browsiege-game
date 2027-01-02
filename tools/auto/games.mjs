@@ -53,17 +53,26 @@ export const GAMES = [
     id: 'escape', name: '撤离 404',
     jobs: (long, { heroes }) => [
       ...['page', 'tabs', 'power', 'lift', 'jump'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 5, args: (n) => [n, m] })),
+      ...['desk', 'rack', 'shelf'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 120 : 30, lot: 5, args: (n) => [n, m] })),
       // The long ones take a computer as long as five or six of the short ones.
       ...['offline', 'metro', 'cloud'].map((m) => ({ key: m, script: 'games/escape/tools/balance', n: long ? 60 : 16, lot: 2, args: (n) => [n, m] })),
       ...[0, 2].map((l) => ({ key: `level ${l}`, script: 'games/escape/tools/balance', n: long ? 120 : 40, lot: 10, args: (n) => [n, 'page', '-', '-', l] })),
       ...(long ? heroes.map((h) => ({ key: `hero ${h}`, script: 'games/escape/tools/balance', n: 40, lot: 20, args: (n) => [n, 'page', h] })) : []),
     ],
     judge(r, c, { hero }) {
-      const names = { page: '感染网页', tabs: '挑个标签页', power: '电量 1%', lift: '滚动条电梯', jump: '随机跳转', offline: '断网街区', metro: '地铁线路图', cloud: '登上云端' };
+      const names = { page: '感染网页', tabs: '挑个标签页', power: '电量 1%', lift: '滚动条电梯', jump: '随机跳转', offline: '断网街区', metro: '地铁线路图', cloud: '登上云端', desk: '桌面', rack: '机房', shelf: '货架' }, stand = ['desk', 'rack', 'shelf'];
       for (const [m, name] of Object.entries(names)) {
         const a = r[m];
         c.sound(`${name}：没打完的局`, a.stuck);
-        c.fact(`${name}：一局`, `${mins(a.secs, a.rounds)} 分钟，成功时平均 ${(a.out / Math.max(1, a.won)).toFixed(1)} 人撤离`);
+        c.fact(`${name}：一局`, `${mins(a.secs, a.rounds)} 分钟，成功时平均 ${(a.out / Math.max(1, a.won)).toFixed(1)} 人${stand.includes(m) ? '撑到最后' : '撤离'}`);
+        if (stand.includes(m)) {
+          // Here everybody wins or loses alone, so that somebody makes it says little. What counts is how many.
+          c.fact(`${name}：各个地方撑到最后的人`, Object.entries(a.places).map(([k, { all, made }]) => `第 ${+k + 1} 处 ${made}/${all}`).join('，'));
+          c.rate(`${name}：有人撑到最后`, a.won, a.rounds, [0.6, 1]);
+          c.rate(`${name}：撑到最后的人`, a.out, a.rounds * 12, [0.15, 0.5]);
+          c.rate(`${name}：高水平玩家自己撑到最后`, a.mine, a.rounds, [0.25, 0.75]);
+          continue;
+        }
         c.fact(`${name}：失败在哪一段`, Object.entries(a.fell).filter(([, v]) => v).map(([k, v]) => `第 ${+k + 1} 段 ${v} 局`).join('，') || '没有失败');
         c.rate(`${name}：有人撤离`, a.won, a.rounds, [0.5, 0.9]);
         c.rate(`${name}：高水平玩家自己撤离`, a.mine, a.rounds, [0.3, 0.75]);

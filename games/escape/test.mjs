@@ -18,7 +18,7 @@ const { Sim: Whole, HZ, idle, grounded, PIT } = await load('games/escape/src/sim
 // Without the time to get ready, which has its own part.
 const Sim = class extends Whole { constructor(seed, live, heroes, tide) { super(seed, live, heroes, tide, {}, 0); } };
 const { CAST, HEROES } = await load('games/escape/src/heroes.ts');
-const { STAGES, PAD, STEP, MAP_IDS, BARRED } = await load('games/escape/src/map.ts');
+const { STAGES, PAD, STEP, MAP_IDS, BARRED, STAND, SLIT } = await load('games/escape/src/map.ts');
 const { mapOf, WAY_COUNT, LENGTH } = await load('games/escape/src/maps.ts');
 
 // ---- rules ----
@@ -363,7 +363,7 @@ if (part('maps')) {
     for (let seed = 1; seed <= rounds; seed++) { const r = new Whole(seed * 7919, [], {}, undefined, undefined, undefined, id, way, 1); while (r.s.phase !== 'over' && r.s.tick < 4800 * HZ) r.step({}); ended += r.s.phase === 'over'; out += r.s.escaped; }
     check(`${name}: bots bring every round to an end, and some get away`, ended === rounds && out > 0, `${out} of ${12 * rounds}`);
   }
-  check('long maps take longer than short ones', MAP_IDS.every((id) => LENGTH[id].long === mapOf(id).plan.stages.reduce((n, s) => n + s.time, 0) > 150));
+  check('long maps take longer than short ones', MAP_IDS.every((id) => mapOf(id).stand || LENGTH[id].long === mapOf(id).plan.stages.reduce((n, s) => n + s.time, 0) > 150));
   {
     // Switches: each needs somebody, it runs down when left, and stays once it is full.
     const sim = on('offline', 0, 5, [0, 1, 2]), { rooms } = sim.stage, n = sim.s.people.length;
@@ -513,6 +513,44 @@ if (part('maps')) {
     for (let i = 0; i < 2 * HZ; i++) { calm(); sim.step({}); }
     check('until it is down and the way is free', sim.cell(x, y) === 0 && z.y < y, `${z.y.toFixed(0)}`);
     check('the copy takes the bar away too', (copy.take(JSON.parse(sim.save())), copy.cell(x, y) === 0));
+  }
+  {
+    // Maps to hold out in: nothing to reach, the time has to go by.
+    for (const id of MAP_IDS.filter((id) => mapOf(id).stand)) {
+      const sim = on(id, 0, 9), { rooms, vents, time } = sim.stage;
+      check(`${id}: every good place can be got to, and stood on`, sim.rooms.length === rooms.length && sim.rooms.every((f) => vents.every(([c, r]) => f.at(c * 40 + 20, r * 40 + 20) < 1e8)), sim.rooms.map((f) => vents.map(([c, r]) => f.at(c * 40 + 20, r * 40 + 20)).join('/')).join(' '));
+      check(`${id}: nobody begins inside of something`, sim.s.people.every((p) => sim.free(p.x, p.y, 13)));
+      check(`${id}: it takes four minutes, and the last one brings more ways in`, time === 240 && vents.some((v) => v[2] === 0.75) && vents.some((v) => !v[2]));
+    }
+    const sim = on('rack', 0, 5, [0, 1]), p = sim.s.people[0], { bars } = sim.stage;
+    while (sim.s.prep) sim.step({ 0: { ...idle(), ready: true }, 1: { ...idle(), ready: true } });
+    const fuse = sim.s.fuse;
+    sim.s.people.forEach((o, i) => { o.live = true; if (i) put(o, at(sim.stage.rooms[5])); });
+    const [x, y] = at(bars[0]), held = (n, on) => { for (let i = 0; i < n * HZ; i++) { sim.s.popups = []; sim.s.owed = 0; sim.step(on ? { 0: { ...idle(), use: true } } : {}); } };
+    put(p, [x, y - 50]); p.item = 'wall';
+    held(STAND.build * 0.6, true); held(0.3, false);
+    check('a door is not barred by half the time at it', fuse > 19 && sim.s.bars[0] === 0 && sim.s.built[0] > 0 && sim.cell(x, y) === 0);
+    held(STAND.build + 0.1, true);
+    check('holding on bars it, and keeps what is in the pocket', sim.s.bars[0] === STAND.hp && sim.cell(x, y) === 5 && p.item === 'wall', `${sim.s.bars}`);
+    const copy = Whole.load(sim.save());
+    check('a friend has the same bar', copy.cell(x, y) === 5);
+    sim.s.bars[0] = 1; sim.s.first = true; sim.step({});
+    check('once somebody has turned the time runs', sim.s.phase === 'hold');
+    const z = sim.s.people[1]; Object.assign(z, { human: false, live: false, hp: 1e6, turn: 0, down: 0 }); put(z, [x, y + 34]);
+    for (let i = 0; i < 3 * HZ && sim.s.bars[0]; i++) { sim.s.popups = []; p.ammo = 0; p.reload = 9; sim.step({}); }
+    check('clawed down it cannot be put up again at once', sim.s.bars[0] === 0 && sim.s.rest[0] > STAND.rest - 1 && sim.cell(x, y) === 0 && sim.door(p) !== 0, `${sim.s.bars[0]} ${sim.s.rest[0]}`);
+    put(z, [20 * 40, 12 * 40]); z.down = 99; sim.s.rest[0] = 0.01; put(p, [x, y - 50]); p.human = true; held(STAND.build + 0.2, true);
+    check('a while later it can', sim.s.bars[0] === STAND.hp);
+    // A slit.
+    const slit = sim.plan.props.find((q) => q.kind === 'slit' && q.w > q.h), [sx, sy] = at(slit);
+    put(p, [sx, sy - 60]);
+    check('shots and looks go through a slit, people do not', sim.cell(sx, sy) === SLIT && sim.sees(p, { x: sx, y: sy + 60 }) && !sim.clear(sx, sy, 13, 0, true));
+    // Nobody is saved by the others.
+    sim.s.people.forEach((o, i) => { o.live = true; o.human = i < 3; o.escaped = false; if (i > 2) o.down = 99; });
+    sim.s.done = 0.99999; held(0.1, false);
+    check('when the time is up whoever is still human has won, and nobody else', sim.s.phase === 'over' && sim.s.escaped === 3 && sim.s.people.every((o, i) => o.escaped === i < 3), `${sim.s.escaped}`);
+    const lost = on('desk', 0, 5, [0]); lost.s.prep = 0; lost.s.first = true; lost.s.people.forEach((o) => { o.human = false; }); lost.step({});
+    check('with everybody infected it ends before that', lost.s.phase === 'over' && lost.s.escaped === 0);
   }
 }
 
@@ -742,6 +780,29 @@ try {
       check(`${name}: and a level`, (await game.evaluate(() => window.__escape.sim.s.level)) === 0);
       await context.close();
     }
+  }
+  if (part('maps')) for (const [name, options] of [['keys', { viewport: { width: 1200, height: 750 } }], ['iPhone 13', devices['iPhone 13']]]) {
+    // Barring a door with the key, and with the button under the thumb.
+    const { page, game, context } = await open(options), phone = name !== 'keys';
+    const [dx, dy] = await game.evaluate(() => {
+      const e = window.__escape; e.go('rack', 'above'); document.querySelector('#ready').click();
+      const s = e.sim; for (let i = 0; i < 5; i++) s.step({ 0: { mx: 0, my: 0, aim: 0, ready: true } }); s.turn = () => {};
+      const q = s.stage.bars[0], p = s.s.people[0]; for (const o of s.s.people) if (o !== p) o.live = true;
+      Object.assign(p, { x: (q.c + 1.5) * 40, y: q.r * 40 - 30 }); p.ox = p.x; p.oy = p.y;
+      return [p.x, p.y];
+    });
+    await sleep(250);
+    const now = () => game.evaluate(() => ({ what: document.getElementById('what').textContent, hp: window.__escape.sim.s.bars[0], said: ['big', 'small'].map((k) => document.getElementById(k).textContent).join(' ') }));
+    const a = await now();
+    check(`${name}: next to a door the button says what it does, and a line how`, a.what === '架路障' && a.hp === 0 && (phone ? !/\[|按住/.test(a.said) : /按住.*架路障/.test(a.said)), JSON.stringify(a));
+    await page.screenshot({ path: `dist/out/90-escape-door-${phone ? 'phone' : 'keys'}.png` });
+    if (phone) {
+      const [x, y] = await game.evaluate(() => { const b = document.getElementById('use').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(2600); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else { await page.keyboard.down('e'); await sleep(2600); await page.keyboard.up('e'); }
+    check(`${name}: held down it bars the door`, (await now()).hp > 0, JSON.stringify([await now(), dx, dy]));
+    await context.close();
   }
   // Two parts, as it takes a while: the first five maps, and the rest.
   for (const [name, ids] of [['looks', MAP_IDS.slice(0, 5)], ['looks2', MAP_IDS.slice(5)]]) if (part(name)) {
