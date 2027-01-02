@@ -118,7 +118,7 @@ const parts = { quick: async () => {
   await page.context().close();
 }, add: async () => { // More of everything, turned and copied.
   const page = await open(DESK);
-  const ids = await page.evaluate(() => [...document.querySelectorAll('[data-make]')].map((b) => b.dataset.make).filter((i) => !/^(carpet|light)/.test(i))); for (const i of ids) await add(page, i);
+  const ids = await page.evaluate(() => [...document.querySelectorAll('#makeTabs button')].filter((b) => !b.hidden).flatMap((b) => { b.click(); return [...document.querySelectorAll('[data-make]')].filter((t) => !t.hidden).map((t) => t.dataset.make); }).filter((i) => !/^(carpet|light)/.test(i))); for (const i of ids) await add(page, i);
   const pics = await page.evaluate(async () => { const i = new Image(); i.src = 'art/decor.webp'; await i.decode(); return [i.width, i.height]; }); check('everything in the tray has its picture', pics[0] === ids.length * 192 && pics[1] === 128, pics.join());
   const base = await kept(page);
   check('everything in the tray can be added, where there is room', ids.length === 19 && base.more.length === 3 && base.decor.length === PLANTS + 15 && base.pillars.length === COLUMNS + 1 && !(await warned(page)), `${ids.length} ${JSON.stringify(base.more)} ${base.decor.length} ${await warned(page)}`);

@@ -183,12 +183,12 @@ if (part('title')) {
   const jobs = [];
   jobs.push(async () => { // Somebody who has never been here.
     const { page } = await open(DESK, 'zh-CN', undefined, { to: 'title', kept: null });
-    check('the first thing is the title, with eight things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,多人模式,自定义主页,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
+    check('the first thing is the title, with nine things to do', (await page.locator('#menu button').allInnerTexts()).join() === '进入大厅,多人模式,开游戏厅,自定义主页,全部游戏（单人）,Mod,记分牌,设置,退出' && await page.locator('#hallway').isHidden());
     const k = await kept(page);
     check('there is a name already', k.name.length > 1 && k.name.length <= 12, k.name);
-    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown');
     check('keyboard: the arrows go down the menu', await focus(page) === 'mods', await focus(page));
-    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
+    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp'); await page.keyboard.press('Enter');
     { const { page: web } = await open(DESK, 'en-US', undefined, { to: 'title', together: false }); await ready(web); await press(web, '#enter'); check('in a browser one plays alone', await web.locator('#solo').isVisible() && await web.locator('#multi').isHidden() && await web.locator('#together').isHidden()); await press(web, '#solo'); await web.evaluate(() => window.__hall.stand('bank')); await web.waitForSelector('#sign:not([hidden])'); await press(web, '#play'); check('and the help desk says where it goes with others', /computer or phone app/.test(await web.locator('#helpMeet').innerText()) && await web.locator('#meet').isHidden()); await web.context().close(); }
     check('keyboard: first it asks alone or together', await shows(page, '#modes') && await focus(page) === 'solo');
     await page.locator('#modes .name button').click();
@@ -347,7 +347,7 @@ if (part('title')) {
   });
   for (const kind of ['xbox', 'switch']) jobs.push(async () => {
     const { page, more: pad } = await open(DESK, 'en-US', (p) => plug(p, kind), { to: 'title' }), [yes, no] = kind === 'switch' ? ['east', 'south'] : ['south', 'east'];
-    await pad.press('down', 'down', 'down', 'down', 'down', 'down');
+    await pad.press('down', 'down', 'down', 'down', 'down', 'down', 'down');
     check(`${kind}: the cross goes down the menu`, await focus(page) === 'settings', await focus(page));
     await pad.press(yes, 'r1', 'r1');
     check(`${kind}: the shoulders turn the pages of the settings`, await page.locator('#tabs [aria-pressed=true]').innerText() === 'Controls');
@@ -932,6 +932,7 @@ if (part('den')) {
   await c.evaluate(() => document.getElementById('together').focus()); await pad.press('south'); await c.keyboard.type(code);
   const people = (p, n) => soon(p, (k) => document.querySelectorAll('#denList > :not(.free)').length === k, n);
   check('phone and gamepad: so does the code', await shows(b, '#den') && await shows(c, '#den') && (await Promise.all([a, b, c].map((p) => people(p, 3)))).every(Boolean), await text(a, '#denList'));
+  await a.evaluate(() => document.getElementById('ownShop').click()); check('with friends the shop of one’s own waits', await shows(a, '#den') && await a.locator('#books').isHidden() && !(await a.evaluate(() => document.body.classList.contains('shopkeeps'))));
   // Each picks.
   await a.keyboard.press('Enter'); await shows(a, '#shelf'); check('keys: one picks from the list, without what nobody can play together', await a.locator('#start').innerText().then((t) => /Pick this/.test(t)) && await a.evaluate(() => document.getElementById('go-city').hidden));
   await a.keyboard.press('Escape'); check('keys: Escape leads back into the room', await shows(a, '#den') && await people(b, 3));
