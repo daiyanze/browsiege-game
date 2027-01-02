@@ -1,5 +1,5 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `steady`, `title`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `steady`, `title`, `keys`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
@@ -398,6 +398,28 @@ if (part('title')) {
 }
 
 // Whether the dots below are there changes the room for the tiles, and that once changed back how many pages there are, for ever.
+// What has a key of its own shows it, no key is there twice, and pressing it does it, with the keys and with a gamepad.
+if (part('keys')) await Promise.all([false, true].map(async (pads) => {
+  const { page, more: pad } = await open(DESK, 'en-US', async (p) => (pads ? plug(p, 'xbox') : null), { to: 'title' }), name = pads ? 'gamepad' : 'keys';
+  const hit = async (key, button) => { if (pads) await pad.press(button); else await page.keyboard.press(key); await page.waitForTimeout(120); };
+  const here = () => page.evaluate(() => [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1)?.id);
+  const caps = () => page.evaluate(() => { const top = [...document.querySelectorAll('.screen:not([hidden]),.full:not([hidden])')].filter((e) => !e.inert && e.checkVisibility()).at(-1); return [...top.querySelectorAll('[data-cap],button .cap')].filter((e) => e.checkVisibility() && !e.closest('#askWay')).map((e) => e.dataset.cap ?? e.textContent).filter(Boolean); });
+  const clean = async (what) => { const all = await caps(), twice = all.filter((c, i) => all.indexOf(c) !== i && !/^(Esc|B)$/.test(c)); check(`${name}: no key is there twice ${what}`, all.length > 1 && !twice.length, JSON.stringify(all)); };
+  if (pads) await pad.press('down');
+  await clean('on the title');
+  const bare = await page.$$eval('#title button', (all) => all.filter((b) => b.checkVisibility() && !b.dataset.cap).map((b) => b.id));
+  check(`${name}: all of the title have one`, !bare.length, bare.join());
+  for (const [key, button, to] of [['KeyU', 'view', 'set'], ['KeyR', 'r1', 'board'], ['KeyB', 'r2', 'bank'], ['KeyL', 'west', 'shelf'], ['KeyY', 'north', 'shelf'], ['KeyT', 'l2', 'party'], ['KeyF', 'menu', 'modes']]) {
+    await hit(key, button); check(`${name}: ${key} or ${button} on the title leads to ${to}`, await here() === to, await here());
+    await clean(`on ${to}`);
+    if (to === 'modes') { const tint = () => page.$eval('#robe .tints [aria-pressed=true]', (b) => b.dataset.tint), was = await tint(); await hit('KeyB', 'r3'); check(`${name}: the next colour`, await tint() !== was); const n = () => page.$eval('#robe .name input', (i) => i.value), old = await n(); await hit('KeyV', 'l3'); check(`${name}: another name`, await n() !== old); }
+    if (to === 'set') { const l = () => page.evaluate(() => document.documentElement.lang), was = await l(); await hit('Digit1', 'l2'); check(`${name}: the first line goes one further`, await l() !== was); for (let i = 0; i < 8 && await l() !== was; i++) await hit('Digit1', 'l2'); }
+    await hit('Escape', 'east'); check(`${name}: and back`, await here() === 'title', await here());
+  }
+  await hit('KeyT', 'l2'); await hit('Digit1', 'north'); await page.waitForSelector('#den:not([hidden])'); await page.waitForTimeout(150);
+  await clean('in a room'); await hit('KeyG', 'menu'); check(`${name}: a game for the room`, await here() === 'shelf', await here());
+  await page.context().close();
+}));
 if (part('steady')) {
   const sizes = [360, 384, 393, 412, 430].flatMap((width) => Array.from({ length: 16 }, (_, i) => ({ width, height: 600 + i * 22 }))).concat([640, 740, 800, 915].flatMap((width) => [320, 340, 360, 384, 412].map((height) => ({ width, height }))));
   /** Which of the kinds in front do not come to rest at this size. */
