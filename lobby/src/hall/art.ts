@@ -3,7 +3,7 @@ import { FIELDS } from '../goods';
 import { icon } from '../wear/dress';
 import { REPEAT, YARNS, carpet, type Yarn } from '../../../shared/content/carpet';
 import { drawCoin } from '../../../shared/content/coin-words';
-import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, VACANT, W, brink, upright, type Zone } from './plan';
+import { ATRIUM, CUT, D, END, MID, MIDZ, PLACES, RINGS, SAYS, VACANT, W, brink, upright, type Zone, LOOK } from './plan';
 
 type Ctx = CanvasRenderingContext2D;
 export const FONT = 'Poster, system-ui, sans-serif';
@@ -235,12 +235,13 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
       }
     };
     const GOLD = '#e3b45c', DARK = '#3b1a26', WINE = '#7d2436', LIGHT = ['#f1e5d0', '#ecdec5', '#f5ebda', '#e8d8bd'];
+    const yarns = CARPETS[LOOK.carpet];
     g.fillStyle = '#1d0f22'; g.fillRect(left, top, wide, deep);
     // Every part has its own carpet, with two lines of gold along its edges.
-    ([[2, YARNS.west], [1, PLUM], [0, YARNS.east]] as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
+    ([[2, yarns.west], [1, yarns.middle], [0, yarns.east]] as [0 | 1 | 2, Yarn][]).forEach(([n, yarn]) => inside(n, () => {
       const z = Math.max(0, Math.floor(top / REPEAT) * REPEAT), x = Math.max(0, Math.floor(left / REPEAT) * REPEAT);
       carpet(g, x, z, left + wide - x, top + deep - z, yarn);
-      if (n === 1) for (const [s, other] of [[-1, YARNS.puzzle], [1, YARNS.sport]] as [number, Yarn][]) {
+      if (n === 1) for (const [s, other] of [[-1, yarns.puzzle], [1, yarns.sport]] as [number, Yarn][]) {
         // From where its first bay begins to the near end of the front row.
         const edge = (from: number): [number, number] => { const a = CUT[+(s > 0)]; return [MID + s * Math.sin(a) * from, MIDZ - Math.cos(a) * from]; };
         g.save(); g.beginPath(); g.moveTo(...edge(20)); g.lineTo(...edge(70)); g.lineTo(MID + s * 70, MIDZ - 30); g.lineTo(MID + s * 70, MIDZ + END + 1); g.lineTo(MID, MIDZ + END + 1); g.closePath(); g.clip();
@@ -290,7 +291,15 @@ export function floor(px: number, looks: Record<string, Look>, zones: Zones, [le
     inside(2, () => { g.strokeStyle = '#1b0d2226'; for (const l of [1.5, 3, 4.5]) { g.lineWidth = l; g.beginPath(); outline(g, 2); g.stroke(); } });
   });
 }
-const PLUM: Yarn = ['#4b2045', '#6d3762', '#dcae5c'];
+/** The sets of carpets one can choose from: the back row, the front row, the floor, and the corners of the small games and of the sports. The first is that of the house. */
+export const CARPETS: Record<'west' | 'middle' | 'east' | 'puzzle' | 'sport', Yarn>[] = [
+  { west: YARNS.west, middle: ['#4b2045', '#6d3762', '#dcae5c'], east: YARNS.east, puzzle: YARNS.puzzle, sport: YARNS.sport },
+  { west: ['#123352', '#24567f', '#9fd8ef'], middle: ['#15506b', '#2b7490', '#a5e3ee'], east: ['#1b3f7a', '#3763a6', '#b8d6f5'], puzzle: ['#0f5f66', '#26868c', '#a8ece0'], sport: ['#2f3b85', '#5261ad', '#c5cdf8'] },
+  { west: ['#1e3d2b', '#356247', '#d8c36a'], middle: ['#3d4a1f', '#637334', '#e0cc74'], east: ['#1f5138', '#3a7a56', '#e3c86a'], puzzle: ['#17494a', '#2f7070', '#dcc870'], sport: ['#5a4318', '#83662d', '#f0d27a'] },
+  { west: ['#6b2f5e', '#96508a', '#ffd6ea'], middle: ['#8a3a5e', '#b55f86', '#ffdfe9'], east: ['#a8456a', '#cf6f92', '#ffe6d9'], puzzle: ['#5a4390', '#8067b8', '#e9dcff'], sport: ['#a85a3c', '#cf8160', '#ffe7c9'] },
+  { west: ['#17141f', '#2c2738', '#c9a552'], middle: ['#231b2b', '#3b3047', '#c9a552'], east: ['#1b1b22', '#33333d', '#d8b45c'], puzzle: ['#14202c', '#263848', '#c9a552'], sport: ['#2a2018', '#44362a', '#d8b45c'] },
+  { west: ['#8a6a48', '#a98a63', '#fff0cf'], middle: ['#9a7350', '#ba9470', '#fff0cf'], east: ['#b08a5c', '#cda97c', '#fff6df'], puzzle: ['#6f8a86', '#8faaa5', '#fff6df'], sport: ['#a5683f', '#c68a60', '#fff0cf'] },
+];
 /** The edge of one of the parts, from its near end on the left around to the right. */
 function outline(g: Ctx, n: 0 | 1 | 2): void { const r = RINGS[n]; g.moveTo(MID - r.x, MIDZ + END); g.lineTo(MID - r.x, MIDZ); g.ellipse(MID, MIDZ, r.x, r.z, 0, Math.PI, Math.PI * 2); g.lineTo(MID + r.x, MIDZ + END); }
 /** A part by itself, for `evenodd`: a row without what is inside of it, or the floor of the hall. */
