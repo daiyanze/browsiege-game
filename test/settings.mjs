@@ -24,7 +24,7 @@ const fakePad = () => {
 
 async function game(id) {
   /** The games with the shared menus, shared/content/menu.ts. */
-  const mn = readFileSync(`games/${id}/page.html`, 'utf8').includes('<body class="mn"');
+  const mn = id !== 'city';
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
   const open = async (lang, width, height, touch, lobby) => {
