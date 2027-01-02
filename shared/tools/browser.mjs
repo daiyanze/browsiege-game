@@ -25,12 +25,17 @@ async function first({ soft, ...options }, open) {
   throw new Error('no browser: run `bunx playwright-core install chromium`, install Google Chrome, or give the path of one with CHROME=', { cause: why });
 }
 
-/** Pictures for a file take up to a quarter of the time of a test, so `bun run test` goes without, with NO_PICTURES=1. What a test looks at itself is still taken. */
+/** Pictures for a file take up to a quarter of the time of a test, so `bun run test` goes without, with NO_PICTURES=1. What a test looks at
+ *  itself is still taken. And GitHub's computers are slow and have no graphics card, so there a page is waited for three times as long. */
 async function plain(browser) {
-  if (!process.env.NO_PICTURES) return browser;
-  const page = await browser.newPage(), all = Object.getPrototypeOf(page), take = all.screenshot;
+  const slow = process.env.CI ? 3 : 1;
+  if (!process.env.NO_PICTURES && slow === 1) return browser;
+  const page = await browser.newPage(), all = Object.getPrototypeOf(page), { screenshot, setDefaultTimeout } = all;
   await page.close();
-  if (!all.plain) Object.assign(all, { plain: true, screenshot(o) { return o?.path ? Promise.resolve(Buffer.alloc(0)) : take.call(this, o); } });
+  if (all.plain) return browser;
+  all.plain = true;
+  if (process.env.NO_PICTURES) all.screenshot = function (o) { return o?.path ? Promise.resolve(Buffer.alloc(0)) : screenshot.call(this, o); };
+  all.setDefaultTimeout = function (ms) { return setDefaultTimeout.call(this, ms * slow); };
   return browser;
 }
 

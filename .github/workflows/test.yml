@@ -47,6 +47,12 @@ jobs:
       - uses: actions/cache@v4
         with: { path: ~/.cache/ms-playwright, key: "browser-${{ hashFiles('bun.lock') }}" }
       - run: bun install --frozen-lockfile
+      # What fits depends on the letters, and these are those that the pages were measured with. Without them there is no Chinese at all.
+      - name: Fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq -y fonts-inter fonts-wqy-zenhei fonts-dejavu-core fonts-liberation fonts-noto-color-emoji > /dev/null
+          sudo cp .github/fonts.conf /etc/fonts/conf.d/56-prefer-inter.conf && fc-cache -f
+          fc-match sans-serif; fc-match sans-serif:lang=zh-cn
       - env: { WHAT: "${{ github.event_name == 'pull_request' && format('--changed=origin/{0}', github.base_ref) || '' }}" }
         run: bun tools/test.mjs $WHAT --part=${{ matrix.part }}
       - id: name
