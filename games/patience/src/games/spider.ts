@@ -1,5 +1,6 @@
 // Ten columns of two decks. A whole suit from king to ace goes away. Piles: columns 0 to 9, stock 10, what is done 11 to 18.
 import { cards, down, last, range, rank, run, shift, shuffled, text, follows, up, type Card, type Kind, type Move, type Rules, type State } from '../kit';
+import { quick } from '../quick';
 
 const STOCK = 10, DONE = 11;
 const KINDS: Kind[] = [...Array(10).fill('col'), 'stock', ...Array(8).fill('gone')];
@@ -14,7 +15,7 @@ function clear(s: State, p: number): void {
 }
 
 export const spider: Rules = {
-  id: 'spider', modes: 3, cap: 60_000, beam: 60,
+  id: 'spider', modes: 3, cap: 60_000, quick,
   deal(no, mode) {
     const suits = SUITS[mode];
     const deck = range(8).flatMap((k) => cards(13).map((r) => suits[k % suits.length] * 13 + r + 52 * ((k / suits.length) | 0)));
@@ -66,6 +67,7 @@ export const spider: Rules = {
     if (this.legal(s, [STOCK, 0, STOCK], mode)) out.push([[STOCK, 0, STOCK]]);
     return out;
   },
+  // The search itself is in mind.ts, with the same moves and figures: change both.
   // The numbers were found by trying many: with them 60 at each depth win nearly every deal of one or two suits and a third with four.
   guess(s) {
     let g = 0;

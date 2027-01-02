@@ -435,7 +435,7 @@ bun run auto --list             # 游戏的编号
 
 ### 电脑的重活用 WebAssembly
 
-国际象棋、中国象棋、五子棋、红心大战、大老二、斗地主和红十的电脑要往后算很多步，这部分写在各款的 `src/mind.ts`，由引擎的 `bunx syndroo wasm` 编译成 `src/mind.wasm.ts`。
+国际象棋、中国象棋、五子棋、红心大战、大老二、斗地主和红十的电脑要往后算很多步，这部分写在各款的 `src/mind.ts`，由引擎的 `bunx syndroo wasm` 编译成 `src/mind.wasm.ts`。蜘蛛纸牌找赢法的部分也是这样（`games/patience/`）。
 
 - 改了 `mind.ts` 要重新编译：`bunx syndroo wasm games/<代号>/src/mind.ts`，两个文件一起提交。忘了的话，各款测试的 `wasm` 部分会不过。
 - 仍然写 TypeScript，但只用函数、数字和一块内存，不用对象和数组，写法见引擎文档“重的计算”。同一个文件也直接当 JavaScript 跑，浏览器不支持 WebAssembly 时就用它，做的决定一样。规则改了（包括 Mod 能改的数值），`rules.ts` 和 `mind.ts` 两边都要改。

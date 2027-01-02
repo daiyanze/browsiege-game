@@ -1,7 +1,8 @@
 // The patiences: the rules and the solver on their own, then the page.
-// Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `coins`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
+// Needs `bun build.mjs --patience` first. `rules`, `wasm`, `mouse`, `win`, `coins`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
 import { pick, rules, shut, to } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -13,8 +14,8 @@ let failures = 0;
 const only = process.argv[2];
 const part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const bundle = await build({ stdin: { contents: "export * from './games/patience/src/kit'; export * from './games/patience/src/games'; export * from './games/patience/src/solve'; export * from './games/patience/src/pool';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { GAMES, POOL, Search, copy, tidy, up, rank } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './games/patience/src/kit'; export * from './games/patience/src/games'; export * from './games/patience/src/solve'; export { mind } from './games/patience/src/quick'; export * from './games/patience/src/pool';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { GAMES, POOL, Search, mind, copy, tidy, up, rank } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const G = Object.fromEntries(GAMES.map((g) => [g.id, g]));
 const SIGNS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 /** `#` in front: face down. */
@@ -179,6 +180,40 @@ if (part('rules')) {
   }
   check('klondike: the same', said === 6 && lost === 6 && whole > 2, `${lost} of ${said}, ${whole} tried to the end`);
   check('a game it calls lost is lost', asked === 12 && sure === 12, `${sure} of ${asked}`);
+}
+
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/patience/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/patience/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the spider is solved in WebAssembly', mind.fast);
+  // The same search once more, out of the rules themselves: the 60 best after every move.
+  const slow = (g, start, mode, cap = g.cap) => {
+    const seen = new Set([g.key(start, mode)]); let row = [{ s: start, up: null, m: null }], n = 0, cut = false;
+    while (row.length) {
+      const next = [];
+      for (const x of row) {
+        if (g.won(x.s)) { const path = []; for (let y = x; y.up; y = y.up) path.unshift(y.m); return { can: true, n, path }; }
+        if (++n > cap) return { can: null, n, path: [] };
+        for (const m of g.tries(x.s, mode)) { const s = copy(x.s); for (const one of m) g.run(s, one, mode); const k = g.key(s, mode); if (!seen.has(k)) { seen.add(k); next.push({ s, up: x, m, h: g.guess(s, mode) }); } }
+      }
+      next.sort((a, b) => a.h - b.h); cut ||= next.length > 60; row = next.slice(0, 60);
+    }
+    return { can: cut ? null : false, n, path: [] };
+  };
+  const g = G.spider, told = ({ can, n, path }) => JSON.stringify([can, n, path]), starts = [];
+  for (let mode = 0; mode < 3; mode++) {
+    for (const no of [1, 2, 3]) starts.push([g.deal(no, mode), mode]);
+    // In the middle of a game, played without a thought.
+    const s = g.deal(20 + mode, mode); for (let i = 0; i < 40; i++) { const ms = g.tries(s, mode); if (!ms.length) break; for (const m of ms[(i * 7) % ms.length]) g.run(s, m, mode); } starts.push([s, mode]);
+  }
+  // Near the end, where it can also be sure that there is no way.
+  for (const piles of [['Ks Qs Js 10s 9s 8s 7s 6s 5s 4s 3s 2s', 'As'], ['#3s Ks', '4h'], ['Ks', 'Qh']]) { const s = put('spider', 2, piles); for (let i = piles[0].length > 9 ? 12 : 18; i < 19; i++) s.p[i] = upTo('s', 13); starts.push([s, 2]); }
+  let same = 0, plain = 0; const ends = new Set();
+  for (const [s, mode] of starts) { const a = slow(g, s, mode), b = solve(g, s, mode); mind.plainly = true; const c = solve(g, s, mode); mind.plainly = false; ends.add(String(a.can)); same += +(told(a) === told(b)); plain += +(told(b) === told(c)); }
+  check('the spider: the way found is the one by the rules, move for move', same === starts.length && ends.size > 1, `${same} of ${starts.length}, ends ${[...ends].join(' ')}`);
+  check('without WebAssembly it is the same', plain === starts.length, `${plain} of ${starts.length}`);
+  const x = new Search(g, g.deal(1, 0), 0), y = new Search(g, g.deal(2, 0), 0), X = told(solve(g, g.deal(1, 0), 0)), Y = told(solve(g, g.deal(2, 0), 0));
+  x.look(0); y.look(0); while (!x.look(20)); while (!y.look(20));
+  check('two searches at once do not get in the way of each other', told(x) === X && told(y) === Y);
 }
 
 const { chromium, devices } = createRequire('/')('playwright');
