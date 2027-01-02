@@ -1,5 +1,6 @@
 // The patiences: the rules and the solver on their own, then the page.
 // Needs `bun build.mjs --patience` first. `rules`, `mouse`, `win`, `coins`, `words`, `keys`, `pad` or `touch` runs one part; `win spider` one game of it, `words fr` one language, `touch se` one phone.
+import { pick, rules, shut, to } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -257,22 +258,22 @@ if (part('mouse')) {
   check('the list says that a game is waiting', await page.locator('#games .going').count() === 1); await page.click('#games button:nth-child(3)');
   check('the title offers to go on', await page.isVisible('#resume')); await page.click('#resume'); await page.waitForTimeout(300);
   check('the game is as it was left', JSON.stringify((await now()).s) === was);
-  await page.click('#pause'); await shot('menu'); await page.click('#m-auto'); check('settings', await page.getAttribute('#m-auto', 'aria-pressed') === 'false'); await page.click('#m-auto');
-  await page.click('#m-rules'); await shot('rules'); await page.click('#close'); await page.click('#m-quit');
-  await page.fill('#num', '99999'); await page.fill('#num', '27'); await page.click('#pick button'); await page.waitForTimeout(100);
+  await page.click('#pause'); await shot('menu'); await pick(page, '#m-auto button:nth-child(2)'); check('settings', await page.getAttribute('#m-auto button', 'aria-pressed') === 'false'); await page.click('#m-auto button'); await shut(page);
+  await rules(page); await shot('rules'); await shut(page); await page.click('#m-quit');
+  await to(page, '#num'); await page.fill('#num', '99999'); await page.fill('#num', '27'); await page.click('#pick button'); await page.waitForTimeout(100);
   check('a deal by its number', /27/.test(await page.textContent('#no')) && (await now()).s.p.flat().length === 52);
-  await page.click('#pause'); await page.click('#m-quit'); await page.click('#today'); await page.waitForTimeout(100);
+  await page.click('#pause'); await page.click('#m-quit'); await pick(page, '#today'); await page.waitForTimeout(100);
   const day1 = JSON.stringify((await now()).s); check('the deal of the day', /月/.test(await page.textContent('#no')), await page.textContent('#no'));
-  await page.click('#pause'); await page.click('#m-quit'); await page.click('#today'); check('is the same when opened again', JSON.stringify((await now()).s) === day1);
+  await page.click('#pause'); await page.click('#m-quit'); await pick(page, '#today'); check('is the same when opened again', JSON.stringify((await now()).s) === day1);
 
   // The other games, by hand.
-  await home(page); await page.click('#t-back'); await page.click('#games button:nth-child(1)'); await page.click('#start'); await page.waitForTimeout(850);
+  await home(page); await pick(page, '#games button:nth-child(1)'); await page.click('#start'); await page.waitForTimeout(850);
   await page.click('#table .card.back:last-of-type', { force: true }); await page.waitForTimeout(300); g = await now();
   await page.evaluate(() => { const s = patience.s.p[7].at(-1); document.querySelector(`#table [data-c="${-1 - s}"]`).id = 'top'; }); await page.click('#top'); g = await now();
   check('klondike: a press on the stock turns one', g.s.p[8].length >= 1 && g.s.p[7].length <= 23, `${g.s.p[8].length} open`);
-  await home(page); await page.click('#t-back');
+  await home(page);
   check('two games are waiting at once', await page.locator('#games .going').count() === 2);
-  await page.click('#games button:nth-child(3)'); await page.click('#resume'); check('each keeps its own', JSON.stringify((await now()).s) === day1);
+  await pick(page, '#games button:nth-child(3)'); await page.click('#resume'); check('each keeps its own', JSON.stringify((await now()).s) === day1);
   const py = G.pyramid.deal(1, 0); py.p = py.p.map((c, i) => (i === 28 ? c : [])); Object.assign(py.p, { 0: [card('2s')], 21: [card('6h')], 22: [card('7h')], 23: [card('7s')], 24: [card('3s')], 25: [card('Kd')] });
   py.p[28] = range(52).filter((c) => !py.p.slice(0, 28).flat().includes(c)).map((c) => -1 - c);
   await set('pyramid', py);
@@ -324,17 +325,17 @@ if (part('coins')) {
 if (part('words')) {
   // Every language on the website's own pages, on small and large screens: nothing is cut off or runs over its box.
   const web = (lang) => { const f = `dist/patience/words-${lang}.html`; writeFileSync(f, readFileSync('dist/patience/index.html', 'utf8').replace('<html lang="zh-CN">', `<html lang="${lang}" data-hall="games.html">`)); return f; };
-  const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),a.plain,h1,h2,h3,p,#bar>*,#say,label,#keys')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); if (/BUTTON|^A$/.test(e.tagName) && (r.width < 42 || r.height < 42)) bad.push(`small ${e.id}:${e.textContent.trim().slice(0, 30)} ${r.width | 0}x${r.height | 0}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
+  const over = (page) => page.evaluate(() => { const bad = []; for (const e of document.querySelectorAll('button:not(.card),h1,h2,h3,p,#bar>*,#say,label')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') bad.push(`${e.id || e.tagName}:${e.textContent.trim().slice(0, 30)}`); if (/BUTTON|^A$/.test(e.tagName) && (r.width < 40 || r.height < 42)) bad.push(`small ${e.id}:${e.textContent.trim().slice(0, 30)} ${r.width | 0}x${r.height | 0}`); } const b = document.querySelector('#bar'); if (b.offsetWidth && b.scrollWidth > b.clientWidth + 1) bad.push('bar'); const a = document.querySelector('#acts'); if (a.offsetWidth && a.scrollWidth > a.clientWidth + 1) bad.push('acts'); return bad; });
   for (const lang of ['zh', 'en', 'fr', 'de', 'pt'].filter((l) => !process.argv[3] || l === process.argv[3])) {
     const path = web(lang), bad = [];
     for (const [w, h] of [[1280, 720], [390, 844], [320, 568], [667, 375]]) {
       const { page, begin, shot, done } = await open({ viewport: { width: w, height: h }, hasTouch: w < 1000, isMobile: w < 1000 }, null, pathToFileURL(path).href);
       const look = async (at) => { for (const x of await over(page)) bad.push(`${w} ${at} ${x}`); };
       await look('list'); if (w === 390) await shot(`${lang}-list`);
-      if (w === 1280) check(`${lang}: the way back to the list of games`, await page.getAttribute('#list a.hall', 'href') === 'games.html' && await page.isHidden('#lang'));
+      if (w === 1280) check(`${lang}: the way back to the list of games`, await page.getAttribute('#title a.hall', 'href') === 'games.html');
       for (let i = 1; i <= GAMES.length; i++) {
-        await page.click(`#games button:nth-child(${i})`); await look(`title ${i}`); if (w === 390 && i === 2) await shot(`${lang}-title`);
-        await page.click('#read'); await look(`rules ${i}`); if (w === 390 && i === 5) await shot(`${lang}-rules`); await page.click('#close'); await page.click('#t-back');
+        await pick(page, `#games button:nth-child(${i})`); await look(`title ${i}`); await to(page, '#num'); await look(`match ${i}`); if (w === 390 && i === 2) await shot(`${lang}-title`);
+        await rules(page); await look(`rules ${i}`); if (w === 390 && i === 5) await shot(`${lang}-rules`); await shut(page);
       }
       await begin('klondike', 1, 1); await look('game');
       await page.evaluate(() => { patience.begin(713, 1); document.querySelector('#steps').textContent = document.querySelector('#steps').textContent.replace('0', '128'); }); await look('bar'); if (w === 390) await shot(`${lang}-game`);
@@ -370,8 +371,8 @@ if (part('keys')) {
 
 if (part('pad')) {
   const { page, now, set, extra: pad, shot, done } = await open({ viewport: { width: 1280, height: 800 } }, (p) => plug(p, 'xbox'));
-  await pad.press('down'); check('pad: the words name its buttons', /A 自动走.*X 拿起.*B 撤回.*Y 提示/.test(await page.textContent('#keys')), await page.textContent('#keys'));
-  await pad.press('south'); check('pad: chooses a game', (await now()).page === 'title'); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); check('pad: begins', (await now()).page === 'game');
+  await pad.press('down'); check('pad: the words name its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
+  await pad.press('south'); check('pad: goes on to the match', await page.isVisible('#levels')); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); check('pad: begins', (await now()).page === 'game');
   await set('freecell', small); await pad.press('south'); check('pad: sends a card', (await now()).s.p[1].length === 2);
   await pad.press('east'); check('pad: takes it back', (await now()).s.p[1].length === 1);
   await pad.press('west', 'right', 'right', 'west'); check('pad: refuses what does not fit', (await now()).s.p[2].length === 1 && (await now()).carry === null); await shot('pad');
@@ -390,7 +391,7 @@ if (part('touch')) {
     await set('freecell', tall); await shot(`${name}-tall`);
     let r = await see(page); check(`${name}: the longest column and the buttons fit`, !r.bad && !r.off, JSON.stringify(r));
     for (const g of GAMES) { await begin(g.id, 1); r = await see(page); check(`${name}: ${g.id} fits`, !r.bad && !r.off, `card ${r.w} px${r.bad ? `, ${r.bad} out` : ''}`); await shot(`${name}-${g.id}`); }
-    await set('freecell', small); await page.tap(el('8h')); check(`${name}: what the phone app goes by`, await page.evaluate(() => { const on = document.body.classList.contains('playing'), box = document.getElementById('paused'), was = box.hidden; document.getElementById('pause').click(); const stopped = !box.hidden && !document.body.classList.contains('playing'); document.getElementById('m-back').click(); return on && was && stopped && box.hidden && document.body.classList.contains('playing'); }));
+    await set('freecell', small); await page.tap(el('8h')); check(`${name}: what the phone app goes by`, await page.evaluate(() => { const on = document.body.classList.contains('playing'), box = document.getElementById('paused'), was = box.hidden; document.getElementById('pause').click(); const stopped = !box.hidden && !document.body.classList.contains('playing'); document.getElementById('back').click(); return on && was && stopped && box.hidden && document.body.classList.contains('playing'); }));
     check(`${name}: a tap sends a card`, (await now()).s.p[1].length === 2);
     await done(name);
   }

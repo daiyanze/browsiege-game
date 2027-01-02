@@ -71,7 +71,6 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 /* ---- pages over it ---- */
 [aria-pressed=true].plain:not(.set){background:var(--k);color:#fff}
 .coin{display:inline-flex;align-items:center;gap:.4em}.coin svg{width:1.35em;height:1.35em;flex:none}#got{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 1.2em}
-@media(hover:none){body:not(.gamepad) #keys{display:none}}
 .tint{display:inline-block;width:1.1em;height:1.1em;margin-right:.45em;border:2px solid var(--k);border-radius:50%;background:var(--bg);vertical-align:-.2em}
 #ends{display:grid;gap:7px;width:min(480px,100%)}
 .mn .end{display:grid;grid-template-columns:1.4em 44px 1fr auto;align-items:center;gap:12px;padding:3px 18px 3px 14px;border-radius:12px;background:#ffffff1c;text-align:left;font-size:18px}.end i{font-weight:900;font-size:22px}.end img:not(.coins img){width:40px;height:47px}.mn .end.mine{background:var(--sun);color:var(--k)}
@@ -107,7 +106,7 @@ kbd{font:inherit;font-size:13px;font-weight:800;padding:0 .5em;border-radius:.5e
 #pay,#rank{display:none}#note{font-size:13px;margin:3px 0}
 #rivs{gap:6px;margin:0;align-self:center;width:100%;--v:min(3vw,(100dvh - 236px)/3,24px)}.riv .who{font-size:12px;padding:1px 4px;margin-top:-3px;z-index:1;border-radius:8px;width:100%}.mm{border-width:3px;border-top-width:5px;border-radius:6px}.mm .reels{gap:1px;grid-template-columns:repeat(3,calc(var(--v)*1.1))}.animal{height:clamp(38px,calc(100dvh - 300px),58px);margin-top:-2px}.riv em{font-size:12px;border-width:2px;padding:0 5px;bottom:62px}
 #acts{margin:0;gap:7px}#acts button{min-height:58px;border-width:4px;border-radius:13px;padding:2px 4px}#acts strong{font-size:16px}#acts small{font-size:12px;gap:.5em}
-#ends{grid-template-columns:1fr 1fr;width:min(640px,100%)}.end img:not(.coins img){width:28px;height:33px}.mn .end{padding:1px 12px;font-size:15px}
+#ends{grid-template-columns:minmax(0,1fr);width:min(640px,100%)}.end img:not(.coins img){width:28px;height:33px}.mn .end{padding:1px 12px;font-size:15px}
 }
 @media(orientation:landscape) and (max-height:500px) and (max-width:700px){#cash>img,.riv .who b,#tabs svg{display:none}#cash{font-size:14px}#bar{gap:5px}#acts strong{font-size:14px;letter-spacing:-.02em}#acts small{font-size:11px;gap:.35em}#acts{gap:5px}#tabs button{font-size:12px!important}#rivs{gap:4px;--v:min(3vw,15px)}.animal{height:32px}#note{font-size:12px}#say{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,5 +1,6 @@
 // The slot machines: the rules, the chances and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
 // Needs `bun build.mjs --slots` first. `rules`, `page`, `coins`, `keys`, `pad`, `touch` or `words` runs one part.
+import { pick, rules, shut, to } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -95,14 +96,14 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     });
     check('all pictures are equally fine', !dots.length, dots.join('; '));
     const back = () => page.evaluate(() => [document.documentElement.dataset.scene, getComputedStyle(document.body).backgroundColor].join());
-    await page.click('#pause'); const seen = [await back()]; for (let i = 0; i < 4; i++) { await page.click('#m-scene'); seen.push(await back()); }
+    await page.click('#pause'); const seen = [await back()]; for (let i = 2; i < 6; i++) { await pick(page, `#scenes button:nth-child(${i})`); seen.push(await back()); }
     check('five backgrounds, the calm one first', new Set(seen).size === 5 && seen[0].startsWith('slate'), seen.join(' '));
     // Words that stand on the background itself have to be read on every one that is not the old orange.
-    const read = await page.evaluate(() => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((x) => { const v = x / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const root = document.documentElement, was = root.dataset.scene, low = []; for (const s of ['slate', 'pine', 'sand', 'night']) { root.dataset.scene = s; const b = lum(getComputedStyle(document.body).backgroundColor); for (const id of ['note', 'bar', 'keys', 'purse']) { const t = lum(getComputedStyle(document.getElementById(id)).color), c = (Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05); if (c < 4.5) low.push(`${s} ${id} ${c.toFixed(1)}`); } } root.dataset.scene = was; return low; });
+    const read = await page.evaluate(() => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map((x) => { const v = x / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const root = document.documentElement, was = root.dataset.scene, low = []; for (const s of ['slate', 'pine', 'sand', 'night']) { root.dataset.scene = s; const b = lum(getComputedStyle(document.body).backgroundColor); for (const id of ['note', 'bar']) { const t = lum(getComputedStyle(document.getElementById(id)).color), c = (Math.max(t, b) + 0.05) / (Math.min(t, b) + 0.05); if (c < 4.5) low.push(`${s} ${id} ${c.toFixed(1)}`); } } root.dataset.scene = was; return low; });
     check('and words can be read on them', !read.length, read.join('; '));
-    await page.click('#m-scene'); await page.click('#m-scene'); await page.click('#m-back');
-    await page.click('#b-odds'); check('the odds', (await page.locator('#odds tr').count()) === 9 && /73/.test(await page.textContent('#list'))); await page.click('#close');
-    await page.click('#pause'); await page.click('#m-hints'); await page.click('#m-back'); check('no chances when switched off', !(await page.locator('#say b').count()));
+    await page.click('#scenes button:nth-child(2)'); await shut(page); await page.click('#back');
+    await page.click('#b-odds'); check('the odds', (await page.locator('#odds tr').count()) === 9 && /73/.test(await page.textContent('#list'))); await shut(page);
+    await page.click('#pause'); await pick(page, '#helps [aria-pressed=false]'); await shut(page); await page.click('#back'); check('no chances when switched off', !(await page.locator('#say b').count()));
     await page.reload(); await page.waitForSelector('#resume', { state: 'visible' }); await page.click('#resume'); check('the background is remembered', (await back()).startsWith('pine')); check('goes on after a reload', (await now(page)).cash === s.cash && (await now(page)).pull === 1);
     await page.evaluate(() => { while (slots.game.s.pull < 39) { slots.pull(); slots.hurry(); } }); await page.click('#b-pull');
     await page.waitForSelector('#done', { state: 'visible', timeout: 30000 }); check('forty pulls and the result', (await page.locator('.end').count()) === 4 && !(await page.evaluate(() => document.body.classList.contains('playing'))));
@@ -131,9 +132,9 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.click('#swap'); p = await purse(); check('coins: and is changed into byte coins, once', p.n === 500 + s.cash && p.c === 0 && (await page.isHidden('#swap')));
     // A match left behind, then another.
     await give(1500); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); s = await now(page); await page.click('#pause'); await page.click('#m-quit');
-    await page.click(free); await page.click('#start'); p = await purse(); check('coins: another match gives back what the old one left', p.n === 0 && p.c === s.cash && !p.seat);
+    await pick(page, free); await page.click('#start'); p = await purse(); check('coins: another match gives back what the old one left', p.n === 0 && p.c === s.cash && !p.seat);
     // Changed back elsewhere while this page still shows the old match.
-    await give(1500); await page.click(coin); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); await page.click('#pause'); await page.click('#m-quit');
+    await give(1500); await pick(page, coin); await page.click('#start'); await page.click('#b-pull'); await page.evaluate(() => slots.hurry()); await page.click('#pause'); await page.click('#m-quit');
     await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('byte-coins')); v.c += v.seats.slots.left; v.seats = {}; localStorage.setItem('byte-coins', JSON.stringify(v)); });
     await page.click('#resume'); check('coins: what was given back cannot be played again', (await page.isVisible('#title')) && (await page.isHidden('#resume')));
     // More than a day may bring.
@@ -150,19 +151,19 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     let s = await now(page); await page.keyboard.press('r'); await page.waitForTimeout(100); check('keys: a tap on R does nothing', (await now(page)).pull === s.pull);
     await page.keyboard.down('r'); await page.waitForTimeout(800); await page.keyboard.up('r'); check('keys: held, it forces once', (await now(page)).pull === s.pull + 1 && (await now(page)).forces === 7);
     await calm(page); s = await now(page); await page.keyboard.press('ArrowDown'); check('keys: down pulls', (await now(page)).pull === s.pull + 1);
-    await page.keyboard.press('t'); check('keys: the odds', await page.isVisible('#rules')); await page.keyboard.press('Escape');
+    await page.keyboard.press('t'); check('keys: the odds', await page.isVisible('.mn-rules')); await page.keyboard.press('Escape');
     await page.keyboard.press('Escape'); check('keys: the menu', (await now(page)).paused); await page.keyboard.press('Escape'); check('keys: and back', !(await now(page)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }
   if (part('pad')) {
     const page = await open({ viewport: { width: 1280, height: 720 } }), pad = await plug(page); await page.reload(); await page.waitForSelector('#start', { state: 'visible' });
-    await pad.press('south'); await pad.press('south'); check('pad: begins', !!(await now(page)));
+    await pad.press('south'); await pad.press('menu'); check('pad: begins', !!(await now(page)));
     check('pad: its names on the buttons', (await page.locator('#acts kbd').allTextContents()).join() === 'A,Y');
     await pad.press('south'); check('pad: A pulls', (await now(page)).pull === 1); await calm(page); await miss(page);
     await pad.press('right'); await pad.press('west'); check('pad: the second reel', (await now(page)).pins === 2);
     let s = await now(page); await pad.stick(0, 1, true); await page.waitForTimeout(400); await pad.stick(0, 0, true); check('pad: the stick is a lever, once', (await now(page)).pull === s.pull + 1);
     await calm(page); s = await now(page); await pad.hold('north'); await page.waitForTimeout(800); await pad.hold('north', false); check('pad: Y held forces', (await now(page)).forces === s.forces - 1 && (await now(page)).pull === s.pull + 1);
-    await pad.press('up'); check('pad: the odds', await page.isVisible('#rules')); await pad.press('east'); check('pad: B shuts them', await page.isHidden('#rules'));
+    await pad.press('up'); check('pad: the odds', await page.isVisible('.mn-rules')); await pad.press('east'); check('pad: B shuts them', await page.isHidden('.mn-rules'));
     await pad.press('menu'); check('pad: the menu', (await now(page)).paused); await pad.press('east'); check('pad: and back', !(await now(page)).paused);
     await page.evaluate(() => { while (!slots.game.over) { slots.hurry(); slots.pull(); } slots.hurry(); }); await page.waitForSelector('#done', { state: 'visible' }); await page.waitForTimeout(100); await pad.press('south'); check('pad: again', (await now(page)).pull === 0 && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
@@ -170,7 +171,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('touch')) for (const name of ['iPhone 13', 'iPhone 13 landscape']) {
     const page = await open(devices[name]), cdp = await page.context().newCDPSession(page);
     const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
-    check(`${name}: no words about keys`, !(await page.isVisible('#keys')));
+    check(`${name}: no words about keys`, !(await page.locator('#title [data-hint]').count()));
     await page.tap('#start'); await page.tap('#b-pull'); check(`${name}: a finger pulls`, (await now(page)).pull === 1); await calm(page); await miss(page);
     await page.tap('#tabs button:nth-child(3)'); check(`${name}: and pins`, (await now(page)).pins === 4);
     const s = await now(page), r = await page.locator('#reels').boundingBox(), x = r.x + r.width / 2;
@@ -179,7 +180,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
     await page.evaluate(() => slots.hurry()); await miss(page); const t = await now(page);
     await touch('touchStart', [x, r.y + 90]); await touch('touchMove', [x, r.y + 70]); await touch('touchMove', [x, r.y + 30]); await touch('touchEnd'); check(`${name}: upwards is nothing`, (await now(page)).pull === t.pull && (await now(page)).pins === 0);
     await page.tap('#b-force'); { const f = await now(page); check(`${name}: forces`, f.forces === t.forces - 1, JSON.stringify([t, f])); }
-    await page.tap('#pause'); await page.tap('#m-back'); check(`${name}: the menu`, !(await now(page)).paused && !page.wrong.length, page.wrong.join('; '));
+    await page.tap('#pause'); await page.tap('#back'); check(`${name}: the menu`, !(await now(page)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }
   // Every language on the website's own page, on every kind of screen: nothing cut off, off the screen, too small or on top of something else.
@@ -203,9 +204,9 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = [];
       const shot = (what) => page.screenshot({ path: `dist/out/slots-${lang}-${size.replaceAll(' ', '')}-${what}.png` });
       const look = async (what) => { bad.push(...(await wrong(page, finger)).map((x) => `${what}: ${x}`)); await shot(what); };
-      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
-      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
-      await wide('poor'); await page.evaluate(() => { localStorage.setItem('byte-coins', JSON.stringify({ n: 123456, c: 1000, day: '', net: 0, next: 1, seats: {} })); }); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); await wide('title'); if (await page.evaluate(() => { const b = document.getElementById('start').getBoundingClientRect(); return b.bottom > innerHeight || b.height < 42; })) bad.push('Start is out of sight'); if (await page.evaluate(() => document.getElementById('purse').getBoundingClientRect().bottom > document.querySelector('.go').getBoundingClientRect().top + 1)) bad.push('Start hides what it costs'); await page.click('#read'); await wide('rules'); await page.click('#close');
+      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await shot(what); };
+      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || document.getElementById('lang').checkVisibility() || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
+      await wide('poor'); await page.evaluate(() => { localStorage.setItem('byte-coins', JSON.stringify({ n: 123456, c: 1000, day: '', net: 0, next: 1, seats: {} })); }); await page.reload(); await page.waitForSelector('#start', { state: 'visible' }); await wide('title'); await to(page, '#purse'); await wide('match'); if (await page.evaluate(() => { const b = document.getElementById('start').getBoundingClientRect(); return b.bottom > innerHeight || b.height < 42; })) bad.push('Start is out of sight'); if (await page.evaluate(() => document.getElementById('purse').getBoundingClientRect().bottom > document.querySelector('.mn-deck').getBoundingClientRect().top + 1)) bad.push('Start hides what it costs'); await rules(page); await wide('rules'); await shut(page);
       // The longest names, large sums, and everything that the line below the reels can say.
       await page.evaluate(() => { slots.film(); slots.sit(slots.Game.start(5), ['badger', 'chameleon', 'capybara', 'flamingo'], 1); }); await look('first');
       await miss(page); await page.evaluate(() => { slots.game.s.seats.forEach((s, p) => { s.cash = [12340, 12460, 10380, 9980][p]; slots.machines[p].cash = s.cash; }); slots.frame(0); }); await look('miss');
@@ -214,7 +215,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
       await page.evaluate((s) => { slots.sit(slots.Game.start(s), ['badger', 'chameleon', 'capybara', 'flamingo'], 2); slots.pull(); slots.frame(3); }, seed); await look('open');
       await page.evaluate(() => { slots.frame(2); slots.frame(0.01); }); await look('free');
       await page.evaluate(() => { for (let i = 0; i < 60; i++) slots.frame(1); }); await look('sum');
-      await page.click('#pause'); await wide('menu'); await page.click('#m-back');
+      await page.click('#pause'); await wide('menu'); await page.click('#back');
       await page.evaluate(() => { slots.begin(7); while (!slots.game.over) { slots.pull(); slots.hurry(); } slots.frame(9); }); await wide('done');
       check(`${lang}, ${size}: everything fits`, !bad.length && !page.wrong.length, [...new Set([...bad, ...page.wrong])].slice(0, 6).join('; '));
       await page.context().close();

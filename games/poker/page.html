@@ -106,7 +106,6 @@ em.new{animation:pop .18s ease-out}
 #range::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;margin-top:-11px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0006}
 #range::-moz-range-thumb{width:32px;height:32px;border:0;border-radius:50%;background:#fff}
 /* ---- pages over it ---- */
-@media(hover:none){body:not(.gamepad) #keys{display:none}}
 #notes{border-collapse:collapse;width:min(620px,100%);font-weight:700}#notes :is(td,th){padding:3px 8px;text-align:right;font-variant-numeric:tabular-nums}#notes :is(td,th):first-child{text-align:left}
 #notes th{font-size:14px;font-weight:600;color:#cfd8ff;line-height:1.2;vertical-align:bottom}#notes tr+tr{border-top:1px solid #ffffff2b}#notes img{width:32px;height:37px;margin-right:8px;vertical-align:middle;image-rendering:pixelated}#notes .out{opacity:.5}
 #ends{display:grid;gap:7px;width:min(480px,100%)}
@@ -136,7 +135,7 @@ html:lang(de) #four button,html:lang(fr) #four button,html:lang(pt) #four button
 .who>u,#mine u{width:20px;height:20px;font-size:12px}.who>u{left:-4px;bottom:-6px}
 #middle{top:calc(1.5cqh + var(--a) + 5px);gap:3px;width:50cqw;--c:min(9cqw,17cqh,58px)}#pot{font-size:14px;padding:0 11px}#say{font-size:13px;line-height:1.3}#say.win div{padding:0 8px;border-radius:7px}
 #me{bottom:1.5cqh;gap:7px;width:98cqw}#hand{gap:4px;--c:min(10cqw,19cqh,64px)}#stack{font-size:16px;padding:1px 9px;border-radius:9px}#mine{gap:3px}#help{font-size:12px;padding:3px 8px;border-radius:9px;line-height:1.3}.odds b{font-size:15px}
-#ends{grid-template-columns:1fr 1fr;width:min(640px,100%)}.end img{width:28px;height:33px}.end{padding:1px 12px;font-size:15px}
+#ends{grid-template-columns:minmax(0,1fr);width:min(640px,100%)}.end img{width:28px;height:33px}.end{padding:1px 12px;font-size:15px}
 }
 @media(orientation:landscape) and (max-width:620px){#felt{inset-inline:14cqw}.seat{--c:21px}.who b,.who .coins{font-size:12px}.who b.long{font-size:10.500px}.seat em{font-size:11px;padding:0 5px}html:lang(de) #four button{font-size:11.500px;letter-spacing:-.05em;padding:0 1px}}
 @media(orientation:landscape) and (max-height:340px){#four button{min-height:44px}#b-go{height:95px}#acts{gap:5px;padding-top:4px;padding-bottom:calc(5px + var(--b))}#size,#four{gap:4px 6px}}

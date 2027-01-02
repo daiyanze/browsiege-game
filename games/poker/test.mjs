@@ -1,5 +1,6 @@
 // Texas hold'em: the hands, the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
 // Needs `bun build.mjs --poker` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch`, `purse` or `words` runs one part.
+import { pick, rules, settings, shut, to } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -242,7 +243,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     const paint = () => page.evaluate(() => { const c = document.getElementById('under'), f = document.getElementById('felt').getBoundingClientRect(), t = document.getElementById('table').getBoundingClientRect(), d = c.width / t.width, at = (x, y) => [...c.getContext('2d').getImageData((f.x - t.x + x) * d, (f.y - t.y + y) * d, 1, 1).data].slice(0, 3); return { wood: at(f.width / 2, f.height - 17), cloth: at(f.width * 0.5, f.height * 0.62) }; });
     await page.waitForTimeout(700);
     const green = await paint();
-    await page.click('#pause'); await page.click('#m-look'); await page.click('#cloths [data-v=red]'); await page.click('#woods [data-v=maple]'); await page.click('#l-close'); await page.click('#m-back');
+    await page.click('#pause'); await pick(page, '#cloths [data-v=red]'); await pick(page, '#woods [data-v=maple]'); await shut(page); await page.click('#back');
     await page.waitForTimeout(200);
     const red = await paint();
     check('cloth and wood can be chosen', green.cloth[1] > green.cloth[0] && red.cloth[0] > red.cloth[1] * 1.5 && red.wood[0] > green.wood[0] * 1.4, JSON.stringify([green, red]));
@@ -272,16 +273,16 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
     await page.click('#pause');
     check('the menu stops the game and knows the others', (await now(page)).paused && (await page.locator('#notes tr').count()) === 7 && /33%/.test(await page.textContent('#notes')));
-    await page.click('#m-help'); await page.click('#m-back');
+    await pick(page, '#helps [aria-pressed=false]'); await shut(page); await page.click('#back');
     check('the helper can be switched off', !(await page.isVisible('#help')));
-    await page.click('#pause'); await page.click('#m-rules');
+    await page.click('#pause'); await rules(page);
     check('the rules say who plays how', (await page.locator('#list .foe img').count()) === 5);
-    await page.click('#close'); await page.click('#m-back');
+    await shut(page); await page.click('#back');
     const drawn = await page.evaluate(() => Array.from({ length: 60 }, () => { poker.begin(); return JSON.parse(localStorage.getItem('poker')).table.who.slice(1); }));
     const came = new Set(drawn.flat().map((w) => w.hero));
     check('every game has five others by chance, each with its own way', drawn.every((w) => new Set(w.map((x) => x.hero)).size === 5 && new Set(w.map((x) => x.style)).size === 5) && !came.has('badger') && came.size > 30 && new Set(drawn.map((w) => w.find((x) => x.style === 'rock').hero)).size > 15, `${came.size}`);
     await stage(page, FULL, FLOP);
-    await page.click('#pause'); await page.click('#m-help'); await page.click('#m-quit');
+    await page.click('#pause'); await pick(page, '#helps [aria-pressed=false]'); await shut(page); await page.click('#m-quit');
     const was = await page.evaluate(() => JSON.parse(localStorage.getItem('poker')).table.s.hole.join());
     await page.reload();
     await page.click('#resume');
@@ -339,7 +340,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await page.goto(url);
     await page.waitForTimeout(300);
     await pad.press('up');
-    check('pad: the title names its buttons', /B 弃牌，A 跟注，Y 加注.*按住 X/.test(await page.textContent('#keys')), await page.textContent('#keys'));
+    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
     await page.evaluate(() => document.getElementById('start').focus());
     await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, FULL, FIRST); await pad.frames(2);
@@ -370,7 +371,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
     const spot = async (sel, x = 0.5) => { const b = await f.locator(sel).boundingBox(); return [b.x + b.width * x, b.y + b.height / 2]; };
     const tap = async (sel) => { await touch('touchStart', await spot(sel)); await touch('touchEnd'); await page.waitForTimeout(60); };
-    check(`${name}: no words about keys`, !(await f.isVisible('#keys')));
+    check(`${name}: no words about keys`, !(await f.locator('#title [data-hint]').count()));
     await tap('#start'); check(`${name}: a finger starts`, (await now(f))?.hand === 1);
     await stage(f, FULL, FIRST);
     const s = await now(f), at = await spot('#range', 0.2), end = await spot('#range', 0.7);
@@ -381,7 +382,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await stage(f, FULL, FLOP); await tap('#b-all'); const one = await now(f); await tap('#b-all'); check(`${name}: two touches for everything`, one.mine > 0 && (await now(f)).mine === 0);
     await stage(f, FULL, FIRST); await tap('#b-fold'); await tap('#b-go'); check(`${name}: folds and skips`, (await now(f)).end);
     await tap('#view'); check(`${name}: the view`, !(await f.evaluate(() => poker.look.tilt)));
-    await tap('#pause'); await tap('#m-look'); await tap('#cloths [data-v=blue]'); check(`${name}: the cloth`, (await f.evaluate(() => poker.look.cloth)) === 'blue'); await tap('#l-close'); await tap('#m-back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
+    await tap('#pause'); await tap('#paused [data-opens=settings]'); await to(f, '#cloths [data-v=blue]'); await tap('#cloths [data-v=blue]'); check(`${name}: the cloth`, (await f.evaluate(() => poker.look.cloth)) === 'blue'); await tap('#settings [data-do=close]'); await tap('#back'); check(`${name}: the menu`, !(await now(f)).paused && !page.wrong.length, page.wrong.join('; '));
     await page.context().close();
   }));
 
@@ -414,7 +415,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await end(page, true); a = await own(page);
     check('purse: who wins takes all home', a.c === 12000 && a.left === null && /12,000/.test(await page.textContent('#paid')), JSON.stringify(a));
     await page.screenshot({ path: 'dist/out/poker-paid.png' });
-    check('purse: the button to change them is as big as the others', await page.evaluate(() => { const h = (id) => document.getElementById(id).getBoundingClientRect(); return h('swap').height <= h('again').height + 8 && h('swap').bottom <= h('again').top; }));
+    check('purse: the button to change them is as big as the others', await page.evaluate(() => { const h = (id) => document.getElementById(id).getBoundingClientRect(); return h('swap').height <= h('again').height + 8 && h('swap').top >= h('again').bottom; }));
     await page.click('#swap'); a = await own(page);
     check('purse: and may change them into coins, once', a.c === 0 && a.n === 13000 && await page.isDisabled('#swap'), JSON.stringify(a));
     await page.click('#again'); await end(page, true); a = await own(page);
@@ -439,10 +440,10 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     for (const [size, opts] of Object.entries({ desk: { viewport: { width: 1280, height: 720 } }, small: { viewport: { width: 1024, height: 640 } }, tablet: { viewport: { width: 768, height: 1024 } }, 'iPhone SE': devices['iPhone SE'], 'iPhone SE landscape': devices['iPhone SE landscape'], 'iPhone 13': devices['iPhone 13'], 'iPhone 13 landscape': devices['iPhone 13 landscape'], 'iPhone 15 Pro Max': devices['iPhone 15 Pro Max'] })) {
       const page = await open({ ...opts, locale: 'ja-JP' }, pathToFileURL(file).href), finger = !!opts.hasTouch, bad = []; let lies;
       const look = async (what) => { await settle(page); bad.push(...[...(await wrong(page, finger)), ...(await uprightWrong(page, 'poker'))].map((x) => `${what}: ${x}`)); const here = await page.evaluate(() => { const b = document.getElementById('hand').getBoundingClientRect(); return `${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.width.toFixed(1)}`; }); if (here !== (lies ??= here)) bad.push(`${what}: my cards moved from ${lies} to ${here}`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
-      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.page:not([hidden])')].some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
-      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || !document.getElementById('lang').hidden || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
+      const wide = async (what) => { if (await page.evaluate(() => [...document.querySelectorAll('.mn-panel,.mn-sheet')].filter((e) => e.checkVisibility()).some((e) => e.scrollWidth > e.clientWidth))) bad.push(`${what} is too wide`); await page.screenshot({ path: `dist/out/poker-${lang}-${size.replaceAll(' ', '')}-${what}.png` }); };
+      if (await page.evaluate(() => document.querySelector('a.hall').getAttribute('href') !== 'games.html' || document.getElementById('lang').checkVisibility() || document.body.innerText.includes('undefined'))) bad.push('not the page of the website');
       await wide('title');
-      await page.click('#read'); await wide('rules'); await page.click('#close'); await page.click('#t-look'); await wide('look'); await page.click('#l-close');
+      await rules(page); await wide('rules'); await shut(page); await settings(page); await wide('look'); await shut(page);
       await stage(page, RICH, [...FLOP, [0, raise(400)], [1, raise(900)], [2, call], [3, call], [4, fold]], LONG, true); await look('play');
       await page.click('#b-all'); await look('sure');
       // Nobody beside the table is cut by its frame. On an upright phone the two nearest sit in front of it.
@@ -450,7 +451,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
       await page.evaluate(() => poker.dress({ tilt: true }));
       await stage(page, RICH, FLOP, LONG, true); await page.click('#b-fold'); await look('fold');
       await stage(page, RICH, SHOWN, LONG, true); await look('end');
-      await page.click('#pause'); await wide('menu'); await page.click('#m-back');
+      await page.click('#pause'); await wide('menu'); await page.click('#back');
       await page.evaluate(() => { const g = poker.game; g.s.gone = [4, 3, 1, 0]; g.s.stacks = [0, 0, 7000, 0, 0, 5000]; poker.hurry(); poker.frame(1); });
       await wide('done');
       check(`${lang}, ${size}: everything fits`, !bad.length && !page.wrong.length, [...new Set([...bad, ...page.wrong])].slice(0, 9).join('; '));
