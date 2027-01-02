@@ -4,8 +4,8 @@ import { picture } from '../engine';
 import { coins, earn, TIMES, type Effort } from './coins';
 import { COIN_SVG, COIN_WORDS, drawCoin } from './coin-words';
 
-/** Three steps of difficulty, as most games have them. */
-export const EFFORTS: Effort[] = ['easy', 'normal', 'hard'];
+/** The steps of difficulty: three, as most games have them, and a fourth for computers that are better still. */
+export const EFFORTS: Effort[] = ['easy', 'normal', 'hard', 'expert'];
 const said = (lang?: string) => COIN_WORDS[(lang ?? (typeof document === 'undefined' ? 'en' : document.documentElement.lang)).slice(0, 2).toLowerCase() as 'en'] ?? COIN_WORDS.en;
 
 /** The line on the last page, smaller where a phone lies on its side. */

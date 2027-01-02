@@ -509,6 +509,8 @@ await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   if (on === had) await pad.press(on === 'even' ? 'left' : 'right');
   await pad.press('east');
   check('the rules are chosen with it', (await rule()) !== had && (await page.evaluate(() => !!document.activeElement.closest('#ruleset'))), `${had} ${on} ${await rule()}`);
+  await page.focus('#levels [data-value="2"]'); await pad.press('right'); await pad.press('east');
+  check('and the expert', await page.evaluate(() => document.querySelector('#levels [aria-pressed=true]').dataset.value) === '3');
   await page.focus('#start');
   await pad.press('east');
   check('the right button deals', await hidden('#title'));

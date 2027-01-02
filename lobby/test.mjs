@@ -503,6 +503,22 @@ if (part('power')) {
     const back = await rate(); check('power: and in front again it is as before', back > front * 0.6, `${front} then ${back}`);
     await page.context().close();
   });
+  jobs.push(async () => { // Back from a game the hall is in front, although the frame that had the focus is gone.
+    const { page } = await open(PHONE, 'en-US', undefined, { to: 'hall' });
+    // Out of 100 pictures of the screen, how many the hall draws.
+    const share = () => page.evaluate(async () => { const h = window.__hall, was = h.draw; let n = 0, all = 0, on = true; h.draw = function (...a) { n++; return was.apply(this, a); }; const f = () => { all++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f); await new Promise((r) => setTimeout(r, 2000)); on = false; delete h.draw; return Math.round((100 * n) / all); });
+    await page.evaluate(() => { window.__hall.eased = [0.86 ** 3, 50]; location.hash = 'slide'; }); await inGame(page, 'slide');
+    await page.frames().find((f) => /games\/slide/.test(f.url())).evaluate(() => window.focus());
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForFunction(() => !document.querySelector('iframe') && window.__hall && document.getElementById('veil').hidden);
+    check('power: after a game the page has the focus again', await page.evaluate(() => document.hasFocus()));
+    const all = await share(); check('power: and the hall on a phone draws every picture, not ten a second', all > 85, all);
+    check('power: and is not sharper at once than the phone could draw before', await page.evaluate(() => window.__hall.eased[0]) < 0.87);
+    // However the focus was lost, a finger on the screen brings it back.
+    await page.evaluate(() => { const f = document.createElement('iframe'); document.body.append(f); f.contentWindow.focus(); f.remove(); });
+    const lost = await page.evaluate(() => !document.hasFocus()); await page.touchscreen.tap(200, 400);
+    check('power: and so does a finger on the screen', lost && await page.evaluate(() => document.hasFocus()), lost);
+    await page.context().close();
+  });
   for (const j of jobs) await j();
 }
 

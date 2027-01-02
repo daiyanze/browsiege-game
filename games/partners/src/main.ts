@@ -16,7 +16,7 @@ import { Hand, tappable } from '../../../shared/content/hand';
 import { Seats, type MOTIONS } from '../../../shared/content/seats';
 import { LookPage, lookOf, type Style } from '../../../shared/content/table';
 import { EFFORTS, Pay } from '../../../shared/content/pay';
-import { SKILLS, decide, foe, hints } from './bots';
+import { Mind, SKILLS, foe, hints } from './bots';
 import { ACE, Game, RANKS, REDS, RULES, TEN, isPublic, isRed10, rank, read, suit, view, type Act, type Card, type Rule, type Said } from './rules';
 import { music } from './music';
 import { sound } from './sound';
@@ -251,14 +251,19 @@ function heard(): boolean {
   else { if (d.late && d.seat === ME) party!.tooLate(party!.table.me); after(); }
   return true;
 }
+/** How the others think. They begin while the last cards are still being looked at. */
+const mind = new Mind();
 function step(): void {
   if (heard()) return;
   if (turns && game!.s.ask !== ME && !game!.s.end) return;
   const g = game!;
-  // Those who keep quiet do so at once, so that a pause never tells that somebody could have.
+  // Those who keep quiet do so without a pause, so that none tells that somebody could have.
   for (let n = 0; n < 12 && !g.s.end && g.s.ask !== ME; n++) {
     const p = g.s.ask;
-    g.act(p, decide(view(g, p), SKILLS[level.value], (g.s.seed ^ (g.s.log.length * 7919 + p)) | 0));
+    const act = mind.ask(g, p, SKILLS[level.value], 6);
+    // It goes on in the next picture.
+    if (!act) return;
+    g.act(p, act);
     const log = g.s.log;
     if (!isPublic(log[log.length - 1].act === 'lead' ? log[log.length - 2] : log[log.length - 1])) continue;
     after();
@@ -277,7 +282,10 @@ const tick = (dt: number): void => {
   if (resting && !game.s.end && game.s.ask === ME && !turns?.waits) return;
   // Somebody who is far behind the others hurries after them.
   wait = turns && turns.waits > 6 ? 0 : wait - dt;
-  if (wait > 0) return;
+  if (wait > 0) {
+    if (!turns && !game.s.end && game.s.ask !== ME) mind.ask(game, game.s.ask, SKILLS[level.value], 6);
+    return;
+  }
   if (game.s.end) { finish(); return; }
   if (!resting) { resting = true; draw(); if (game.s.ask !== ME) { wait = 0.25; return; } }
   step();

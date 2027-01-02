@@ -32,9 +32,9 @@ const TOP_BOMB = 99;
 export function read(cards: readonly Card[]): Combo | null {
   const n = cards.length;
   if (!n) return null;
+  if (n === 1) return { kind: 'single', high: rank(cards[0]), n };
   const r = cards.map(rank).sort((a, b) => a - b);
   const same = r[0] === r[n - 1];
-  if (n === 1) return { kind: 'single', high: r[0], n };
   if (n === 2) {
     if (!same) return null;
     if (cards.every(isRed10)) return { kind: 'reds', high: 0, n };
@@ -62,7 +62,7 @@ export function beats(a: Combo, b: Combo): boolean {
 export function combos(hand: readonly Card[]): Card[][] {
   const by: Card[][] = RANKS.map(() => []);
   for (const c of hand) by[rank(c)].push(c);
-  for (const g of by) g.sort((a, b) => suit(b) - suit(a));
+  for (const g of by) if (g.length > 1) g.sort((a, b) => suit(b) - suit(a));
   const out: Card[][] = [];
   by.forEach((g, r) => {
     for (let n = 1; n <= g.length; n++) out.push(g.slice(0, n));
@@ -146,6 +146,8 @@ export interface State {
   seen: [boolean, boolean];
   /** How often one seat has beaten another. */
   beat: number[][];
+  /** While one red ten has been seen: how often each seat let its holder's weak cards be, let strong ones be, beat weak ones, beat strong ones. */
+  met: number[][];
   log: Said[];
   end: End | null;
 }
@@ -175,7 +177,7 @@ export class Game {
     const lead = first >= 0 ? first : has(HEART3);
     const g = new Game({
       seed, hands: hands.map((h) => [...h]), reds: [has(REDS[0]), has(REDS[1])], rule, phase: 'show', ask: 0, queue: [], first: lead, top: null, passes: 0, out: [],
-      open: false, times: 1, bold: -1, called: null, played: [], seen: [false, false], beat: SEATS.map(() => [0, 0, 0, 0]), log: [], end: null,
+      open: false, times: 1, bold: -1, called: null, played: [], seen: [false, false], beat: SEATS.map(() => [0, 0, 0, 0]), met: SEATS.map(() => [0, 0, 0, 0]), log: [], end: null,
     });
     g.askAll('show', SEATS.map((i) => (lead + i) % 4).filter((p) => g.canShow(p) || g.bombs(p).length));
     return g;
@@ -246,11 +248,12 @@ export class Game {
         if (a.do === 'no') {
           if (!s.top) return false;
           say();
+          this.meet(seat, 0);
           s.passes++;
           this.turn(seat);
           return true;
         }
-        if (a.do !== 'play' || new Set(a.cards).size !== a.cards.length || !a.cards.every((c) => s.hands[seat].includes(c)) || !this.fits(a.cards)) return false;
+        if (a.do !== 'play' || !this.trial && (new Set(a.cards).size !== a.cards.length || !a.cards.every((c) => s.hands[seat].includes(c)) || !this.fits(a.cards))) return false;
         const last = !!s.top && read(s.top.cards)!.kind === 'reds';
         say([...a.cards]);
         this.lay(seat, a.cards);
@@ -287,11 +290,26 @@ export class Game {
     return false;
   }
   /** Somebody else with at least `n` of a rank. */
-  private holder(r: number, n: number, but: number): number { return this.s.hands.findIndex((h, p) => p !== but && h.filter((c) => rank(c) === r).length >= n); }
+  private holder(r: number, n: number, but: number): number {
+    for (const p of SEATS) {
+      if (p === but) continue;
+      let have = 0;
+      for (const c of this.s.hands[p]) if (rank(c) === r) have++;
+      if (have >= n) return p;
+    }
+    return -1;
+  }
 
+  /** Everybody sees how the one whose side is known is treated. Once both are known there is nothing more to learn. */
+  private meet(seat: number, how: 0 | 2): void {
+    const { top, seen, reds, open, met } = this.s;
+    if (open || seen[0] === seen[1] || top!.seat !== reds[seen[0] ? 0 : 1]) return;
+    const c = read(top!.cards)!;
+    met[seat][how + +!(c.n === 1 ? c.high < ACE - 1 : c.n === 2 && c.high < TEN)]++;
+  }
   private lay(seat: number, cards: readonly Card[]): void {
     const s = this.s;
-    if (s.top && s.top.seat !== seat) s.beat[seat][s.top.seat]++;
+    if (s.top && s.top.seat !== seat) { s.beat[seat][s.top.seat]++; this.meet(seat, 2); }
     s.hands[seat] = s.hands[seat].filter((c) => !cards.includes(c));
     s.played.push(...cards);
     REDS.forEach((c, i) => { if (cards.includes(c)) s.seen[i] = true; });
@@ -350,14 +368,16 @@ export class Game {
 /** What one seat may know. The computer players and, one day, the other devices get nothing else. */
 export interface View {
   me: number; rule: Rule; hand: Card[]; count: number[]; phase: Phase; first: number; out: number[];
-  top: State['top']; passes: number; played: Card[]; beat: number[][]; open: boolean; times: number; bold: number; called: State['called'];
+  top: State['top']; passes: number; played: Card[]; beat: number[][]; met: number[][]; open: boolean; times: number; bold: number; called: State['called'];
   /** Holder of each red ten, or -1 while this seat cannot know. */
   reds: [number, number];
 }
 export function view(g: Game, me: number): View {
   const s = g.s;
   return {
-    me, rule: s.rule, out: s.out, hand: s.hands[me], count: s.hands.map((h) => h.length), phase: s.phase, first: s.first, top: s.top, passes: s.passes, played: s.played, beat: s.beat, open: s.open, times: s.times, bold: s.bold, called: s.called,
+    me, rule: s.rule, out: s.out, hand: s.hands[me], count: s.hands.map((h) => h.length), phase: s.phase, first: s.first, top: s.top, passes: s.passes, played: s.played, beat: s.beat,
+    // A friend's device with an older version that gave out the round says nothing of this.
+    met: s.met ?? SEATS.map(() => [0, 0, 0, 0]), open: s.open, times: s.times, bold: s.bold, called: s.called,
     reds: s.reds.map((p, i) => (p === me || s.open || s.seen[i] ? p : -1)) as [number, number],
   };
 }
