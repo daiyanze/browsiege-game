@@ -99,6 +99,7 @@ function layers(): void {
   for (const o of OVERS) { $(o).hidden = !over.includes(o); $(o).inert = (!!game && o !== 'talk') || over[over.length - 1] !== o; }
   if (!over.includes('facts')) reel('');
   document.body.classList.toggle('pops', over.some((o) => THIN.includes(o)));
+  queueMicrotask(marks);
   $('view').hidden = now === 'shelf' || now === 'bye' || now === 'modes' || now === 'den';
   document.body.classList.toggle('in', !!game);
   beside();
@@ -165,17 +166,32 @@ for (const b of all$('.back')) b.onclick = back;
 /** The rows of buttons at the bottom go by pointer. With keys and with a gamepad one presses what they show. */
 const ASIDE = '.does .aside, .no, .turns, .leaf button';
 /** What else the buttons below do: the key for each, what is printed on it, and the button of the gamepad. */
-const DEEDS: Record<string, [code: string, cap: string, button: PadButton]> = {
+const DEEDS: Record<string, [code: string, cap: string, button: PadButton | null]> = {
   about: ['KeyI', 'I', 'west'], act: ['KeyF', 'F', 'west'], reset: ['KeyR', 'R', 'north'], title: ['KeyT', 'T', 'view'], file: ['KeyO', 'O', 'north'], guide: ['KeyG', 'G', 'view'], one: ['Digit1', '1', 'north'], two: ['Digit2', '2', 'view'], prev: ['KeyZ', 'Z', 'l2'], next: ['KeyX', 'X', 'r2'], drop: ['Delete', 'Del', 'l3'],
+  // The same as in the menus of the games where they do the same, see shared/content/menu.ts.
+  go: ['KeyF', 'F', 'menu'], set: ['KeyU', 'U', 'view'], mods: ['KeyY', 'Y', 'north'],
+  meet: ['KeyT', 'T', 'l2'], make: ['KeyH', 'H', 'l1'], games: ['KeyL', 'L', 'west'], scores: ['KeyR', 'R', 'r1'], bank: ['KeyB', 'B', 'r2'], own: ['KeyO', 'O', 'l3'],
+  // Where one types the code of a room only letters that are in none do anything else.
+  serve: ['KeyU', 'U', 'west'], lock: ['KeyL', 'L', 'l2'], list: ['KeyI', 'I', null], code: ['KeyO', 'O', null],
+  play: ['KeyG', 'G', 'menu'], pick: ['KeyP', 'P', 'l1'], left: ['Digit1', '1', 'l2'], right: ['Digit2', '2', 'r2'],
+  dice: ['KeyV', 'V', 'l3'], tint: ['KeyB', 'B', 'r3'], line1: ['Digit1', '1', 'l2'], line2: ['Digit2', '2', 'r2'], line3: ['Digit3', '3', 'r3'],
 };
 /** Presses the button below that has this key. */
 function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
   for (const [k, d] of Object.entries(DEEDS)) {
     if (!is(d)) continue;
     // Several pages of one window may have one of their own, of which one is there.
-    for (const e of all$(`[data-do=${k}]`, top())) { const b = e.closest('button'); if (b && b.getClientRects().length && !b.disabled) { b.click(); return true; } }
+    for (const e of all$(`[data-do=${k}],[data-deed=${k}]`, top())) { const b = e.closest('button') ?? e; if (b.getClientRects().length && !(b as HTMLButtonElement).disabled) { if (b === e && b.tagName !== 'BUTTON') onLine(b); else b.click(); return true; } }
   }
   return false;
+}
+/** What the key of a whole line does: the next of several, or its only button. */
+function onLine(line: HTMLElement): void {
+  const input = line.querySelector<HTMLInputElement>('input[type=text]');
+  if (input && !pad.active) return input.select();
+  const of = all$<HTMLButtonElement>('button', line).filter((b) => b.getClientRects().length && !b.disabled), at = of.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  const b = at >= 0 ? of[(at + 1) % of.length] : line.querySelector('.pick') ? of[of.length - 1] : of.find((e) => e.classList.contains('pad') === pad.active) ?? of[0];
+  b?.focus({ preventScroll: true }); b?.click();
 }
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
@@ -460,7 +476,7 @@ function starts(from: number, id: string): void {
   location.hash = id;
 }
 let company: Company | null = null, busy = false;
-nameField(document.querySelector('#robe .name')!); tintRow(document.querySelector('#robe .tints')!);
+nameField(document.querySelector('#robe .name')!).querySelector('button')!.dataset.deed = 'dice'; tintRow(document.querySelector('#robe .tints')!).dataset.deed = 'tint';
 $('solo').onclick = () => { closet.drop(); leaveAll(); enter(); };
 $('multi').onclick = () => { closet.drop(); meet('modes'); };
 /** Where one was before one looked for friends. One can also do that when one is in the hall already. */
@@ -952,12 +968,27 @@ function hint(): void {
   for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
   // The rows at the bottom and beside the categories: what is in one's hands. A finger needs none of it.
   document.body.classList.toggle('finger', !by && touch.matches);
-  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? pad.cap(button) : key;
+  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? (button ? pad.cap(button) : '') : key;
   for (const [k, [, cap, button]] of Object.entries(MAKE)) for (const e of all$(`[data-mk=${k}]`)) e.textContent = by ? pad.cap(button) : cap;
   keyed($('makeHelp'), maker(by ? 'help_pad' : touch.matches ? 'help_touch' : 'help_keys', Object.fromEntries(['move', 'yes', 'tray', 'zoom', 'lstick'].map((k) => [k, `{${k}}`]))), { move: '↑↓←→', yes: by ? pad.cap(pad.yes) : '↵', tray: by ? [pad.cap('l1'), pad.cap('r1')] : ['Q', 'E'], zoom: [pad.cap('l2'), pad.cap('r2')], lstick: pad.cap('lstick') });
+  marks();
   if (over.includes('facts')) facts();
 }
+/** The same for what has no room for a key of its own in the page, and for what is made anew each time. */
+function marks(): void {
+  for (const [rows, on] of [['#rows', 'set'], ['#askRows', 'ask']]) if (over[over.length - 1] === on) all$(`${rows}>*`).forEach((e, i) => { if (i < 3) e.dataset.deed = `line${i + 1}`; });
+  const by = pad.active, bare = !by && touch.matches, hallway = now === 'hallway';
+  for (const e of all$('[data-deed]')) {
+    const d = e.dataset.deed!, in2 = hallway && e.closest('#hallway');
+    const [key, button]: [string, Parameters<typeof pad.cap>[0] | null] = d === 'no' ? ['Esc', 'no'] : d === 'menu' ? ['Esc', 'menu'] : in2 ? [moneyKey() ? capOf(moneyKey()) : '', 'view'] : [DEEDS[d][1], DEEDS[d][2]];
+    const cap = bare ? '' : by ? (button ? pad.cap(button) : '') : key;
+    if (!cap) delete e.dataset.cap; else if (e.dataset.cap !== cap) e.dataset.cap = cap;
+  }
+}
+/** In the hall the keys are one's own, and this one is for the coins while it does nothing else. */
+const moneyKey = (): string => (Object.values(prefs.keys).includes('KeyR') ? '' : 'KeyR');
 touch.addEventListener('change', hint);
+for (const rows of ['rows', 'askRows']) new MutationObserver(marks).observe($(rows), { childList: true });
 
 // ---- keys and the gamepad ------------------------------------------------------------------------
 const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -990,6 +1021,7 @@ addEventListener('keydown', (e) => {
   if (writes) { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(WAYS[e.key]); } return; }
   if (strolls()) { // A key that walks takes the focus off a button first.
     if (e.code !== 'Tab' && at instanceof HTMLButtonElement && e.code !== 'Enter') at.blur();
+    if (e.code === moneyKey() && !e.repeat) $('self').click();
     return;
   }
   if (now === 'party' && !over.length && !game) { const c = e.key.toUpperCase(); if (e.key === 'Backspace') return type('⌫'); if (c.length === 1 && 'BCDFGHJKMNPQRSTVWXZ23456789'.includes(c)) return type(c); }
@@ -1062,7 +1094,7 @@ const step = (time: number): void => {
   if (!game || talking()) {
     const by = +pad.pressed('r1') - +pad.pressed('l1');
     if (by && turnTab(by)) return;
-    if (deed(([, , b]) => pad.pressed(b))) return;
+    if (deed(([, , b]) => !!b && pad.pressed(b))) return;
     if (over[over.length - 1] === 'set' && pad.pressed('menu')) return back();
     if ((now === 'shelf' || now === 'den') && !over.length && pad.pressed('north')) return dress();
   }
@@ -1406,7 +1438,7 @@ function stroll(dt: number): void {
   const h = hall!, pull = thumbs.pulled, far = pull ? Math.hypot(pull.dx, pull.dy) : 0;
   let x = keys.axis('left', 'right') + pad.left.x + (pad.pull('right') > 0.5 ? 1 : 0) - (pad.pull('left') > 0.5 ? 1 : 0), z = keys.axis('up', 'down') + pad.left.y + (pad.pull('down') > 0.5 ? 1 : 0) - (pad.pull('up') > 0.5 ? 1 : 0);
   if (pull && far > 9) { x += pull.dx / 40; z += pull.dy / 40; }
-  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')) || pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
+  const jump = keys.hit('jump') || pad.pressed(padFor('jump')) || thumbs.poked(), sip = keys.hit('drink') || pad.pressed(padFor('drink')), uses = keys.hit('bag') || pad.pressed(padFor('bag')), act = keys.hit('play') || pad.pressed(padFor('play')), plan = keys.hit('map') || pad.pressed(padFor('map')), who = keys.hit('who') || pad.pressed(padFor('who')), all = keys.hit('list') || pad.pressed(padFor('list')), coins = pad.pressed('view'), takes = keys.hit('kit') || pad.pressed(padFor('kit')), menu = pad.pressed('menu'), says = keys.hit('chat') || pad.pressed(padFor('chat')), mic = keys.hit('mic') || pad.pressed(padFor('mic'));
   keys.flush(); pad.flush();
   if (jump) h.leap();
   if (quick > 0) { quick = Math.max(0, quick - dt); if (!quick) boost(); glass(); }
@@ -1419,6 +1451,7 @@ function stroll(dt: number): void {
   if (!strolls()) return;
   sign();
   if (menu) return settings();
+  if (coins) return $('self').click();
   if (shopIn) { if (says) paces(); if (all) return ledger(); if (mic) return toShopMake(); if (act) return play(); if (who) return dress(); if (plan) return large(); }
   if (says && canMeet && !shopIn) return company ? chat() : meet('hallway');
   if (mic && company) void talk.mic();

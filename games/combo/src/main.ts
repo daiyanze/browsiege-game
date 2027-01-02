@@ -1,13 +1,13 @@
 // The page around a round: clock, keys, fingers, panels. Everything a player does ends up as the
 // Input of one person, which is all that a round knows of them.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:combo';
 import '../../../shared/content/saving';
 import SHEET_URL from 'virtual:team';
-import { Choice, Fit, Loop, Notice, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { Choice, Loop, Notice, Thumbs, keepText, keptText, onPress } from '../../../shared/engine';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import type { HeroId } from '../../../shared/content/cast';
@@ -91,12 +91,9 @@ const io = inputs<(typeof MAP)[keyof typeof MAP], '1' | '2' | '3' | '4' | 'drop'
   },
 });
 const { keys, pad, guide, shell } = io;
-/** The parts of the title that are folded where there is no room. */
-let folds: Fit | null = null;
 /** What the keys mean outside of the fight. */
 onPress((e) => {
   if (touch) { touch = false; device(); }
-  if (e.code === 'Enter' && !io.front && document.activeElement?.tagName !== 'BUTTON') { if (shell.now === 'paused') shell.resume(); else if (shell.now !== 'play') start(); }
 });
 const letGo = () => { keys.clear(); pad.clear(); thumbs.clear(); cast = -1; drop = false; };
 // With friends the round goes on, but nobody holds a key there.
@@ -275,6 +272,10 @@ function hud(): void {
 // ---- rounds ------------------------------------------------------------------------------------
 /** Writes what the hero that was chosen does. */
 function about(): void {
+  const c = $('who').querySelector('canvas')!, g = c.getContext('2d')!;
+  g.clearRect(0, 0, 160, 170);
+  art.face(g, hero.value, 78, 160, 2.4);
+  text($('called'), T.heroes[hero.value]!);
   text($('role'), `${T.role[HEROES.find((x) => x.id === hero.value)!.key]}${T.stop}${T.roleMore}`);
 }
 /** The round that was left off, if there is one. */
@@ -353,7 +354,7 @@ function finish(): void {
   const s = sim.s;
   const won = s.phase === 'won';
   const secs = s.tick / HZ;
-  $('done').className = `panel ${won ? 'won' : 'lost'}`;
+  $('done').dataset.end = won ? 'won' : 'lost';
   text($('verdict'), won ? T.won : T.lostTitle);
   const f = sim.bossFoe();
   let story = won ? T.wonStory(s.run, T.time(secs)) : T.lostWave(s.stage + 1, s.run) + (f ? T.gap + T.lostBoss(T.bosses[s.boss!.kind].name, Math.ceil((f.hp / f.max) * 100)) : '');
@@ -375,7 +376,6 @@ function finish(): void {
   const back = !won && !party && !!left();
   $('retry').hidden = !back;
   text($('retry'), T.retry(s.stage + 1));
-  $('again').className = back ? 'plain' : 'go';
   shell.show('done');
 }
 
@@ -440,8 +440,6 @@ function device(): void {
 for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
 $('pause').setAttribute('aria-label', T.paused);
 stage.setAttribute('aria-label', T.title);
-$('name').setAttribute('aria-label', T.title);
-$('name').append(...(T.gap ? T.title.split(' ') : Array.from(T.title)).map((s) => make('span', '', s)));
 // On the website, <html data-hall> says where the list of games is.
 { const { hall } = document.documentElement.dataset; for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; } }
 // An iPhone sends no touch into a framed page that listens on its window alone. This need not do anything.
@@ -463,10 +461,11 @@ img.onload = () => {
       art.face(c.getContext('2d')!, id, 78, 160, 2.4);
       k.width = k.height = 64;
       cap(k.getContext('2d')!, HEROES.find((h) => h.id === id)!.key, 32, 30, 50);
-      return [c, make('b', T.heroes[id]!.length > 11 ? 'long' : '', T.heroes[id]!), k];
+      return [c, k];
     },
   });
-  for (const list of Array.from(document.querySelectorAll('.recipes'))) for (const c of COMBOS) {
+  const skills = make('ul', 'recipes');
+  for (const list of [document.querySelector('.recipes')!, skills]) for (const c of COMBOS) {
     const li = make('li');
     const row = make('canvas');
     row.width = 186; row.height = 64;
@@ -490,13 +489,13 @@ img.onload = () => {
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__combo = { party, get live() { return live; }, get me() { return me; }, get sim() { return sim; }, set sim(v: Sim) { sim = v; }, get mode() { return shell.now; }, get art() { return art; }, get demos() { return demos; }, tick: tickFrame, stop: () => loop.stop(), begin, banner, words: T };
   ruled(mod, Sim, RULES);
-  mods({ id: 'combo', samples, mod, party, loop, sound: io.settings, keys: ['combo-keys', 'combo-settings', 'combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero.value, 'combo-length': `${run.value}` }), put: (b) => $('start').after(b) });
-  guideButtons(io, '#resume');
-  folds = fitted('title', { how: 'rules' });
-  // The long list of skills never fits beside the rest: it opens as a page of its own, and is shut again with that page.
-  const how = $('how'), list = how.querySelector('details')!;
-  list.addEventListener('toggle', () => { if (!list.open) return; folds!.lay(); if (how.matches('[data-folded]:not([data-unfolded])')) folds!.show(how); });
-  new MutationObserver(() => { if (!how.hasAttribute('data-unfolded')) list.open = false; }).observe(how, { attributeFilter: ['data-unfolded'] });
+  mods({ id: 'combo', samples, mod, party, loop, sound: io.settings, keys: ['combo-keys', 'combo-settings', 'combo-hero', 'combo-length', SAVED, ...RUNS.map((n) => `combo-best-${n}`)], set: () => ({ 'combo-hero': hero.value, 'combo-length': `${run.value}` }) });
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.heroes[hero.value]!, T.runs(run.value)],
+    rules: () => [T.intro, `${T.runHelp}`, skills],
+  });
   loop.start();
 };
 img.src = SHEET_URL;

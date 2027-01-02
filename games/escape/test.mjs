@@ -533,7 +533,7 @@ try {
     await other.goto(at);
     await other.evaluate(() => { localStorage.clear(); localStorage.setItem('exit404-bytes', '1000'); });
     await page.goto(at);
-    await page.bringToFront(); await page.click('#start'); await page.click('#leave');
+    await page.bringToFront(); await page.click('#start');
     const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('byte-purse')).n);
     const mine = () => page.evaluate(() => window.__escape.sim.s.people[0].bytes);
     check('old bytes are coins now', (await mine()) === 100 && (await kept()) === 100);
@@ -549,15 +549,14 @@ try {
   }
   if (part('keys')) {
     const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
-    await game.click('#start');
     check('one picture for every hero', (await game.locator('#grid button').count()) === CAST.length);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowDown');
+    await game.click('#title h1');
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
     check('arrows move the choice', (await game.getAttribute('#grid [aria-pressed=true]', 'aria-label')) === '负鼠');
     await page.screenshot({ path: 'dist/out/89-escape-pick.png' });
     await game.click('#grid button:nth-child(8)');
     check('a click chooses, and the words follow', (await game.textContent('#name')) === '企鹅');
-    await game.click('#leave');
+    await game.click('#start');
     check('the round has the chosen hero', (await game.evaluate(() => window.__escape.sim.s.people[0].hero)) === 'penguin');
     let a = await me();
     check('the button starts a round', a.mode === 'play' && a.tick < 60);
@@ -646,16 +645,14 @@ try {
     await page.screenshot({ path: `dist/out/94-escape-title${turn ? '-wide' : ''}.png` });
     const r = await game.evaluate(() => { const q = document.getElementById('start').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2, q.bottom <= innerHeight]; });
     check(`${name}: the start button is in view`, r[2]);
-    await page.touchscreen.tap(r[0], r[1]);
-    await sleep(100);
-    const fits = await game.evaluate(() => { const c = document.getElementById('cast'); return c.scrollHeight <= c.clientHeight + 1 && document.getElementById('leave').getBoundingClientRect().bottom <= innerHeight; });
+    const fits = await game.evaluate(() => { const c = document.querySelector('#title [data-page=hero]'); return c.scrollHeight <= c.clientHeight + 1; });
     check(`${name}: the whole cast fits on the screen`, fits);
     await page.screenshot({ path: `dist/out/94-escape-pick${turn ? '-wide' : ''}.png` });
     const tap = async (q) => { const [x, y] = await game.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, q); await page.touchscreen.tap(x, y); await sleep(100); };
     await tap('#grid button:nth-child(2)');
     check(`${name}: a tap chooses`, (await game.textContent('#name')) === '鳄鱼');
     await tap('#grid button:nth-child(1)');
-    await tap('#leave');
+    await tap('#start');
     let a = await me();
     check(`${name}: the button starts a round`, a.mode === 'play');
     check(`${name}: the whole shop fits on the screen`, await game.evaluate(() => { const c = document.getElementById('shop'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1; }));
@@ -707,31 +704,29 @@ try {
   }
   if (part('maps')) {
     const { page, game, me, context } = await open({ viewport: { width: 1200, height: 750 } });
-    const on = () => game.evaluate(() => ({ mode: window.__escape.mode, name: document.getElementById('map-name').textContent, map: window.__escape.sim.s.map, goal: document.getElementById('goal').textContent }));
-    await game.click('#start');
-    await page.keyboard.press('n');
-    check('N opens the maps', (await on()).mode === 'maps' && (await game.locator('#plans button').count()) === MAP_IDS.length);
-    await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('3');
+    const on = () => game.evaluate(() => ({ mode: window.__escape.mode, name: document.querySelector('#plans [aria-pressed=true] b')?.textContent, map: window.__escape.sim.s.map, goal: document.getElementById('goal').textContent }));
+    await game.click('#title h1');
+    await page.keyboard.press('2');
+    await page.keyboard.press('e');
+    check('E opens the maps', (await game.isVisible('#plans')) && (await game.locator('#plans button').count()) === MAP_IDS.length);
+    for (const key of ['ArrowRight', 'ArrowDown', 'ArrowRight']) await page.keyboard.press(key);
     const hard = await game.evaluate(() => document.querySelector('#levels [aria-pressed=true]').textContent);
     await page.screenshot({ path: 'dist/out/90-escape-maps.png' });
-    await page.keyboard.press('Enter');
-    check('arrows choose one, and Enter goes back to the heroes', (await on()).mode === 'pick' && (await on()).name === '滚动条电梯', (await on()).name);
-    await page.keyboard.press('Enter');
+    check('arrows choose one', (await on()).name === '滚动条电梯', (await on()).name);
+    await page.keyboard.press('f');
     check('the round is on that map', (await on()).mode === 'play' && (await on()).map === 'lift');
-    check('3 chose the hardest level, and the round has it', hard === '噩梦' && (await game.evaluate(() => window.__escape.sim.s.level)) === 2, hard);
+    check('2 chose the hardest level, and the round has it', hard === '噩梦' && (await game.evaluate(() => window.__escape.sim.s.level)) === 2, hard);
     await page.keyboard.press('Enter'); await sleep(150);
     check('and says where to go there', /秒后有人变异/.test((await on()).goal), (await on()).goal);
     await context.close();
     for (const name of ['iPhone 13', 'iPhone 13 landscape']) {
       const { page, game, context } = await open(devices[name]);
       const tap = async (q) => { const [x, y] = await game.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, q); await page.touchscreen.tap(x, y); await sleep(120); };
-      await tap('#start'); await tap('#map');
-      check(`${name}: all maps fit on the screen`, await game.evaluate(() => { const c = document.getElementById('maps'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth; }));
-      check(`${name}: and there is no word of keys`, await game.evaluate(() => getComputedStyle(document.getElementById('map'), '::after').content === 'none'));
+      await tap('#title [data-tab=map]');
+      check(`${name}: all maps fit on the screen`, await game.evaluate(() => { const c = document.querySelector('#title [data-page=map]'); return !c.hidden && c.scrollHeight <= c.clientHeight + 1 && document.documentElement.scrollWidth <= innerWidth; }));
+      check(`${name}: and there is no word of keys`, await game.evaluate(() => /none|normal/.test(getComputedStyle(document.getElementById('start'), '::before').content)));
       await tap('#plans button:nth-child(3)'); await page.screenshot({ path: `dist/out/90-escape-maps-${name.length > 9 ? 'wide' : 'tall'}.png` });
-      await tap('#levels button:nth-child(1)');
-      await tap('#chosen'); await tap('#leave');
+      await tap('#title [data-tab=hero]'); await tap('#levels button:nth-child(1)'); await tap('#start');
       check(`${name}: taps choose a map`, (await game.evaluate(() => window.__escape.sim.s.map)) === 'power');
       check(`${name}: and a level`, (await game.evaluate(() => window.__escape.sim.s.level)) === 0);
       await context.close();
@@ -756,9 +751,8 @@ try {
     // With the clock turned by hand: a graphics card of software is slow.
     const start = async (options, view) => {
       const o = await open(options);
-      await o.game.evaluate(() => { document.getElementById('start').click(); });
       await o.game.click(`[data-view=${view}]`);
-      await o.game.click('#leave');
+      await o.game.click('#start');
       await o.game.click('#ready');
       return o;
     };

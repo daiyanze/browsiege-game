@@ -1,11 +1,11 @@
 // The page around the island: settings, clock, keys, gamepad and thumbs, what to build, and the end.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:history';
 import '../../../shared/content/saving';
 import { Choice, Loop, Notice, Thumbs, keep, kept, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { image } from '../../../shared/content/image';
@@ -99,6 +99,7 @@ const io = inputs<Act, Act, 'shop'>({
       thumbs.clear(); mouse = clicked = second = false; secondDown = false; raising = 0; if (sim && !live) sim.row = null; tapped = null; before = new Set(); openShop = false;
       if (now === 'play') { fresh = true; loop.rest(); }
     },
+    begin: () => start(),
     back: () => { if (shell.now === 'shop') shell.show('play'); },
     // First what one is about to build is put away.
     escape: () => { if (!sim.plan) return false; take(null); return (fresh = true); },
@@ -136,7 +137,6 @@ onPress((e) => {
   if (io.front) return;
   if (shell.now === 'shop' && controls.keys('build').includes(e.code)) shell.show('play');
   else if (shell.now === 'play' || shell.now === 'shop') { const n = /^(?:Digit|Numpad)(\d)$/.exec(e.code); if (n) pick(BUILD_LIST[(+n[1] + 9) % 10]); else if (e.code === 'Minus' || e.code === 'NumpadSubtract') pick(BUILD_LIST[10]); }
-  else if (shell.now === 'title' && e.code === 'Enter' && document.activeElement === document.body) start();
 });
 function read(): Input {
   const i = idle();
@@ -403,7 +403,11 @@ void Promise.all(Object.entries(PICTURES).map(async ([k, src]) => [k, await imag
   shell.show('title');
   ruled(mod, Sim, RULES);
   mods({ id: 'history', samples, mod, party, loop, sound: io.settings, keys: ['history', 'history-keys', 'history-settings'], set: () => ({ history: { mode: mode.value, level: level.value } }) });
-  guideButtons(io, '#on');
-  fitted('title');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { mode: ['玩法', 'Game', 'Jeu', 'Spiel', 'Jogo'] },
+    sum: () => [T[mode.value], [T.easy, T.normal, T.hard][level.value]!],
+    rules: () => [T.intro, `${T.rescue}: ${T.rescueAbout}`, `${T.endless}: ${T.endlessAbout}`, T.shopAbout],
+  });
   loop.start();
 });

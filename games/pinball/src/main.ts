@@ -4,13 +4,14 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pinball';
 import '../../../shared/content/saving';
 import { Choice, Loop, Shell, keep, kept } from '../../../shared/engine';
-import { guideButtons, shellGuide } from '../../../shared/content/inputs';
+import { shellHands } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { lines } from './guide';
 import { Party, type Deal, type Race } from '../../../shared/online';
 import { image } from '../../../shared/content/image';
 import { Pay } from '../../../shared/content/pay';
 import { scored } from '../../../shared/content/scores';
-import { SETTING_WORDS, gameSettings } from '../../../shared/content/settings';
+import { gameSettings } from '../../../shared/content/settings';
 import team from 'virtual:team';
 import * as value from './coins';
 import { HZ, LEVELS, TABLES, type Level, type TableId } from './data';
@@ -49,11 +50,11 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   push: { keys: ['ArrowUp', 'KeyW'], pad: ['west', 'up'] },
   pushL: { keys: ['KeyQ'] }, pushR: { keys: ['KeyE'] },
   eye: { keys: ['KeyV'], pad: ['north'], run: () => { if (shell.playing || controls.device !== 'pad') whole(); } },
-  mute: { keys: ['KeyM'], pad: ['view'], run: () => { settings.muted = !settings.muted; } },
+  mute: { keys: ['KeyM'], pad: ['view'], run: () => io.mute() },
 }, {
   save: 'pinball-keys',
-  front: () => guide.front ?? settings.front ?? party?.sheet ?? null,
-  back: () => { if (guide.close()) return; if (settings.front) settings.close(); else party?.back(); },
+  front: () => io?.front ?? null,
+  back: () => { if (!io.close()) io.more.back?.(); },
   change(now) {
     document.body.classList.toggle('playing', now === 'play');
     document.body.classList.toggle('ingame', now !== 'title');
@@ -63,7 +64,7 @@ const shell = new Shell({ title: $('title'), paused: $('paused'), done: $('done'
   hints: device,
 });
 const { controls } = shell;
-const help = shellGuide(shell, () => lines(T), () => !settings.front && !party?.sheet), { guide } = help;
+const io = shellHands(shell, () => lines(T), { settings, party }), { guide } = io;
 function device(): void {
   document.body.classList.toggle('touch', shell.device === 'touch');
   document.body.classList.toggle('gamepad', shell.device === 'pad');
@@ -166,7 +167,6 @@ function line(el: Element, text: string): void {
   }));
 }
 function hints(): void {
-  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-line]'))) line(el, T[el.dataset.line as 'keys']);
   controls.caps();
   helpIn = -1;
 }
@@ -202,7 +202,6 @@ function say(): void {
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
-  $('sound').textContent = SETTING_WORDS[lang].title;
 }
 
 // ---- the clock ---------------------------------------------------------------------------------
@@ -223,9 +222,7 @@ function step(): void {
 }
 function turn(dt: number): void {
   music.page('game');
-  const waits = (shell.now === 'title' || shell.now === 'done') && !guide.front && !settings.front && !party?.sheet;
   shell.read(dt);
-  if (waits && controls.pad.pressed('menu')) start();
   if (shell.now === 'title' || !sim) return;
   if (shell.going) {
     loop.steps(dt, step);
@@ -242,12 +239,11 @@ void image(team).then((sheet) => {
   view.whole = last.whole === true;
   say();
   $('start').addEventListener('click', start);
-  $('again').addEventListener('click', start);
+  for (const id of ['again', 'anew']) $(id).addEventListener('click', start);
   $('on').addEventListener('click', () => shell.resume());
   $('pause').addEventListener('click', () => shell.pause());
   $('eye').addEventListener('click', () => whole());
   $('push').addEventListener('pointerdown', nudge);
-  $('sound').addEventListener('click', () => settings.open());
   settings.page(controls, { left: T.left, right: T.right, plunge: T.plunge, push: T.push, pushL: T.pushL, pushR: T.pushR, eye: T.eye }, true);
   for (const b of ['other', 'leave']) $(b).addEventListener('click', () => { away(); shell.show('title'); cards(); });
   device();
@@ -258,6 +254,11 @@ void image(team).then((sheet) => {
   cards();
   ruled(mod, Sim, RULES);
   mods({ id: 'pinball', samples, mod, party, loop, sound, keys: ['pinball', 'pinball-keys'], set: () => ({ pinball: { table: where.value, level: level.value } }) });
-  guideButtons(help, '#on');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { table: ['弹珠台', 'Table', 'Table', 'Tisch', 'Mesa'] },
+    sum: () => [T.tables[where.value][0], T.levels[level.value]],
+    rules: () => [T.intro, ...T.rules.split(/(?<=。)|(?<=[.!]) /)],
+  });
   loop.start();
 });

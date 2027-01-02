@@ -8,7 +8,7 @@ type Move = 'rush' | 'tiles' | 'rain' | 'pull' | 'spiral';
 type Two = [string, string];
 
 const zh = {
-  title: NAME.zh,
+  run_: '关数', title: NAME.zh,
   /** Between a name and what follows, between the parts of a line, and between sentences. */
   colon: '：', comma: '，', stop: '，', gap: '',
   hall: '返回列表', ad: '广告',
@@ -120,7 +120,7 @@ const zh = {
 export type Words = typeof zh;
 
 const en: Words = {
-  title: NAME.other, stop: '. ', gap: ' ',
+  run_: 'Levels', title: NAME.other, stop: '. ', gap: ' ',
   time: (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
   colon: ': ',
   comma: ', ',
@@ -262,7 +262,7 @@ const en: Words = {
 };
 
 const fr: Words = {
-  title: NAME.other, stop: '. ', gap: ' ',
+  run_: 'Niveaux', title: NAME.other, stop: '. ', gap: ' ',
   time: (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
   colon: ' : ',
   comma: ', ',
@@ -404,7 +404,7 @@ const fr: Words = {
 };
 
 const de: Words = {
-  title: NAME.other, stop: '. ', gap: ' ',
+  run_: 'Level', title: NAME.other, stop: '. ', gap: ' ',
   time: (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
   colon: ': ',
   comma: ', ',
@@ -546,7 +546,7 @@ const de: Words = {
 };
 
 const pt: Words = {
-  title: NAME.other, stop: '. ', gap: ' ',
+  run_: 'Fases', title: NAME.other, stop: '. ', gap: ' ',
   time: (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
   colon: ': ',
   comma: ', ',

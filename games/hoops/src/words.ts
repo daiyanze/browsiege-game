@@ -29,7 +29,7 @@ export interface Words {
   cup: { teams(n: number): string; next(round: string, foe: string): string; begin: string; on: string; won(cup: string): string; lost(round: string): string; again: string; back: string; fresh: string };
   levels: [string, string, string];
   play: string; paused: string; resume: string; again: string; swap: string; hall: string;
-  keys(set: string): string; arrows: string; steer: string; mute: string; wide: string;
+  keyset: string; restart: string; arrows: string; steer: string; mute: string; wide: string;
   /** Around names and values. */
   you(name: string): string; best(name: string): string;
   win: string; lose: string; table: [string, string, string, string, string, string, string];
@@ -73,12 +73,12 @@ const zh: Words = {
   tabs: { hero: '角色', skill: '技能', match: '单场', cup: '杯赛', drill: '练习' },
   set: { ground: '球场', size: '人数', minutes: '时长', level: '难度', look: '视角' },
   grounds: { half: '半场', full: '全场' }, looks: { front: '面向篮筐', side: '横向球场' },
-  size: (n) => `${n} 对 ${n}`, minutes: (n) => `${n} 分钟`, skills: (n) => `已带 ${n} 个，最多 5 个`, wideOnly: '全场只有横向视角', best2: (a, b) => `最擅长${a}和${b}`,
+  size: (n) => `${n} 对 ${n}`, minutes: (n) => `${n} 分钟`, skills: (n) => `已带 ${n}/5`, wideOnly: '全场只有横向视角', best2: (a, b) => `最擅长${a}和${b}`,
   cups: ['书签杯', '标签页联赛杯', '全屏大师赛', '世界之窗总决赛'], rounds: ['四分之一决赛', '半决赛', '决赛'], teams: ['书签队', '缓存队', '光标队', '弹窗队', '插件队', '地址栏队', '回收站队', '断网队'], own: '我的球队',
   cup: { teams: (n) => `${n} 支球队`, next: (r, foe) => `${r}，对${foe}`, begin: '开始杯赛', on: '打下一场', won: (c) => `拿下${c}！`, lost: (r) => `止步${r}`, again: '重新参赛', back: '返回', fresh: '重新开始' },
   levels: ['轻松', '普通', '难'],
   play: '上场', paused: '暂停', resume: '继续', again: '再来一局', swap: '换角色', hall: '返回列表',
-  keys: (set) => `键位：${set}`, arrows: '方向键', steer: '移动', mute: '静音', wide: '横过来能看到整个半场',
+  keyset: '键位', restart: '重新开始', arrows: '方向键', steer: '移动', mute: '静音', wide: '横过来能看到整个半场',
   you: (name) => `${name}（你）`, best: (name) => `本场最佳：${name}`,
   win: '蓝队赢了', lose: '红队赢了', table: ['球员', '得分', '篮板', '助攻', '抢断', '盖帽', '命中'],
   extra: '加时一分钟', boardDef: '防守篮板', boardOff: '进攻篮板', got: '抢到球', late: '进攻超时', out: '出界', blocked: '盖帽！', kept: '抓帽！', stolen: '抢断！', cleared: '可以进攻了', uncleared: '先把球带出三分线', stuck: '已经收球，只能投或传', call: '传我！', ready: '接球就投', three: '三分！', dunk: '扣篮！', assist: '助攻',
@@ -113,7 +113,7 @@ const en: Words = {
   cup: { teams: (n) => `${n} teams`, next: (r, foe) => `${r} against ${foe}`, begin: 'Start cup', on: 'Next game', won: (c) => `You win the ${c}!`, lost: (r) => `Out in the ${r.toLowerCase()}`, again: 'Enter again', back: 'Back', fresh: 'Start over' },
   levels: ['Easy', 'Normal', 'Hard'],
   play: 'Play', paused: 'Paused', resume: 'Resume', again: 'Play again', swap: 'Change player', hall: 'All games',
-  keys: (set) => `Keys: ${set}`, arrows: 'Arrow keys', steer: 'move', mute: 'mute', wide: 'Turn your phone to see the whole court',
+  keyset: 'Keys', restart: 'Start over', arrows: 'Arrow keys', steer: 'move', mute: 'mute', wide: 'Turn your phone to see the whole court',
   you: (name) => `${name} (you)`, best: (name) => `Best player: ${name}`,
   win: 'Blue wins', lose: 'Red wins', table: ['Player', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG'],
   extra: 'One more minute', boardDef: 'Defensive rebound', boardOff: 'Offensive rebound', got: 'Got it', late: 'Shot clock!', out: 'Out', blocked: 'Blocked!', kept: 'Caught it!', stolen: 'Stolen!', cleared: 'Go!', uncleared: 'Take it behind the arc first', stuck: 'No more dribbling: shoot or pass', call: 'Over here!', ready: 'Ready to shoot', three: 'Three!', dunk: 'Dunk!', assist: 'Assist',
@@ -148,7 +148,7 @@ const fr: Words = {
   cup: { teams: (n) => `${n} équipes`, next: (r, foe) => `${r} contre ${foe}`, begin: 'Lancer la coupe', on: 'Match suivant', won: (c) => `Victoire : ${c} !`, lost: (r) => `Éliminé : ${r.toLowerCase()}`, again: 'Rejouer la coupe', back: 'Retour', fresh: 'Recommencer' },
   levels: ['Facile', 'Normal', 'Difficile'],
   play: 'Jouer', paused: 'Pause', resume: 'Reprendre', again: 'Rejouer', swap: 'Changer de joueur', hall: 'Tous les jeux',
-  keys: (set) => `Touches : ${set}`, arrows: 'Flèches', steer: 'bouger', mute: 'couper le son', wide: 'Tournez le téléphone pour voir tout le terrain',
+  keyset: 'Touches', restart: 'Recommencer', arrows: 'Flèches', steer: 'bouger', mute: 'couper le son', wide: 'Tournez le téléphone pour voir tout le terrain',
   you: (name) => `${name} (vous)`, best: (name) => `Meilleur joueur : ${name}`,
   win: 'Les bleus gagnent', lose: 'Les rouges gagnent', table: ['Joueur', 'PTS', 'REB', 'PD', 'INT', 'CTR', 'TIRS'],
   extra: 'Encore une minute', boardDef: 'Rebond défensif', boardOff: 'Rebond offensif', got: 'Récupéré', late: 'Temps écoulé !', out: 'Sortie', blocked: 'Contré !', kept: 'Capté !', stolen: 'Intercepté !', cleared: 'À l’attaque !', uncleared: 'D’abord derrière la ligne à 3 points', stuck: 'Dribble fini : tir ou passe', call: 'Par ici !', ready: 'Prêt à tirer', three: 'Trois points !', dunk: 'Dunk !', assist: 'Passe décisive',
@@ -183,7 +183,7 @@ const de: Words = {
   cup: { teams: (n) => `${n} Teams`, next: (r, foe) => `${r} gegen ${foe}`, begin: 'Pokal starten', on: 'Nächstes Spiel', won: (c) => `Gewonnen: ${c}!`, lost: (r) => `Aus im ${r}`, again: 'Neu antreten', back: 'Zurück', fresh: 'Von vorn' },
   levels: ['Leicht', 'Normal', 'Schwer'],
   play: 'Spielen', paused: 'Pause', resume: 'Weiter', again: 'Noch einmal', swap: 'Tier wechseln', hall: 'Alle Spiele',
-  keys: (set) => `Tasten: ${set}`, arrows: 'Pfeiltasten', steer: 'laufen', mute: 'Ton aus', wide: 'Dreh das Handy, um das ganze Feld zu sehen',
+  keyset: 'Tasten', restart: 'Neu beginnen', arrows: 'Pfeiltasten', steer: 'laufen', mute: 'Ton aus', wide: 'Dreh das Handy, um das ganze Feld zu sehen',
   you: (name) => `${name} (du)`, best: (name) => `Bester Spieler: ${name}`,
   win: 'Blau gewinnt', lose: 'Rot gewinnt', table: ['Spieler', 'PKT', 'REB', 'AST', 'STL', 'BLK', 'FG'],
   extra: 'Noch eine Minute', boardDef: 'Defensivrebound', boardOff: 'Offensivrebound', got: 'Geholt', late: 'Zeit abgelaufen!', out: 'Aus', blocked: 'Geblockt!', kept: 'Gefangen!', stolen: 'Geklaut!', cleared: 'Los!', uncleared: 'Erst hinter die Dreierlinie', stuck: 'Dribbling vorbei: Wurf oder Pass', call: 'Hierher!', ready: 'Wurfbereit', three: 'Dreier!', dunk: 'Dunk!', assist: 'Vorlage',
@@ -218,7 +218,7 @@ const pt: Words = {
   cup: { teams: (n) => `${n} times`, next: (r, foe) => `${r} contra ${foe}`, begin: 'Começar copa', on: 'Próximo jogo', won: (c) => `Campeão: ${c}!`, lost: (r) => `Eliminado: ${r.toLowerCase()}`, again: 'Jogar de novo', back: 'Voltar', fresh: 'Recomeçar' },
   levels: ['Fácil', 'Normal', 'Difícil'],
   play: 'Jogar', paused: 'Pausa', resume: 'Continuar', again: 'Jogar de novo', swap: 'Trocar de bicho', hall: 'Todos os jogos',
-  keys: (set) => `Teclas: ${set}`, arrows: 'Setas', steer: 'mover', mute: 'sem som', wide: 'Vire o celular para ver a quadra toda',
+  keyset: 'Teclas', restart: 'Recomeçar', arrows: 'Setas', steer: 'mover', mute: 'sem som', wide: 'Vire o celular para ver a quadra toda',
   you: (name) => `${name} (você)`, best: (name) => `Melhor em quadra: ${name}`,
   win: 'O azul venceu', lose: 'O vermelho venceu', table: ['Jogador', 'PTS', 'REB', 'AST', 'ROB', 'TOC', 'ARR'],
   extra: 'Mais um minuto', boardDef: 'Rebote defensivo', boardOff: 'Rebote ofensivo', got: 'Pegou', late: 'Tempo esgotado!', out: 'Fora', blocked: 'Toco!', kept: 'Agarrou!', stolen: 'Roubou!', cleared: 'Pode atacar!', uncleared: 'Antes, saia da linha de três', stuck: 'Acabou o drible: arremesse ou passe', call: 'Aqui!', ready: 'Pronto para chutar', three: 'De três!', dunk: 'Enterrada!', assist: 'Assistência',

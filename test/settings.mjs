@@ -14,8 +14,6 @@ const LANGS = { zh: '设置', en: 'Settings', fr: 'Réglages', de: 'Einstellunge
 const LOCALES = { zh: 'zh-CN', en: 'en-US', fr: 'fr-FR', de: 'de-DE', 'pt-BR': 'pt-BR' };
 /** Where M does something else. */
 const MUTE = { blockade: 'KeyN' };
-/** These have no pause: the button is in the bar over the table. */
-const BAR = ['hearts', 'mahjong', 'maximize', 'partners'];
 const HALL = 'http://hall.test/index.html';
 const fakePad = () => {
   const pad = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 };
@@ -26,7 +24,7 @@ const fakePad = () => {
 
 async function game(id) {
   /** The games with the shared menus, shared/content/menu.ts. */
-  const mn = readFileSync(`games/${id}/page.html`, 'utf8').includes('<body class="mn"');
+  const mn = id !== 'city';
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
   const open = async (lang, width, height, touch, lobby) => {
@@ -49,8 +47,6 @@ async function game(id) {
     const seen = (s) => [...document.querySelectorAll(s)].some((e) => e.checkVisibility());
     return document.body.dataset.screen ?? (seen('#paused') || (seen('#bar [data-settings-open]') && !seen('.page')) ? 'paused' : !seen('.page') && seen('#game,.playing') ? 'play' : 'title');
   });
-  /** Where one is when nothing lies over the round. */
-  const round = BAR.includes(id) ? 'paused' : 'play';
   /** From the title into a round, over whatever pages lie between, and to the pause page. */
   const pause = async (page) => {
     for (let i = 0; i < 40 && await mode(page) !== 'paused'; i++) {
@@ -58,7 +54,7 @@ async function game(id) {
       await page.evaluate(([ways, on]) => {
         if (on) { const stop = matchMedia('(pointer: coarse)').matches && [...document.querySelectorAll('button#pause,button#hold')].find((e) => e.checkVisibility()); if (stop) return stop.click(); document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true })); return; }
         for (const way of ways) { const b = [...document.querySelectorAll(way)].find((e) => e.checkVisibility() && !e.disabled); if (b) return b.click(); }
-      }, [['button#start', '#cast #leave', '[data-first]'], on]);
+      }, [['button#start', 'button#practice', '[data-first]'], on]);
       await page.waitForTimeout(150);
     }
     return await mode(page) === 'paused';
@@ -91,13 +87,13 @@ async function game(id) {
     await pause(page); await page.click(button); await page.click('#settings .set-row button:first-child'); s = await seen(page);
     check('one button brings back how it was', !s.muted && s.sound === 1 && s.level === full, JSON.stringify(s));
     await page.click('#settings [data-do=close]'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
-    check('and the round goes on', await mode(page) === round && !(await seen(page)).open, await mode(page));
+    check('and the round goes on', await mode(page) === 'play' && !(await seen(page)).open, await mode(page));
     check('no errors', !errors.length, errors.join(' | '));
     await context.close();
   };
   const gamepad = async () => {
     const { page, errors, context } = await open('en', 1280, 720, false);
-    await press(page, 12); await pause(page); if (BAR.includes(id)) await press(page, 9);
+    await press(page, 12); await pause(page);
     // Down and to the right until it is there, as somebody would.
     const there = () => page.evaluate(() => document.activeElement?.matches('[data-settings-open],[data-opens=settings]') ?? false);
     for (const way of [15, 13, 15, 14, 12]) for (let i = 0; i < 9 && !await there(); i++) await press(page, way);
@@ -111,7 +107,7 @@ async function game(id) {
     await press(page, 1);
     check('and goes back to the pause page', !(await seen(page)).open && await mode(page) === 'paused', await mode(page));
     await press(page, 9); await page.waitForTimeout(50);
-    check('from where the menu button plays on', await mode(page) === round, await mode(page));
+    check('from where the menu button plays on', await mode(page) === 'play', await mode(page));
     check('no errors with a gamepad', !errors.length, errors.join(' | '));
     await context.close();
   };
@@ -134,11 +130,12 @@ async function game(id) {
     await page.click(button); const s = await seen(page), bad = [];
     for (const [width, height] of [[320, 568], [390, 844], [568, 290], [667, 325], [1280, 720]]) {
       await page.setViewportSize({ width, height }); await page.waitForTimeout(60);
+      // Many of them may be more than a small window holds, then they scroll between the title and the foot, and nothing else does.
       // What a style of the game's own squeezes does not stick out, but cannot be pressed.
-      bad.push(...await page.evaluate(() => [...document.querySelectorAll('#settings button')].filter((b) => { const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + 4); return b.checkVisibility() && (r.height < 40 || !b.contains(at)); }).map((b) => `${innerWidth}x${innerHeight} ${b.textContent} cannot be pressed`)));
-      bad.push(...await page.evaluate(() => { const s = document.querySelector('#settings'); return [s, ...s.querySelectorAll('button,b,h2,output')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth || e === s && s.scrollHeight > s.clientHeight + 1); }).map((e) => `${innerWidth}x${innerHeight} ${e.textContent.slice(0, 20)}`); }));
+      bad.push(...await page.evaluate(() => [...document.querySelectorAll('#settings button')].filter((b) => { b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + 4); return b.checkVisibility() && (r.height < 40 || !b.contains(at)); }).map((b) => `${innerWidth}x${innerHeight} ${b.textContent} cannot be pressed`)));
+      bad.push(...await page.evaluate(() => { const s = document.querySelector('#settings'); return [s, ...s.querySelectorAll('button,b,h2,output')].filter((e) => { if (e !== s) e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return e.checkVisibility() && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 1 && e.clientWidth || e === s && s.scrollHeight > s.clientHeight + 1); }).map((e) => `${innerWidth}x${innerHeight} ${e.textContent.slice(0, 20)}`); }));
     }
-    check(`${lang}: in this language, and all of it on small windows`, s.title === LANGS[lang] && name === LANGS[lang] && !/undefined/.test(s.text) && (lang === 'zh' || !/[\u4e00-\u9fff]/.test(s.text)) && !bad.length, JSON.stringify({ name, text: s.text, bad }));
+    check(`${lang}: in this language, and all of it on small windows`, s.title === LANGS[lang] && name === LANGS[lang] && !/undefined/.test(s.text) && (lang === 'zh' || !/[\u4e00-\u9fff]/.test(s.text.replace('中文', ''))) && !bad.length, JSON.stringify({ name, text: s.text, bad }));
     await context.close();
   };
   const inLobby = async () => {

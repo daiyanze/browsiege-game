@@ -11,8 +11,7 @@ const zh = {
   ...TABLE_WORDS.zh,
   title: '红十', lead: '两张红色的 10 决定谁和谁一队。先别说，慢慢猜。', name: (h: HeroId) => HERO_WORDS.zh[h][0], hall: '返回列表',
   card: (r: string, s: number) => `${['红桃', '方片', '黑桃', '梅花'][s]} ${r}`,
-  start: '发牌', levels: ['轻松', '普通', '难', '高手'], level: '电脑水平', rules: '规则', quit: '回到首页', close: '知道了',
-  pad: '{lstick} 选牌，{yes} 拿起或放下，{west} 提示，{north} 出牌，{no} 不要，{menu} 规则、声音和首页',
+  start: '发牌', levels: ['轻松', '普通', '难', '高手'], level: '电脑水平', rules: '规则', close: '知道了',
   you: '你', friend: '队友', foe: '对手', unsure: '还不知道', red: '有红十', plain: '没有红十', left: (n: number) => `${n} 张`, place: (n: number) => `第 ${n} 个出完`,
   play: '出牌', pass: '不要', hint: '提示', yourLead: '轮到你', yourTurn: '轮到你', nothing: '没有能压过的牌', wrong: '这几张不能一起出', small: '压不过桌上的牌', waiting: (n: string) => `等${n}出牌`, leads: (n: string) => (n ? `${n}先出` : '你先出，什么牌都可以'), takes: (_me: boolean) => '收下这一轮',
   asks: {
@@ -65,8 +64,7 @@ const en: Words = {
   ...TABLE_WORDS.en,
   title: 'Red Ten', lead: 'Two red tens decide who is on whose side. Nobody tells. Work it out.', name: (h) => HERO_WORDS.en[h][0], hall: 'All games',
   card: (r, s) => `${r} of ${['hearts', 'diamonds', 'spades', 'clubs'][s]}`,
-  start: 'Deal', levels: ['Easy', 'Normal', 'Hard', 'Expert'], level: 'Computer players', rules: 'Rules', quit: 'Front page', close: 'Got it',
-  pad: '{lstick} chooses a card, {yes} picks it up or puts it back, {west} hint, {north} play, {no} pass, {menu} rules, sound and front page',
+  start: 'Deal', levels: ['Easy', 'Normal', 'Hard', 'Expert'], level: 'Computer players', rules: 'Rules', close: 'Got it',
   you: 'You', friend: 'Partner', foe: 'Opponent', unsure: 'Unknown', red: 'Red ten', plain: 'No red ten', left: (n) => `${n} card${n === 1 ? '' : 's'}`, place: (n) => `Out ${['first', 'second', 'third', 'fourth'][n - 1]}`,
   play: 'Play', pass: 'Pass', hint: 'Hint', yourLead: 'Your turn', yourTurn: 'Your turn', nothing: 'You have nothing higher', wrong: 'Those cards don’t go together', small: 'That doesn’t beat the table', waiting: (n) => `Waiting for ${n}`, leads: (n) => (n ? `${n} leads` : 'You lead with anything'), takes: (me) => (me ? 'win the round' : 'wins the round'),
   asks: {
@@ -118,8 +116,7 @@ const fr: Words = {
   ...TABLE_WORDS.fr,
   title: 'Dix rouge', lead: 'Deux dix rouges décident des équipes. Personne ne dit rien. À vous de deviner.', name: (h) => HERO_WORDS.fr[h][0], hall: 'Tous les jeux',
   card: (r, s) => `${r} de ${['cœur', 'carreau', 'pique', 'trèfle'][s]}`,
-  start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile', 'Expert'], level: 'Niveau de l’ordinateur', rules: 'Règles', quit: 'Accueil', close: 'Compris',
-  pad: '{lstick} pour choisir une carte, {yes} pour la prendre ou la reposer, {west} aide, {north} jouer, {no} passer, {menu} règles, son et accueil',
+  start: 'Distribuer', levels: ['Facile', 'Normal', 'Difficile', 'Expert'], level: 'Niveau de l’ordinateur', rules: 'Règles', close: 'Compris',
   you: 'Vous', friend: 'Allié', foe: 'Adversaire', unsure: 'Inconnu', red: 'Dix rouge', plain: 'Sans dix rouge', left: (n) => `${n} carte${n === 1 ? '' : 's'}`, place: (n) => (n === 1 ? 'Sorti en 1er' : `Sorti en ${n}e`),
   play: 'Jouer', pass: 'Passer', hint: 'Aide', yourLead: 'À vous', yourTurn: 'À vous', nothing: 'Vous n’avez rien de plus fort', wrong: 'Ces cartes ne vont pas ensemble', small: 'Pas assez fort', waiting: (n) => `Au tour de : ${n}`, leads: (n) => (n ? `${n} commence` : 'Vous commencez, jouez ce que vous voulez'), takes: (me) => (me ? 'remportez le tour' : 'remporte le tour'),
   asks: {
@@ -171,8 +168,7 @@ const de: Words = {
   ...TABLE_WORDS.de,
   title: 'Rote Zehn', lead: 'Zwei rote Zehnen entscheiden, wer zusammenspielt. Keiner verrät es. Find es heraus.', name: (h) => HERO_WORDS.de[h][0], hall: 'Alle Spiele',
   card: (r, s) => `${['Herz', 'Karo', 'Pik', 'Kreuz'][s]} ${r}`,
-  start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer', 'Profi'], level: 'Stärke des Computers', rules: 'Regeln', quit: 'Startseite', close: 'Verstanden',
-  pad: '{lstick} wählt eine Karte, {yes} nimmt sie auf oder legt sie zurück, {west} Tipp, {north} legen, {no} passen, {menu} Regeln, Ton und Startseite',
+  start: 'Geben', levels: ['Leicht', 'Normal', 'Schwer', 'Profi'], level: 'Stärke des Computers', rules: 'Regeln', close: 'Verstanden',
   you: 'Du', friend: 'Partner', foe: 'Gegner', unsure: 'Unbekannt', red: 'Rote Zehn', plain: 'Keine rote Zehn', left: (n) => `${n} Karte${n === 1 ? '' : 'n'}`, place: (n) => `Als ${n}. fertig`,
   play: 'Legen', pass: 'Passen', hint: 'Tipp', yourLead: 'Du bist dran', yourTurn: 'Du bist dran', nothing: 'Du hast nichts Höheres', wrong: 'Diese Karten passen nicht zusammen', small: 'Das ist nicht hoch genug', waiting: (n) => `${n} ist dran`, leads: (n) => (n ? `${n} beginnt` : 'Du beginnst und legst, was du willst'), takes: (me) => (me ? 'gewinnst die Runde' : 'gewinnt die Runde'),
   asks: {
@@ -224,8 +220,7 @@ const pt: Words = {
   ...TABLE_WORDS.pt,
   title: 'Dez vermelho', lead: 'Dois dez vermelhos decidem quem joga com quem. Ninguém conta. Descubra.', name: (h) => HERO_WORDS.pt[h][0], hall: 'Todos os jogos',
   card: (r, s) => `${r} de ${['copas', 'ouros', 'espadas', 'paus'][s]}`,
-  start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil', 'Mestre'], level: 'Nível do computador', rules: 'Regras', quit: 'Início', close: 'Entendi',
-  pad: '{lstick} escolhe uma carta, {yes} pega ou devolve, {west} dica, {north} jogar, {no} passar, {menu} regras, som e página inicial',
+  start: 'Dar as cartas', levels: ['Fácil', 'Normal', 'Difícil', 'Mestre'], level: 'Nível do computador', rules: 'Regras', close: 'Entendi',
   you: 'Você', friend: 'Parceiro', foe: 'Rival', unsure: 'Mistério', red: 'Dez vermelho', plain: 'Sem dez vermelho', left: (n) => `${n} carta${n === 1 ? '' : 's'}`, place: (n) => `Saiu em ${n}º`,
   play: 'Jogar', pass: 'Passar', hint: 'Dica', yourLead: 'Sua vez', yourTurn: 'Sua vez', nothing: 'Você não tem nada maior', wrong: 'Essas cartas não combinam', small: 'Não vence as cartas da mesa', waiting: (n) => `Vez de: ${n}`, leads: (n) => (n ? `${n} começa` : 'Você começa, jogue o que quiser'), takes: () => 'venceu a rodada',
   asks: {

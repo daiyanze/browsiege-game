@@ -5,6 +5,14 @@
 <title>Browsiege</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#2f49e0;--mn-plate:#141b4de8;--mn-key:#3a4fb0;--mn-cell:#33479f;--mn-go:#ff3d7f;--mn-mark:#ffd43b;--mn-veil:.74;--mn-art:url(file:lobby/art/brawl-en.webp)}
+.keys{display:grid;gap:8px;margin:0;font-size:16px;font-weight:600}
+.mn-me i{font-style:normal;font-weight:800;color:var(--mn-mark)}.mn-me small{font-size:13px;opacity:.8;text-wrap:balance}
+@media(min-width:621px) and (min-height:501px){.mn #heroes{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}.mn #heroes button{height:clamp(78px,15vh,118px)}.mn #heroes img{height:clamp(68px,13.5vh,102px)}}
+@media(max-width:620px),(max-height:500px){.mn-me small{display:none}}@media(max-height:500px) and (orientation:landscape){.mn #heroes{grid-template-columns:repeat(6,minmax(0,1fr))}}
+#done .mn-side{justify-items:start}#done #score{font-weight:700;font-size:18px}
+
 :root{--set-back:#1b2a8a;--ink:#141b4d;--blue:#2f49e0;--deep:#1b2a8a;--hot:#ff3d7f;--sun:#ffd43b;--paper:#fffaf0;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -12,45 +20,17 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--blue);overscroll
 body{color:#fff;font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 :root:not(:lang(zh)) body{font-family:system-ui,sans-serif}
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;cursor:pointer}
-button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}.gamepad :is(button,a):focus{outline:4px solid #fff;outline-offset:3px}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 [data-guide]{--guide-back:var(--deep);--guide-on:var(--sun)}
-.panel{position:fixed;inset:0;display:grid;align-content:safe center;justify-items:center;gap:18px;padding:calc(20px + var(--t)) calc(20px + var(--r)) calc(20px + var(--b)) calc(20px + var(--l));overflow:auto;text-align:center;touch-action:pan-y}
-#title{background:var(--blue)}
-#pause,#done{background:#1b2a8ae6}
-#done[data-end=lost]{background:#7a3208e8}
-h1,h2{margin:0;font-weight:900;line-height:1.05;letter-spacing:-.02em}
-h1{font-size:clamp(44px,11vmin,96px);text-shadow:0 .06em 0 var(--hot)}
-h2{font-size:clamp(40px,10vmin,80px)}
 p{margin:0;text-wrap:balance}
-.lead{font-size:18px;font-weight:600}
-#heroes{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;width:min(860px,100%)}
-#heroes button{display:grid;justify-items:center;padding:6px 0 8px;border-radius:14px;background:var(--paper);color:var(--ink)}
-#heroes button:hover{background:#ffeeb0}
-#heroes img{width:87px;height:102px;image-rendering:pixelated;margin-top:-14px}
-#heroes [aria-pressed=true],#levels [aria-pressed=true]{background:var(--sun);color:var(--ink);box-shadow:0 0 0 4px var(--hot)}
-#card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 16px;width:min(860px,100%);min-height:78px;text-align:left}
-#card h3{grid-row:1/3;margin:0;font-size:32px;font-weight:900;min-width:4em}
-#card b{color:var(--sun);margin-right:10px}
-#more{font-size:15px;color:#d5dcff}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px}
-#levels{display:flex;gap:10px}
-#levels button,.plain{min-height:44px;padding:0 18px;border-radius:12px;background:var(--deep);font-weight:800}
-.hall{display:inline-grid;grid-auto-flow:column;place-items:center;color:inherit;text-decoration:none;white-space:pre}
-#title>.hall{position:absolute;top:calc(12px + var(--t));left:calc(12px + var(--l))}
-.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--hot);font-size:23px;font-weight:900;box-shadow:0 6px 0 #a3134a}
-.big:active{translate:0 4px;box-shadow:0 2px 0 #a3134a}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--ink);font:800 .92em/1.5 inherit;font-family:inherit;text-align:center;box-shadow:0 2px 0 #0005}
-.keys{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;font-size:15px;font-weight:600}
 #help{position:fixed;left:50%;top:clamp(48px,8.4vh,84px);translate:-50%;padding:5px 14px;border-radius:10px;background:#141b4dd9;font-size:14px;font-weight:600;width:max-content;max-width:calc(100% - 24px);text-align:center;text-wrap:balance;pointer-events:none}
 #table{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
 table{border-collapse:collapse;background:#141b4dcc;border-radius:12px;overflow:hidden;font-size:16px;font-variant-numeric:tabular-nums}
 th,td{white-space:nowrap;padding:7px 16px;text-align:right}th:first-child,td:first-child{text-align:left}
 th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange th{border-bottom:4px solid #ff7a1a}
 .mine{background:var(--sun);color:var(--ink);font-weight:900}
-@media(max-height:760px){.panel{gap:12px}#heroes img{width:58px;height:68px;margin-top:-6px}h1{font-size:52px}}
-@media(max-width:620px){#heroes{gap:6px}#heroes img{width:44px;height:52px;margin-top:0}#heroes b{font-size:13px}}
-#side{display:contents}
 .touch .pc,.gamepad .pc,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}
 /* ---- thumbs ---- */
 #pad,#score-top,#hold{display:none}
@@ -72,73 +52,44 @@ th{font-size:14px;color:#d5dcff}.blue th{border-bottom:4px solid #2f7bff}.orange
 .touch.playing #hold{display:block}
 #hold::before{content:"";display:block;width:14px;height:16px;margin:auto;border:solid #141b4d;border-width:0 5px}
 .touch #help{top:calc(44px + var(--t));padding:3px 12px;font-size:13px}
-.touch .panel{gap:12px}
 /* Upright. */
 @media(orientation:portrait) and (max-width:620px){
-:root:not(:lang(zh)) #title h1{font-size:32px}:root:not(:lang(zh)) #title>.lead{font-size:14px;line-height:1.3}:root:not(:lang(zh)) #more{font-size:12.5px}:root:not(:lang(zh)) #heroes b{font-size:12px;line-height:1.2;letter-spacing:-.02em}:root:not(:lang(zh)) #card{font-size:14px}
-.listed #title{padding-top:calc(47px + var(--t));gap:7px}.listed #title h1{font-size:38px}.listed #title .ph{display:none!important}.listed #heroes{gap:6px}#title>.hall{top:calc(6px + var(--t));padding:0 14px;min-height:38px}
-#title{gap:9px;padding-top:calc(14px + var(--t));padding-bottom:calc(14px + var(--b))}#title h1{font-size:44px}#title>.lead{font-size:15px}
-#side{display:grid;gap:9px;width:100%}
-#side .row{gap:9px;padding:4px 0 0;background:var(--blue);order:9}
-#heroes{grid-template-columns:repeat(4,1fr);gap:7px}
-#heroes button{padding:3px 0 5px}#heroes img{width:51px;height:60px;margin-top:-4px}#heroes b{font-size:14px}.listed #heroes img{width:44px;height:52px}.listed #heroes button{padding:2px 0 3px}
-#card{grid-template-columns:1fr;min-height:0;align-content:start;gap:2px;font-size:15px}#card h3{grid-row:auto;font-size:24px}
-#start{width:100%}#table{gap:8px}th,td{padding:4px 12px}table{font-size:15px;width:100%}
+#table{gap:8px}th,td{padding:4px 12px}table{font-size:15px;width:100%}
 }
-@media(orientation:portrait) and (max-width:620px) and (max-height:600px){#title h1{font-size:30px}.listed #title h1{font-size:28px}#title>.lead,#title .ph{display:none!important}#heroes img{width:41px;height:48px}#heroes b{font-size:13px;line-height:1.2}#start{min-height:48px}#card{min-height:112px}}
-@media(max-width:350px){:root:not(:lang(zh)) #heroes b{font-size:10.5px;letter-spacing:-.04em}:root:not(:lang(zh)) :is(th,td){padding:4px 7px}:root:not(:lang(zh)) table{font-size:14px}}
+@media(max-width:350px){:root:not(:lang(zh)) :is(th,td){padding:4px 4px}:root:not(:lang(zh)) table{font-size:13.5px}}
 /* A phone lying down: the animals on the left, everything else on the right. */
 @media(orientation:landscape) and (max-height:500px){
-#title{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:4px 18px;padding-top:calc(10px + var(--t));padding-bottom:calc(10px + var(--b));align-content:center;align-items:center}
-#title h1{font-size:34px;grid-column:1;justify-self:start}#title>.lead{display:none}
-#heroes{grid-column:1;grid-row:2;gap:6px}#heroes img{width:100%;max-width:51px;height:auto;margin-top:-4px}#heroes b{font-size:13px;line-height:1.2}#heroes button{padding:3px 0 5px}
-#side{display:grid;grid-column:2;grid-row:1/3;gap:10px;align-content:center;width:100%}
-#card{grid-template-columns:1fr;align-content:start;gap:3px;min-height:122px;font-size:15px}#card h3{grid-row:auto;font-size:22px}#more{font-size:13px}
-#side .row{gap:10px}#levels{gap:6px}#levels button{padding:0 13px}#start{width:100%;min-height:50px}
-#title .keys{font-size:13px}.up{display:none}
-#title>.hall{position:static;grid-column:1;grid-row:1;justify-self:end;min-height:38px;padding:0 12px;font-size:14px}#title h1{grid-row:1}
-:root:not(:lang(zh)) #title h1{font-size:24px}:root:not(:lang(zh)) #heroes b{display:none}:root:not(:lang(zh)) #card{font-size:14px}
-#pause .keys{max-width:640px}h2{font-size:34px}#done{gap:6px}#table{flex-wrap:nowrap;gap:8px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 9px}.big{min-height:46px;font-size:19px}
+#table{flex-wrap:nowrap;gap:8px}table{font-size:13px}th{font-size:12px}th,td{padding:2px 9px}
 }
-@media(orientation:landscape) and (max-width:600px) and (max-height:340px){#title .keys{display:none}#levels button{padding:0 8px}:root:not(:lang(zh)) #title h1{font-size:17px}:root:not(:lang(zh)) #card{font-size:13px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:860px){#table{gap:6px}table{font-size:12px}th{font-size:11px}th,td{padding:2px 4px}}
+@media(orientation:landscape) and (max-height:500px) and (max-width:860px){#table :is(th,td):nth-child(4){display:none}#done #score{font-size:14px}}@media(orientation:landscape) and (max-width:640px){#table :is(th,td){padding:2px;font-size:11.5px}#table{gap:3px}}
+#done .mn-side{overflow-x:hidden}
 /* Where the title does not fit, see shared/content/fit.ts. */
-#title[data-tight]{gap:6px;padding-top:calc(8px + var(--t));padding-bottom:calc(8px + var(--b))}#title[data-tight] h1{font-size:32px}#title[data-tight] #start{min-height:48px}
-@media(orientation:portrait){#title[data-tight]>.lead{display:none}}
 </style>
 <style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="stage"></canvas>
 <div id="pad"><div id="stick"><i></i></div><div data-b="guard" id="b-guard" data-t="guard"></div><div data-b="jump" id="b-jump"></div><div data-b="trick" id="b-trick"></div><div data-b="hit" id="b-hit" data-t="hit"></div></div>
 <button id="hold"></button>
 <div id="score-top"><b id="n-blue"></b><span id="clock"></span><b id="n-orange"></b></div>
 <p id="help" hidden><span id="tip"></span></p>
-<main id="title" class="panel" hidden>
-  <a class="plain hall" hidden><span aria-hidden="true">← </span><span data-t="hall"></span></a>
-  <h1 data-t="title"></h1>
-  <p class="lead" data-t="intro"></p>
-  <div id="heroes"></div>
-  <div id="side">
-  <div id="card"><h3 id="name"></h3><p><b id="trick"></b><span id="about"></span></p><p id="more"></p></div>
-  <div class="row"><div id="levels"><button data-value="0" data-t="easy"></button><button data-value="1" data-t="normal"></button><button data-value="2" data-t="hard"></button></div><button id="start" class="big" data-first data-t="start"></button></div>
-  <p class="keys ph"><span data-t="thumbs"></span><span class="up" data-t="turn"></span></p>
-  </div>
-  <p class="keys pc"><span data-t="walk"></span><span data-t="twice"></span><span data-t="strike"></span><span data-t="own"></span><span data-t="way"></span><span data-t="blockAir"></span><span data-t="drop"></span></p>
-  <p class="keys gp"><span data-t="padWalk"></span><span data-t="padJump"></span><span data-t="padHit"></span><span data-t="padOwn"></span><span data-t="padBlock"></span><span data-t="padMenu"></span></p>
-</main>
-<section id="pause" class="panel" hidden>
-  <h2 data-t="paused"></h2>
-  <p class="keys ph"><span data-t="thumbWalk"></span><span data-t="thumbHit"></span><span data-t="thumbHold"></span><span data-t="thumbBack"></span></p>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+<div data-page="hero"><div class="mn-cast">
+    <div class="mn-me" id="who"><img alt=""><b id="name"></b><span><i id="trick"></i> <span id="about"></span></span><small id="more"></small></div>
+    <div id="heroes" class="mn-cells" data-follow></div>
+    <div class="mn-lines"><div data-line><b data-t="level_"></b><div id="levels"><button data-value="0" data-t="easy"></button><button data-value="1" data-t="normal"></button><button data-value="2" data-t="hard"></button></div></div></div>
+  </div></div>
+  <button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
+<section id="pause" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div>
+  <div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="resume"></button><button id="anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="leave" data-do-hot="other" data-t="swap"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p class="keys ph"><span data-t="thumbWalk"></span><span data-t="thumbHit"></span><span data-t="thumbHold"></span><span data-t="thumbBack"></span></p>
   <p class="keys pc"><span data-t="walk"></span><span data-t="leap"></span><span data-t="hitUp"></span><span data-t="own"></span><span data-t="way"></span><span data-t="block"></span><span data-t="mute"></span></p>
-  <p class="keys gp"><span data-t="padWalk"></span><span data-t="padJump"></span><span data-t="padHit"></span><span data-t="padOwn"></span><span data-t="padBlock"></span><span data-t="padMenu"></span></p>
-  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="leave" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
-</section>
-<section id="done" class="panel" hidden>
-  <h2 id="result"></h2>
-  <p id="score" class="lead"></p>
-  <div id="table"></div>
-  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="swap"></button><a class="plain hall" data-t="hall" hidden></a></div>
-</section>
+  <p class="keys gp"><span data-t="padWalk"></span><span data-t="padJump"></span><span data-t="padHit"></span><span data-t="padOwn"></span><span data-t="padBlock"></span><span data-t="padMenu"></span></p></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="other" data-do-hot="other" data-t="swap"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p id="score"></p><div id="table"></div></div></section>
 <script src="brawl.js"></script>
 </body>
 </html>
