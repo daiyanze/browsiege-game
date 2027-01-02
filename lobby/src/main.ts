@@ -32,6 +32,7 @@ import { Shop } from './shop';
 import { dress as dressed, icon, type Outfit } from './wear/dress';
 import { randomName } from './names';
 import { Pages, fit, still } from './pages';
+import { Filling, painted } from './filling';
 import { DOES, KEYS, PADS, capOf, prefs, save, tidyName, type Does, type PadDoes } from './prefs';
 import { Settings } from './settings';
 import { band, music, play as sing, rests, volumes } from './sound';
@@ -770,10 +771,14 @@ function open(g: Game): void {
   wait.querySelector('img')!.src = g.cover;
   wait.style.background = g.paint; wait.style.color = g.ink;
   wait.querySelector('b')!.textContent = g.name;
-  $('news').textContent = t().loading;
+  // For the way back, where there is no time to fetch it.
+  $('veil').querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
+  $('news').textContent = `${t().loading}…`;
   $('again').hidden = true;
-  $('load').hidden = false;
+  $('load').hidden = $('slow').hidden = false;
+  veiled++; $('veil').hidden = true;
   wait.hidden = false;
+  fill();
   const id = ++opened, calm = still();
   if (calm) { layers(); giveUp(); return run(g); }
   // The colour of the game spreads from where one has pressed. Only then the hall is given up and the game may take all there is.
@@ -786,29 +791,22 @@ function open(g: Game): void {
 }
 /** Counts how often a game was opened, as another may have been asked for meanwhile. */
 let opened = 0, filling = 0;
-/** How much of the game has come: the page, and then everything that it asks for. Between two of these the bar creeps on. */
+const bar = new Filling($('load')), home = new Filling($('homing'));
+/** How much of the game has come: the page, and then everything that it asks for. When most is there it starts, and the page is busy. */
 function fill(): void {
   clearInterval(filling);
-  const bar = $('load').firstElementChild as HTMLElement, runner = $('load').lastElementChild as HTMLElement, start = performance.now();
-  let at = 0;
-  const show = (): void => { bar.style.transform = `scaleX(${at})`; runner.style.transform = `translateX(${at * $('load').clientWidth}px)`; $('load').setAttribute('aria-valuenow', String(Math.round(at * 100))); $('news').textContent = `${t().loading} ${Math.round(at * 100)}%`; };
-  const look = (): void => {
-    let real = 0.04;
+  mine($('load').querySelector('.who')!);
+  bar.begin(0.7);
+  filling = window.setInterval(() => {
     try {
       const w = frame!.contentWindow!, d = w.document, all = d.location.href === 'about:blank' ? [] : Array.from(d.querySelectorAll<HTMLElement>('script[src], link[rel=stylesheet], img[src]')).map((e) => (e as HTMLScriptElement).src || (e as HTMLLinkElement).href);
       const here = new Set((w.performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((e) => e.responseEnd).map((e) => e.name));
-      if (all.length) real = 0.15 + 0.75 * (all.filter((u) => here.has(u)).length / all.length);
-    } catch { /* It is not ours to look into. */ }
-    at = Math.max(at, at + (Math.min(0.94, real + 0.18) - at) * 0.16);
-    show();
-    if (!prefs.calm) mine(runner, [3, 4, 3, 5][Math.floor((performance.now() - start) / 110) % 4]);
-  };
-  mine(runner, 3); show(); filling = window.setInterval(look, 90);
-  full = () => { clearInterval(filling); at = 1; show(); };
+      if (all.length && all.filter((u) => here.has(u)).length * 2 >= all.length) bar.toward(0.94);
+    } catch { /* It is not there yet, or not ours to look into. */ }
+    bar.tell();
+  }, 90);
 }
-let full = (): void => {};
 function run(g: Game): void {
-  fill();
   table = company && GAMES.some((o) => o.id === g.id) ? new Seated(company, g.id, (team) => talk.hush(team)) : null;
   const f = frame = document.createElement('iframe');
   f.title = g.name;
@@ -821,7 +819,7 @@ function run(g: Game): void {
     try { ours = !!f.contentWindow!.lobbyBack; } catch { /* It is not. */ }
     if (!ours) return sorry();
     clearTimeout(clock);
-    full();
+    clearInterval(filling); void bar.full().then(() => bar.tell());
     const id = opened, ready = (): void => {
       if (f !== frame || id !== opened) return;
       if (still()) { wait.hidden = true; return; }
@@ -837,14 +835,15 @@ function run(g: Game): void {
   f.src = `games/${g.page}`;
   $('stage').append(f);
 }
-function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
+function sorry(): void { clearTimeout(clock); clearInterval(filling); $('load').hidden = $('slow').hidden = true; $('news').textContent = t().failed; $('again').hidden = false; $('again').focus(); }
 /** A frame that goes takes the focus of the whole page with it. Without it the hall would think that another window is in front, and rest. */
 function remove(): void { opened++; clearTimeout(clock); clearInterval(filling); document.body.classList.remove('opening'); for (const a of wait.getAnimations()) a.cancel(); const front = document.hasFocus(); frame?.remove(); frame = null; if (front) window.focus(); table = null; talk.hush(''); wake(); }
 function close(): void {
   const was = game;
   if (over.includes('talk')) { over = []; before.length = 0; quiets = []; }
   remove();
-  if (was && !still()) unveil(was.paint);
+  // The bar is there before anything else, as what follows keeps the page busy.
+  if (was) unveil();
   game = null;
   wait.hidden = true;
   if (wanted()) { if (stepped) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
@@ -859,16 +858,35 @@ function close(): void {
   layers();
   under.e.focus({ preventScroll: true });
 }
-/** Back from a game: its colour stays until the hall is there again, and then draws together. */
-function unveil(paint: string): void {
-  const v = $('veil'), start = performance.now();
+/** Counts how often one came back, as another game may have been opened meanwhile. */
+let veiled = 0;
+/** Back from a game: the same bar, until the hall is there again and has been drawn, as its first picture takes long too. */
+function unveil(): void {
+  const v = $('veil'), id = ++veiled, start = performance.now();
   for (const a of v.getAnimations()) a.cancel();
-  v.style.background = paint; v.hidden = false;
+  mine($('homing').querySelector('.who')!);
+  v.querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
+  v.querySelector('p')!.textContent = `${t().returning}…`;
+  v.hidden = false;
+  home.begin(0.94);
+  let seen = 0;
   const see = (): void => {
-    if (game) { v.hidden = true; return; }
-    if (now === 'hallway' && !hall && !broken && performance.now() - start < 4000) { requestAnimationFrame(see); return; }
-    v.animate({ clipPath: ['circle(75% at 50% 50%)', 'circle(0% at 50% 50%)'] }, { duration: 360, easing: 'ease-out' }).finished.then(() => { v.hidden = true; }, () => {});
+    if (id !== veiled) return;
+    const late = performance.now() - start;
+    home.tell();
+    // The list needs no hall, so there the bar only runs through.
+    const waits = !$('view').hidden && !broken && (making || (!hall && late < 4000));
+    if (waits) seen = 0; else seen++;
+    if (waits || seen < 4 || late < 200) { requestAnimationFrame(see); return; }
+    void home.full().then(() => {
+      if (id !== veiled) return;
+      home.tell();
+      if (still()) { v.hidden = true; return; }
+      v.animate({ clipPath: ['circle(75% at 50% 50%)', 'circle(0% at 50% 50%)'] }, { duration: 300, easing: 'ease-out' }).finished.then(() => { if (id === veiled) v.hidden = true; }, () => {});
+    });
   };
+  // Where it goes is known only now.
+  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : t().title; });
   requestAnimationFrame(see);
 }
 $('again').onclick = () => game && open(game);
@@ -1095,6 +1113,8 @@ async function build(anew = false): Promise<void> {
   making = true;
   try {
     const [w] = await Promise.all([said(), sheet.decode(), document.fonts.load('40px Poster', 'A大').catch(() => [])]);
+    // The bar has to be on the screen first, as nothing is painted while the hall is made.
+    if (!$('veil').hidden) await painted();
     // A game was quicker.
     if (game) { making = false; return; }
     const was: typeof kept = hall ? { me: hall.me, cup: hall.cup, fast: hall.fast, eased: hall.eased } : kept;
@@ -1317,7 +1337,7 @@ sort('all');
 show();
 go('title');
 save();
-void sheet.decode().then(looks, () => {});
+void sheet.decode().then(() => { looks(); if (game) mine($('load').querySelector('.who')!); }, () => {});
 void build();
 { const g = wanted(); if (g) open(g); }
 requestAnimationFrame(step);
