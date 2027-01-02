@@ -141,7 +141,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('pad')) {
     const page = await open({ viewport: { width: 1280, height: 760 } }, url, (p) => plug(p, 'switch')), pad = page.more;
     await pad.press('up');
-    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
+    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
     await page.focus('#start'); await pad.press('east'); check('pad: the right button deals', await page.isVisible('#game'));
     await stage(page); await pad.frames(3);
     await pad.press('right', 'right', 'east'); check('pad: the cross goes along the hand, the right button picks', (await now(page)).up.split(',').length === 1 && (await now(page)).up !== '', (await now(page)).up);

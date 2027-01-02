@@ -154,7 +154,7 @@ function offer(): void {
   $('ups').replaceChildren(...s.offer.map((u, n) => {
     const b = document.createElement('button'), a = document.createElement('b'), d = document.createElement('span'), have = document.createElement('i'), p = document.createElement('div');
     [a.textContent, d.textContent] = T.ups[u];
-    [b.dataset.hot, b.dataset.hotPad] = [`Digit${n + 1}`, ['west', 'l2', 'r2'][n]];
+    [b.dataset.mnHot, b.dataset.mnHotPad] = [`Digit${n + 1}`, ['west', 'l2', 'r2'][n]];
     have.textContent = '●'.repeat(s.ups[u] ?? 0) + '○'.repeat(UPS[u].top - (s.ups[u] ?? 0));
     b.dataset.up = u;
     p.className = 'icon'; p.append(itemPic(u));
@@ -162,7 +162,7 @@ function offer(): void {
     b.addEventListener('click', () => choose(n));
     return b;
   }));
-  [$('redraw').dataset.hot, $('redraw').dataset.hotPad] = ['KeyR', 'north'];
+  [$('redraw').dataset.mnHot, $('redraw').dataset.mnHotPad] = ['KeyR', 'north'];
   ($('redraw') as HTMLButtonElement).disabled = more() <= 0;
   if (first) { pickIn = 0.35; shell.show('pick'); }
   if (shell.device !== 'touch') $('ups').querySelector('button')!.focus();

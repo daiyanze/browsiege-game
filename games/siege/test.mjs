@@ -162,20 +162,20 @@ if (part('mouse')) {
   const page = await open({ viewport: { width: 1280, height: 800 } });
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'dist/out/siege-title.png' });
-  await page.click('#swap');
-  check('all 36 fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('#all button')].map((e) => e.getBoundingClientRect()); const f = document.getElementById('foot').getBoundingClientRect(); return c.length === 36 && c.every((r) => r.top >= 0 && r.bottom <= f.top) && f.bottom <= innerHeight; }));
+  await page.click('[data-tab=team]');
+  check('all 36 fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('#all button')].map((e) => e.getBoundingClientRect()); const f = document.getElementById('row').getBoundingClientRect(); return c.length === 36 && c.every((r) => r.top >= 0 && r.bottom <= f.top) && f.bottom <= innerHeight; }));
   await page.click('#all [data-kind=lion]');
-  check('a seventh has no room', (await page.textContent('#told')).includes('满了') && await page.evaluate(() => !__siege.team.includes('lion')));
+  check('a seventh has no room', (await page.textContent('#says')).includes('满了') && await page.evaluate(() => !__siege.team.includes('lion')));
   await page.click('#all [data-kind=armadillo]');
   await page.click('#all [data-kind=lion]');
   await page.screenshot({ path: 'dist/out/siege-team.png' });
-  await page.click('#ready');
+  await page.click('[data-tab=road]');
   check('the bar shows the new team', await page.evaluate(() => [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.dataset.kind).join()) === 'badger,kangaroo,fox,flamingo,puffer,lion');
   await page.reload();
   await page.waitForFunction('window.__siege');
   check('and it is kept', await page.evaluate(() => __siege.team[5] === 'lion' && !__siege.team.includes('armadillo')));
   await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
-  await page.click('[data-level=shop]');
+  await page.click('[data-level=shop]'); await page.click('#start');
   await page.click('#shop [data-kind=badger]');
   await page.mouse.move(...(await page.cell(5, 3)));
   await page.waitForTimeout(80);
@@ -243,7 +243,7 @@ if (part('mouse')) {
   await page.click('#list');
   check('the list shows the best result', (await page.textContent('#best0')).includes('20'));
   check('all nine levels fit on the screen', await page.evaluate(() => { const c = [...document.querySelectorAll('[data-level]')].map((e) => e.getBoundingClientRect()); return c.length === 9 && c.every((r) => r.top >= 0 && r.bottom <= innerHeight); }));
-  await page.click('[data-level=checkout]');
+  await page.click('[data-level=checkout]'); await page.click('#start');
   await page.waitForTimeout(80);
   check('all six animals are in the bar under the map', await page.evaluate(() => { const m = document.getElementById('board').getBoundingClientRect(); const c = [...document.querySelectorAll('#shop [data-kind]')].map((e) => e.getBoundingClientRect()); return c.length === 6 && c.every((r) => r.top >= m.bottom && r.bottom <= innerHeight && r.right <= innerWidth); }));
   check('no errors with a mouse', !page.errors.length, page.errors.join(' | '));
@@ -261,19 +261,15 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   for (const [width, height] of [[was.height, was.width], [667, 325], [375, 547], [360, 560]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(100); cut.push(await whole()); }
   await page.setViewportSize(was); await page.waitForTimeout(100);
   check(`${name}: all nine levels are there without scrolling, however it is held`, !cut.some(Boolean), cut.filter(Boolean).join(' | '));
-  await page.tap('#swap');
-  await send('touchStart', [160, 400]);
-  for (let i = 1; i <= 10; i++) await send('touchMove', [160, 400 - i * 30]);
-  await send('touchEnd');
-  await page.waitForTimeout(500);
-  check(`${name}: a finger scrolls the roster`, await page.evaluate(() => document.getElementById('all').scrollTop > 100));
+  await page.tap('[data-tab=team]');
+  check(`${name}: all guards are there without scrolling`, await page.evaluate(() => [...document.querySelectorAll('#all button')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= document.querySelector('.mn-deck').getBoundingClientRect().top; })));
   await page.tap('#chosen button:nth-child(5)');
   await page.tap('#all [data-kind=owl]');
-  check(`${name}: the roster keeps within the screen`, await page.evaluate(() => [...document.querySelectorAll('#chosen button,#ready,#foot')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })));
-  await page.tap('#ready');
+  check(`${name}: the roster keeps within the screen`, await page.evaluate(() => [...document.querySelectorAll('#chosen button,#row')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })));
+  await page.tap('[data-tab=road]');
   check(`${name}: and changes the team`, await page.evaluate(() => __siege.team.join()) === 'badger,kangaroo,fox,flamingo,puffer,owl');
   await page.evaluate(() => { __siege.team = __siege.KINDS.slice(0, 6); });
-  await page.tap('[data-level=trends]');
+  await page.tap('[data-level=trends]'); await page.tap('#start');
   await page.waitForTimeout(80);
   check(`${name}: the last level can be reached`, await page.state((s, g) => g.mode === 'play' && g.sim.map.id === 'trends'));
   await page.evaluate(() => { __siege.sim.s.money = 1234; __siege.sim.s.wave = 11; });
@@ -282,7 +278,7 @@ if (part('touch')) for (const name of ['iPhone 14', 'iPhone SE']) {
   await page.screenshot({ path: `dist/out/siege-${name.replace(' ', '-')}-nine.png` });
   await page.tap('#pause');
   await page.tap('#list');
-  await page.tap('[data-level=shop]');
+  await page.tap('[data-level=shop]'); await page.tap('#start');
   await page.tap('#shop [data-kind=badger]');
   await page.touchscreen.tap(...(await page.cell(5, 3)));
   check(`${name}: two taps place an animal`, await page.state((s) => s.pets.length === 1 && s.pets[0].x === 5 && s.pets[0].y === 3));
@@ -354,7 +350,7 @@ if (part('mods')) {
     await page.click('#modgo'); await page.click('[data-mod="signup.json"]');
     let f = await inside(page);
     check('mods: its level is the first, and the page itself has none of it', await f.evaluate(() => __siege.LEVELS.length === 10 && __siege.LEVELS[0].id === 'signup') && await page.evaluate(() => __siege.LEVELS.length === 9));
-    await f.click('[data-level=signup]');
+    await f.click('[data-level=signup]'); await f.click('#start');
     for (const k of ['1', 'ArrowDown', 'ArrowLeft', 'Enter']) { await page.keyboard.press(k); await page.waitForTimeout(40); }
     check('mods: the keyboard plays it at once', await f.evaluate(() => __siege.sim.s.pets.length === 1), JSON.stringify(await f.evaluate(() => [__siege.mode, __siege.cell, __siege.sim.s.pets.length])));
     await f.evaluate(() => { __siege.byHand(); const { sim } = __siege; sim.s.wave = 7; sim.call(); sim.s.queue = []; for (let i = 0; i < 120; i++) __siege.tick(1 / 30); });
@@ -366,19 +362,19 @@ if (part('mods')) {
     await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
     await bring(page, 'mine.js', `Siege.mod({ api: 1, id: 'mine', version: '1.0.0', name: 'My <b>own</b>', on: {\n  wave(game) {\n    game.nothing();\n  },\n} });`);
     f = await inside(page);
-    await f.click('[data-level=shop]'); await f.click('#go');
+    await f.click('[data-level=shop]'); await f.click('#start'); await f.click('#go');
     await page.waitForSelector('#modoops:visible');
     check('mods: a rule that fails is told with its line, and the game goes on', /mine.js 第 3 行.*on.wave/.test(await page.textContent('#modoops')) && await f.evaluate(() => __siege.mode === 'play' && __siege.sim.s.phase === 'wave'), await page.textContent('#modoops'));
     await f.click('#pause'); await f.click('#list'); await f.click('#modgo'); await page.waitForFunction(() => !__siege.shelf.playing);
-    await page.click('#modback'); await page.click('[data-level=shop]');
+    await page.click('#modback'); await page.click('[data-level=shop]'); await page.click('#start');
     check('mods: the game itself is as it was', await page.state((s, g) => s.lives === 20 && s.money === 220 && g.mode === 'play'));
     check('mods: no errors with a mouse', !page.errors.length, page.errors.join(' | '));
   }
   for (const name of ['iPhone 14', 'iPhone SE']) {
     const page = await open({ ...devices[name], defaultBrowserType: undefined });
-    await page.tap('#modgo'); await page.tap('[data-mod="signup.json"]');
+    await page.tap('.mn-more'); await page.tap('#settings [data-tab=mods]'); await page.tap('[data-mod="signup.json"]');
     const f = await inside(page);
-    await f.tap('[data-level=signup]'); await f.tap('#shop [data-kind=badger]');
+    await f.tap('[data-level=signup]'); await f.tap('#start'); await f.tap('#shop [data-kind=badger]');
     const box = await (await page.$('#modframe iframe')).boundingBox(), at = await f.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(), [u, v] = __siege.board.toPicture(3, 1); return [r.left + u, r.top + v]; });
     await page.touchscreen.tap(box.x + at[0], box.y + at[1]);
     check(`mods, ${name}: a finger places an animal`, await f.evaluate(() => __siege.sim.s.pets.length === 1));
@@ -402,7 +398,7 @@ if (part('words')) {
           const out = [];
           for (const e of document.querySelectorAll('button,a,b,i,span,p,h1,h2,li,#toast,#tip')) {
             const r = e.getBoundingClientRect();
-            if (!r.width || getComputedStyle(e).visibility === 'hidden' || !e.textContent.trim() || e.closest('#levels,#all') && (r.top > innerHeight || r.bottom < 0)) continue;
+            if (!r.width || getComputedStyle(e).visibility === 'hidden' || !e.textContent.trim() || e.matches('.mn-sum') || e.closest('#levels,#all') && (r.top > innerHeight || r.bottom < 0)) continue;
             const s = e.textContent.trim().slice(0, 30);
             if (r.left < -1 || r.right > innerWidth + 1) out.push(`${what}: ${e.id || e.tagName} sticks out (${s})`);
             if (getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1) out.push(`${what}: ${e.id || e.tagName} is cut off (${s})`);
@@ -414,16 +410,16 @@ if (part('words')) {
         }, [what, lang === 'zh-CN']))); 
       };
       await look('title');
-      await page.click('#modgo');
+      await page.evaluate(() => document.getElementById('modgo').click());
       await page.evaluate(() => { const b = document.getElementById('modbad'); b.innerHTML = '<li>signup.json : levels.signup.map has no way from the > in row 1 to the H</li>'; b.hidden = false; });
       await look('mods');
       await page.click('#modback');
-      await page.evaluate(() => document.getElementById('swap').click());
+      await page.evaluate(() => document.querySelector('[data-tab=team]').click());
       // The longest line about an animal, and the longest line about the team.
       for (const k of ['llama', 'croc']) { await page.evaluate((k) => { document.querySelector(`#all [data-kind=${k}]`).focus(); }, k); await look(`team-${k}`); }
       await page.evaluate(() => { for (const b of [...document.querySelectorAll('#all [aria-pressed=true]')]) b.click(); for (const k of ['goat', 'croc', 'crab', 'duck', 'turtle', 'raccoon']) document.querySelector(`#all [data-kind=${k}]`).click(); });
       await look('team-ground');
-      await page.evaluate(() => { document.getElementById('ready').click(); __siege.start(8); __siege.sim.s.money = 1234; });
+      await page.evaluate(() => { __siege.start(8); __siege.sim.s.money = 1234; });
       await look('play');
       await page.evaluate(() => { const { sim } = __siege; const c = sim.place('goat', 5, 5) ?? sim.place('goat', 6, 7); const g = __siege; g.pick(c.id); });
       await look('info');

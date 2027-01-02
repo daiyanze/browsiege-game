@@ -452,7 +452,7 @@ if (only !== 'rules') {
   await page.keyboard.press('Escape');
   check('Escape stops the game', await page.isVisible('#paused') && await get(() => window.busyline.state) === 'paused');
   // Another key for reloading, from the pause page: at work at once, in the hints, and still there after a reload.
-  check('the pause page has a button for the controls, with its key', await get(() => document.querySelector('#paused [data-opens=guide]').dataset.hint) === 'O');
+  check('the pause page has a button for the controls, with its key', await get(() => document.querySelector('#paused [data-opens=guide]').dataset.mnHint) === 'O');
   await controls(page);
   await page.click('[data-ask=reload]'); await page.keyboard.press('Escape'); check('Escape keeps the key', (await sheet()).open && (await sheet()).rows.reload === 'R');
   await page.click('[data-ask=reload]'); await page.keyboard.press('KeyG'); await page.click('[data-ask=use]'); await page.keyboard.press('KeyT'); await page.click('[data-ask=item]'); await page.keyboard.press('KeyE');

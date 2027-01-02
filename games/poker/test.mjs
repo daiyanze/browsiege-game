@@ -340,7 +340,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     await page.goto(url);
     await page.waitForTimeout(300);
     await pad.press('up');
-    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
+    check('pad: the title names its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
     await page.evaluate(() => document.getElementById('start').focus());
     await pad.press('east'); check('pad: the right button starts', (await now(page))?.hand === 1);
     await stage(page, FULL, FIRST); await pad.frames(2);
@@ -371,7 +371,7 @@ if (['page', 'keys', 'pad', 'touch', 'purse', 'words'].some(part)) {
     const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
     const spot = async (sel, x = 0.5) => { const b = await f.locator(sel).boundingBox(); return [b.x + b.width * x, b.y + b.height / 2]; };
     const tap = async (sel) => { await touch('touchStart', await spot(sel)); await touch('touchEnd'); await page.waitForTimeout(60); };
-    check(`${name}: no words about keys`, !(await f.locator('#title [data-hint]').count()));
+    check(`${name}: no words about keys`, !(await f.locator('#title [data-mn-hint]').count()));
     await tap('#start'); check(`${name}: a finger starts`, (await now(f))?.hand === 1);
     await stage(f, FULL, FIRST);
     const s = await now(f), at = await spot('#range', 0.2), end = await spot('#range', 0.7);

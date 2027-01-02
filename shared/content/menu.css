@@ -23,8 +23,8 @@
 .mn .mn-tabs [aria-selected=true]{opacity:1}.mn-tabs [aria-selected=true]::after{content:"";position:absolute;left:18px;right:18px;bottom:2px;height:4px;background:var(--mn-mark)}
 .mn .mn-tabs .mn-turn{min-width:42px;min-height:44px;background:none}
 /* ---- what a key is called: on a cap ---- */
-.mn [data-hint]::before{content:attr(data-hint);display:inline-block;flex:none;min-width:27px;height:27px;padding:0 7px;border-radius:6px;background:#ffe9c7;color:#1d0f22;box-shadow:inset 0 -2px 0 #0004;font:700 14px/26px system-ui,sans-serif;text-align:center;letter-spacing:0}
-.mn[data-hands=pad] [data-hint]::before{border-radius:14px}.mn .mn-go[data-hint]::before{background:#ffd23f}
+.mn [data-mn-hint]::before{content:attr(data-mn-hint);display:inline-block;flex:none;min-width:27px;height:27px;padding:0 7px;border-radius:6px;background:#ffe9c7;color:#1d0f22;box-shadow:inset 0 -2px 0 #0004;font:700 14px/26px system-ui,sans-serif;text-align:center;letter-spacing:0}
+.mn[data-hands=pad] [data-mn-hint]::before{border-radius:14px}.mn .mn-go[data-mn-hint]::before{background:#ffd23f}
 /* ---- a page ---- */
 .mn .mn-wide{--mn-n:2;max-width:900px}
 .mn .mn-page{display:grid;align-content:safe center;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px;margin:-6px;scrollbar-width:none}
@@ -40,7 +40,7 @@
 /* ---- lines of options ---- */
 .mn-lines{display:grid;gap:12px;width:100%;max-width:900px;margin:auto}
 .mn [data-line]{display:grid;grid-template-columns:34px 138px minmax(0,1fr);align-items:center;gap:8px 10px;width:100%;margin:0;padding:9px 14px;border-radius:10px;background:var(--mn-plate);font-size:16px}
-.mn [data-line]:not([data-hint]){grid-template-columns:138px minmax(0,1fr)}
+.mn [data-line]:not([data-mn-hint]){grid-template-columns:138px minmax(0,1fr)}
 .mn [data-line]>b{font:400 24px/1.1 Poster,system-ui,sans-serif;text-align:left}
 .mn [data-line]>div,.mn [data-line]>span{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:6px;width:auto;padding:0}
 .mn [data-line] button{width:auto;min-width:0;min-height:46px;padding:2px 4px;border-radius:7px;background:var(--mn-key);font-weight:600;line-height:1.15;text-align:center}
@@ -58,7 +58,7 @@
 .mn .mn-deck>:is(button,a){position:static;display:flex;align-items:center;gap:8px;width:auto;min-height:46px;padding:0 4px;border-radius:8px;background:none;box-shadow:none;font-size:16px;font-weight:600;white-space:nowrap}
 .mn .mn-deck>:is(button,a){flex:none}.mn-sum{flex:1 1 0;min-width:0;text-align:right;font-size:15px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .mn .mn-deck>.mn-go{flex-direction:row-reverse;min-height:54px;min-width:120px;justify-content:center;padding:0 24px;border-radius:10px;background:var(--mn-go);color:var(--mn-goink);box-shadow:0 4px 0 #0005;font:400 27px/1 Poster,system-ui,sans-serif}
-.mn[data-hands=pad] .mn-util:not([data-hot-pad]),.mn .mn-more{display:none!important}
+.mn[data-hands=pad] .mn-util:not([data-mn-hot-pad]),.mn .mn-more{display:none!important}
 .mn[data-hands=touch] .mn-util,.mn[data-hands=touch] .mn-turn,.mn[data-hands=touch] .mn-next{display:none!important}
 .mn[data-hands=touch] .mn-more{display:grid!important;place-items:center;width:46px!important}
 .mn-more::before{content:"";width:22px;height:16px;background:linear-gradient(currentColor 3px,#0000 0 6.500px,currentColor 0 9.500px,#0000 0 13px,currentColor 0)}
@@ -68,10 +68,10 @@
 .mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,430px) minmax(0,1fr)}.mn .mn-panel:has(.mn-list)>.mn-top{grid-column:1/-1}
 .mn .mn-list{display:grid;gap:7px;align-content:safe center;width:100%;margin:0;padding:6px;overflow:auto;scrollbar-width:none}
 .mn .mn-list>:is(button,a){display:flex;align-items:center;width:100%;min-height:52px;padding:0 16px 0 20px;border-radius:9px;background:var(--mn-plate);color:var(--mn-ink);box-shadow:none;font:400 26px/1.1 Poster,system-ui,sans-serif;text-align:left}
-.mn .mn-list>[data-hint]::before{order:2;margin-left:auto}
+.mn .mn-list>[data-mn-hint]::before{order:2;margin-left:auto}
 .mn .mn-over :is(h1,h2){white-space:normal}@media(max-width:1100px) and (min-width:621px) and (min-height:501px){.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.mn .mn-over :is(h1,h2){font-size:46px}}
 .mn .mn-list>:first-child{background:var(--mn-go);color:var(--mn-goink)}
-.mn .mn-list [data-armed]{background:var(--mn-mark);color:#1d0f22;font-size:0}.mn .mn-list [data-armed]::after{content:attr(data-sure);font-size:26px}
+.mn .mn-list [data-mn-armed]{background:var(--mn-mark);color:#1d0f22;font-size:0}.mn .mn-list [data-mn-armed]::after{content:attr(data-mn-sure);font-size:26px}
 .mn-side{align-self:center;justify-self:center;display:grid;gap:10px;max-width:100%;max-height:100%;overflow:auto;padding:4px;font-size:17px;text-align:left}
 /* ---- settings, rules and controls ---- */
 .mn .mn-sheet{z-index:90;align-content:stretch}
@@ -92,10 +92,10 @@
 .mn [data-guide].mn-sheet [data-guide-row]{min-height:44px;padding:4px 12px;border-radius:8px;background:var(--mn-plate)}
 .mn [data-guide].mn-sheet [data-guide-rows] :is(kbd,button){background:#ffe9c7;color:#1d0f22;box-shadow:inset 0 -2px 0 #0004;min-height:32px}
 .mn [data-guide].mn-sheet [data-waiting]{background:var(--mn-mark)!important}
-html:not([lang^=zh]) .mn .mn-tabs nav button{padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn [data-line]{grid-template-columns:34px 170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]:not([data-hint]){grid-template-columns:170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]>b{font-size:21px}
+html:not([lang^=zh]) .mn .mn-tabs nav button{padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn [data-line]{grid-template-columns:34px 170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]:not([data-mn-hint]){grid-template-columns:170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]>b{font-size:21px}
 html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
 /* ---- a small window ---- */
-@media(max-width:1100px) and (min-width:621px) and (min-height:501px){.mn .mn-panel,.mn .mn-sheet{padding-left:calc(20px + var(--mn-l));padding-right:calc(20px + var(--mn-r))}.mn .mn-tabs nav button{padding:0 11px;font-size:22px}.mn .mn-deck{column-gap:12px}.mn-sum{visibility:hidden}html:not([lang^=zh]) .mn .mn-deck{column-gap:9px}html:not([lang^=zh]) .mn .mn-deck>:is(button,a){font-size:14px;gap:5px;padding:0 2px}html:not([lang^=zh]) .mn .mn-deck>.mn-go{min-width:0;padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn .mn-deck [data-hint]::before{min-width:22px;height:23px;line-height:22px;padding:0 5px;font-size:12px}.mn-cast{grid-template-columns:190px minmax(0,1fr)}.mn .mn-cells button{height:60px}.mn .mn-cells :is(img,canvas){height:48px}}
+@media(max-width:1100px) and (min-width:621px) and (min-height:501px){.mn .mn-panel,.mn .mn-sheet{padding-left:calc(20px + var(--mn-l));padding-right:calc(20px + var(--mn-r))}.mn .mn-tabs nav button{padding:0 11px;font-size:22px}.mn .mn-deck{column-gap:12px}.mn-sum{visibility:hidden}html:not([lang^=zh]) .mn .mn-deck{column-gap:9px}html:not([lang^=zh]) .mn .mn-deck>:is(button,a){font-size:14px;gap:5px;padding:0 2px}html:not([lang^=zh]) .mn .mn-deck>.mn-go{min-width:0;padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn .mn-deck [data-mn-hint]::before{min-width:22px;height:23px;line-height:22px;padding:0 5px;font-size:12px}.mn-cast{grid-template-columns:190px minmax(0,1fr)}.mn .mn-cells button{height:60px}.mn .mn-cells :is(img,canvas){height:48px}}
 @media(max-height:640px) and (min-height:501px) and (min-width:621px){.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){font-size:44px}.mn .mn-top{min-height:50px}.mn-me :is(img,canvas){height:136px}.mn .mn-cells button{height:60px}.mn .mn-cells :is(img,canvas){height:52px}.mn .mn-panel,.mn .mn-sheet{gap:8px}}
 /* ---- touch ---- */
 .mn[data-hands=touch] [data-line]{grid-template-columns:110px minmax(0,1fr)!important}
@@ -107,9 +107,9 @@ html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
 .mn .mn-lines{gap:7px}.mn [data-line]{padding:5px 10px}.mn .mn-cast [data-line]{padding:3px 8px}.mn [data-line] button{min-height:42px;font-size:15px}.mn [data-line]>b,html:not([lang^=zh]) .mn [data-line]>b{font-size:18px}.mn [data-line] small{display:none}.mn[data-hands=touch] .mn-cast [data-line]{grid-template-columns:84px minmax(0,1fr)!important}
 .mn .mn-picks{gap:8px}.mn .mn-picks button{padding:6px}.mn .mn-picks b{font-size:19px}.mn .mn-picks small{font-size:12px}.mn .mn-picks.mn-wide{max-width:500px}
 .mn .mn-deck{min-height:50px;padding-top:4px}.mn .mn-deck>.mn-go{min-height:44px;font-size:22px}.mn-sum{font-size:13px}
-.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.mn #done.mn-over{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.mn #done .mn-list>*{padding:0 10px 0 12px}.mn .mn-list{grid-template-columns:1fr 1fr;gap:5px}.mn .mn-list>[data-hint]::before{order:2;margin-left:auto}
+.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.mn #done.mn-over{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}.mn #done .mn-list>*{padding:0 10px 0 12px}.mn .mn-list{grid-template-columns:1fr 1fr;gap:5px}.mn .mn-list>[data-mn-hint]::before{order:2;margin-left:auto}
 .mn .mn-over :is(h1,h2){white-space:normal}@media(max-width:1100px) and (min-width:621px) and (min-height:501px){.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.mn .mn-over :is(h1,h2){font-size:46px}}
-.mn .mn-list>:first-child{grid-column:1/-1}.mn .mn-list>:is(button,a),.mn .mn-list [data-armed]::after{min-height:44px;font-size:20px}.mn-side{font-size:14px;gap:5px}
+.mn .mn-list>:first-child{grid-column:1/-1}.mn .mn-list>:is(button,a),.mn .mn-list [data-mn-armed]::after{min-height:44px;font-size:20px}.mn-side{font-size:14px;gap:5px}
 .mn .mn-sheet .set-rows{grid-template-columns:minmax(0,1fr);gap:6px}.mn .mn-sheet output{line-height:42px}.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot]){min-height:48px!important;padding-top:4px!important}.mn .mn-told{font-size:16px}
 .mn [data-guide].mn-sheet{row-gap:3px}.mn [data-guide].mn-sheet [data-guide-hint]{display:none}.mn [data-guide].mn-sheet [data-guide-rows]{gap:5px 14px}}
 /* ---- a phone upright ---- */
@@ -122,7 +122,7 @@ html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
 .mn .mn-page{align-content:start}
 .mn-cast{grid-template-columns:minmax(0,1fr);gap:9px;margin:0}.mn-me{grid-template-columns:auto 1fr;justify-items:start;gap:0 14px;text-align:left}.mn-me :is(img,canvas){height:60px;grid-row:1/3}.mn-me b{align-self:end;font-size:29px}.mn-me span{align-self:start}
 .mn .mn-cells{grid-template-columns:repeat(6,1fr);gap:6px}.mn .mn-cells button{height:clamp(44px,6.800vh,58px)}.mn .mn-cells :is(img,canvas){height:clamp(41px,6vh,52px)}.mn-cast>.mn-lines{grid-column:1}.mn[data-hands] .mn-cast [data-line]{padding:6px 10px;gap:3px}.mn .mn-cast [data-line]>b,html:not([lang^=zh]) .mn .mn-cast [data-line]>b{font-size:18px}:is(html[lang^=zh]) .mn[data-hands=touch] .mn-cast [data-line]{grid-template-columns:78px minmax(0,1fr)!important}
-.mn-lines{margin:0}.mn[data-hands] [data-line]{grid-template-columns:minmax(0,1fr)!important;gap:6px}.mn [data-line]>b,html:not([lang^=zh]) .mn [data-line]>b{font-size:20px}.mn [data-line] small{grid-column:1}.mn [data-line][data-hint]::before{position:absolute;top:5px;right:10px;height:25px;line-height:24px}.mn [data-line]{position:relative}
+.mn-lines{margin:0}.mn[data-hands] [data-line]{grid-template-columns:minmax(0,1fr)!important;gap:6px}.mn [data-line]>b,html:not([lang^=zh]) .mn [data-line]>b{font-size:20px}.mn [data-line] small{grid-column:1}.mn [data-line][data-mn-hint]::before{position:absolute;top:5px;right:10px;height:25px;line-height:24px}.mn [data-line]{position:relative}
 .mn .mn-picks{grid-template-columns:1fr;gap:7px;margin:0}.mn .mn-picks:not(.mn-wide) button{grid-template-columns:110px 1fr;gap:0 14px;padding:6px}.mn .mn-picks:not(.mn-wide) :is(img,canvas){grid-row:1/3}.mn .mn-picks:not(.mn-wide) b{align-self:end}.mn .mn-picks b{font-size:22px}
 .mn .mn-deck,html:not([lang^=zh]) .mn .mn-deck{gap:8px}.mn-sum{display:none}.mn .mn-deck>.mn-go{flex:1;min-width:0;padding:0 10px}
 .mn[data-hands]:not([data-hands=touch]) .mn-deck{flex-wrap:wrap}
@@ -136,7 +136,7 @@ html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
 @media(max-width:620px) and (orientation:portrait){.mn .mn-deck>.mn-go:is(.mn-also,.mn-also:not([hidden])~.mn-go){flex:1 1 auto}}
 @media(max-height:330px) and (orientation:landscape){.mn .mn-picks small{font-size:11px;line-height:1.2}.mn .mn-picks{gap:6px}.mn .mn-picks button{gap:2px;padding:5px}}
 @media(max-height:330px) and (min-width:641px) and (orientation:landscape){.mn-cast{grid-template-columns:84px minmax(0,1fr)}}
-@media(max-width:640px) and (orientation:landscape){.mn #done.mn-over{grid-template-columns:168px minmax(0,1fr)}.mn #done .mn-list{grid-template-columns:minmax(0,1fr)}.mn .mn-list>:is(button,a){padding:0 6px 0 10px}.mn .mn-list>[data-hint]::before{min-width:0;padding:0 6px}}
+@media(max-width:640px) and (orientation:landscape){.mn #done.mn-over{grid-template-columns:168px minmax(0,1fr)}.mn #done .mn-list{grid-template-columns:minmax(0,1fr)}.mn .mn-list>:is(button,a){padding:0 6px 0 10px}.mn .mn-list>[data-mn-hint]::before{min-width:0;padding:0 6px}}
 /* Longer words. */
 @media(max-width:620px) and (orientation:portrait){html:not([lang^=zh]) .mn .mn-tabs nav button{flex:1 1 auto;padding:0 2px;font-size:clamp(13px,4.400vw,20px)}html:not([lang^=zh]) .mn .mn-sheet .mn-tabs nav button{font-size:clamp(13px,4vw,18px)}}
 @media(max-height:500px) and (orientation:landscape){html:not([lang^=zh]) .mn[data-hands=touch] .mn-cast [data-line]{grid-template-columns:118px minmax(0,1fr)!important}}

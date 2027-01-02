@@ -1,12 +1,12 @@
 // The page around the table: settings, whose turn it is, aiming with a mouse, thumbs, keys or a gamepad, and
 // the panels in between. The rules are in rules.ts; this file only calls them.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
-import { beside, mods, ruled } from '../../../shared/mods';
+import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:pool';
 import '../../../shared/content/saving';
 import { Choice, Loop, Menu, Notice, Rng, keep, kept } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST, type HeroId } from '../../../shared/content/cast';
@@ -424,12 +424,12 @@ const io = inputs({
     alone: () => !turns || party!.alone,
     change(now) {
       document.body.classList.toggle('playing', now === 'play' || now === 'paused');
-      document.body.classList.remove('choosing');
       finger = null; drawing = ''; pull = 0;
       if (now === 'title') settings();
+      $('anew').hidden = !!party;
       if (now === 'play') { loop.rest(); fit(); }
     },
-    back: () => document.body.classList.remove('choosing'),
+    begin: () => begin(),
     // First a cue that is drawn back is let go.
     escape: () => { if (!drawing) return false; drawing = ''; pull = 0; finger = null; return true; },
   },
@@ -497,14 +497,14 @@ function togglePush(): void { if (mine() && match.s.canPush) { push = !push; hud
 const face = (h: HeroId) => { const i = document.createElement('img'); i.src = PICTURES[h][1]; i.alt = ''; return i; };
 let race: Choice<number>;
 function settings(): void {
-  $('foe').parentElement!.hidden = !!party;
+  $('f-foe').hidden = !!party;
   $('f-level').hidden = set.two && !party;
   $('f-reds').hidden = set.kind !== 'snooker';
   // How long a match is goes with the rules.
   race.show();
   race.value = set.race[set.kind];
-  $('who').querySelector('img')!.src = PICTURES[set.hero][1];
-  $('who').querySelector('b')!.textContent = nameOf(set.hero);
+  $('me').querySelector('img')!.src = PICTURES[set.hero][1];
+  $('me').querySelector('b')!.textContent = nameOf(set.hero);
 }
 /** A ball as a small picture for the bars and the panels. */
 function chip(id: number, snooker = match.s.kind === 'snooker'): HTMLElement {
@@ -757,11 +757,10 @@ function fill(): void {
   pick('levels', 'level', [0, 1, 2], { draw: (n) => T.levels[n] });
   pick('guides', 'guide', [0, 1, 2], { draw: (n) => T.guides[n] });
   pick('reds', 'reds', [15, 6], { draw: (n) => (n === 15 ? T.reds15 : T.reds6) });
-  pick('heroes', 'hero', CAST, { draw: face, name: nameOf, press: () => document.body.classList.remove('choosing') });
+  pick('heroes', 'hero', CAST, { draw: face, name: nameOf });
   race = new Choice<number>($('race'), { of: () => RACES[set.kind], was: set.race[set.kind], draw: (n) => T.races(n), change(n, hand) { if (hand) { set.race[set.kind] = n; save(); } } });
-  $('who').onclick = () => document.body.classList.toggle('choosing');
   $('start').onclick = () => begin();
-  $('again').onclick = () => begin();
+  $('again').onclick = $('anew').onclick = () => begin();
   $('on').onclick = () => shell.resume();
   $('leave').onclick = $('other').onclick = leave;
   $('give').onclick = () => { if (turns) { giving = true; shell.resume(); if (mine() || (step === 'choose' && match.s.turn === 0 && !sent)) { giving = false; sent = true; $('ask').hidden = true; turns.act({ do: 'give' }); } return; } if (step === 'roll' || step === 'stroke' || step === 'between') return shell.resume(); match.concede(two() ? match.s.turn : 0); shell.resume(); report(match.s.turn); ready(); };
@@ -784,9 +783,13 @@ async function load(): Promise<void> {
   fit();
   $<HTMLButtonElement>('start').disabled = false;
   ruled(mod, Match, RULES);
-  mods({ id: 'pool', samples, mod, party, loop, sound: io.settings, keys: ['pool', 'pool-keys', 'pool-settings'], set: () => ({ pool: set }), put: beside('#start') });
-  guideButtons(io, '#on');
-  fitted('title', { set: 'match' });
+  mods({ id: 'pool', samples, mod, party, loop, sound: io.settings, keys: ['pool', 'pool-keys', 'pool-settings'], set: () => ({ pool: set }) });
+  gameMenu({
+    io, paused: '#pause', done: '#done',
+    pages: { kind: ['玩法', 'Game', 'Jeu', 'Spiel', 'Jogo'], hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'] },
+    sum: () => [T.kinds[set.kind], T.races(set.race[set.kind]), ...(two() ? [T.two] : party ? [] : [T.levels[set.level]!])],
+    rules: () => [T.intro, ...KINDS.map((k) => `${T.kinds[k]}: ${T.about[k]}`)],
+  });
   loop.start();
 }
 void load();

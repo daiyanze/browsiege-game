@@ -63,7 +63,7 @@ const HTML = `<section id="game" hidden><div id="foe" class="plate"></div><canva
 <div data-page="match"><div class="mn-lines"><div data-line><b></b><div id="firsts"></div></div><div data-line><b></b><div id="variants"></div></div><div data-line><b></b><div id="skins"></div></div><div id="front" aria-hidden="true"></div></div></div>
 <button id="resume" data-also="resume" data-t="resume" hidden></button><button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
 <div hidden><div data-setting><b data-t="tongue"></b><div id="lang"></div></div></div>
-<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div><div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="on"></button><button id="p-anew" data-do-hot="anew" data-sure data-t="anew"></button><button id="p-home" data-do-hot="other" data-t="other"></button><button id="p-draw" data-do-hot="flip" data-t="draw"></button><button id="p-give" data-do-hot="give" data-sure data-t="give"></button><a class="hall" data-t="hall" hidden></a></div></section>
+<section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="paused"></h2></div><div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="on"></button><button id="p-anew" data-do-hot="anew" data-mn-sure data-t="anew"></button><button id="p-home" data-do-hot="other" data-t="other"></button><button id="p-draw" data-do-hot="flip" data-t="draw"></button><button id="p-give" data-do-hot="give" data-mn-sure data-t="give"></button><a class="hall" data-t="hall" hidden></a></div></section>
 <section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div><div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="see" data-do-hot="flip" data-t="see"></button><button id="home" data-do-hot="other" data-t="other"></button><a class="hall" data-t="hall" hidden></a></div><div class="mn-side" id="sum"><p id="why"></p></div></section>
 <section id="ask" class="mn-panel mn-over" hidden><div class="mn-top"><h2 id="ask-what"></h2></div><div class="mn-list" id="ask-how"></div></section>`;
 
@@ -252,7 +252,7 @@ export function boardPage<P extends Position>(o: BoardPage<P>): void {
     const since = performance.now();
     $('ask').hidden = !all.length;
     $('ask-what').textContent = what;
-    $('ask-how').replaceChildren(...all.map((c, i) => { const b = el('button'); [b.dataset.hot, b.dataset.hotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2', 'r1'][i]!]; if (c.code) { b.append(view.icon(c.code, 52)); b.classList.add('piece'); } if (c.text) b.append(el('span', '', c.text)); b.onclick = (e) => { if (!e.detail || performance.now() - since > 300) c.act(); }; return b; }));
+    $('ask-how').replaceChildren(...all.map((c, i) => { const b = el('button'); [b.dataset.mnHot, b.dataset.mnHotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2', 'r1'][i]!]; if (c.code) { b.append(view.icon(c.code, 52)); b.classList.add('piece'); } if (c.text) b.append(el('span', '', c.text)); b.onclick = (e) => { if (!e.detail || performance.now() - since > 300) c.act(); }; return b; }));
     controls.clear();
     if (all.length && shell.device !== 'touch') $('ask-how').querySelector('button')?.focus({ preventScroll: true });
   }

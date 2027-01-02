@@ -183,7 +183,7 @@ if (part('pad')) {
   const at = () => page.evaluate(() => pairs.view.cursor), was = await at(); await pad.stick(1, 0, false, 3); await pad.stick(0, 0); const x = await at(); await pad.stick(-1, 0, false, 3); await pad.stick(0, 0); check('so does the stick', x !== was || (await at()) !== was);
   await pad.press('west'); await pad.press('north'); check('west and north help', await page.evaluate(() => pairs.sim.s.hints === 2 && pairs.sim.s.shuffles === 1));
   await pad.press('south'); const has = await picked(page); await pad.press('east'); check('east lets go', has !== null && (await picked(page)) === null);
-  await pad.press('menu'); const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-hint]')].map((e) => e.dataset.hint).join(' ')); check('paused, with its own names', await page.isVisible('#paused') && !/Esc|R/.test(said) && said.length > 4, said);
+  await pad.press('menu'); const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' ')); check('paused, with its own names', await page.isVisible('#paused') && !/Esc|R/.test(said) && said.length > 4, said);
   await pad.press('south'); await last(page); await page.waitForTimeout(60); { const [a, b] = await pair(page); await walk(page, a, (d) => pad.press(d)); await pad.press('south'); await walk(page, b, (d) => pad.press(d)); await pad.press('south'); } await over(page);
   await pad.press('south'); await page.waitForTimeout(80); check('and on to the next level', await page.evaluate(() => pairs.mode === 'play' && pairs.sim.s.level === 2));
   await pad.unplug(); check('pulled out, it waits', await page.evaluate(() => pairs.mode === 'paused'));

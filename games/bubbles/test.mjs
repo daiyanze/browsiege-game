@@ -214,7 +214,7 @@ if (part('page')) await Promise.all([
     const pad = await plug(page, 'playstation');
     await page.goto(url); await page.waitForSelector('#start');
     await pad.press('right'); const first = await page.evaluate(() => document.activeElement.ariaLabel); await pad.press('right');
-    check('gamepad: its names are on the title, and it moves the choice', await page.evaluate(() => [...document.querySelectorAll('#title [data-hint]')].some((e) => /L1|△|○/.test(e.dataset.hint))) && first !== await page.evaluate(() => document.activeElement.ariaLabel), first);
+    check('gamepad: its names are on the title, and it moves the choice', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].some((e) => /L1|△|○/.test(e.dataset.mnHint))) && first !== await page.evaluate(() => document.activeElement.ariaLabel), first);
     await pad.press('menu'); await ready(page); await calm(page);
     const at = await look(page); await pad.stick(1, 0, false, 14); await pad.stick(0, 0); const s = await look(page);
     await pad.press('south'); const sent = (await look(page)).sent;

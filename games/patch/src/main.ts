@@ -392,7 +392,7 @@ function endFight(): void {
 function leaveFight(): void { arena = null; casting = null; spot = armed = from = -1; auto = false; inPanel = false; $('fight').hidden = true; $('tip').hidden = true; document.body.classList.remove('fighting'); }
 
 // ---- pages over the board ---------------------------------------------------------------------------------------
-function show(id: 'ask' | 'sheet' | 'paused' | 'done' | 'title'): void { const e = $(id); e.hidden = false; $('tip').hidden = true; if (id === 'ask') [...e.querySelectorAll('button')].forEach((b, i) => { [b.dataset.hot, b.dataset.hotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2'][i]!]; }); own_?.show(); if (id !== 'sheet') e.scrollTop = 0; if (pad.active || hands === 'keys') (e.querySelector<HTMLElement>('[data-first]') ?? (pad.active ? e.querySelector<HTMLElement>('button') : null))?.focus({ preventScroll: true }); }
+function show(id: 'ask' | 'sheet' | 'paused' | 'done' | 'title'): void { const e = $(id); e.hidden = false; $('tip').hidden = true; if (id === 'ask') [...e.querySelectorAll('button')].forEach((b, i) => { [b.dataset.mnHot, b.dataset.mnHotPad] = [`Digit${i + 1}`, ['west', 'north', 'l2', 'r2'][i]!]; }); own_?.show(); if (id !== 'sheet') e.scrollTop = 0; if (pad.active || hands === 'keys') (e.querySelector<HTMLElement>('[data-first]') ?? (pad.active ? e.querySelector<HTMLElement>('button') : null))?.focus({ preventScroll: true }); }
 function drawAsk(): void {
   const a = game!.g.ask[0], pick = (n: number) => { $('ask').hidden = true; sound.play('gift'); order({ do: 'choose', n }); refresh(); };
   if (a.k === 'zip') fill($('ask'), el('h2', '', say(T.zip)), el('p', '', say(T.zipLead)), el('div', 'cards', first(button('card wide', 'a0', () => pick(0), el('b', '', say(T.zipBytes, a.n)))), button('card wide', 'a1', () => pick(1), el('b', '', say(T.zipXp, Math.round(a.n * 0.6))))));
@@ -521,7 +521,7 @@ function drawTitle(): void {
   // A new game would end the one that waits, so it is asked for twice.
   const both = !!left && !party;
   $('resume').hidden = !left;
-  if (both !== 'sure' in $('start').dataset) { if (both) $('start').dataset.sure = say(T.yes); else delete $('start').dataset.sure; }
+  if (both !== 'mnSure' in $('start').dataset) { if (both) $('start').dataset.mnSure = say(T.yes); else delete $('start').dataset.mnSure; }
   own_?.show();
 }
 const rulesOf = (): Node[] => [el('p', '', say(T.lead)), ...RULES.map(([a, b]) => el('article', '', el('h3', '', say(a)), el('p', '', say(b))))];
@@ -702,7 +702,7 @@ const io = inputs({
   },
   pause: (byPad) => {
     if (!byPad) { use('keys'); return cancel(); }
-    if (!game || !$('done').hidden) document.querySelector<HTMLElement>(`#${game ? 'done' : 'title'} [data-hot-pad=menu]:not([hidden])`)?.click();
+    if (!game || !$('done').hidden) document.querySelector<HTMLElement>(`#${game ? 'done' : 'title'} [data-mn-hot-pad=menu]:not([hidden])`)?.click();
     else if ($('paused').hidden) pause(); else goOn();
   },
   runs: {

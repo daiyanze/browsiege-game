@@ -6,7 +6,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { plug } from './gamepad.mjs';
 
-const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'], brawl: ['hero'], run: ['hero'], history: ['mode'], closeall: ['hero'], combo: ['hero'], fighter: ['team'], escape: ['hero', 'map'], blockade: ['ship', 'match', 'flag', 'coat'], plug: ['hero'], busyline: ['hero', 'match', 'view'], football: ['match'], hoops: ['hero', 'skill', 'match', 'drill', 'cup'], pool: ['kind', 'match'], siege: ['road'], legion: ['squad', 'match'] };
+const PAGES = { climb: ['hero', 'race'], unpack: ['hero', 'map', 'match', 'view'], hearts: ['hero', 'match'], partners: ['hero', 'match'], maximize: ['hero', 'match'], mahjong: ['hero', 'match'], poker: ['hero', 'match'], blackjack: ['hero', 'match'], slots: ['hero', 'match'], patience: ['kind', 'match'], patch: ['hero'], pinball: ['table'], bubbles: ['hero', 'skill', 'match'], cache: ['hero', 'mode'], slide: ['hero'], pairs: ['level'], chess: ['hero', 'match'], gomoku: ['hero', 'match'], xiangqi: ['hero', 'match'], admin: ['hero'], brawl: ['hero'], run: ['hero'], history: ['mode'], closeall: ['hero'], combo: ['hero'], fighter: ['team'], escape: ['hero', 'map'], blockade: ['ship', 'match', 'flag', 'coat'], plug: ['hero'], busyline: ['hero', 'match', 'view'], football: ['match'], hoops: ['hero', 'skill', 'match', 'cup', 'drill'], pool: ['kind', 'hero'], siege: ['road', 'team'], legion: ['squad', 'match'] };
 const SIZES = [[1280, 720], [960, 600], [390, 740], [375, 553], [844, 390], [667, 325], [568, 320]], LANGS = ['zh-CN', 'en', 'fr', 'de', 'pt-BR'];
 const only = process.argv[2], LETTERS = new Set(readFileSync('shared/assets/fonts/menu.txt', 'utf8'));
 let failures = 0;
@@ -21,7 +21,7 @@ const now = (page) => page.evaluate(() => {
     front: !panel ? 'play' : sheet ? `sheet ${panel.querySelector('[role=tab][aria-selected=true]')?.dataset.tab}` : panel.querySelector('.mn-deck') ? 'title' : panel.querySelector('[data-do-hot=back]') ? 'paused' : 'done',
     page: panel?.querySelector('[role=tab][aria-selected=true]')?.dataset.tab, at: panel?.contains(at) ? id(at) : null,
     picked: panel ? [...panel.querySelectorAll('[aria-pressed=true],input,output')].filter(seen).map((e) => e.value || e.textContent || e.getAttribute('aria-label')).join() : '',
-    armed: !!document.querySelector('[data-armed]'),
+    armed: !!document.querySelector('[data-mn-armed]'),
   };
 });
 /** What on the screen that is open nobody comes to with the arrows or the cross, from where one is at first. */
@@ -58,6 +58,7 @@ async function play(id) {
   };
   // A mouse right after a finger or a gamepad: the names of the keys must not push the button away from under it.
   for (const [kind, what] of [['touch', '.mn-more'], ['touch', '[data-line] button'], ['pad', '[data-opens=guide]']]) {
+    if (what[0] === '[' && id === 'siege' && kind === 'touch') continue; // no lines of options there
     const [page, pad] = await open({ viewport: { width: 1000, height: 640 }, hasTouch: kind === 'touch' }, kind === 'pad');
     if (pad) await pad.press('down'); else await page.touchscreen.tap(500, 110);
     await page.waitForTimeout(80);
@@ -65,7 +66,7 @@ async function play(id) {
     const [x, y] = await page.evaluate((s) => { const e = [...document.querySelectorAll(`#title ${s}`)].find((b) => b.checkVisibility()), r = e.getBoundingClientRect(); e.addEventListener('click', () => { window.hit = true; }, true); return [r.left + 5, r.top + r.height / 2]; }, what);
     await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(40); await page.mouse.up();
     const hit = await page.evaluate(() => !!window.hit);
-    await page.mouse.move(500, 75); await page.waitForTimeout(40);
+    await page.mouse.move(500, 3); await page.waitForTimeout(40);
     check(`${id}, mouse after ${kind}: ${what} is hit, and the keys are named afterwards`, hit && await page.evaluate(() => document.body.dataset.hands === 'keys'), String(hit));
     await page.context().close();
   }
@@ -78,13 +79,13 @@ async function play(id) {
       const left = await reached(page, press);
       check(`${id}, ${kind}: everything on "${at}" can be reached`, !left.length, left.join(', '));
       const lines = await page.locator('[data-page]:not([hidden]) [data-line]').count();
-      for (let n = 1; n <= lines; n++) { if (await page.evaluate((n) => { const l = [...document.querySelectorAll('[data-page]:not([hidden]) [data-line]')][n - 1]; l.focus(); return !l.querySelector('input,[data-by]') && l.querySelectorAll('button:enabled').length < 2; }, n)) continue; const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
+      for (let n = 1; n <= lines; n++) { if (await page.evaluate((n) => { const l = [...document.querySelectorAll('[data-page]:not([hidden]) [data-line]')][n - 1]; l.focus(); return !l.checkVisibility() || !l.querySelector('input,[data-by]') && l.querySelectorAll('button:enabled').length < 2; }, n)) continue; const was = (await now(page)).picked; await hit(`${n}`, ['west', 'l2', 'r2'][n - 1]); check(`${id}, ${kind}: line ${n} of "${at}" has a key`, (await now(page)).picked !== was); }
       if (at !== PAGES[id].at(-1)) { await hit('e', 'r1'); await is(`the next page after "${at}"`, { front: 'title', page: PAGES[id][PAGES[id].indexOf(at) + 1] }); }
     }
     if (PAGES[id].length > 1) { await hit('e', 'r1'); await is('and after the last the first', { page: PAGES[id][0] }); await hit('q', 'l1'); await is('and back', { page: PAGES[id].at(-1) }); await hit('e', 'r1'); }
     // The yes button goes on from page to page.
     for (const at of PAGES[id].slice(1)) { await page.evaluate(() => document.querySelector('[data-page]:not([hidden]) :is([data-follow] [aria-pressed=true],[data-line])').focus()); await hit('Enter', 'south'); await is(`yes leads to "${at}"`, { front: 'title', page: at }); }
-    const marks = await page.evaluate(() => [...document.querySelectorAll('#title [data-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.hint));
+    const marks = await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint));
     check(`${id}, ${kind}: each key is named once`, marks.length > 4 && new Set(marks).size === marks.length, marks.join(' '));
     // Settings, rules, controls.
     await hit('u', 'view'); await is('settings', { front: 'sheet settings' });
@@ -130,12 +131,12 @@ async function play(id) {
               if (r.left < -1 || r.right > innerWidth + 1) out.push(`${name(e)} beside the screen`);
               else if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth && !e.matches('h1,h2')) out.push(`${name(e)} cut`);
               if (touch && e.matches('button,a') && !e.closest('.mn-side') && (r.height < 40 || r.width < 38)) out.push(`${name(e)} too small ${Math.round(r.width)}x${Math.round(r.height)}`);
-              if (touch && e.dataset.hint) out.push(`${name(e)} names a key`);
+              if (touch && e.dataset.mnHint) out.push(`${name(e)} names a key`);
             }
             for (const row of panel.querySelectorAll('.mn-tabs nav,.mn-deck,.mn-top')) { const all = [...row.children].filter((e) => e.checkVisibility()).map((e) => [box(e), e]).sort((a, b) => a[0].left - b[0].left); all.forEach(([r, e], n) => { const next = all[n + 1]; if (next && r.right > next[0].left + 2 && r.bottom > next[0].top + 2 && next[0].bottom > r.top + 2) out.push(`${name(e)} over ${name(next[1])}`); }); }
             // The first page needs no scrolling.
             if (whole) { const p = panel.querySelector('[data-page]:not([hidden])'); if (p.scrollHeight > p.clientHeight + 2) out.push(`scrolls by ${p.scrollHeight - p.clientHeight}`); }
-            const poster = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility() && /^"?Poster/.test(getComputedStyle(e).fontFamily)).map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('')).join('') + [...panel.querySelectorAll('[data-sure]')].map((e) => e.dataset.sure).join('');
+            const poster = [...panel.querySelectorAll('*')].filter((e) => e.checkVisibility() && /^"?Poster/.test(getComputedStyle(e).fontFamily)).map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('')).join('') + [...panel.querySelectorAll('[data-mn-sure]')].map((e) => e.dataset.mnSure).join('');
             return { out, poster };
           }, { whole: what.startsWith('title'), touch });
           bad.push(...r.out.map((x) => `${width}x${height} ${what}: ${x}`));

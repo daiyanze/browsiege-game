@@ -371,7 +371,7 @@ if (part('keys')) {
 
 if (part('pad')) {
   const { page, now, set, extra: pad, shot, done } = await open({ viewport: { width: 1280, height: 800 } }, (p) => plug(p, 'xbox'));
-  await pad.press('down'); check('pad: the words name its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
+  await pad.press('down'); check('pad: the words name its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
   await pad.press('south'); check('pad: goes on to the match', await page.isVisible('#levels')); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); check('pad: begins', (await now()).page === 'game');
   await set('freecell', small); await pad.press('south'); check('pad: sends a card', (await now()).s.p[1].length === 2);
   await pad.press('east'); check('pad: takes it back', (await now()).s.p[1].length === 1);

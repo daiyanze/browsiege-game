@@ -171,7 +171,7 @@ if (['page', 'coins', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('touch')) for (const name of ['iPhone 13', 'iPhone 13 landscape']) {
     const page = await open(devices[name]), cdp = await page.context().newCDPSession(page);
     const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
-    check(`${name}: no words about keys`, !(await page.locator('#title [data-hint]').count()));
+    check(`${name}: no words about keys`, !(await page.locator('#title [data-mn-hint]').count()));
     await page.tap('#start'); await page.tap('#b-pull'); check(`${name}: a finger pulls`, (await now(page)).pull === 1); await calm(page); await miss(page);
     await page.tap('#tabs button:nth-child(3)'); check(`${name}: and pins`, (await now(page)).pins === 4);
     const s = await now(page), r = await page.locator('#reels').boundingBox(), x = r.x + r.width / 2;

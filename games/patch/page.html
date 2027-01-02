@@ -11,7 +11,7 @@
 #title,.mn .mn-over{z-index:10}.mn #pick button{overflow-wrap:anywhere;hyphens:auto}
 .mn #pick{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.mn #pick button{align-content:center;gap:5px;height:118px;padding:4px;font-weight:700;font-size:17px;line-height:1.1}.mn #pick img{height:76px}.mn #who span{max-width:16em}#told:empty{display:none}
 #end{display:grid;gap:10px;justify-items:start;font-size:18px}#end .face{width:96px;height:96px}#end p{margin:0;max-width:26em}
-#ask button[data-hint]{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px}#ask .card[data-hint]>span{flex-basis:100%}
+#ask button[data-mn-hint]{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px}#ask .card[data-mn-hint]>span{flex-basis:100%}
 @media(max-width:620px) and (orientation:portrait){.mn #pick button{height:96px;font-size:14px}.mn #pick img{height:58px}}@media(max-height:500px) and (orientation:landscape){.mn #pick{gap:5px}.mn #pick button{grid-auto-flow:column;gap:6px;height:64px;font-size:14px}.mn #pick img{height:50px}}
 
 [data-guide]{--guide-back:#1d3a32;--guide-on:#ffcf33}
@@ -113,7 +113,7 @@ canvas.px,.face{image-rendering:pixelated}
   <button id="resume" data-k="resume" data-also="resume" data-t="resume" hidden></button><button id="start" data-t="start"></button><a class="hall" data-t="hall" hidden></a></main>
 <div hidden><div data-setting><b data-t="tongue"></b><div id="lang"></div></div></div>
 <section id="paused" class="mn-over" hidden><div class="mn-top"><h2 data-t="pause"></h2></div>
-  <div class="mn-list"><button id="goon" data-first data-do-hot="back" data-t="goOn"></button><button id="again" data-do-hot="anew" data-sure data-t="fresh"></button><button id="home" data-do-hot="other" data-t="home"></button><button id="giveup" data-do-hot="give" data-sure data-t="giveUp"></button><a class="hall" data-t="hall" hidden></a></div></section>
+  <div class="mn-list"><button id="goon" data-first data-do-hot="back" data-t="goOn"></button><button id="again" data-do-hot="anew" data-mn-sure data-t="fresh"></button><button id="home" data-do-hot="other" data-t="home"></button><button id="giveup" data-do-hot="give" data-mn-sure data-t="giveUp"></button><a class="hall" data-t="hall" hidden></a></div></section>
 <section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
   <div class="mn-list"><button id="anew" data-first data-do-hot="start" data-t="anew"></button><a class="hall" data-t="hall" hidden></a></div>
   <div class="mn-side"><div id="end"></div></div></section>

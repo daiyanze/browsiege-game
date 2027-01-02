@@ -230,7 +230,7 @@ async function touchPart() {
     const put = async (id, x, y) => { const had = points.has(id); points.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart'); };
     const lift = async (id) => { points.delete(id); await send('touchEnd'); };
     const middle = async (id) => { const r = await page.locator(id).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-    check(`${name}: two players are not offered on a phone, and no keys are named`, !(await page.isVisible('#kinds button:nth-child(2)')) && await page.evaluate(() => ![...document.querySelectorAll('#title [data-hint]')].some((e) => !/none|normal/.test(getComputedStyle(e, '::before').content))));
+    check(`${name}: two players are not offered on a phone, and no keys are named`, !(await page.isVisible('#kinds button:nth-child(2)')) && await page.evaluate(() => ![...document.querySelectorAll('#title [data-mn-hint]')].some((e) => !/none|normal/.test(getComputedStyle(e, '::before').content))));
     // Where the title has no room for the animals they are behind a button.
     const folded = await page.isVisible('[data-unfold=heroes]'), unfold = () => (folded ? page.tap('[data-unfold=heroes]') : null), fold = () => (folded ? page.tap('[data-fold-close]') : null);
     check(`${name}: the start is in sight`, await page.evaluate(() => { const s = document.getElementById('start').getBoundingClientRect(); return s.top >= 0 && s.bottom <= innerHeight; }));
@@ -262,7 +262,7 @@ async function touchPart() {
 
 async function padPart() {
   const { page, wrong, extra: pad } = await open({ viewport: { width: 1280, height: 720 } }, url, (p) => plug(p, 'playstation'));
-  await pad.press('up'); check('the page names the buttons of this gamepad', /△/.test(await page.evaluate(() => [...document.querySelectorAll('#title [data-hint]')].map((e) => e.dataset.hint).join(' '))));
+  await pad.press('up'); check('the page names the buttons of this gamepad', /△/.test(await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' '))));
   await page.evaluate(() => document.querySelector('#heroes button').focus()); await pad.press('right'); await pad.press('south'); check('the cross moves and the lower button picks', (await page.getAttribute(tile('croc'), 'aria-pressed')) === 'true');
   { const seen = new Set(), at = () => page.evaluate(() => document.activeElement.ariaLabel); await page.locator(tile('badger')).focus(); for (let row = 0; row < 3; row++) { for (let i = 0; i < 12; i++) { seen.add(await at()); if (i < 11) await pad.press(row % 2 ? 'left' : 'right'); } await pad.press('down'); } check('the cross reaches all 36', seen.size === 36, seen.size); }
   await pad.press('east'); check('the right button takes the last one back', !(await page.isEnabled('#start'))); await page.locator(tile('lemur')).focus(); await pad.press('south');

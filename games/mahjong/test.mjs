@@ -208,7 +208,7 @@ if (pages.length) {
       const { plug } = await import(pathToFileURL('test/gamepad.mjs').href);
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 760 }, locale: 'zh-CN' })).newPage(); page.wrong = []; page.on('pageerror', (e) => page.wrong.push(e.message));
       const pad = await plug(page, 'xbox'); await page.goto(url);
-      await pad.press('up'); check('pad: its own names are shown', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-hint')));
+      await pad.press('up'); check('pad: its own names are shown', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
       await pad.press('menu'); check('pad: the menu button begins', await page.isVisible('#game'));
       await set(page, WIN.slice(0, -2) + '5z'); await turn(page); await pad.frames(3);
       await pad.press('south'); check('pad: a tile is picked', (await picked(page)) !== ''); await page.screenshot({ path: 'dist/out/mahjong-pad.png' });

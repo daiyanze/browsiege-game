@@ -1,12 +1,12 @@
 // The page around a round: the clock, the pointer, the lists of what can be bought, and the words.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:legion';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Choice, Loop, Menu, Notice, Nudges, Rng, keep, kept, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { Drops, EFFORTS, Pay } from '../../../shared/content/pay';
@@ -231,6 +231,7 @@ const io = inputs({
       document.body.classList.toggle('playing', now !== 'title');
       fit();
     },
+    begin: () => start(),
     // First what is chosen is let go.
     escape: () => { if (!shop && !picked && !carried) return false; shop = null; picked = carried = 0; return true; },
   },
@@ -516,7 +517,6 @@ function finish(): void {
   scored({ g: 'legion', r: sim.s.won === sim.f.team(ME) ? 'won' : 'lost', s: sim.s.tick / HZ });
   const won = sim.s.won === sim.f.team(ME), k = kept('legion');
   keep('legion', { ...k, won: (Number(k.won) || 0) + +won, of: (Number(k.of) || 0) + 1 });
-  $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text('verdict', won ? T.won : T.lost);
   text('story', T.story(sim.s.wave, Math.max(1, Math.round(sim.s.tick / HZ / 60))));
   table('table2');
@@ -595,9 +595,9 @@ function bar(): void {
   }));
 }
 function picks(): void {
-  const was = kept('legion'), box = (id: string) => $(id).lastElementChild as HTMLElement, picked = { press() { sound.wake(); sound.play('pick'); }, change: save };
+  const was = kept('legion'), picked = { press() { sound.wake(); sound.play('pick'); }, change: save };
   const words = ([name, about]: [string, string]) => [make('b', name), make('span', about)];
-  squad = new Choice<Squad | 'drawn'>(box('squads'), {
+  squad = new Choice<Squad | 'drawn'>($('squads'), {
     of: [...SQUADS, 'drawn'], usual: 'site', was: was.squad, ...picked,
     draw(k) {
       if (k === 'drawn') return [make('i', '?', 'lot'), ...words(T.drawn)];
@@ -606,8 +606,8 @@ function picks(): void {
       return [f, ...words(T.squads[k])];
     },
   });
-  level = new Choice<Level>(box('levels'), { of: LEVELS, usual: 'easy', was: was.level, draw: (k) => words(T.levels[k]), ...picked });
-  size = new Choice<number>(box('sizes'), { of: Array.from({ length: MOST }, (_, i) => i + 1), usual: MOST, was: was.size, draw: (n) => words([`${n}v${n}`, '']), ...picked });
+  level = new Choice<Level>($('levels'), { of: LEVELS, usual: 'easy', was: was.level, draw: (k) => words(T.levels[k]), ...picked });
+  size = new Choice<number>($('sizes'), { of: Array.from({ length: MOST }, (_, i) => i + 1), usual: MOST, was: was.size, draw: (n) => words([`${n}v${n}`, '']), ...picked });
 }
 
 const img = new Image();
@@ -638,8 +638,12 @@ img.onload = () => {
   };
   ruled(mod, Sim, RULES);
   mods({ id: 'legion', samples, mod, party, loop, sound: io.settings, keys: ['legion', 'legion-keys', 'legion-settings'], set: () => ({ legion: setup() }) });
-  guideButtons(io, '#restart');
-  fitted('title');
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { squad: ['阵容', 'Squad', 'Équipe', 'Trupp', 'Equipe'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'] },
+    sum: () => [squad.value === 'drawn' ? T.drawn[0] : T.squads[squad.value][0], `${size.value}v${size.value}`, T.levels[level.value][0]],
+    rules: () => [T.intro],
+  });
   loop.start();
 };
 img.src = SHEET;

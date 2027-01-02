@@ -5,7 +5,8 @@ import samples from 'mods:siege';
 import '../../../shared/content/saving';
 import SHEET from 'virtual:animals';
 import { Loop, Notice, Nudges, keep, kept, onPress } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { Drops, Pay } from '../../../shared/content/pay';
@@ -34,8 +35,8 @@ const home = (up: number): [number, number] => { const r = board$.getBoundingCli
 const pay = new Pay(), drops = new Drops(board$, () => home(30));
 let sim = new Sim();
 let bot: Bot | null = null;
-/** On the title and while one picks the team the siege plays by itself. */
-const idle = () => shell.now === 'title' || shell.now === 'team';
+/** On the title the siege plays by itself. */
+const idle = () => shell.now === 'title';
 let fast = false;
 let endIn = 0;
 /** Friends at this table, when a lobby is around the page, and the round with them. */
@@ -216,7 +217,7 @@ const io = inputs({
   },
   settings: tuned, party,
   around: {
-    screens: { title: $('title'), team: $('team'), paused: $('paused'), done: $('done') },
+    screens: { title: $('title'), paused: $('paused'), done: $('done') },
     alone: () => !live || party!.alone,
     change(now, was) {
       if (now === 'title' && (was === 'paused' || was === 'done')) greet();
@@ -225,7 +226,7 @@ const io = inputs({
       nudges.clear();
       fit();
     },
-    back: () => { if (shell.now === 'team') ready(); },
+    begin: () => { if (team.length) start(); },
     // First it lets go of what is chosen.
     escape: () => { if (!shop && !picked && !(walking && drag)) return false; shop = null; picked = 0; if (walking) drag = null; return true; },
   },
@@ -439,7 +440,7 @@ function hud(): void {
 let atEdge = 0;
 function start(n = level): void {
   sound.wake();
-  level = n;
+  road(n);
   away();
   if (party) return party.ready(null, { level });
   sim = new Sim(LEVELS[n]);
@@ -490,7 +491,6 @@ function finish(): void {
   scored({ g: 'siege', r: sim.s.phase === 'won' ? 'won' : 'lost', u: 'wave', n: [sim.s.wave], m: LEVELS[level].id });
   const { s } = sim;
   const won = s.phase === 'won';
-  $('done').className = `panel ${won ? 'won' : 'lost'}`;
   text('verdict', won ? T.won : T.lost);
   text('story', won ? T.wonStory(s.lives, s.stats.killed, s.stats.fell) : T.lostStory(s.wave, s.stats.killed, s.stats.fell));
   best(won ? 100 + s.lives : s.wave);
@@ -498,7 +498,6 @@ function finish(): void {
   pay.show($('story'));
   const next = won && level < LEVELS.length - 1;
   hide('next', !next);
-  $('again').className = next ? 'plain' : 'big';
   shell.show('done');
   $(next ? 'next' : 'again').focus();
 }
@@ -583,12 +582,11 @@ function card(k: Kind): HTMLButtonElement {
 function say(): void {
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-t]'))) el.textContent = T[el.dataset.t as 'title'];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-label]'))) { const s = T[el.dataset.label as 'title']; el.setAttribute('aria-label', s); if (el.tagName !== 'CANVAS') el.title = s; }
-  text('of', T.swapSub(KINDS.length, TEAM));
   // On the website, <html data-hall> says where the list of games is.
   const { hall } = document.documentElement.dataset;
   for (const a of Array.from(document.querySelectorAll<HTMLAnchorElement>('a.hall'))) { a.hidden = !hall; if (hall) a.href = hall; }
 }
-/** Fills the bar under the map, and the row on the title. */
+/** Fills the bar under the map. */
 function bar(): void {
   over = null;
   $('shop').replaceChildren(...team.map((k, i) => {
@@ -598,7 +596,6 @@ function bar(): void {
     b.addEventListener('pointerleave', () => { over = null; });
     return b;
   }));
-  $('six').replaceChildren(...team.map((k) => board.face(k)));
 }
 /** Who is being looked at in the roster. */
 let told: Kind = 'badger';
@@ -610,6 +607,7 @@ function roster(): void {
     b.addEventListener('click', () => choose(k));
     $('all').append(b);
   }
+  six();
   mark();
 }
 function choose(k: Kind): void {
@@ -618,14 +616,13 @@ function choose(k: Kind): void {
   else if (team.length < TEAM) team = [...team, k];
   else { mark(T.full); sound.play('no'); return; }
   sound.play('pick');
+  keep('siege_team', team);
+  bar();
+  six();
   mark();
 }
-function mark(say = ''): void {
-  for (const b of Array.from($('all').children) as HTMLElement[]) {
-    const n = team.indexOf(b.dataset.kind as Kind);
-    b.setAttribute('aria-pressed', String(n >= 0));
-  }
-  text('count', T.team(team.length, TEAM, team.some((k) => ANIMALS[k].air)));
+/** The six who go along, each a button that sends them home. */
+function six(): void {
   $('chosen').replaceChildren(...Array.from({ length: TEAM }, (_, i) => {
     const b = document.createElement('button');
     const k = team[i];
@@ -635,24 +632,25 @@ function mark(say = ''): void {
     b.addEventListener('click', () => choose(k));
     return b;
   }));
-  text('told', say || `${T.animals[told][0]}${T.colon}${T.animals[told][1]}`);
+}
+function mark(say = ''): void {
+  for (const b of Array.from($('all').children) as HTMLElement[]) {
+    const n = team.indexOf(b.dataset.kind as Kind);
+    b.setAttribute('aria-pressed', String(n >= 0));
+  }
+  text('count', T.team(team.length, TEAM, team.some((k) => ANIMALS[k].air)));
+  const face = board.face(told);
+  face.id = 'face';
+  $('face').replaceWith(face);
+  text('told', T.animals[told][0]);
+  text('says', say || T.animals[told][1]);
   text('facts', say ? '' : [T.cost(ANIMALS[told].cost), ...(ANIMALS[told].air ? [T.flies] : [])].join(T.comma));
-  $<HTMLButtonElement>('ready').disabled = !team.length;
+  $<HTMLButtonElement>('start').disabled = !team.length;
 }
-/** The roster, from the title or after a round. */
-let thenPlay = false;
-function pick(play: boolean): void {
-  thenPlay = play;
-  if (play) demo();
-  text('ready', play ? T.fight : T.ready);
-  mark();
-  shell.show('team');
-}
-function ready(): void {
-  if (!team.length) return;
-  keep('siege_team', team);
-  bar();
-  if (thenPlay) start(); else shell.show('title');
+/** Which level is chosen. */
+function road(n: number): void {
+  level = n;
+  for (const [i, b] of Array.from($('levels').children).entries()) b.setAttribute('aria-pressed', String(i === n));
 }
 
 const img = new Image();
@@ -674,20 +672,26 @@ img.onload = () => {
     const mine = document.createElement('i');
     mine.id = `best${i}`;
     b.append(Board.mini(l, 16), name, about, mine);
-    b.addEventListener('click', () => start(i));
+    b.addEventListener('click', () => { sound.wake(); sound.play('pick'); road(i); });
     $('levels').append(b);
   });
+  road(level);
   best();
-  for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['swap', () => pick(false)], ['swap2', () => pick(true)], ['ready', ready], ['resume', () => shell.resume()], ['pause', () => shell.pause()], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
+  for (const [id, fn] of [['again', () => start()], ['restart', () => start()], ['next', () => start(level + 1)], ['list', levels], ['list2', levels], ['start', () => start()], ['swap2', () => { levels(); document.querySelector<HTMLElement>('#title [data-tab=team]')!.click(); }], ['resume', () => shell.resume()], ['pause', () => shell.pause()], ['go', call], ['fast', speed], ['turn', turn], ['raise', raise], ['sell', sell], ['close', () => { picked = 0; }]] as [string, () => void][]) $(id).addEventListener('click', fn);
   demo();
-  const shelf = mods({ id: 'siege', samples, mod, party, loop, sound: tuned, keys: ['siege_team', 'siege_levels', 'siege-keys', 'siege-settings'], set: () => ({ siege_team: team }), put: (b) => document.querySelector('#title [data-settings-open]')!.before(b) });
-  guideButtons(io, '#restart');
+  const shelf = mods({ id: 'siege', samples, mod, party, loop, sound: tuned, keys: ['siege_team', 'siege_levels', 'siege-keys', 'siege-settings'], set: () => ({ siege_team: team }) });
+  gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { road: ['关卡', 'Level', 'Niveau', 'Level', 'Fase'], team: ['守卫', 'Guards', 'Gardiens', 'Wachen', 'Guardas'] },
+    sum: () => [T.levels[LEVELS[level]!.id]![0], `${team.length} / ${TEAM}`],
+    rules: () => [T.intro],
+  });
   shell.show('title');
   addEventListener('resize', fit);
   for (const ms of [100, 500, 1500]) setTimeout(fit, ms);
   // For the tests: a look inside, and a way to turn the clock by hand.
   (window as unknown as Record<string, unknown>).__siege = {
-    get sim() { return sim; }, get mode() { return shell.now; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); }, start, HEAD, LIVES, LEVELS, KINDS,
+    get sim() { return sim; }, get mode() { return shell.now; }, get board() { return board; }, get shop() { return shop; }, get picked() { return picked; }, get cell() { return cell; }, get level() { return level; }, get team() { return team; }, set team(t: Kind[]) { team = t; bar(); six(); }, start, HEAD, LIVES, LEVELS, KINDS,
     byHand() { loop.stop(); }, music, party, shelf, mod, get live() { return live; }, order, tick, pick(id: number) { picked = id; },
   };
   loop.start();

@@ -6,6 +6,17 @@
 <meta name="claude:search" content="台球小游戏，有美式 9 球、中式八球和斯诺克三种玩法，俯视和 3D 视角随时切换。可以和电脑打，也可以两个人用同一台设备打。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
+/* The menus, see shared/content/menu.css. */
+:root{--mn-ground:#141b4d;--mn-plate:#26306fe6;--mn-key:#3d4990;--mn-cell:#33407f;--mn-go:#ffd43b;--mn-goink:#141b4d;--mn-mark:#ffd43b;--mn-veil:.8}
+.mn #title::before{content:none}
+.mn #kinds{--mn-n:3}.mn #kinds button{align-content:center;gap:7px;padding:22px 20px;min-height:210px;background:var(--k)}#kinds [data-value=nine]{--k:#2456d6}#kinds [data-value=eight]{--k:#137a5c}#kinds [data-value=snooker]{--k:#2b7a33}.mn #kinds [aria-pressed=true]{background:var(--k);color:#fff;box-shadow:inset 0 0 0 5px var(--mn-mark)}
+.mn #kinds button>i{display:flex;gap:6px;margin-bottom:8px}#kinds .chip{font-size:21px}.mn #kinds b{font-size:31px}#kinds span{font-size:16px;line-height:1.35}
+#pause .mn-side{max-width:560px}#pause .mn-side p{margin:0;color:inherit}#winner img{width:174px}#story{font-size:20px;font-weight:600}
+@media(max-height:500px) and (orientation:landscape){.mn #kinds button{min-height:0;padding:9px 13px;gap:3px}.mn #kinds button>i{margin:0 0 3px}#kinds .chip{font-size:13px}.mn #kinds b{font-size:22px;margin:0}#kinds span{font-size:13px;line-height:1.2}#winner img{width:90px}}
+@media(max-width:620px) and (orientation:portrait){.mn #kinds{gap:8px}.mn #kinds button{grid-template-columns:1fr;min-height:0;padding:12px 16px;gap:3px}.mn #kinds b{font-size:25px;margin:0}#kinds .chip{font-size:15px}.mn #kinds button>i{margin:0 0 4px}#kinds span{font-size:14px}#winner img{width:110px}.mn #heroes{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}}
+@media(max-width:620px) and (max-height:620px) and (orientation:portrait){.mn #kinds button{padding:7px 14px}.mn #kinds button>i{display:none}}
+@media(max-height:330px) and (orientation:landscape){.mn #title .mn-cast{grid-template-columns:minmax(0,1fr)}.mn #title .mn-cast .mn-lines{grid-column:1;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.mn #me{display:none}.mn #title .mn-cast [data-line]{grid-template-columns:78px minmax(0,1fr)!important;padding:2px 6px}html:not([lang^=zh]) .mn #title .mn-cast [data-line]>b{font-size:15px}.mn #heroes{grid-template-columns:repeat(12,minmax(0,1fr))}}
+
 [data-guide]{--guide-back:#0d1238;--guide-on:#ffd43b}
 :root{--set-back:#141b4d;--ink:#141b4d;--deep:#0d1238;--paper:#fffaf0;--card:#fff;--line:#c9cfea;--soft:#59628f;--sun:#ffd43b;--hot:#ff3d7f;--blue:#2456e6;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *,::before{box-sizing:border-box;min-width:0}
@@ -15,47 +26,16 @@ body{color:var(--ink);font:16px/1.45 "PingFang SC","Hiragino Sans GB","Microsoft
 button{touch-action:manipulation;font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer}
 i{font-style:normal}a{color:inherit;text-decoration:none}img{image-rendering:pixelated}
 button:focus-visible,a:focus-visible,.gamepad .panel button:focus,.gamepad #ask button:focus{outline:4px solid var(--hot);outline-offset:2px}
-h1,h2,h3,p{margin:0}h1,h2{font-weight:900;line-height:1.05;letter-spacing:-.02em}
+h3,p{margin:0}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.panel{position:fixed;inset:0;overflow:auto;touch-action:pan-y;padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl));display:grid;align-content:safe center;justify-items:center;gap:20px;background:var(--paper)}
-#pause,#done{background:#fffaf0ee}
 .touch .pc,.touch .gp,.gamepad .pc,.gamepad .ph,body:not(.touch) .ph,body:not(.gamepad) .gp{display:none!important}
 /* ---- balls in the bars and the panels ---- */
 .chip{flex:none;display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;font-weight:900;font-size:13px;line-height:1;color:var(--ink);box-shadow:inset -.12em -.16em 0 #0003}
 .solid{background:radial-gradient(circle,var(--paper) 0 47%,var(--c) 51%)}
 .stripe{background:radial-gradient(circle,var(--paper) 0 47%,#0000 51%),linear-gradient(var(--paper) 22%,var(--c) 22% 78%,var(--paper) 78%)}
 /* ---- before the game ---- */
-#title{gap:22px;text-align:left}
-#title>*{width:min(880px,100%)}
-#top{position:relative}
-h1{font-size:clamp(40px,6vw,68px)}
-#top p{margin-top:8px;font-size:18px;color:var(--soft)}
-#kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-#kinds button{display:grid;gap:4px;padding:18px;border-radius:16px;text-align:left;color:#fff;background:var(--k);box-shadow:inset 0 0 0 4px #0000}
-#kinds [data-value=nine]{--k:#2456d6}#kinds [data-value=eight]{--k:#137a5c}#kinds [data-value=snooker]{--k:#167040}
-#kinds button[aria-pressed=true]{box-shadow:0 0 0 4px var(--paper),0 0 0 9px var(--ink)}
-#kinds button>i{display:flex;gap:5px;margin-bottom:8px}#kinds .chip{font-size:17px}
-#kinds b{font-size:24px;font-weight:900;line-height:1.2}#kinds span{font-size:15px}
-#set{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
-.field>b{display:block;font-size:16px;margin-bottom:6px}
-.picks{display:flex;gap:7px}
-.picks button{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-weight:600}
-.picks button:hover{border-color:var(--ink)}
-.picks [aria-pressed=true]{background:var(--sun);border-color:var(--ink);font-weight:900}
-#who{display:flex;align-items:center;gap:12px;width:100%;height:44px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:var(--card);overflow:hidden}
-#who img{width:52px;margin:14px 0 0}#who img{align-self:start;margin:0!important}#who b{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who span{white-space:nowrap;margin-left:auto;color:var(--blue);font-weight:700}
-#heroes{display:none;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:7px}
-.choosing #heroes{display:grid}.choosing #set,.choosing #kinds,.choosing #go{display:none}
-#heroes button{aspect-ratio:1/1.08;border-radius:10px;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;overflow:hidden}
-#heroes img{width:84%}#heroes button:hover{border-color:var(--ink)}#heroes [aria-pressed=true]{background:var(--sun);border-color:var(--ink)}
-#go{display:flex;align-items:center;gap:24px}
 .keys{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:15px}
 kbd{display:inline-block;min-width:1.9em;padding:1px 7px;border-radius:6px;background:var(--ink);color:#fff;font:700 .9em/1.6 inherit;font-family:inherit;text-align:center}
-.big{min-height:58px;padding:0 44px;border-radius:14px;background:var(--hot);background:#d81b5c;color:#fff;font-size:22px;font-weight:900;flex:none}
-.big:hover{background:#b8124a}.big:active{translate:0 2px}.big:disabled{opacity:.5}
-.plain{min-height:58px;padding:0 22px;border-radius:14px;border:2px solid var(--ink);background:var(--card);font-weight:700}
-a.plain{display:grid;place-items:center}.link{position:absolute;right:0;top:0;min-height:44px;display:grid;place-items:center;font-weight:700;color:var(--blue)}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
 /* ---- during the game ---- */
 #game{display:none}.playing #game{display:block}
 #hud{position:fixed;inset:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;height:calc(66px + var(--st));padding:var(--st) calc(62px + var(--sr)) 0 calc(14px + var(--sl));background:#141b4df6;color:#fff;pointer-events:none}
@@ -94,9 +74,6 @@ body:not(.mine) #how{visibility:hidden}
 #ask button{display:grid;gap:0;min-height:54px;align-content:center;padding:6px 16px;border-radius:12px;border:2px solid var(--ink);background:var(--card);text-align:left}
 #ask button:hover{background:var(--sun)}#ask button b{font-size:17px}#ask button span{font-size:14px;color:var(--soft)}
 /* ---- after it ---- */
-h2{font-size:clamp(38px,8vmin,68px);text-align:center}
-#winner img{width:174px}#story{font-size:19px;font-weight:600}
-@media(min-width:1200px) and (min-height:1000px){#title{gap:30px}#kinds b{font-size:28px}#kinds button{padding:24px}}
 @media(min-width:861px){#hand{white-space:nowrap}}
 @media(max-width:1240px){#how{display:none}}
 /* A phone or a window held upright. */
@@ -106,17 +83,11 @@ h2{font-size:clamp(38px,8vmin,68px);text-align:center}
 .touch #power{right:calc(5px + var(--sr))}
 }
 @media(max-width:700px){
-#title{gap:14px;align-content:start}#top p{font-size:15px;margin-top:4px}h1{font-size:36px}
-#kinds{gap:9px}#kinds button{grid-template-columns:1fr auto;gap:0 10px;padding:10px 14px;align-items:center}#kinds{grid-template-columns:1fr}#kinds button>i{grid-column:2;grid-row:1/3;margin:0}#kinds .chip{font-size:14px}#kinds b{font-size:19px}#kinds span{font-size:13px}#kinds button[aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 6px var(--ink)}
-#set{gap:11px 14px}.field>b{font-size:14px;margin-bottom:4px}.picks{gap:5px}.picks button{font-size:15px}.wide{grid-column:1/3}#who{gap:6px;padding:0 9px}#who b{font-size:15px}#who span{font-size:13px}#who img{width:42px}
-#go{display:block}#go .keys{display:none}.big{width:100%}
-#pause .row,#done .row{width:min(330px,100%)}.row>*{flex:1 0 100%}
 .player{gap:6px;padding:0 9px 0 4px}#p1{padding:0 4px 0 9px}.player img{width:46px}.player b{font-size:14px}
 .own{gap:1px}.own .chip{font-size:10px}.own{font-size:12px}.points{font-size:24px}
 }
 @media(orientation:portrait) and (max-width:519px){#hud{height:calc(70px + var(--st));padding-right:calc(44px + var(--sr));padding-left:calc(6px + var(--sl))}.player{height:36px;}.player img{width:42px}#hold{right:var(--sr);top:calc(12px + var(--st))}#news{top:calc(80px + var(--st))}#now{font-size:14px;min-height:22px}#now .chip{font-size:12px}#frames{font-size:12px}#spin{width:72px;height:72px;left:calc(12px + var(--sl))}#foot{left:calc(96px + var(--sl));bottom:calc(24px + var(--sb));gap:7px}#hand{font-size:13px;padding:4px 9px}#push{padding:0 12px}#views button{min-width:50px}.player:has(.chip)>b{display:none}}
 @media(max-width:350px){.own .chip{font-size:9px}.player b{font-size:13px}.player{gap:4px}}
-@media(max-width:430px){#kinds .chip:nth-child(n+4){display:none}}
 /* A phone lying down: the bars go to the sides. */
 @media(orientation:landscape) and (max-height:519px){
 #hud{height:calc(40px + var(--st));gap:8px}.player{height:36px;gap:7px}.player img{width:42px}.player b{font-size:14px}.points{font-size:23px}.own .chip{font-size:11px}#mid{display:flex;gap:12px;min-width:0}#now{font-size:15px}#now .chip{font-size:12px}#hold{top:var(--st);height:40px}
@@ -125,23 +96,12 @@ h2{font-size:clamp(38px,8vmin,68px);text-align:center}
 #power{right:calc(16px + var(--sr));width:42px;height:auto;top:calc(50px + var(--st));bottom:calc(12px + var(--sb));translate:none}
 #foot{left:calc(5px + var(--sl));right:auto;bottom:calc(84px + var(--sb));flex-direction:column-reverse;align-items:stretch;gap:6px;width:64px}#views{flex-direction:column}#views button{min-width:0;height:36px;font-size:15px}#push{height:40px;padding:0;font-size:13px}
 #hand{position:fixed;left:50%;bottom:calc(6px + var(--sb));translate:-50%;white-space:nowrap;font-size:13px}
-.panel{gap:9px;padding-top:calc(10px + var(--st));padding-bottom:calc(10px + var(--sb))}
-#title{align-content:safe center}#top{display:flex;align-items:baseline;gap:16px}#top p{font-size:14px;margin:0}h1{font-size:28px}
-#kinds{grid-template-columns:repeat(3,1fr);gap:10px}#kinds button{display:grid;grid-template-columns:1fr;padding:9px 12px}#kinds button>i{display:none}#kinds b{font-size:17px}#kinds span{font-size:12px;line-height:1.3}
-#set{grid-template-columns:repeat(3,1fr);gap:7px 14px}.wide{grid-column:auto}.field>b{font-size:13px;margin-bottom:2px}.picks button{font-size:14px;min-height:40px}#who{height:40px;gap:7px;padding:0 10px}#who b{font-size:15px}#who span{font-size:13px}
-#go{position:static;display:flex;box-shadow:none}#go .keys{display:none}#go .big{width:100%;min-height:46px}
-h2{font-size:28px}#winner img{width:80px}#story{font-size:15px}#done .row,#pause .row{width:auto;flex-wrap:nowrap}.row>*{flex:none}.row .big{width:auto;min-height:48px;font-size:19px}.plain{min-height:48px;padding:0 14px}
 #ask{padding:12px 14px;gap:7px;width:min(520px,calc(100% - 28px))}#ask h3{font-size:16px;margin:0}#ask button{min-height:46px;padding:3px 14px}#ask button b{font-size:15px}#ask button span{font-size:12px}
 }
 /* Longer words than in Chinese. */
-h1{width:fit-content}.player b{overflow:hidden;text-overflow:ellipsis}
-html:not([lang^=zh]) .picks button{flex:1 1 auto;padding:0 5px;line-height:1.15}
+.player b{overflow:hidden;text-overflow:ellipsis}
 @media(min-width:861px){#hand{flex:none}html:not([lang^=zh]) #hand:not([hidden])~#how{display:none}}
-@media(max-width:700px){html:not([lang^=zh]) #who span{display:none}html:not([lang^=zh]) .picks button{font-size:13px;letter-spacing:-.02em}html:not([lang^=zh]) .picks{gap:4px}}
 @media(orientation:portrait) and (max-width:519px){#foot{bottom:calc(35px + var(--sb))}#hand{position:absolute;left:0;top:calc(100% + 3px);white-space:nowrap}#push{flex:none}}
-@media(orientation:landscape) and (max-height:519px){html:not([lang^=zh]) #who span{display:none}html:not([lang^=zh]) .picks button{font-size:13px;letter-spacing:-.02em;padding:0 3px}#pause .row{flex-wrap:wrap}#top .link{position:static;order:3;margin-left:auto;min-height:0;flex:none;white-space:nowrap}#top p{flex:0 1 auto}}
-@media(max-width:700px){.link{min-height:40px}}
-@media(max-width:350px){#top h1{font-size:27px}#top p{margin-top:12px!important}html:not([lang^=zh]) .picks button{font-size:12px;padding:0 1px}}
 /* Turning the aim by a hair, for thumbs and gamepads. A mouse has Shift: it would aim anew on its way back from a button. */
 #fine{display:flex;align-items:center;flex:none;padding:3px;border-radius:12px;background:var(--ink);color:#fff}body:not(.touch,.gamepad) #fine{display:none}
 #fine button{position:relative;width:52px;height:44px;border-radius:9px;display:grid;place-items:center;touch-action:none}#fine button.on{background:var(--sun);color:var(--ink)}
@@ -165,17 +125,12 @@ body:not(.mine) #lift{opacity:.35}
 @media(orientation:landscape) and (max-height:379px){#foot:has(#push:not([hidden])) #views [aria-pressed=true]{display:none}}
 @media(orientation:landscape) and (max-height:329px){#foot #views [aria-pressed=true]{display:none}#push{position:fixed;left:calc(80px + var(--sl));bottom:calc(6px + var(--sb));padding:0 12px}}
 /* Phones on their side: all there is to choose is on one screen. */
-@media(orientation:landscape) and (max-height:500px){
-#top~#heroes,#heroes{grid-template-columns:repeat(12,minmax(0,1fr))}
-}
 /* Where the title does not fit, see shared/content/fit.ts. */
-@media(pointer:coarse){.picks button,#who{min-height:42px}.picks button{min-width:42px}}#title[data-tight]{gap:9px;padding-top:calc(8px + var(--st));padding-bottom:calc(8px + var(--sb));align-content:safe center}#title[data-tight] #top p{display:none}
-@media(orientation:portrait) and (max-width:700px){#title[data-tight] #kinds{gap:7px}#title[data-tight] #kinds button{padding:9px 14px}#title[data-tight] #set{gap:9px 14px}}
-[data-unfold],[data-fold-close]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}[data-unfold]{width:auto}#title>[data-fold-close]{width:auto;min-width:120px}
 </style>
 <style data-from="shared/content/settings.css"></style>
+<style data-from="shared/content/menu.css"></style>
 </head>
-<body>
+<body class="mn">
 <canvas id="stage"></canvas>
 <div id="game">
   <div id="hud">
@@ -197,31 +152,22 @@ body:not(.mine) #lift{opacity:.35}
   <div id="news" role="status" hidden></div>
   <section id="ask" hidden></section>
 </div>
-<main id="title" class="panel" hidden>
-  <div id="top"><h1 data-t="title"></h1><a class="hall link" data-t="hall" hidden></a><p data-t="intro"></p></div>
-  <div id="kinds" role="group" data-l="rules"></div>
-  <div id="heroes" role="group" data-l="hero"></div>
-  <div id="set">
-    <div class="field"><b data-t="foe"></b><div class="picks" id="foe"></div></div>
-    <div class="field" id="f-hero"><b data-t="hero"></b><button id="who"><img alt=""><b></b><span data-t="swap"></span></button></div>
-    <div class="field wide" id="f-level"><b data-t="level"></b><div class="picks" id="levels"></div></div>
-    <div class="field wide"><b data-t="race"></b><div class="picks" id="race"></div></div>
-    <div class="field"><b data-t="guide"></b><div class="picks" id="guides"></div></div>
-    <div class="field" id="f-reds"><b data-t="reds"></b><div class="picks" id="reds"></div></div>
-  </div>
-  <div id="go"><button id="start" class="big" data-t="start" data-first disabled></button><p class="keys pc" data-keys></p><p class="keys gp" data-pads></p></div>
-</main>
-<section id="pause" class="panel" hidden>
-  <h2 data-t="pause"></h2>
-  <p class="keys pc" data-keys></p><p class="keys gp" data-pads></p><p class="keys ph" data-t="fingers"></p>
-  <div class="row"><button id="on" class="big" data-first data-t="resume"></button><button id="give" class="plain" data-t="concede"></button><button id="leave" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
-</section>
-<section id="done" class="panel" hidden>
-  <div id="winner"></div>
-  <h2 id="result"></h2>
-  <p id="story"></p>
-  <div class="row"><button id="again" class="big" data-t="again"></button><button id="other" class="plain" data-t="settings"></button><a class="hall plain" data-t="hall" hidden></a></div>
-</section>
+<main id="title"><div class="mn-top"><h1 data-t="title"></h1></div>
+  <div data-page="kind"><div class="mn-lines"><div id="kinds" class="mn-picks" data-follow data-l="rules"></div>
+    <div data-line><b data-t="race"></b><div id="race"></div></div><div data-line id="f-reds"><b data-t="reds"></b><div id="reds"></div></div></div></div>
+  <div data-page="hero"><div class="mn-cast">
+    <div class="mn-me" id="me"><img alt=""><b></b><span data-t="hero"></span></div>
+    <div id="heroes" class="mn-cells" data-follow data-l="hero"></div>
+    <div class="mn-lines"><div data-line id="f-foe"><b data-t="foe"></b><div id="foe"></div></div><div data-line id="f-level"><b data-t="level"></b><div id="levels"></div></div></div>
+  </div></div>
+  <button id="start" data-t="start" disabled></button><a class="hall" data-t="hall" hidden></a></main>
+<div hidden><div data-setting><b data-t="guide"></b><div id="guides"></div></div></div>
+<section id="pause" class="mn-over" hidden><div class="mn-top"><h2 data-t="pause"></h2></div>
+  <div class="mn-list"><button id="on" data-first data-do-hot="back" data-t="resume"></button><button id="give" data-do-hot="give" data-mn-sure data-t="concede"></button><button id="anew" data-do-hot="anew" data-mn-sure data-t="restart"></button><button id="leave" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><p class="keys pc" data-keys></p><p class="keys gp" data-pads></p><p class="keys ph" data-t="fingers"></p></div></section>
+<section id="done" class="mn-over" hidden><div class="mn-top"><h2 id="result"></h2></div>
+  <div class="mn-list"><button id="again" data-first data-do-hot="start" data-t="again"></button><button id="other" data-do-hot="other" data-t="settings"></button><a class="hall" data-t="hall" hidden></a></div>
+  <div class="mn-side"><div id="winner"></div><p id="story"></p></div></section>
 <script src="pool.js"></script>
 </body>
 </html>
