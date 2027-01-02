@@ -179,7 +179,7 @@ const DEEDS: Record<string, [code: string, cap: string, button: PadButton | null
  * Most keys work without standing on their button, or there would be one on everything; the settings list them all. What has one is
  * where the arrows do not lead, the way back, the button that goes on, and what is done with the very thing one is at.
  */
-const NAMED = '#cog,#self,#denGo', QUIET = '#alone,#askWay,#reset,#setList,#setTitle,#file,#guide,#packShop,#eats,#helpMake,#helpBank,#askMore,#talkDen,#talkLeave,#denHall,#denLock,#denChat,#denMic,#bookMake,#bookMore,#seedSave,#seedLoad,#seedPaste,#seedLook';
+const NAMED = '#cog,#self,#denGo', QUIET = '#askWay,#reset,#setList,#setTitle,#file,#guide,#packShop,#eats,#helpMake,#helpBank,#askMore,#talkDen,#talkLeave,#denHall,#denLock,#denChat,#denMic,#bookMake,#bookMore,#seedSave,#seedLoad,#seedPaste,#seedLook';
 /** All of them, for the page of the settings that lists them. */
 function menuKeys(): [what: string, caps: string[]][] {
   const by = pad.active, w = t();
@@ -1012,7 +1012,9 @@ function move(way: [number, number]): void {
   if (over[over.length - 1] === 'plan') { if (map2.move(way)) { sing('move'); chosen(); } return; }
   const on = top(), at = document.activeElement as HTMLElement, all = all$('a, button, input:not([type=file]), textarea:not([readonly])', on).filter((b) => !b.hidden && !b.matches(ASIDE) && b.getClientRects().length && !(b as HTMLButtonElement).disabled);
   const inside = on.contains(at) && at !== on, pages = on === $('shelf') ? book : robed() ? zoo : on === $('board') ? board.pages : on === $('shop') ? shop.pages : null, tiled = !!pages?.has(at);
-  let to = inside ? ahead(all, at, way) : all.find((b) => 'first' in b.dataset) ?? (pages === book ? under.e : all[0]);
+  // To the side one stays where one is: the tabs stand on the right above, and the row below begins on the left.
+  const bar = (e: Element): Element | null => e.closest('.sorts, .deck'), beside = inside && way[0] ? all.filter((e) => !bar(e) || bar(e) === bar(at)) : all;
+  let to = inside ? ahead(beside, at, way) : all.find((b) => 'first' in b.dataset) ?? (pages === book ? under.e : all[0]);
   // From the head of the scoreboard down to the games, which are not right below it.
   if (pages === board.pages && way[1] > 0 && at.closest('#board nav')) to = board.pages.shown.find((e) => e instanceof HTMLButtonElement) ?? to;
   if (pages && tiled && way[0] && !pages.has(to ?? null)) {
