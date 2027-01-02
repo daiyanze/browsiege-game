@@ -165,5 +165,5 @@ public class Lan: CAPPlugin, CAPBridgedPlugin {
 
 /// The page of the app with what only this app has.
 class GamesViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() { bridge?.registerPluginInstance(Lan()) }
+    override func capacitorDidLoad() { bridge?.registerPluginInstance(Lan()); bridge?.registerPluginInstance(Near()) }
 }

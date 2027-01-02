@@ -140,9 +140,11 @@ async function seats(list) {
   return Object.fromEntries(Object.entries(GAMES).map(([id, g]) => [id, g.seats[1]]));
 }
 
-/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. */
+/** The server behind the program for the computer, in one file, with the rules of every game and none of their pages. Beside it desktop/near.js with the package that it needs. */
 export async function makeServer(out) {
   const online = rules(listGames());
   await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', minify: true, legalComments: 'none', logLevel: 'warning', entryPoints: ['lobby/src/server.ts'], outfile: `${out}/server.js`, plugins: [online] });
+  // That package is an older kind, which asks for the parts of Node in its own way.
+  await build({ bundle: true, format: 'esm', platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'inline', entryPoints: ['desktop/near.js'], outfile: `${out}/near.js`, banner: { js: "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);" } });
   return `${out}/server.js`;
 }

@@ -3,7 +3,7 @@
 // beginning, and it is said wherever one is that it is open. This also opens over a game, which goes on meanwhile.
 import { CAST, GAMES } from 'virtual:cast';
 import { Chat, MicError, Voice } from 'syndroo/lan';
-import type { Company, Mate } from './company';
+import { canSee, type Company, type Mate } from './company';
 import { prefs, save } from './prefs';
 import { TINTS } from './hall/hall';
 import { WORDS, type Key } from './words';
@@ -181,7 +181,7 @@ export class Talk {
   private people(): void {
     const t = WORDS[prefs.lang], c = this.company, at = (document.activeElement as HTMLElement | null)?.dataset.mate;
     if (!c) return;
-    $('mateCode').textContent = c.code; $('mateLine').textContent = t.sameNet;
+    $('mateCode').textContent = c.code; $('mateLine').textContent = c.served || !canSee ? t.sameNet : c.locked ? t.lockOn : t.lockOff;
     $('mateList').replaceChildren(...c.all.map((m) => {
       const own = m.id === c.me, e = document.createElement(own ? 'div' : 'button'), who = document.createElement('i'), text = document.createElement('span'), what = document.createElement('small'), g = GAMES.find((o) => o.id === m.in), v = own ? { mic: this.live } : this.voice?.speakers.find((s) => s.id === m.id), deaf = this.deaf.has(m.id);
       who.className = 'who'; this.asks.portrait(who, Object.hasOwn(CAST, m.hero) ? m.hero : 'badger');
