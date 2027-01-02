@@ -1,7 +1,7 @@
 // The map of the hall: small in a corner, and large when one opens it, to choose where to walk.
 // Everything on it comes from hall/plan.ts, so it is right by itself when a game moves in or the house grows.
-import { ATRIUM, CUT, D, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
-import { FONT, region, coin, cookie, cup, wheel } from './hall/art';
+import { ATRIUM, CUT, D, DECOR, LOOK, MID, MIDZ, PLACES, STAIRS, VACANT, W, placeOf, type Place } from './hall/plan';
+import { CARPETS, FONT, region, coin, cookie, cup, wheel } from './hall/art';
 
 export interface Who { x: number; z: number; tint: string; me?: boolean }
 export interface Mark { name: string; paint: string; ink: string; cover: CanvasImageSource | null }
@@ -27,6 +27,9 @@ export class HallMap {
     c.width = Math.round(kx * W * sharp); c.height = Math.round(kz * D * sharp);
     this.still.delete(c);
   }
+  /** Only the hall, for a small picture of one that is somewhere else. */
+  picture(c: HTMLCanvasElement, w: number, h: number): void { this.fit(c, w, h, 1); c.style.width = c.style.height = ''; const g = c.getContext('2d')!, [kx, kz] = [c.width / W, c.height / D]; this.paint(g, kx, kz, false, 1);
+    for (const p of DECOR) { g.fillStyle = ['lamp', 'statue'].includes(p.kind) ? '#ffd23f' : p.kind === 'rug' ? '#c2406f' : ['bench', 'ropes', 'stand', 'tank', 'divider'].includes(p.kind) ? '#6cc6e4' : '#5fc07a'; g.fillRect((p.x - p.w / 2) * kx, (p.z - p.d / 2) * kz, Math.max(2, p.w * kx), Math.max(2, p.d * kz)); } }
   /** `large` has pictures, names where they fit, and the chosen place. `t` is the time, for what blinks. */
   draw(c: HTMLCanvasElement, who: Who[], large: boolean, t: number): void {
     const g = c.getContext('2d')!, kx = c.width / W, kz = c.height / D, px = c.width / (parseFloat(c.style.width) || c.width);
@@ -55,9 +58,10 @@ export class HallMap {
     const box = (c: string, x: number, z: number, w: number, d: number) => { g.fillStyle = c; g.fillRect(Math.round(x * kx), Math.round(z * kz), Math.ceil(w * kx), Math.ceil(d * kz)); };
     // The three parts as they are, with a line of gold along their edges. Around them is the night.
     g.save(); g.scale(kx, kz);
-    for (const [n, c] of [[2, '#352b5e'], [1, '#5b2a53'], [0, '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
+    const own = LOOK.carpet ? CARPETS[LOOK.carpet] : null;
+    for (const [n, c] of [[2, own?.west[0] ?? '#352b5e'], [1, own?.middle[0] ?? '#5b2a53'], [0, own?.east[0] ?? '#7b2134']] as [0 | 1 | 2, string][]) { g.beginPath(); region(g, n); g.fillStyle = c; g.fill('evenodd');
       // The small games and the sports have a colour of their own, as on the floor itself.
-      if (n === 1) { g.save(); g.clip('evenodd'); [['#1f4c7c', -1], ['#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
+      if (n === 1) { g.save(); g.clip('evenodd'); [[own?.puzzle[0] ?? '#1f4c7c', -1], [own?.sport[0] ?? '#855019', 1]].forEach(([tint, s], i) => { const a = CUT[i], r = +s * 70; g.fillStyle = tint as string; g.beginPath(); g.moveTo(MID, MIDZ); g.lineTo(MID + Math.sin(a) * r, MIDZ - Math.cos(a) * 70); g.lineTo(MID + r, MIDZ - 30); g.lineTo(MID + r, MIDZ + 9); g.lineTo(MID, MIDZ + 9); g.fill(); }); g.restore(); g.beginPath(); region(g, n); }
       g.strokeStyle = GOLD; g.lineWidth = large ? 0.5 : 0.8; g.stroke(); }
     g.fillStyle = '#ecdec5'; g.beginPath(); g.ellipse(ATRIUM.x, ATRIUM.z, 16, 11, 0, 0, 7); g.fill(); g.fillRect(MID - 4.7, MIDZ + 8, 9.4, D - MIDZ - 8.6); g.fillStyle = '#b72c44'; g.fillRect(MID - 2.5, MIDZ + 10.5, 5, D - MIDZ - 11.1);
     g.restore();

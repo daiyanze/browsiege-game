@@ -6,7 +6,7 @@ import { Room, SUN, WHEEL, onFloor, type Sign } from './build';
 import { Fx } from './fx';
 import type { Tool } from '../goods';
 import { CELL, dress, extras, type Outfit } from '../wear/dress';
-import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, MID, MIDZ, PLACES, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
+import { free, ATRIUM, CHAIRS, D, DOOR, LEVELS, LOOK, MID, MIDZ, PLACES, W, chairAt, clear, ground, lift, near, placeOf, sheets, push, route, spun, survey, type Chair, type Place } from './plan';
 
 export interface Words { board: HTMLCanvasElement; signs: Record<string, Sign>; zones: art.Zones }
 /** An animal is this high. The camera looks down, so what stands is drawn that much taller. */
@@ -64,6 +64,14 @@ const SEATS: [place: string, x: number, h: number, z: number, way: Way, does?: '
   ['bar', 0.6, 0.4, -1.7, 0], ['bar', -3.5, 0.6, 0.8, 2], ['bar', 3.5, 0.6, 0.8, 2],
 ];
 
+/** The light one can choose from. The first is that of the house. */
+export const LIGHTS: { air: string; sky: string; ground: string; soft: number; sun: string; hard: number }[] = [
+  { air: '#1d0f22', sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75 },
+  { air: '#8fc7e8', sky: '#ffffff', ground: '#c9d3dc', soft: 2.75, sun: '#fffaf0', hard: 2.1 },
+  { air: '#3a1a2c', sky: '#ffd7a8', ground: '#a8607a', soft: 1.9, sun: '#ff9f5a', hard: 2.2 },
+  { air: '#070a1c', sky: '#a9bcff', ground: '#3b4488', soft: 1.45, sun: '#c7d4ff', hard: 1 },
+  { air: '#1a0630', sky: '#e39bff', ground: '#3a5cff', soft: 1.9, sun: '#ff8ad8', hard: 1.5 },
+];
 export class Hall {
   readonly me: Body & { y: number } = { ...DOOR, y: 0, way: 2, step: 0, moves: false };
   /** The place one stands in. */
@@ -131,10 +139,9 @@ export class Hall {
   /** `cast` is the sheet of all animals, `row` that of the player. Throws where there is no WebGL. */
   constructor(private el: HTMLCanvasElement, private cast: HTMLImageElement, private row: number, private ids: string[], private words: Words, small: boolean, private how: Tune, loose = false) {
     const stage = (this.stage = new Stage(el, undefined, 0));
-    stage.air('#1d0f22');
     // Nothing is ever nearer than this. The closer the nearest may be, the worse a phone tells apart what lies on top of each other.
     stage.reach(2, 400);
-    stage.light({ sky: '#fff6ea', ground: '#b58aa8', soft: 2.2, sun: '#ffe9c4', hard: 1.75, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
+    this.shine();
     clear();
     this.room = new Room(stage, words.signs, words.board, loose);
     this.room.signs.map.anisotropy = SLANT;
@@ -350,10 +357,19 @@ export class Hall {
   }
   /** Shows a part of the hall this far from where it was built, until `again`. */
   drag(id: string, x: number, y: number, z: number): void { this.room.drag(id, x, y, z); }
+  /** The light as plan.ts has it, and what there is outside. */
+  private shone = -1;
+  private laid = LOOK.carpet;
+  private shine(): void {
+    if (this.shone === LOOK.light) return;
+    const { air, ...how } = LIGHTS[LOOK.light]; this.shone = LOOK.light;
+    this.stage.air(air); this.stage.light({ ...how, from: SUN, over: [W / 2, D / 2], reach: Math.hypot(W, D) / 2 + 1 });
+  }
   /** Builds everything again, where plan.ts says now. */
   again(): void {
     clear(); const areas = this.room.raise(); survey(); this.sat();
     for (const [x, z, w, d] of areas) this.tiles.forEach(({ area: [X, Z, tw, td] }, i) => { if (x < X + tw && x + w > X && z < Z + td && z + d > Z) this.stale.add(i); });
+    this.shine(); if (this.laid !== LOOK.carpet) { this.laid = LOOK.carpet; this.tiles.forEach((_, i) => this.stale.add(i)); }
     push(this.me); this.here = this.find();
     for (const g of this.guests) { push(g); g.path = []; g.wait = Math.max(g.wait, 0.5); }
   }

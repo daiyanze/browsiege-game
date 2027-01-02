@@ -1,22 +1,33 @@
-// The edit version of the hall: `bun build.mjs --lobby --edit` writes it to dist/lobby-edit/. One drags what stands in the hall,
-// walks about to try it, and hands over the layout as text, which goes into hall/layout.json. It is a tool for making the
-// hall and only in Chinese; none of it is in the lobby that people play.
-import OWN from './hall/layout.json';
-import { TILT, type Hall } from './hall/hall';
-import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+// Arranging one's own hall: one drags what stands in it, puts up plants and decor, chooses carpets and light and how large the
+// house is, and walks about in it. By mouse, finger, keys and gamepad. What comes of it is kept in keeps.ts and sent as a seed
+// (hall/seed.ts). The hall for all is made with it too: `bun lobby/tools/seed.mjs` turns a seed into hall/layout.json.
+import type { Nudges, Pad, PadButton } from '../../shared/engine';
+import { carpet } from '../../shared/content/carpet';
+import { CARPETS } from './hall/art';
+import { LIGHTS, TILT, type Hall } from './hall/hall';
+import { ATRIUM, BASE, D, DECOR, DECOR_SIZES, END, LEVELS, LOOK, LOOKS, MID, MIDZ, PILLARS, PLACES, RINGS, STAIRS, VACANT, W, arrange, cut, indoors, part, lift, type DecorKind, type House, type Layout, type Rect, type Turn } from './hall/plan';
+import { MOST, seedOf } from './hall/seed';
+import { maker, type MakerKey } from './maker-words';
 
 type Kind = 'place' | 'decor' | 'pillar' | 'fountain';
 /** Something that can be moved. `x` and `z` are its middle, `h` is how high it can be taken hold of, `n` its number among its like. */
 interface Thing extends Rect { id: string; name: string; h: number; kind: Kind; of: string; turn: Turn; k: number; n: number }
 /** What can be put somewhere, or has been copied. */
 interface Piece { kind: Kind; of: string; turn: Turn; k: number }
-const DECOR_NAMES: Record<DecorKind, string> = { palm: '棕榈盆栽', ball: '圆球树', cactus: '仙人掌', fern: '蕨叶盆栽', flowers: '花箱', hedge: '长绿篱', tree: '橘子树', bench: '长椅', lamp: '落地灯', ropes: '围栏绳', stand: '小圆桌', tank: '鱼缸', statue: '曲奇雕像', divider: '隔断', rug: '地毯' };
-const MENU: [title: string, list: [name: string, piece: [Kind, string]][]][] = [
-  ['区块', [['游戏待开区', ['place', 'free']], ['沙发卡座（绿）', ['place', 'sofa']], ['沙发卡座（紫）', ['place', 'sofa2']]]],
-  ['绿植', (['palm', 'ball', 'cactus', 'fern', 'flowers', 'hedge', 'tree'] as DecorKind[]).map((k) => [DECOR_NAMES[k], ['decor', k]])],
-  ['装饰', [...(['bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug'] as DecorKind[]).map((k): [string, [Kind, string]] => [DECOR_NAMES[k], ['decor', k]]), ['柱子', ['pillar', 'pillar']]]],
-];
-const LOOKS = ['朝前', '朝右', '朝后', '朝左'];
+/** The tiles on every page of the tray. art/decor.webp has a picture of each but the last page, in this order: `bun lobby/tools/decor.mjs` makes it. */
+export const TRAY = {
+  place: ['free', 'sofa', 'sofa2'],
+  green: ['palm', 'ball', 'cactus', 'fern', 'flowers', 'hedge', 'tree'],
+  decor: ['bench', 'lamp', 'ropes', 'stand', 'tank', 'statue', 'divider', 'rug', 'pillar'],
+  look: [...Array.from({ length: LOOKS.carpet }, (_, i) => `carpet${i}`), ...Array.from({ length: LOOKS.light }, (_, i) => `light${i}`)],
+} as const;
+type Tab = keyof typeof TRAY;
+const TABS = Object.keys(TRAY) as Tab[];
+/** The keys and the buttons of the gamepad for what one can do here, and what is printed on the key. Two of them do one thing with nothing in hand and another with something. */
+export const MAKE: Record<string, [code: string, cap: string, button: PadButton]> = {
+  turn: ['KeyR', 'R', 'west'], twice: ['KeyC', 'C', 'north'], drop: ['Delete', 'Del', 'l3'], bigger: ['BracketRight', ']', 'up'], smaller: ['BracketLeft', '[', 'down'],
+  undo: ['KeyZ', 'Z', 'left'], redo: ['KeyX', 'X', 'right'], seeds: ['KeyG', 'G', 'view'], walk: ['KeyT', 'T', 'r3'], open: ['KeyF', 'F', 'menu'], check: ['KeyV', 'V', 'up'],
+};
 /** The sides of the house: which way one drags them. */
 type Side = 'west' | 'east' | 'north' | 'south';
 const SIDES: Side[] = ['west', 'east', 'north', 'south'];
@@ -27,100 +38,180 @@ const even = (t: Rect, less = 0): boolean => { const all = [-1, 1].flatMap((i) =
 /** How high the foot of a side of the house is. */
 const foot = (side: Side): number => (side === 'south' ? 0 : LEVELS[2]);
 const meets = (a: Rect, b: Rect): boolean => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - LEAN && Math.abs(a.z - b.z) < (a.d + b.d) / 2 - LEAN;
-const CSS = `
-#edit{position:fixed;inset:0;z-index:2;touch-action:none;cursor:grab;outline:0!important}#edit.over{cursor:move}#edit.pull{cursor:grabbing}
-#edit canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.editing #hud,.editing #heads,.editing #toast{visibility:hidden}
-#editBar{position:fixed;z-index:3;left:calc(12px + var(--l));right:calc(12px + var(--r));top:calc(12px + var(--t));display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
-#editBar>*{pointer-events:auto}#editBar .plate{padding:0 14px}#editBar .plate:disabled{opacity:.45;cursor:default}
-#editBar .plate:hover:not(:disabled),#editCard .plate:hover{background:#93424a}
-#editBar #editWalk{background:var(--gold);color:var(--dark)}#editBar #editCopy{background:var(--red);color:#fff}
-body:not(.editing) #editBar{justify-content:center}body:not(.editing) #editBar>:not(#editWalk),body:not(.editing) #edit,body:not(.editing) #editCard,body:not(.editing) #editWarn{display:none}
-#editCard,#editWarn{position:fixed;z-index:3;bottom:calc(12px + var(--b));background:var(--dark);padding:12px 14px;max-width:min(400px,calc(100vw - 24px))}
-#editCard{left:calc(12px + var(--l))}#editCard b{font:700 20px/1.2 system-ui,"PingFang SC","Noto Sans SC",sans-serif}#editCard p{margin:4px 0 0;color:#e3c9b4;font-size:14px}#editCard div{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-#editWarn{right:calc(12px + var(--r));background:#5a1a2a;font-size:14px;max-width:min(320px,calc(100vw - 24px))}#editWarn p{margin:0}#editWarn p+p{margin-top:4px}
-#editAdd{position:fixed;z-index:4;left:calc(12px + var(--l));top:calc(64px + var(--t));width:min(430px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--dark);padding:12px 14px 14px}
-#editAdd h3{margin:10px 0 6px;font-size:14px;color:#e3c9b4}#editAdd h3:first-child{margin-top:0}#editAdd div{display:flex;flex-wrap:wrap;gap:6px}#editAdd .plate{padding:0 12px;font-size:15px}#editAdd .plate:hover{background:#93424a}body:not(.editing) #editAdd{display:none}
-#edit.ew{cursor:ew-resize}#edit.ns{cursor:ns-resize}
-#editText{position:fixed;inset:0;z-index:5;background:#1d0f22c0;display:grid;place-items:center;padding:16px}
-#editText>div{background:var(--plum);padding:18px;width:min(640px,100%);display:flex;flex-direction:column;gap:12px}
-#editText textarea{width:100%;height:min(320px,46vh);font:14px/1.5 ui-monospace,Menlo,monospace;background:#fff6e2;color:var(--dark);border:0;padding:10px;resize:none;user-select:text;-webkit-user-select:text}
-#editText p{margin:0}#editText .row{display:flex;flex-wrap:wrap;gap:8px}#editText .plate{background:var(--wine)}
-@media(max-width:700px){#editWarn{bottom:auto;top:calc(170px + var(--t))}#editAdd{top:calc(12px + var(--t));z-index:4}#editBar .plate{padding:0 11px;font-size:15px}}`;
-
-const round = (n: number): number => Math.round(n * 100) / 100;
+const round = (n: number): number => Math.round(n * 10) / 10;
 const copy = <T>(o: T): T => JSON.parse(JSON.stringify(o));
-/** Reads a layout out of whatever text it is in. Null if there is none, or something in it is no number. */
-export function read(text: string): Layout | null {
-  try {
-    const l = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) as Layout, h = l.house;
-    const nums = (a: unknown, least: number): boolean => Array.isArray(a) && a.length >= least && a.every((n) => Number.isFinite(n)), named = (a: unknown, least: number): boolean => Array.isArray(a) && typeof a[0] === 'string' && nums(a.slice(1), least);
-    const good = [...Object.values(l.move ?? {}), ...(l.plants ?? []), ...(l.pillars ?? [])].every((a) => nums(a, 2)) && (l.more ?? []).every((a) => named(a, 3)) && (l.decor ?? []).every((a) => named(a, 4)) && (l.gone ?? []).every((a) => typeof a === 'string');
-    if (!good || (h && !(Object.keys(BASE) as (keyof House)[]).every((k) => Number.isFinite(h[k]) && h[k] > 0 && h[k] <= MOST))) return null;
-    return Object.fromEntries((['house', 'move', 'gone', 'more', 'plants', 'decor', 'pillars'] as const).filter((k) => l[k]).map((k) => [k, l[k]]));
-  } catch { return null; }
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const WAYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+
+export interface Asks {
+  pad: Pad; nudges: Nudges;
+  /** What a game or a desk is called. */ named(id: string): string;
+  say(text: string): void; sing(what: 'move' | 'pick' | 'back' | 'tick' | 'land'): void;
+  /** Whether the page is in front, so that keys are for it. */ front(): boolean;
+  /** Makes the hall anew, when the house has another size. */ rebuild(): void;
+  /** It looks different now: this is its seed. */ changed(seed: string): void;
+  walk(): void; seeds(): void; open(): void; leave(): void;
 }
 
-/** The house is never longer than this. */
-const MOST = 160;
-
-export class Edit {
-  on = true;
-  private layout: Layout;
+export class Maker {
+  /** One arranges the hall, or tries it out. Then the hall is the one in here. */
+  active = false;
+  layout: Layout = {};
+  private tab: Tab = 'green';
   private back: string[] = [];
   private ahead: string[] = [];
   private cam = { x: MID, z: D / 2, d: -1 };
   private at: string | null = null;
   private over: string | null = null;
-  /** What is being dragged: where one took hold of it, from its middle, and where it stood. */
+  /** What is being moved: where one took hold of it, from its middle, and where it stood. */
   private pull: { id: string; dx: number; dz: number; x: number; z: number; y: number; moved: boolean } | null = null;
+  /** With the stick: where it would be exactly, and for how long the stick has been at rest. */
+  private bear: { x: number; z: number; idle: number } | null = null;
   private lines: { x?: number; z?: number }[] = [];
   private bad = new Set<string>();
+  /** Whether somebody could not get to a place. */
+  private stuck = false;
+  private seen = 0;
   /** The side of the house being dragged, or under the mouse, and where it would go. */
   private side: { side: Side; to: number; off: number } | null = null;
   private rim: Side | null = null;
   private clip: Piece | null = null;
   /** Where the mouse is, for what is pasted. */
   private mouse: [number, number] | null = null;
+  /** Keys or a gamepad came last: then there is a cross in the middle that takes hold. */
+  private keyed = false;
   /** The size of the house as it is built. */
   private built = '';
-  private menu = document.createElement('div');
   private fingers = new Map<number, [number, number]>();
   private pinch = 0;
   private hall: Hall | null = null;
-  private el = document.createElement('div');
-  private ink = document.createElement('canvas');
-  private bar = document.createElement('div');
-  private card = document.createElement('div');
-  private warn = document.createElement('div');
+  private el = $('makeField');
+  private ink = $<HTMLCanvasElement>('makeInk');
+  /** How much of the window the page covers below and above. */
+  private foot = 200;
+  private head = 70;
+  /** What waits until the hall is there. */
+  private then: (() => void) | null = null;
+  private tiles: HTMLButtonElement[] = [];
 
-  /** `named` is what a place is called. `walks` is told when one leaves off to walk about, and `rebuild` makes the hall anew when the house has another size. */
-  constructor(private named: (id: string) => string, private walks: () => void, private rebuild: () => Promise<void>) {
-    let kept: Layout | null = null;
-    try { kept = read(localStorage['hall-layout'] ?? ''); } catch { /* Nothing is kept there. */ }
-    this.layout = kept ?? copy(OWN as Layout);
-    arrange(this.layout); this.built = JSON.stringify(this.layout.house ?? null);
-    const css = document.createElement('style'); css.textContent = CSS; document.head.append(css);
-    this.el.id = 'edit'; this.el.tabIndex = -1; this.el.append(this.ink); this.bar.id = 'editBar'; this.card.id = 'editCard'; this.warn.id = 'editWarn'; this.warn.setAttribute('role', 'status');
-    for (const [id, name, does] of [
-      ['editWalk', '走走看', () => this.turn()], ['editUndo', '撤销', () => this.step(this.back, this.ahead)], ['editRedo', '重做', () => this.step(this.ahead, this.back)],
-      ['editPlus', '添加', () => this.palette()], ['editPaste', '粘贴', () => this.paste()], ['editAll', '看全景', () => { this.halt(); this.cam.d = 0; }], ['editReset', '恢复原样', () => this.change(() => { this.layout = copy(OWN as Layout); this.at = null; })], ['editCopy', '复制布局', () => this.hand()],
-    ] as [string, string, () => void][]) this.bar.append(this.button(name, does, id));
-    this.menu.id = 'editAdd'; this.menu.hidden = true;
-    for (const [title, list] of MENU) { const h = document.createElement('h3'), row = document.createElement('div'); h.textContent = title; row.append(...list.map(([name, [kind, of]]) => this.button(name, () => { this.menu.hidden = true; this.add({ kind, of, turn: 0, k: of === 'palm' ? 1.5 : 1 }); }))); this.menu.append(h, row); }
-    document.body.append(this.el, this.bar, this.card, this.warn, this.menu);
-    document.body.classList.add('editing');
+  constructor(private asks: Asks) {
+    for (const t of TABS) { const b = document.createElement('button'); b.onclick = () => { this.turnTab(t); b.blur(); }; $('makeTabs').append(b); }
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-tray]')) b.onclick = () => this.byTab(Number(b.dataset.tray));
+    for (const id of Object.values(TRAY).flat()) {
+      const b = document.createElement('button'), pic = id.startsWith('carpet') || id.startsWith('light') ? swatch(id) : document.createElement('i'), name = document.createElement('span'), i = [...TRAY.place, ...TRAY.green, ...TRAY.decor].indexOf(id as 'free');
+      if (i >= 0) pic.style.backgroundPosition = `${(i / (PICTURES - 1)) * 100}% 0`;
+      b.dataset.make = id; b.append(pic, name); b.onclick = (e) => { this.take(id); if (e.detail) b.blur(); };
+      this.tiles.push(b); $('makeTiles').append(b);
+    }
+    for (const k of Object.keys(MAKE)) for (const b of document.querySelectorAll<HTMLButtonElement>(`[data-makes=${k}]`)) b.onclick = () => { this.bring(); this.does(k); b.blur(); };
+    new ResizeObserver(() => { const h = $('makeTray').offsetHeight; if (!h) return; this.foot = h; document.body.style.setProperty('--tray', `${h}px`); this.head = $('makeTop').offsetHeight + 12; if (this.cam.d > 0) this.cam.d = Math.min(this.cam.d, this.whole()); }).observe($('makeTray'));
     this.listen();
   }
-  private button(name: string, does: () => void, id = ''): HTMLButtonElement { const b = document.createElement('button'); b.className = 'plate'; b.id = id; b.textContent = name; b.onclick = () => { does(); b.blur(); }; return b; }
+  /** Starts with this hall. `then` runs when it stands and is looked through. */
+  begin(l: Layout, then: (() => void) | null = null): void {
+    this.active = true; this.layout = copy(l); this.back = []; this.ahead = []; this.at = this.over = null; this.then = then; this.hall = null; this.pull = this.bear = null;
+    arrange(this.layout); this.cam = { x: MID, z: D / 2, d: -1 }; this.built = JSON.stringify(this.layout.house ?? null); this.turnTab(this.tab);
+  }
+  end(): void { this.bring(); this.active = false; this.hall = null; this.then = null; }
+  /** Whether everybody gets everywhere. Only then the doors open. */
+  get good(): boolean { return !this.stuck; }
+
+  // ---- the page around it ----
+  private turnTab(t: Tab): void { this.tab = t; this.show(); }
+  private byTab(by: number): void { this.asks.sing('move'); this.keyed = true; this.turnTab(TABS[(TABS.indexOf(this.tab) + by + TABS.length) % TABS.length]); this.shown()[0].focus({ preventScroll: true }); }
+  private shown(): HTMLButtonElement[] { return this.tiles.filter((b) => !b.hidden); }
+  /** Whether one is at the tiles, by keys or gamepad. */
+  private get inTray(): boolean { return $('makeTiles').contains(document.activeElement); }
+  private byTile([x, y]: [number, number]): void {
+    const all = this.shown(), i = all.indexOf(document.activeElement as HTMLButtonElement), cols = all.filter((b) => b.offsetTop === all[0].offsetTop).length, to = i + x + y * cols;
+    if (y && !all[to]) { if (y < 0) all[i].blur(); return; }
+    if (all[to]) { all[to].focus({ preventScroll: true }); this.asks.sing('move'); }
+  }
+  /** Puts up what a tile shows. */
+  private take(id: string): void {
+    this.bring(); this.asks.sing('pick');
+    if (id.startsWith('carpet')) return this.change(() => { this.layout.carpet = Number(id.slice(6)); });
+    if (id.startsWith('light')) return this.change(() => { this.layout.light = Number(id.slice(5)); });
+    const kind: Kind = (TRAY.place as readonly string[]).includes(id) ? 'place' : id === 'pillar' ? 'pillar' : 'decor';
+    this.add({ kind, of: id, turn: 0, k: id === 'palm' ? 1.5 : 1 });
+    if (this.keyed) (document.activeElement as HTMLElement | null)?.blur();
+  }
+  /** What a button, a key or the gamepad asks for. */
+  private does(what: string): void {
+    const t = this.thing(this.at), { sing } = this.asks;
+    if (what === 'undo') this.step(this.back, this.ahead); else if (what === 'redo') this.step(this.ahead, this.back);
+    else if (what === 'seeds') this.asks.seeds(); else if (what === 'walk') this.asks.walk(); else if (what === 'check') this.next();
+    else if (what === 'open') { if (this.stuck) { this.asks.say(maker('mend')); sing('back'); this.next(); } else this.asks.open(); }
+    else if (!t) return;
+    else if (what === 'turn') { sing('tick'); this.spin(t); } else if (what === 'twice' && t.kind !== 'fountain') { sing('pick'); this.twice(t); } else if (what === 'drop' && this.loose(t)) { sing('back'); this.drop(t); }
+    else if (t.kind === 'decor' && (what === 'bigger' || what === 'smaller')) { sing('tick'); this.grow(t, what === 'bigger' ? 0.2 : -0.2); }
+  }
+  /** Goes to the next of those that something is wrong with. */
+  private next(): void {
+    const all = this.things().filter((t) => this.bad.has(t.id)); if (!all.length) return;
+    const t = all[this.seen++ % all.length]; this.at = t.id; this.cam.d = Math.min(this.cam.d, 55); this.goTo(t.x, t.z); this.show();
+  }
+  /** Enter, or the button of the gamepad that says yes: takes hold of what the cross is on, or lets go. */
+  private grip(): void {
+    this.bring(); this.keyed = true;
+    if (this.at) { this.at = null; this.asks.sing('land'); } else { const t = this.hall && this.hit(...this.cross()); if (t) { this.at = t.id; this.asks.sing('pick'); } }
+    this.show();
+  }
+  /** One step back: from the tiles, from what one holds, and then away from here. */
+  private leave(): void {
+    if (this.inTray) return (document.activeElement as HTMLElement).blur();
+    this.bring(); if (this.at) { this.at = null; return this.show(); }
+    this.asks.leave();
+  }
+  /** Where the cross is: in the middle of what the page leaves of the window. */
+  private cross(): [number, number] { return [innerWidth / 2, (this.head + innerHeight - this.foot) / 2]; }
+  private aim(): [number, number] { return this.hall ? this.hall.floor(...this.cross(), 0) : [this.cam.x, this.cam.z]; }
+  private inView([x, y]: [number, number], by = 40): boolean { return x > by && x < innerWidth - by && y > this.head + by && y < innerHeight - this.foot - by; }
+  /** Brings a spot to the cross. */
+  private goTo(x: number, z: number): void {
+    const h = this.hall; if (!h) return; this.halt(); h.free = { ...this.cam };
+    const [a, b] = h.floor(...this.cross(), lift(x, z)); this.cam.x += x - a; this.cam.z += z - b; this.keep(); h.free = { ...this.cam };
+  }
+  private pan(x: number, z: number): void { this.cam.x += x; this.cam.z += z; this.keep(); }
+  /** With the stick it goes along as with a mouse, and the hall is built again when it comes to rest. */
+  private carry(x: number, z: number): void {
+    const t = this.thing(this.at)!;
+    if (!this.bear) { this.was = JSON.stringify(this.layout); this.pull = { id: t.id, dx: 0, dz: 0, x: t.x, z: t.z, y: lift(t.x, t.z), moved: true }; this.bear = { x: t.x, z: t.z, idle: 0 }; }
+    const b = this.bear; b.idle = 0; b.x = Math.max(t.w / 2, Math.min(W - t.w / 2, b.x + x)); b.z = Math.max(t.d / 2, Math.min(D - t.d / 2, b.z + z));
+    this.put(t.id, Math.round(b.x * 2) / 2, Math.round(b.z * 2) / 2); this.follow();
+    const s = this.hall!.spot(b.x, b.z); if (s && !this.inView(s, 90)) this.pan(x, z);
+  }
+  /** Lets what the stick has moved stand where it is. */
+  private bring(): void { if (!this.bear) return; this.bear = null; this.let(true); }
+  /** The gamepad, once for every picture while the page is in front. */
+  read(dt: number): void {
+    const { pad, nudges } = this.asks; if (!pad.active || !this.hall) return;
+    const { left: l, right: r } = pad, fast = dt * Math.max(8, this.cam.d * 0.55), zoom = pad.pull('r2') - pad.pull('l2');
+    if (Math.abs(zoom) > 0.1) this.zoom(Math.exp(-zoom * dt * 1.8), ...this.cross());
+    if (r.x || r.y) { this.keyed = true; this.pan(r.x * fast, r.y * fast); }
+    if (this.inTray) { const way = nudges.read(dt); if (way) this.byTile(way); }
+    else if (l.x || l.y) { this.keyed = true; if (this.at) this.carry(l.x * fast * 0.7, l.y * fast * 0.7); else this.pan(l.x * fast, l.y * fast); }
+    else if (this.bear && (this.bear.idle += dt) > 0.25) this.bring();
+    const press = (b: PadButton): boolean => pad.pressed(b);
+    if (press(pad.yes)) { if (this.inTray) (document.activeElement as HTMLElement).click(); else this.grip(); return; }
+    if (press(pad.no)) return this.leave();
+    const by = +press('r1') - +press('l1'); if (by) return this.byTab(by);
+    for (const [k, [, , b]] of Object.entries(MAKE)) {
+      if (this.inTray && ['left', 'right', 'up', 'down'].includes(b)) continue;
+      if ((k === 'bigger' || k === 'smaller') && !this.at) continue;
+      if (k === 'check' && this.at) continue;
+      if (press(b)) { this.keyed = true; this.bring(); return this.does(k); }
+    }
+    if (press('down') && !this.inTray) { this.keyed = true; this.shown()[0].focus({ preventScroll: true }); }
+  }
 
   // ---- what there is ----
   private things(): Thing[] {
     return [
-      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: p.of === 'free' ? '待开区' : this.named(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : p.of === 'bar' || p.of === 'mirror' ? 3.5 : 2.2 })),
-      ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: DECOR_NAMES[p.kind], n, h: DECOR_SIZES[p.kind][2] * p.k })),
-      ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: '柱子', x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
-      { kind: 'fountain', of: 'fountain', id: 'fountain', name: '喷泉', x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 },
+      ...[...PLACES.filter((p) => p.of !== 'exit'), ...VACANT].map((p, n): Thing => ({ kind: 'place', of: p.of, id: p.id, name: this.nameOf(p.of), x: p.x, z: p.z, w: p.w, d: p.d, turn: p.turn, k: 1, n, h: p.of.startsWith('sofa') ? 1.4 : p.of === 'bank' ? 1.9 : p.of === 'free' ? 3.6 : p.of === 'wheel' ? 11 : p.of === 'scores' || p.of === 'gifts' ? 4.6 : p.of === 'bar' || p.of === 'mirror' ? 3.5 : 2.2 })),
+      ...DECOR.map((p, n): Thing => ({ ...p, kind: 'decor', of: p.kind, id: `decor${n}`, name: maker(p.kind), n, h: DECOR_SIZES[p.kind][2] * p.k })),
+      ...PILLARS.map(({ x, z }, n): Thing => ({ kind: 'pillar', of: 'pillar', id: `pillar${n}`, name: maker('pillar'), x, z, w: 1.1, d: 1.1, h: 6.2, turn: 0, k: 1, n })),
+      { kind: 'fountain', of: 'fountain', id: 'fountain', name: maker('fountain'), x: ATRIUM.x, z: ATRIUM.z, w: 7.4, d: 7.4, h: 3, turn: 0, k: 1, n: 0 },
     ];
   }
   private thing(id: string | null): Thing | null { return this.things().find((t) => t.id === id) ?? null; }
@@ -143,33 +234,27 @@ export class Edit {
 
   // ---- changes ----
   private was = '';
-  private change(does: () => void): void {
-    const was = JSON.stringify(this.layout);
-    does();
-    this.settle(was);
-  }
-  /** After a change: builds the hall again, keeps the layout, and says what is wrong with it. `was` is the layout before. */
+  private change(does: () => void): void { const was = JSON.stringify(this.layout); does(); this.settle(was); }
+  /** After a change: builds the hall again, keeps it, and says what is wrong with it. `was` is the layout before. */
   private settle(was: string): void {
-    const now = JSON.stringify(this.layout);
-    if (now !== was) { this.back.push(was); this.ahead = []; }
+    if (JSON.stringify(this.layout) !== was) { this.back.push(was); this.ahead = []; if (this.back.length > 200) this.back.shift(); }
     this.fresh();
   }
   private fresh(): void {
     this.nudged = '';
-    arrange(this.layout);
-    try { localStorage['hall-layout'] = JSON.stringify(this.layout); } catch { /* It is gone with the page then. */ }
+    arrange(this.layout); this.asks.changed(seedOf());
     // A house of another size needs another floor, so the whole hall is made anew.
     const house = JSON.stringify(this.layout.house ?? null);
-    if (house !== this.built) { this.built = house; void this.rebuild(); } else this.hall?.again();
+    if (house !== this.built) { this.built = house; this.asks.rebuild(); } else this.hall?.again();
     this.judge(); this.show();
   }
   private step(from: string[], to: string[]): void {
     const l = from.pop(); if (l === undefined) return;
-    to.push(JSON.stringify(this.layout)); this.layout = JSON.parse(l); this.fresh();
+    to.push(JSON.stringify(this.layout)); this.layout = JSON.parse(l); this.asks.sing('tick'); this.fresh();
   }
-  private palette(): void { this.menu.hidden = !this.menu.hidden; }
   /** Puts one more there, or as near to it as there is room, and takes hold of it. */
-  private add(p: Piece, at: [number, number] = [this.cam.x, this.cam.z], exact = false): void {
+  private add(p: Piece, at: [number, number] = this.aim(), exact = false): void {
+    const deco = p.kind !== 'place'; if (deco ? DECOR.length + PILLARS.length >= MOST.decor : PLACES.length + VACANT.length >= MOST.places) return this.asks.say(maker('full', { n: deco ? MOST.decor : MOST.places }));
     const size = p.kind === 'decor' ? DECOR_SIZES[p.of as DecorKind] : p.kind === 'pillar' ? [1.1, 1.1] : this.size(p.of), [w, d] = (p.turn & 1 ? [size[1], size[0]] : size).map((n) => n * p.k), all = this.things().filter((t) => t.of !== 'rug');
     const fits = (x: number, z: number) => x > w / 2 && x < W - w / 2 && z > d / 2 && z < D - d / 2 && even({ x, z, w: w + 0.6, d: d + 0.6 }) && !STAIRS.some((s) => meets({ x, z, w, d }, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 3 })) && !all.some((t) => meets(t, { x, z, w: w + 0.6, d: d + 0.6 }));
     let [x, z] = at.map((n) => Math.round(n * 2) / 2);
@@ -180,7 +265,7 @@ export class Edit {
       else { const l = (this.layout.more ??= []); this.at = `${p.of}~${l.length}`; l.push([p.of, x, z, p.turn]); }
     });
     // It may have found room outside of the picture.
-    const s = this.hall?.spot(x, z); if (s && (s[0] < 40 || s[0] > innerWidth - 40 || s[1] < 90 || s[1] > innerHeight - 120)) { this.cam.x = x; this.cam.z = z; }
+    const s = this.hall?.spot(x, z); if (s && !this.inView(s)) this.goTo(x, z);
   }
   /** How large a place of that kind is. */
   private size(of: string): [number, number] { const p = [...PLACES, ...VACANT].find((o) => o.of === of); return p ? (p.turn & 1 ? [p.d, p.w] : [p.w, p.d]) : [7.4, 6.4]; }
@@ -203,7 +288,7 @@ export class Edit {
   /** How far a side can go. It is never smaller than usual, or there is no room for all that the gallery carries. */
   private reach(side: Side, to: number): number {
     const wide = (W - BASE.w) / 2, far = MIDZ - (BASE.d - BASE.near), near = D - MIDZ - BASE.near;
-    const [a, b] = { west: [(W - MOST) / 2, wide], east: [W - wide, W + (MOST - W) / 2], north: [D - MOST, far], south: [D - near, MOST] }[side];
+    const [a, b] = { west: [(W - MOST.house) / 2, wide], east: [W - wide, W + (MOST.house - W) / 2], north: [D - MOST.house, far], south: [D - near, MOST.house] }[side];
     return Math.round(Math.max(a, Math.min(b, to)) * 2) / 2;
   }
   /** The hall is the same on both sides of its middle, so both grow when one of them is dragged, and the gallery goes with the wall. */
@@ -254,81 +339,35 @@ export class Edit {
     const R = RINGS[2], [w, d] = [at ?? (side === 'west' ? MID - R.x : MID + R.x), at ?? (side === 'north' ? MIDZ - R.z : D - 0.6)];
     return side === 'west' || side === 'east' ? [[w, MIDZ - 12], [w, MIDZ + END]] : [[MID - 18, d], [MID + 18, d]];
   }
-  /** Walks about in it, or goes on moving things. */
-  private turn(): void {
-    this.on = !this.on;
-    document.body.classList.toggle('editing', this.on);
-    this.bar.firstElementChild!.textContent = this.on ? '走走看' : '继续摆放';
-    if (this.on) return;
-    if (this.hall) this.hall.free = null;
-    this.walks();
-  }
-
-  /** What overlaps, stands in the way of the stairs, half on the terrace, or cannot be reached. */
+  private nameOf(of: string): string { return of === 'free' || of.startsWith('sofa') ? maker(of as MakerKey) : this.asks.named(of); }
+  /** What overlaps, stands in the way of the stairs, half on the gallery, or cannot be reached. */
   private same = '';
   private changes = 0;
+  private said: string[] = [];
   private judge(): void {
     this.changes++;
-    const all = this.things().filter((t) => t.of !== 'rug'), said: string[] = [], bad = (this.bad = new Set<string>());
-    all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (meets(a, b)) { bad.add(a.id).add(b.id); said.push(`${a.name}和${b.name}叠在一起`); } });
+    const all = this.things().filter((t) => t.of !== 'rug'), said: string[] = (this.said = []), bad = (this.bad = new Set<string>()), lost = cut();
+    for (const p of lost) { bad.add(p.id); said.push(maker('cut', { a: this.nameOf(p.of) })); }
+    this.stuck = lost.length > 0;
+    all.forEach((a, i) => { for (let j = i + 1; j < all.length; j++) if (meets(a, all[j])) { bad.add(a.id).add(all[j].id); said.push(maker('overlap', { a: a.name, b: all[j].name })); } });
     for (const a of all) {
-      if (STAIRS.some((s) => meets(a, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 1 }))) { bad.add(a.id); said.push(`${a.name}挡住台阶`); }
-      else if (!even(a, LEAN)) { bad.add(a.id); said.push(indoors(a.x, a.z) ? `${a.name}一半悬空，没站在同一层` : `${a.name}在墙外`); }
+      if (STAIRS.some((s) => meets(a, { x: s.x + s.w / 2, z: s.z + s.d / 2, w: s.w, d: s.d + 1 }))) { bad.add(a.id); said.push(maker('stairs', { a: a.name })); }
+      else if (!even(a, LEAN)) { bad.add(a.id); said.push(maker(indoors(a.x, a.z) ? 'half' : 'out', { a: a.name })); }
     }
-    for (const p of cut()) { bad.add(p.id); said.push(`${p.of === 'exit' ? '大门' : this.named(p.of)}走不到`); }
-    this.warn.hidden = !said.length;
-    this.warn.replaceChildren(...[...said.slice(0, 5), ...(said.length > 5 ? [`还有 ${said.length - 5} 处`] : [])].map((s) => { const p = document.createElement('p'); p.textContent = s; return p; }));
   }
-  private show(): void {
-    const t = this.thing(this.at), c = this.card; this.changes++;
-    (this.bar.children[1] as HTMLButtonElement).disabled = !this.back.length; (this.bar.children[2] as HTMLButtonElement).disabled = !this.ahead.length;
-    const b = document.createElement('b'), p = document.createElement('p'), row = document.createElement('div');
-    b.textContent = t ? t.name : '拖动任何东西来摆放';
-    p.textContent = t ? `横 ${round(t.x)}，纵 ${round(t.z)}${t.kind === 'place' || t.kind === 'decor' ? `，${LOOKS[t.turn]}` : ''}。方向键微调，按住 Alt 拖动不对齐。` : `拖外墙改场地大小（现在 ${W} × ${D}），拖空地移动画面，滚轮或双指缩放。改动会自动保存。`;
-    c.replaceChildren(b, p);
-    (document.getElementById('editPaste') as HTMLButtonElement | null)?.toggleAttribute('disabled', !this.clip);
-    if (!t || t.kind === 'fountain') return;
-    if (t.kind !== 'pillar') row.append(this.button('转方向', () => this.spin(t), 'editTurn'));
-    row.append(this.button('复制', () => this.copy(t), 'editTake1'), this.button('再来一个', () => this.twice(t), 'editTwice'));
-    if (t.kind === 'decor') row.append(this.button('大一点', () => this.grow(t, 0.2)), this.button('小一点', () => this.grow(t, -0.2)));
-    if (this.loose(t)) row.append(this.button('删掉', () => this.drop(t), 'editDrop'));
-    c.append(row);
-  }
-
-  // ---- handing it over ----
-  /** What has changed, in words, and then the layout itself. */
-  text(): string {
-    const l = copy(this.layout), now = this.things(), size = [W, D, MID, MIDZ], out: string[] = [];
-    arrange(OWN as Layout);
-    const old = this.things(), [ow, od, om, ot] = [W, D, MID, MIDZ], shift = [size[2] - om, size[3] - ot];
-    arrange(this.layout);
-    if (size[0] !== ow || size[1] !== od) out.push(`场地：${ow} × ${od} → ${size[0]} × ${size[1]}`);
-    if (shift[0] || shift[1]) out.push(`（左边或上边动过，下面的旧位置已按新场地换算）`);
-    for (const t of now) {
-      if (t.kind !== 'place' && t.kind !== 'fountain') continue;
-      const o = old.find((p) => p.id === t.id), look = t.turn || o?.turn ? `，${LOOKS[t.turn]}` : '';
-      if (!o || t.id.includes('~')) { if (!o) out.push(`新增 ${t.name}（${t.id}）：${round(t.x)}, ${round(t.z)}${look}`); continue; }
-      const [x, z] = [o.x + shift[0], o.z + shift[1]];
-      if (Math.hypot(x - t.x, z - t.z) > 0.01 || o.turn !== t.turn) out.push(`${t.name}（${t.id}）：${round(x)}, ${round(z)} → ${round(t.x)}, ${round(t.z)}${look}`);
-    }
-    for (const o of old) if (o.kind === 'place' && !now.some((t) => t.id === o.id)) out.push(`删掉 ${o.name}（${o.id}）`);
-    for (const of of [...Object.keys(DECOR_NAMES), 'pillar']) {
-      const [a, b] = [old, now].map((l) => l.filter((t) => t.kind !== 'place' && t.of === of)), name = (a[0] ?? b[0])?.name;
-      if (a.length !== b.length) out.push(`${name}：${a.length} → ${b.length} 个`); else if (a.some((o, i) => Math.hypot(o.x + shift[0] - b[i].x, o.z + shift[1] - b[i].z) > 0.01 || o.turn !== b[i].turn || o.k !== b[i].k)) out.push(`${name}挪过或改过`);
-    }
-    for (const p of this.warn.hidden ? [] : this.warn.children) out.push(`待修：${p.textContent}`);
-    return `游戏大厅布局\n${out.join('\n') || '没有改动'}\n${JSON.stringify(l)}`;
-  }
-  private hand(): void {
-    const all = document.createElement('div'), box = document.createElement('div'), p = document.createElement('p'), area = document.createElement('textarea'), row = document.createElement('div');
-    all.id = 'editText'; row.className = 'row'; area.value = this.text(); area.spellcheck = false; area.setAttribute('aria-label', '布局');
-    p.textContent = '把这段文字发给 Claude，就能照着精修。也可以贴一段以前的布局进来，再按“载入”。';
-    const shut = () => all.remove();
-    const take = () => { area.focus(); area.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* Then by hand. */ } const done = () => { p.textContent = '已复制，发给 Claude 就行。'; }; if (ok) return done(); void navigator.clipboard?.writeText(area.value).then(done, () => { p.textContent = '浏览器不让自动复制。文字已选中，请按 Ctrl+C 或 ⌘C。'; }); };
-    row.append(this.button('复制', take, 'editTake'), this.button('载入', () => { const l = read(area.value); if (!l) { p.textContent = '这段文字里没有找到布局。'; return; } this.change(() => { this.layout = copy(l); this.at = null; }); shut(); }, 'editLoad'), this.button('关闭', shut, 'editShut'));
-    box.append(p, area, row); all.append(box); document.body.append(all);
-    all.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); });
-    take();
+  /** Everything on the page that says how it is now, in the language there is now. */
+  show(): void {
+    if (!this.active) return;
+    const t = this.thing(this.at); this.changes++;
+    TABS.forEach((k, i) => { const b = $('makeTabs').children[i]; b.textContent = maker(`tab_${k}`); b.setAttribute('aria-pressed', String(k === this.tab)); });
+    for (const b of this.tiles) { const id = b.dataset.make!; b.hidden = !(TRAY[this.tab] as readonly string[]).includes(id); b.lastChild!.textContent = maker(id as MakerKey); if (this.tab === 'look') b.setAttribute('aria-pressed', String(id === `carpet${LOOK.carpet}` || id === `light${LOOK.light}`)); }
+    $('makeTiles').dataset.tab = this.tab;
+    $('makeSide').hidden = !t;
+    const off: Record<string, boolean> = { undo: !this.back.length, redo: !this.ahead.length, turn: !t || t.kind === 'pillar' || t.kind === 'fountain', twice: !t || t.kind === 'fountain', drop: !t || !this.loose(t), bigger: t?.kind !== 'decor', smaller: t?.kind !== 'decor' };
+    for (const [k, no] of Object.entries(off)) for (const b of document.querySelectorAll<HTMLButtonElement>(`[data-makes=${k}]`)) { if (b.closest('#makeSide')) b.hidden = no; else b.classList.toggle('off', no); }
+    $('makeCount').textContent = `${DECOR.length + PILLARS.length} / ${MOST.decor}`;
+    const c = $('makeCheck'), n = this.said.length; c.classList.toggle('bad', n > 0); c.querySelector('span')!.textContent = n ? maker('wrong', { n }) : maker('fine');
+    $('makeSaid').hidden = !n; $('makeSaid').textContent = this.said.slice(0, 2).join(' · ') + (n > 2 ? ` · +${n - 2}` : '');
   }
 
   // ---- the mouse, fingers and keys ----
@@ -379,7 +418,7 @@ export class Edit {
   private keep(): void { const c = this.cam; c.x = Math.max(0, Math.min(W, c.x)); c.z = Math.max(0, Math.min(D, c.z)); }
   /** The picture that has all of the house: over which spot of its length, and from how far. */
   private view(): { z: number; d: number } {
-    const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(TILT), Math.cos(TILT)], wide = k * (innerWidth / innerHeight), top = 1 - 130 / innerHeight, low = -1 + 150 / innerHeight;
+    const k = Math.tan(Math.PI / 12), [s, c] = [Math.sin(TILT), Math.cos(TILT)], wide = k * (innerWidth / innerHeight), top = 1 - (2 * this.head) / innerHeight, low = -1 + (2 * (this.foot + 12)) / innerHeight;
     for (let d = 30; ; d += 2) for (let z = D * 0.3; z < D; z += 1) {
       const at = (x: number, y: number, v: number) => { const [dy, dz] = [y - 0.6 - s * d, v - z - c * d], far = -dy * s - dz * c; return [x / (far * wide), (dy * c - dz * s) / (far * k)]; };
       // The wheel at the far end, the walls at both sides and the door.
@@ -394,10 +433,10 @@ export class Edit {
     const { el } = this;
     el.addEventListener('pointerdown', (e) => {
       if (!this.hall) return;
+      this.bring(); this.keyed = false;
       el.setPointerCapture(e.pointerId); el.focus({ preventScroll: true });
       this.fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (this.fingers.size === 2) { this.let(false); this.side = null; const [a, b] = [...this.fingers.values()]; this.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
-      this.menu.hidden = true;
       const [rim, t] = e.button ? [null, null] : this.under(e.clientX, e.clientY);
       if (rim) { const to = { west: 0, north: 0, east: W, south: D }[rim], [x, z] = this.hall.floor(e.clientX, e.clientY, foot(rim)); this.at = null; this.side = { side: rim, to, off: to - (rim === 'west' || rim === 'east' ? x : z) }; return this.show(); }
       this.at = t?.id ?? null; this.show();
@@ -408,7 +447,7 @@ export class Edit {
     });
     el.addEventListener('pointermove', (e) => {
       const h = this.hall, f = this.fingers.get(e.pointerId); if (!h) return;
-      if (e.pointerType === 'mouse') this.mouse = [e.clientX, e.clientY];
+      if (e.pointerType === 'mouse') { this.mouse = [e.clientX, e.clientY]; this.keyed = false; }
       if (!f) {
         if (e.pointerType !== 'mouse') return;
         const [rim, t] = this.under(e.clientX, e.clientY); this.rim = rim; this.over = t?.id ?? null;
@@ -436,26 +475,26 @@ export class Edit {
     el.addEventListener('wheel', (e) => { e.preventDefault(); this.rush.zoom += Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 20 : e.deltaY)) * (e.ctrlKey ? 0.01 : 0.0025); this.rush.at = [e.clientX, e.clientY]; }, { passive: false });
     // Before the lobby gets them.
     addEventListener('keydown', (e) => {
-      if (!this.on || document.getElementById('editText')) return;
-      const t = this.thing(this.at), way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], key = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey;
+      if (!this.active || !this.asks.front() || e.isComposing) return;
+      const t = this.thing(this.at), way = WAYS[e.code], cmd = e.ctrlKey || e.metaKey, code = e.code === 'Backspace' ? 'Delete' : e.code, key = e.key.toLowerCase(), act = Object.keys(MAKE).find((k) => MAKE[k][0] === code);
       let does: (() => void) | null = null;
-      if (cmd && key === 'z') does = () => (e.shiftKey ? this.step(this.ahead, this.back) : this.step(this.back, this.ahead));
-      else if (cmd && key === 'y') does = () => this.step(this.ahead, this.back);
+      if (cmd && key === 'z') does = () => this.does(e.shiftKey ? 'redo' : 'undo'); else if (cmd && key === 'y') does = () => this.does('redo');
       else if (cmd && key === 'c' && t) does = () => this.copy(t);
       else if (cmd && key === 'v' && this.clip) does = () => this.paste(this.mouse && this.hall ? this.hall.floor(...this.mouse, 0) : undefined);
-      else if (cmd && key === 'd' && t) does = () => this.twice(t);
       else if (cmd) return;
-      else if (key === 'r' && t) does = () => this.spin(t);
-      else if (way) does = () => { const k = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5; if (t) this.nudge(t, way[0] * k, way[1] * k); else { this.rush.x += way[0] * 3; this.rush.z += way[1] * 3; } };
-      else if (key === 'tab' && document.activeElement?.tagName !== 'BUTTON') does = () => { const all = this.things(), i = all.findIndex((o) => o.id === this.at), o = all[(i + (e.shiftKey ? all.length - 1 : 1) + +(i < 0 && e.shiftKey)) % all.length]; this.at = o.id; Object.assign(this.cam, { x: o.x, z: o.z, d: Math.min(this.cam.d, 45) }); this.show(); };
-      else if ((key === 'delete' || key === 'backspace') && t && this.loose(t)) does = () => this.drop(t);
+      else if (key === 'escape') does = () => this.leave();
+      else if (way && this.inTray) does = () => this.byTile(way);
+      else if (way) does = () => { this.keyed = true; const k = e.shiftKey ? 2 : e.altKey ? 0.1 : 0.5; if (t) this.nudge(t, way[0] * k, way[1] * k); else { const far = Math.max(1.5, this.cam.d * 0.05); this.rush.x += way[0] * far; this.rush.z += way[1] * far; } };
+      else if (key === 'tab') does = () => { const all = this.things(), i = all.findIndex((o) => o.id === this.at), o = all[(i + (e.shiftKey ? all.length - 1 : 1) + +(i < 0 && e.shiftKey)) % all.length]; this.keyed = true; this.at = o.id; this.cam.d = Math.min(this.cam.d, 45); this.goTo(o.x, o.z); this.show(); };
+      else if (key === 'enter' || key === ' ') { if (document.activeElement instanceof HTMLButtonElement) return void e.stopImmediatePropagation(); if (!e.repeat) does = () => this.grip(); }
       else if (key === '=' || key === '+') does = () => this.zoom(0.85); else if (key === '-') does = () => this.zoom(1.18);
-      else if (key === 'escape') does = () => { this.menu.hidden = true; this.at = null; this.show(); };
-      else if (document.activeElement?.tagName === 'BUTTON' && (key === 'enter' || key === ' ' || key === 'tab')) return void e.stopImmediatePropagation();
+      else if (code === 'KeyQ' || code === 'KeyE') does = () => this.byTab(code === 'KeyE' ? 1 : -1);
+      else if (/^Digit\d$/.test(code)) does = () => { this.keyed = true; const b = this.shown()[(Number(code.slice(5)) + 9) % 10]; if (b) this.take(b.dataset.make!); };
+      else if (act) does = () => this.does(act);
       e.stopImmediatePropagation();
-      if (does) { e.preventDefault(); does(); }
+      if (does) { e.preventDefault(); this.bring(); does(); }
     }, true);
-    addEventListener('resize', () => { this.cam.d = Math.min(this.cam.d, this.whole()); });
+    addEventListener('resize', () => { if (this.active && this.cam.d > 0) this.cam.d = Math.min(this.cam.d, this.whole()); });
   }
   /** Several steps with the arrows in a row are one change. */
   private nudged = '';
@@ -465,6 +504,7 @@ export class Edit {
     if (JSON.stringify(this.layout) === was) return;
     if (!run) { this.back.push(was); this.ahead = []; }
     this.fresh(); this.nudged = t.id;
+    const o = this.thing(t.id)!, s = this.hall?.spot(o.x, o.z); if (s && !this.inView(s, 80)) this.pan(x, z);
   }
   /** Lets go of it. */
   private let(keep: boolean): void {
@@ -475,9 +515,17 @@ export class Edit {
     this.settle(this.was);
   }
 
+  /** Where what one has hold of is in the window, for tests and for lobby/tools/decor.mjs. */
+  box(): { id: string; x: number; y: number; w: number; h: number } | null {
+    const t = this.thing(this.at), h = this.hall; if (!t || !h) return null;
+    const y = lift(t.x, t.z), at = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [0, t.h].map((up) => h.stage.spot(t.x + (i * t.w) / 2, y + up, t.z + (j * t.d) / 2)))).filter((p) => !!p), xs = at.map((p) => p[0]), ys = at.map((p) => p[1]), [l, o] = [Math.min(...xs), Math.min(...ys)];
+    return { id: t.id, x: l, y: o, w: Math.max(...xs) - l, h: Math.max(...ys) - o };
+  }
+
   // ---- the picture ----
   draw(hall: Hall, dt: number): void {
-    if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); }
+    if (this.hall !== hall) { this.hall = hall; hall.stage.reach(1, 900); this.judge(); this.show(); const then = this.then; this.then = null; then?.(); }
+    if (this.keyed) this.over = this.at ? null : this.hit(...this.cross())?.id ?? null;
     if (this.cam.d <= 0) { const v = this.view(); this.most = v.d; const most = innerWidth < innerHeight ? D * 1.4 : W * 1.5, near = !!this.cam.d && v.d > most; Object.assign(this.cam, { x: W / 2, z: near ? D * 0.6 : v.z, d: near ? most : v.d }); } // Closer than all of it, it looks at the middle.
     this.glide(dt);
     hall.free = { ...this.cam };
@@ -485,7 +533,7 @@ export class Edit {
     const c = this.ink, k = Math.min(2, devicePixelRatio || 1), [w, h] = [innerWidth, innerHeight];
     if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
     // What is drawn over it is only drawn again when it is another picture.
-    const same = JSON.stringify([this.cam, w, h, k, this.at, this.over, this.rim, this.lines, this.side, this.pull, this.changes, [...this.bad]]);
+    const same = JSON.stringify([this.cam, w, h, k, this.at, this.over, this.rim, this.lines, this.side, this.pull, this.changes, this.keyed, this.foot, [...this.bad]]);
     if (same === this.same) return;
     this.same = same;
     const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h);
@@ -513,8 +561,20 @@ export class Edit {
       g.lineWidth = on ? 6 : 4; g.strokeStyle = '#1d0f22'; g.stroke(); g.lineWidth = on ? 3 : 2; g.strokeStyle = bad ? '#ff5a66' : on ? '#ffd23f' : '#fff'; g.stroke();
       if (t.id !== this.over && !on) continue;
       const top = hall.stage.spot(t.x, y + t.h, t.z - (t.kind !== 'place' || t.turn ? 0 : t.d / 2)); if (!top) continue;
-      g.font = '700 18px system-ui, "PingFang SC", "Noto Sans SC", sans-serif'; const wide = g.measureText(t.name).width + 18, [lx, ly] = [Math.max(4, Math.min(w - wide - 4, top[0] - wide / 2)), Math.max(70, top[1] - 34)];
+      g.font = '700 18px system-ui, "PingFang SC", "Noto Sans SC", sans-serif'; const wide = g.measureText(t.name).width + 18, [lx, ly] = [Math.max(4, Math.min(w - wide - 4, top[0] - wide / 2)), Math.max(this.head, top[1] - 34)];
       g.fillStyle = '#1d0f22'; g.fillRect(lx, ly, wide, 30); g.fillStyle = on ? '#ffd23f' : '#ffe9c7'; g.fillText(t.name, lx + 9, ly + 22);
     }
+    // Where a key or the gamepad takes hold.
+    if (this.keyed && !this.at) { const [x, y] = this.cross(); for (const [l, q] of [[8, '#1d0f22'], [4, '#ffd23f']] as [number, string][]) { g.lineWidth = l; g.strokeStyle = q; g.beginPath(); g.moveTo(x - 16, y); g.lineTo(x - 5, y); g.moveTo(x + 5, y); g.lineTo(x + 16, y); g.moveTo(x, y - 16); g.lineTo(x, y - 5); g.moveTo(x, y + 5); g.lineTo(x, y + 16); g.stroke(); } }
   }
+}
+
+/** How many pictures art/decor.webp has, side by side. */
+const PICTURES = TRAY.place.length + TRAY.green.length + TRAY.decor.length;
+/** A piece of the carpet, or the light as it falls. */
+function swatch(id: string): HTMLCanvasElement {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, i = Number(id.at(-1)); c.width = 180; c.height = 120;
+  if (id.startsWith('carpet')) { g.scale(40, 40); carpet(g, 0, 0, 4.5, 3, CARPETS[i].east); g.globalAlpha = 1; for (const [n, k] of (['west', 'middle', 'puzzle', 'sport'] as const).entries()) { g.fillStyle = CARPETS[i][k][0]; g.fillRect(n * 1.125, 2.55, 1.125, 0.45); } return c; }
+  const l = LIGHTS[i], r = g.createRadialGradient(90, 20, 6, 90, 50, 120); r.addColorStop(0, '#fff'); r.addColorStop(0.18, l.sun); r.addColorStop(0.5, l.ground); r.addColorStop(1, l.air); g.fillStyle = r; g.fillRect(0, 0, 180, 120);
+  return c;
 }
