@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
 /* The menus, see shared/content/menu.css. */
-:root{--mn-ground:#1b2a8a;--mn-plate:#2f45b8e6;--mn-key:#4a61d6;--mn-cell:#fffaf0;--mn-go:#ff3d7f;--mn-goink:#fff;--mn-mark:#ffd43b;--mn-veil:.9}
+:root{--mn-art:url(file:lobby/art/siege-en.webp)}
 /* Nine levels, each with its map; the guards, with the six who go along below. */
 .mn #levels{--mn-n:3;gap:12px}.mn #levels button{grid-template-columns:150px minmax(0,1fr);gap:2px 14px;align-content:center;padding:10px}.mn #levels canvas{grid-row:1/5;align-self:center}.mn #levels b{margin:0;font-size:23px}#levels span{font-size:14px;line-height:1.3}#levels em{font-style:normal}#levels i{font-style:normal;font-size:14px;font-weight:700;color:var(--sun)}#levels [aria-pressed=true] i{color:#a3134a}#levels i:empty{display:none}
-.mn #all button{color:var(--ink)}.mn #all :is(b,i){display:none}.mn #all canvas{pointer-events:none}.mn #all [aria-pressed=true]{background:var(--sun)}
+.mn #all :is(b,i){display:none}.mn #all canvas{pointer-events:none}
 .mn #look #facts{color:var(--sun);opacity:1;font-weight:700}.mn #look #says{min-height:2.8em;line-height:1.4}
 #row{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:14px}#row p{margin:0;font-size:16px;font-weight:600}#chosen{display:flex;flex:none;gap:6px}#chosen button{width:52px;height:56px;border-radius:9px;background:var(--sun);display:grid;place-items:center}#chosen button:disabled{background:#fff1;box-shadow:inset 0 0 0 2px #fff5;cursor:default}#chosen canvas{width:41px;height:48px}
 .mn :is(#paused,#done) .mn-side p{margin:0;max-width:32em;color:inherit}#story{font-size:20px}

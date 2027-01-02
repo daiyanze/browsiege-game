@@ -176,6 +176,24 @@ const DEEDS: Record<string, [code: string, cap: string, button: PadButton | null
   play: ['KeyG', 'G', 'menu'], pick: ['KeyP', 'P', 'l1'], left: ['Digit1', '1', 'l2'], right: ['Digit2', '2', 'r2'],
   dice: ['KeyV', 'V', 'l3'], tint: ['KeyB', 'B', 'r3'], line1: ['Digit1', '1', 'l2'], line2: ['Digit2', '2', 'r2'], line3: ['Digit3', '3', 'r3'],
 };
+/**
+ * Most keys work without standing on their button, or there would be one on everything; the settings list them all. What has one is
+ * where the arrows do not lead, the way back, the button that goes on, and what is done with the very thing one is at.
+ */
+const NAMED = '#cog,#self,#denGo', QUIET = '#alone,#askWay,#reset,#setList,#setTitle,#file,#guide,#packShop,#eats,#helpMake,#helpBank,#askMore,#talkDen,#talkLeave,#denHall,#denLock,#denChat,#denMic,#bookMake,#bookMore,#seedSave,#seedLoad,#seedPaste,#seedLook';
+/** All of them, for the page of the settings that lists them. */
+function menuKeys(): [what: string, caps: string[]][] {
+  const by = pad.active, w = t();
+  if (!by && touch.matches) return [];
+  const cap = (d: string): string => { const [, key, button] = DEEDS[d]; return by ? (button ? pad.cap(button) : '') : key; };
+  const all: [string, string[]][] = [
+    [w.mn_tabs, by ? [pad.cap('l1'), pad.cap('r1')] : ['Q', 'E']], [w.mn_page, [cap('prev'), cap('next')]], [w.mn_lines, [cap('line1'), cap('line2'), cap('line3')]], [w.mn_more, ['act', 'reset', 'title', 'file', 'guide'].map(cap)],
+    [w.enter, [cap('go')]], [w.together, [cap('meet')]], [tells('title'), [cap('own')]], [maker('title'), [cap('make')]], [w.list, [cap('games')]], ['Mod', [cap('mods')]], [w.scores, [cap('scores')]], [w.settings, [cap('set')]], [w.trade, [cap('bank')]],
+    [w.ways, [cap('one'), cap('two')]], [w.dice, [cap('dice')]], [w.tint, [cap('tint')]], [w.facts, [cap('about')]], [w.flip, [cap('reset')]],
+    ...(canMeet ? [[w.hostDo, [cap('one')]], [w.serve, [cap('serve')]], [w.lock, [cap('lock')]], [w.near, [cap('list')]], [w.byCode, [cap('code')]], [w.denPick, [cap('pick')]]] as [string, string[]][] : []),
+  ];
+  return all.map(([what, caps]) => [what, [...new Set(caps.filter((c) => c))]] as [string, string[]]).filter(([, caps]) => caps.length);
+}
 /** Presses the button below that has this key. */
 function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
   for (const [k, d] of Object.entries(DEEDS)) {
@@ -340,7 +358,7 @@ const KIN: Record<string, () => void> = {
 };
 const set = new Settings(pad, {
   changed(what) { if (what === 'all') { for (const k of ['calm', 'music', 'keys', 'pads', 'look', 'tags', 'map', 'fps', 'chat', 'voice']) KIN[k](); looks(); bank.show(); } else KIN[what]?.(); hint(); },
-  name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast, meets: canMeet,
+  name: () => nameField(document.createElement('span')), tints: () => tintRow(document.createElement('span')), beast, say: toast, meets: canMeet, menus: menuKeys,
 });
 function settings(): void {
   // What the rows were made of last time is not needed any more.
@@ -758,6 +776,7 @@ function list(what: 'games' | 'mods', at = ''): void {
   time();
   go('shelf');
   $('shelf').setAttribute('aria-label', what === 'mods' ? t().modTitle : t().list);
+  $('shelfName').textContent = what === 'mods' ? 'Mod' : t().list;
   $('cats').classList.toggle('none', what === 'mods');
   $('file').hidden = $('guide').hidden = what !== 'mods';
   hint();
@@ -939,6 +958,7 @@ function show(): void {
   for (const e of all$('[data-label]')) e.setAttribute('aria-label', t()[e.dataset.label as Key]);
   $('view').setAttribute('aria-label', t().title);
   KINDS.forEach((k, i) => { tabs[i].textContent = t()[k]; });
+  $('shelfName').textContent = shelf === 'mods' ? 'Mod' : t().list;
   for (const x of tiles) { x.e.querySelector('img')!.src = x.cover(); x.e.querySelector('b')!.textContent = x.name(); }
   if (!IN_APP) (games[games.length - 1].e as HTMLAnchorElement).href = cityAt();
   for (const f of faces) f.querySelector('span')!.textContent = CAST[f.dataset.hero!].name[prefs.lang];
@@ -968,7 +988,7 @@ function hint(): void {
   for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
   // The rows at the bottom and beside the categories: what is in one's hands. A finger needs none of it.
   document.body.classList.toggle('finger', !by && touch.matches);
-  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = by ? (button ? pad.cap(button) : '') : key;
+  for (const [k, key, button] of [['yes', '↵', 'yes'], ['no', 'Esc', 'no'], ['less', 'Q', 'l1'], ['more', 'E', 'r1'], ['cross', '↑↓←→', 'cross'], ...Object.entries(DEEDS).map(([d, [, cap, b]]) => [d, cap, b] as const)] as const) for (const e of all$(`[data-do=${k}]`)) e.textContent = e.closest(QUIET) ? '' : by ? (button ? pad.cap(button) : '') : key;
   for (const [k, [, cap, button]] of Object.entries(MAKE)) for (const e of all$(`[data-mk=${k}]`)) e.textContent = by ? pad.cap(button) : cap;
   keyed($('makeHelp'), maker(by ? 'help_pad' : touch.matches ? 'help_touch' : 'help_keys', Object.fromEntries(['move', 'yes', 'tray', 'zoom', 'lstick'].map((k) => [k, `{${k}}`]))), { move: '↑↓←→', yes: by ? pad.cap(pad.yes) : '↵', tray: by ? [pad.cap('l1'), pad.cap('r1')] : ['Q', 'E'], zoom: [pad.cap('l2'), pad.cap('r2')], lstick: pad.cap('lstick') });
   marks();
@@ -981,7 +1001,7 @@ function marks(): void {
   for (const e of all$('[data-deed]')) {
     const d = e.dataset.deed!, in2 = hallway && e.closest('#hallway');
     const [key, button]: [string, Parameters<typeof pad.cap>[0] | null] = d === 'no' ? ['Esc', 'no'] : d === 'menu' ? ['Esc', 'menu'] : in2 ? [moneyKey() ? capOf(moneyKey()) : '', 'view'] : [DEEDS[d][1], DEEDS[d][2]];
-    const cap = bare ? '' : by ? (button ? pad.cap(button) : '') : key;
+    const cap = bare || !e.matches(NAMED) ? '' : by ? (button ? pad.cap(button) : '') : key;
     if (!cap) delete e.dataset.cap; else if (e.dataset.cap !== cap) e.dataset.cap = cap;
   }
 }

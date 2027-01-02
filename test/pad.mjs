@@ -27,7 +27,7 @@ async function game(name, kind, run, size = { width: 1280, height: 760 }) {
 }
 
 /** What the bar below says: how one begins, and where the list of controls is. */
-const named = (page) => page.evaluate(() => ['#start', '.mn-deck [data-opens=guide]'].map((q) => document.querySelector(q).dataset.mnHint).join());
+const named = (page) => page.evaluate(() => document.querySelector('#start').dataset.mnHint);
 
 await game('siege', 'switch', async (page, pad, { check, shot, hidden }) => {
   const now = () => page.evaluate(() => { const s = __siege; return { mode: s.mode, shop: s.shop, picked: s.picked, phase: s.sim.s.phase, pets: s.sim.s.pets.map((p) => ({ id: p.id, x: p.x, y: p.y, lv: p.lv, dir: p.dir, kind: p.kind })), blocks: s.sim.s.blocks.map((b) => ({ id: b.id, x: b.x, y: b.y })) }; });
@@ -73,7 +73,7 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
   const now = () => page.evaluate(() => { const e = __escape, p = e.sim.s.people[0]; return { mode: e.mode, view: e.view, shopping: e.shopping, x: p.x, y: p.y, aim: p.aim, gun: p.gun, up: p.up, ammo: p.ammo, bytes: p.bytes, yaw: e.deep?.yaw, prep: e.sim.s.prep, input: { ...e.input } }; });
   await page.waitForFunction(() => window.__escape);
   await pad.press('up');
-  check('the bar names the buttons of this gamepad', (await named(page)) === 'Options,△', await named(page));
+  check('the bar names the buttons of this gamepad', (await named(page)) === 'Options', await named(page));
   await shot('title');
   const play = async (view) => {
     const name = await page.textContent('#name'), down = (q) => page.evaluate((q) => document.querySelector(`${q} [aria-pressed=true]`)?.textContent.trim(), q);
@@ -189,9 +189,9 @@ if (!only || only === 'city') {
 }
 await game('brawl', 'xbox', async (page, pad, { check, hidden, shot }) => {
   const mode = () => page.evaluate(() => brawl.mode);
-  check('at first the hints are for keys', (await named(page)) === 'F,O', await named(page));
+  check('at first the hints are for keys', (await named(page)) === 'F', await named(page));
   await pad.press('right');
-  check('the first press shows its own hints', (await named(page)) === '☰,Y', await named(page));
+  check('the first press shows its own hints', (await named(page)) === '☰', await named(page));
   await pad.press('up', 'up', 'right');
   const hero = await page.evaluate(() => document.querySelector('#heroes [aria-pressed=true]').dataset.value);
   await shot('title');
@@ -236,9 +236,9 @@ await game('combo', 'playstation', async (page, pad, { check, shot }) => {
 await game('run', 'xbox', async (page, pad, { check, hidden, shot }) => {
   const mode = () => page.evaluate(() => run.mode);
   await page.waitForFunction(() => window.run);
-  check('at first the hints are for keys', (await named(page)) === 'F,O', await named(page));
+  check('at first the hints are for keys', (await named(page)) === 'F', await named(page));
   await pad.press('up');
-  check('then for this gamepad', (await named(page)) === '☰,Y', await named(page));
+  check('then for this gamepad', (await named(page)) === '☰', await named(page));
   await shot('title');
   await pad.press('menu');
   check('the menu button starts', (await mode()) === 'play');
@@ -262,7 +262,7 @@ await game('closeall', 'playstation', async (page, pad, { check, hidden, shot })
   const mode = () => page.evaluate(() => closeall.mode);
   await page.waitForFunction(() => window.closeall);
   await pad.press('up');
-  check('the hints are for this gamepad', (await named(page)) === 'Options,△', await named(page));
+  check('the hints are for this gamepad', (await named(page)) === 'Options', await named(page));
   await shot('title');
   await pad.press('menu');
   check('the menu button starts', (await mode()) === 'play');
@@ -345,7 +345,7 @@ await game('football', 'xbox', async (page, pad, { check, hidden, shot }) => {
   const mode = () => page.evaluate(() => football.mode);
   await page.waitForFunction(() => window.football, null, { timeout: 60000 });
   await pad.press('down');
-  check('the hints are for this gamepad', (await named(page)) === '☰,Y', await named(page));
+  check('the hints are for this gamepad', (await named(page)) === '☰', await named(page));
   await pad.press('up', 'right'); await shot('title');
   await pad.press('menu');
   check('the menu button starts', (await mode()) === 'play');
@@ -369,7 +369,7 @@ await game('unpack', 'playstation', async (page, pad, { check, hidden, shot }) =
   const now = () => page.evaluate(() => { const u = unpack, p = u.sim.s.people[0]; return { state: u.state, look: u.look, yaw: u.yaw, pitch: u.pitch, x: p.x, z: p.z, hand: p.hand, main: p.main, money: p.money, mag: p.ammo[p.hand]?.mag, duck: p.duck, zoom: p.zoom, ground: p.ground, phase: u.sim.s.phase, left: u.sim.s.t }; });
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await pad.press('up');
-  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.mnHint === 'Options' && document.querySelector('.mn-deck [data-opens=guide]').dataset.mnHint === '△'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
+  check('the page names the buttons', await page.evaluate(() => document.querySelector('#start').dataset.mnHint === 'Options'), await page.evaluate(() => document.querySelector('.mn-deck').innerHTML));
   await shot('title');
   await pad.press('menu');
   let s = await now();
@@ -416,7 +416,7 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
   await page.waitForFunction(() => document.querySelector('#cast button'));
   await page.evaluate(() => { document.querySelector('#set-size [data-value="8"]').click(); });
   await pad.press('up');
-  check('the button for the controls names its own', (await named(page)) === '☰,Y', await named(page));
+  check('the button for the controls names its own', (await named(page)) === '☰', await named(page));
   await pad.press('north'); const guide = () => page.evaluate(() => { const g = busyline.guide.front; return g && { text: g.textContent, reload: g.querySelector('[data-ask=reload]').textContent, focus: document.activeElement.textContent }; });
   let g = await guide(); check('the upper button shows what every button does', g && /Ⓛ.*Ⓡ.*LS.*RT.*LT.*X.*Y.*LB.*RB.*A.*B/.test(g.text) && g.focus === '好了', JSON.stringify(g)); await shot('guide');
   await page.focus('[data-ask=reload]'); await pad.press('south'); await pad.press('east'); g = await guide(); check('another button is chosen there', g?.reload === 'B', JSON.stringify(g));
@@ -497,7 +497,7 @@ await game('busyline', 'xbox', async (page, pad, { check, hidden, shot: at }) =>
 await game('partners', 'switch', async (page, pad, { check, hidden, shot }) => {
   const now = () => page.evaluate(() => { const g = partners.game, s = g?.s; return { ask: s?.ask, phase: s?.phase, hand: s?.hands[0].length, resting: partners.resting, up: document.querySelectorAll('#hand .up').length, at: document.activeElement.dataset.c }; });
   await pad.press('up');
-  check('the title names the buttons', (await named(page)) === '+,X', await named(page));
+  check('the title names the buttons', (await named(page)) === '+', await named(page));
   await shot('title');
   const at = (q) => page.evaluate((q) => document.querySelector(`${q} [aria-pressed=true]`).dataset.value, q);
   for (let n = 0; n < 4 && (await at('#levels')) !== '3'; n++) await pad.press('west');

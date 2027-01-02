@@ -43,8 +43,8 @@ async function game(id) {
 
   { // The keyboard, and the gamepad after it.
     const { page, errors, context } = await open('zh', 1280, 720, false);
-    const label = await page.evaluate((mn) => [...document.querySelectorAll(mn ? '[data-opens=guide]' : '[data-guide-open]')].map((b) => mn ? `${b.textContent} (${b.dataset.mnHint})` : b.textContent), mn);
-    check('a button on the title and one on the pause page, with the key', label.length >= 2 && label.every((s) => s === '操作 (O)'), JSON.stringify(label));
+    const label = await page.evaluate((mn) => [...document.querySelectorAll(mn ? '[data-opens=guide]' : '[data-guide-open]')].map((b) => b.textContent + (b.dataset.mnHint ?? '')), mn);
+    check('a button on the title and one on the pause page, named only where no menu names it', label.length >= 2 && label.every((s) => s === (mn ? '操作' : '操作 (O)')), JSON.stringify(label));
     await shot(page, 'title');
     await page.keyboard.press('KeyO');
     let s = await seen(page);

@@ -225,7 +225,7 @@ if (['page', 'keys', 'pad', 'touch', 'words'].some(part)) {
   if (part('pad')) {
     const page = await open(desk, url, (p) => plug(p, 'switch')), pad = page.more;
     await pad.press('up');
-    check('pad: the title names its buttons', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')) === 'Y − X +', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')));
+    check('pad: the title names its buttons', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')) === '+', await page.evaluate(() => [...document.querySelectorAll('#title [data-mn-hint]')].filter((e) => e.checkVisibility()).map((e) => e.dataset.mnHint).join(' ')));
     check('pad: and starts at who is chosen', await page.evaluate(() => document.activeElement.matches('#heroes [aria-pressed=true]')), await pad.focus());
     await pad.press('east'); check('pad: the right button deals', await page.isVisible('#game'));
     await stage(page, 'bid'); await pad.frames(3); await pad.press('right', 'right', 'right', 'right');

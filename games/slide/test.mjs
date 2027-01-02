@@ -225,7 +225,7 @@ if (part('pad')) {
   await pad.hold('left', true); await page.waitForTimeout(500); await pad.hold('left', false); const b = await x(page);
   check('stick and cross steer', a > 0.6 && b < a - 0.6, `${a.toFixed(1)} ${b.toFixed(1)}`);
   await pad.press('menu'); check('the menu button pauses', (await phase(page)).startsWith('paused'));
-  const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' ')); check('and the page says so with its own names', !/Esc|R/.test(said) && said.length > 4, said);
+  const said = await page.evaluate(() => [...document.querySelectorAll('#paused [data-mn-hint]')].map((e) => e.dataset.mnHint).join(' ')); check('and no names stand on the list', !said, said);
   await pad.press('south'); check('the yes button goes on', (await phase(page)).startsWith('play'));
   await toPick(page); await pad.press('north'); await page.waitForTimeout(100); check('north shows others', await page.isDisabled('#redraw'));
   await pad.press('right'); await pad.press('south'); await page.waitForTimeout(100); check('an upgrade is taken', (await phase(page)) === 'play run 1', await phase(page));

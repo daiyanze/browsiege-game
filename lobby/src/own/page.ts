@@ -62,7 +62,7 @@ export class Books {
   // ---- what it says ----
   show(): void {
     const { shop } = this, box = $('bookBody'), has = shop.founded;
-    document.querySelector<HTMLElement>('#books .sorts')!.hidden = !has; $('books').setAttribute('aria-label', own('title'));
+    document.querySelector<HTMLElement>('#books .sorts')!.hidden = !has; $('books').setAttribute('aria-label', own('title')); $('bookName').textContent = own('title');
     TABS.forEach((t, i) => { const b = $('bookTabs').children[i]; b.textContent = own(`tab_${t}`); b.setAttribute('aria-pressed', String(t === this.tab)); });
     const put = (id: string, text: string | null, off = false): void => { const b = $<HTMLButtonElement>(id); b.hidden = text === null; b.classList.toggle('off', off); b.querySelector('span')!.textContent = text ?? ''; };
     put('bookLess', null); put('bookNext', null); put('bookMake', has ? own('arrange') : null);
