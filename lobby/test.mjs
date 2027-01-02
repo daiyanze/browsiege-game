@@ -436,7 +436,7 @@ if (part('power')) {
     const before = await play();
     check('power: nothing is held back until somebody asks for it', before.drawn > 90 && before.sharp === 2, JSON.stringify(before));
     await page.goto(URL); await press(page, '#settings', '#tabs > :nth-child(5)');
-    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests in background', (await page.locator('#rows').innerText()));
+    check('power: the page has its three rows', (await page.locator('#rows .line > span').allInnerTexts()).join('|') === 'Frame rate, solo|Game sharpness|Hall rests when idle', (await page.locator('#rows').innerText()));
     await row(page, 1).click();
     await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
     check('power: mouse and keyboard set them', await set(page) === '60,1.5,true', await set(page));
@@ -500,6 +500,15 @@ if (part('power')) {
     check('power: whoever holds a gamepad is still here', held > Math.min(front * 0.6, 60), `${front} then ${held}`);
     await page.evaluate(() => { navigator.getGamepads = () => []; window.front = true; });
     const back = await rate(); check('power: and in front again it is as before', back > front * 0.6, `${front} then ${back}`);
+    // Nobody touches anything, here for two seconds and not for 30. The gamepad of above counts for ten seconds more.
+    await page.evaluate(() => { window.__pace.doze = 2; }); await page.waitForTimeout(10500);
+    const alone = await rate(); check('power: in front too it draws few when nobody touches anything for long', alone <= 11 && alone >= 3, `${front} then ${alone}`);
+    await page.mouse.move(300, 200); await page.mouse.move(320, 210);
+    const woken = await page.evaluate(() => !window.__pace.dozing); check('power: and all again at a touch', woken && await rate() > front * 0.3, `${front}`);
+    // A key that is held here is told once, as with a thumb that lies still on its stick.
+    await page.evaluate(() => { window.__hall.me.x = 0; }); await page.keyboard.down('a'); await page.waitForTimeout(2600);
+    const walks = await page.evaluate(() => [window.__hall.me.moves, window.__pace.dozing].join()), walking = await rate(); await page.keyboard.up('a');
+    check('power: whoever walks is not slowed down', walks === 'true,true' && walking > 11, `${walks} ${front} then ${walking}`);
     await page.context().close();
   });
   jobs.push(async () => { // Back from a game the hall is in front, although the frame that had the focus is gone.
