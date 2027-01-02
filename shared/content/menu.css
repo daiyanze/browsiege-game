@@ -1,0 +1,137 @@
+/* The menus, the same in every game, see menu.ts. What a game sets is its ground, ink and accents:
+   --mn-ground and --mn-veil (how much of it lies over the picture --mn-art), --mn-ink, --mn-plate (behind a line or an entry), --mn-key (an option),
+   --mn-cell (behind an animal), --mn-go and --mn-goink (the button that begins). Chosen is always gold. The names here begin with mn-, or the
+   game's own styles get in. */
+@font-face{font-family:Poster;src:url(file:shared/assets/fonts/menu-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0152-0153,U+2013-2014,U+2018-201E,U+2026}
+@font-face{font-family:Poster;src:url(file:shared/assets/fonts/menu.woff2) format("woff2");unicode-range:U+2E80-FFFF}
+:where(:root){--mn-ground:#12182b;--mn-ink:#fff;--mn-plate:#2a3353e6;--mn-key:#46517a;--mn-cell:#323c60;--mn-mark:#ffd23f;--mn-go:#e8483f;--mn-goink:#fff;--mn-veil:.84;--mn-art:none;
+--mn-t:env(safe-area-inset-top,0px);--mn-b:env(safe-area-inset-bottom,0px);--mn-l:env(safe-area-inset-left,0px);--mn-r:env(safe-area-inset-right,0px)}
+.mn-panel[hidden],.mn-sheet[hidden],.mn-panel [hidden],.mn-sheet [hidden]{display:none!important}
+.mn .mn-panel,.mn .mn-sheet{position:fixed;inset:0;box-sizing:border-box;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:14px;place-content:stretch;place-items:stretch;overflow:hidden;padding:calc(16px + var(--mn-t)) calc(36px + var(--mn-r)) calc(10px + var(--mn-b)) calc(36px + var(--mn-l));background:var(--mn-ground);color:var(--mn-ink);font-weight:600;text-align:left;text-shadow:none;isolation:isolate}
+:is(.mn-panel,.mn-sheet) *{box-sizing:border-box;min-width:0}
+.mn .mn-panel:not(.mn-over)::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--mn-art) center/cover;filter:blur(7px)}
+.mn .mn-panel:not(.mn-over)::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--mn-ground);opacity:var(--mn-veil)}
+.mn .mn-panel:not(.mn-over){background:none}
+/* Over the game: the pause and the end. */
+.mn .mn-over{background:color-mix(in srgb,var(--mn-ground) 90%,#0000)}
+.mn :is(.mn-panel,.mn-sheet) button,.mn .mn-deck a,.mn .mn-list a{margin:0;padding:0;border:0;font:inherit;color:inherit;letter-spacing:0;text-shadow:none;text-decoration:none;cursor:pointer;touch-action:manipulation}
+.mn .mn-top{display:flex;align-items:center;justify-content:space-between;gap:8px 28px;min-height:62px;position:static;width:100%}
+.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){margin:0;padding:.04em .06em .04em 0;background:none;color:inherit;font:400 58px/1.05 Poster,system-ui,sans-serif;letter-spacing:0;text-align:left;text-shadow:none;white-space:nowrap}
+/* ---- tabs ---- */
+.mn-tabs{display:flex;align-items:center;gap:4px}.mn-tabs nav{display:flex}
+.mn .mn-tabs nav button{position:relative;min-height:46px;padding:0 20px;background:none;font:400 25px/1 Poster,system-ui,sans-serif;opacity:.7;white-space:nowrap}
+.mn .mn-tabs [aria-selected=true]{opacity:1}.mn-tabs [aria-selected=true]::after{content:"";position:absolute;left:18px;right:18px;bottom:2px;height:4px;background:var(--mn-mark)}
+.mn .mn-tabs .mn-turn{min-width:42px;min-height:44px;background:none}
+/* ---- what a key is called: on a cap ---- */
+.mn [data-hint]::before{content:attr(data-hint);display:inline-block;flex:none;min-width:27px;height:27px;padding:0 7px;border-radius:6px;background:#ffe9c7;color:#1d0f22;box-shadow:inset 0 -2px 0 #0004;font:700 14px/26px system-ui,sans-serif;text-align:center;letter-spacing:0}
+.mn[data-device=pad] [data-hint]::before{border-radius:14px}.mn .mn-go[data-hint]::before{background:#ffd23f}
+/* ---- a page ---- */
+.mn .mn-wide{--mn-n:2;max-width:900px}
+.mn .mn-page{display:grid;align-content:safe center;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px;margin:-6px;scrollbar-width:none}
+.mn-cast{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px 34px;align-items:center;max-width:1160px;width:100%;margin:auto}
+.mn-me{display:grid;justify-items:center;gap:6px;text-align:center}.mn-me :is(img,canvas){height:204px;width:auto;image-rendering:pixelated}.mn-me b{font:400 36px/1.1 Poster,system-ui,sans-serif}.mn-me span{font-size:15px;opacity:.85}
+.mn .mn-cells{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px;width:100%;max-width:none;margin:0;padding:0}
+.mn .mn-cells button{position:relative;display:grid;place-items:center;width:auto;height:78px;min-height:0;aspect-ratio:auto;border-radius:8px;background:var(--mn-cell);overflow:hidden}
+.mn .mn-cells :is(img,canvas){position:static;width:auto;height:68px;max-width:none;margin:0;image-rendering:pixelated}
+.mn-cast>.mn-lines{grid-column:2;margin:0;max-width:none}
+.mn .mn-picks{display:grid;grid-template-columns:repeat(var(--mn-n,5),minmax(0,1fr));gap:14px;width:100%;max-width:1160px;margin:auto}
+.mn .mn-picks button{display:grid;align-content:start;gap:5px;padding:10px 10px 14px;border-radius:10px;background:var(--mn-plate);text-align:left}
+.mn .mn-picks :is(img,canvas){display:block;width:100%;height:auto;margin:0;border-radius:5px}.mn .mn-picks b{margin-top:4px;font:400 25px/1.1 Poster,system-ui,sans-serif}.mn .mn-picks small{font-size:14px;line-height:1.35;opacity:.85;color:inherit}
+/* ---- lines of options ---- */
+.mn-lines{display:grid;gap:12px;width:100%;max-width:900px;margin:auto}
+.mn [data-line]{display:grid;grid-template-columns:34px 138px minmax(0,1fr);align-items:center;gap:8px 10px;width:100%;margin:0;padding:9px 14px;border-radius:10px;background:var(--mn-plate);font-size:16px}
+.mn [data-line]:not([data-hint]){grid-template-columns:138px minmax(0,1fr)}
+.mn [data-line]>b{font:400 24px/1.1 Poster,system-ui,sans-serif;text-align:left}
+.mn [data-line]>div,.mn [data-line]>span{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;gap:6px;width:auto;padding:0}
+.mn [data-line] button{width:auto;min-width:0;min-height:46px;padding:2px 4px;border-radius:7px;background:var(--mn-key);font-weight:600;line-height:1.15;text-align:center}
+.mn [data-line] small{grid-column:-2/-1;font-size:14px;font-weight:600;opacity:.85}.mn [data-line] small:empty{display:none}
+.mn [data-line]>.mn-num{grid-template-columns:52px minmax(0,1fr) 52px;grid-auto-flow:row;align-items:center}
+.mn .mn-num button{font-size:22px}.mn-num input{width:100%;height:44px;margin:0;accent-color:var(--mn-mark);cursor:pointer}
+.mn :is(.mn-cells,.mn-picks,[data-line]) button[aria-pressed=true]{background:var(--mn-mark);color:#1d0f22}
+.mn :is(.mn-cells,.mn-picks,[data-line]) button:disabled{opacity:.45;cursor:default}
+/* ---- where one is ---- */
+.mn :is(.mn-panel,.mn-sheet) :is(button,a,[data-line],input,.mn-told):focus{outline:0}
+.mn[data-device=pad] :is(.mn-panel,.mn-sheet) :is(button,a,[data-line],.mn-told):focus,.mn :is(.mn-panel,.mn-sheet) :is(button,a,[data-line],.mn-told):focus-visible{outline:4px solid var(--mn-ink);outline-offset:2px}
+.mn .mn-sheet .mn-told:focus,.mn[data-device=touch] :is(.mn-panel,.mn-sheet) :focus{outline:0!important}
+/* ---- the bar below ---- */
+.mn .mn-deck{display:flex;align-items:center;gap:6px 20px;min-height:66px;padding:8px 0 0;border:0;border-top:2px solid color-mix(in srgb,var(--mn-ink) 26%,#0000);background:none;position:static}
+.mn .mn-deck>:is(button,a){position:static;display:flex;align-items:center;gap:8px;width:auto;min-height:46px;padding:0 4px;border-radius:8px;background:none;box-shadow:none;font-size:16px;font-weight:600;white-space:nowrap}
+.mn .mn-deck>:is(button,a){flex:none}.mn-sum{flex:1 1 0;min-width:0;text-align:right;font-size:15px;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mn .mn-deck>.mn-go{flex-direction:row-reverse;min-height:54px;min-width:120px;justify-content:center;padding:0 24px;border-radius:10px;background:var(--mn-go);color:var(--mn-goink);box-shadow:0 4px 0 #0005;font:400 27px/1 Poster,system-ui,sans-serif}
+.mn[data-device=pad] .mn-util:not([data-hot-pad]),.mn .mn-more{display:none!important}
+.mn[data-device=touch] .mn-util,.mn[data-device=touch] .mn-turn,.mn[data-device=touch] .mn-next{display:none!important}
+.mn[data-device=touch] .mn-more{display:grid!important;place-items:center;width:46px!important}
+.mn-more::before{content:"";width:22px;height:16px;background:linear-gradient(currentColor 3px,#0000 0 6.500px,currentColor 0 9.500px,#0000 0 13px,currentColor 0)}
+.mn[data-device=touch] .mn-back{width:46px!important;justify-content:center;font-size:0!important}
+.mn[data-device=touch] .mn-back::before{content:"";width:13px;height:13px;border:solid currentColor;border-width:0 0 3px 3px;rotate:45deg;translate:3px}
+/* ---- the pause and the end: one list, always in the same order ---- */
+.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,430px) minmax(0,1fr)}.mn .mn-panel:has(.mn-list)>.mn-top{grid-column:1/-1}
+.mn .mn-list{display:grid;gap:7px;align-content:safe center;width:100%;margin:0;padding:6px;overflow:auto;scrollbar-width:none}
+.mn .mn-list>:is(button,a){display:flex;align-items:center;width:100%;min-height:52px;padding:0 16px 0 20px;border-radius:9px;background:var(--mn-plate);color:var(--mn-ink);box-shadow:none;font:400 26px/1.1 Poster,system-ui,sans-serif;text-align:left}
+.mn .mn-list>[data-hint]::before{order:2;margin-left:auto}
+.mn .mn-list>:first-child{background:var(--mn-go);color:var(--mn-goink)}
+.mn .mn-list [data-armed]{background:var(--mn-mark);color:#1d0f22;font-size:0}.mn .mn-list [data-armed]::after{content:attr(data-sure);font-size:26px}
+.mn-side{align-self:center;justify-self:center;display:grid;gap:10px;max-width:100%;max-height:100%;overflow:auto;padding:4px;font-size:17px;text-align:left}
+/* ---- settings, rules and controls ---- */
+.mn .mn-sheet{z-index:90;align-content:stretch}
+.mn .mn-sheet>.mn-top{align-self:start}.mn .mn-sheet h2{display:block}
+.mn .mn-told{align-self:center;justify-self:center;width:min(860px,100%);max-height:100%;overflow:auto;display:grid;gap:10px;padding:6px;font-size:18px;font-weight:500;line-height:1.5}.mn-told p{margin:0}
+.mn .mn-sheet .set-rows{align-self:center;justify-self:center;display:grid;gap:8px;width:min(900px,100%);max-height:100%;overflow:auto;padding:6px}
+.mn .mn-sheet .set-line>span:has([data-by]){grid-template-columns:52px minmax(0,1fr) 52px;grid-auto-flow:row}
+.mn .mn-sheet output{width:auto;line-height:46px;border-radius:7px;color:#1d0f22;text-shadow:none;background:linear-gradient(90deg,var(--mn-mark) calc(var(--at)*100%),#fff 0)}
+.mn .mn-sheet .set-switch{width:auto;display:grid;place-items:center}
+.mn .mn-sheet .set-switch::before{content:"";width:58px;height:26px;border-radius:13px;background:radial-gradient(circle at 13px 13px,var(--mn-ink) 8px,#0000 9px) no-repeat;box-shadow:inset 0 0 0 2px var(--mn-ink)}
+.mn .mn-sheet .set-switch[aria-pressed=true]::before{background:radial-gradient(circle at 45px 13px,#1d0f22 8px,#0000 9px) no-repeat;box-shadow:inset 0 0 0 2px #1d0f22}
+.mn .mn-sheet :is(.set-row,.mn-foot),.mn [data-guide].mn-sheet [data-guide-foot]{position:static;display:flex;justify-content:flex-start;align-items:center;gap:20px;min-height:66px;width:100%;padding:8px 0 0;border-top:2px solid color-mix(in srgb,var(--mn-ink) 26%,#0000);background:none}
+.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot])>button{display:flex;align-items:center;gap:8px;min-width:0;min-height:46px;padding:0 4px;border-radius:8px;background:none;color:inherit;font-size:16px;font-weight:600}
+.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot])>button:last-child{order:-1}.mn .mn-sheet [data-guide-foot]>button>span{color:inherit}
+.mn [data-guide].mn-sheet{grid-template-rows:auto auto minmax(0,1fr) auto;font-size:16px}.mn [data-guide].mn-sheet>.mn-top{grid-row:1}.mn [data-guide].mn-sheet [data-guide-hint]{grid-row:2}.mn [data-guide].mn-sheet [data-guide-rows]{grid-row:3}.mn [data-guide].mn-sheet [data-guide-foot]{grid-row:4}
+.mn [data-guide].mn-sheet [data-guide-hint]{margin:0;text-align:center}
+.mn [data-guide].mn-sheet [data-guide-rows]{align-self:center;justify-self:center;grid-template-columns:1fr 1fr;gap:8px 28px;width:min(980px,100%);max-height:100%;overflow:auto;padding:6px}
+.mn [data-guide].mn-sheet [data-guide-row]{min-height:44px;padding:4px 12px;border-radius:8px;background:var(--mn-plate)}
+.mn [data-guide].mn-sheet [data-guide-rows] :is(kbd,button){background:#ffe9c7;color:#1d0f22;box-shadow:inset 0 -2px 0 #0004;min-height:32px}
+.mn [data-guide].mn-sheet [data-waiting]{background:var(--mn-mark)!important}
+html:not([lang^=zh]) .mn .mn-tabs nav button{padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn [data-line]{grid-template-columns:34px 170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]:not([data-hint]){grid-template-columns:170px minmax(0,1fr)}html:not([lang^=zh]) .mn [data-line]>b{font-size:21px}
+html:not([lang^=zh]) .mn .mn-deck{column-gap:14px}
+/* ---- a small window ---- */
+@media(max-width:1100px) and (min-width:621px) and (min-height:501px){.mn .mn-panel,.mn .mn-sheet{padding-left:calc(20px + var(--mn-l));padding-right:calc(20px + var(--mn-r))}.mn .mn-tabs nav button{padding:0 11px;font-size:22px}.mn .mn-deck{column-gap:12px}.mn-sum{visibility:hidden}html:not([lang^=zh]) .mn .mn-deck{column-gap:9px}html:not([lang^=zh]) .mn .mn-deck>:is(button,a){font-size:14px;gap:5px;padding:0 2px}html:not([lang^=zh]) .mn .mn-deck>.mn-go{min-width:0;padding:0 14px;font-size:22px}html:not([lang^=zh]) .mn .mn-deck [data-hint]::before{min-width:22px;height:23px;line-height:22px;padding:0 5px;font-size:12px}.mn-cast{grid-template-columns:190px minmax(0,1fr)}.mn .mn-cells button{height:60px}.mn .mn-cells :is(img,canvas){height:48px}}
+@media(max-height:640px) and (min-height:501px) and (min-width:621px){.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){font-size:44px}.mn .mn-top{min-height:50px}.mn-me :is(img,canvas){height:136px}.mn .mn-cells button{height:60px}.mn .mn-cells :is(img,canvas){height:52px}.mn .mn-panel,.mn .mn-sheet{gap:8px}}
+/* ---- touch ---- */
+.mn[data-device=touch] [data-line]{grid-template-columns:110px minmax(0,1fr)!important}
+/* ---- a phone lying down ---- */
+@media(max-height:500px) and (orientation:landscape){
+.mn .mn-panel,.mn .mn-sheet{gap:6px;padding:calc(6px + var(--mn-t)) calc(20px + var(--mn-r)) calc(4px + var(--mn-b)) calc(20px + var(--mn-l))}
+.mn .mn-top{min-height:44px}.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){font-size:32px}.mn .mn-tabs nav button,html:not([lang^=zh]) .mn .mn-tabs nav button{min-height:44px;padding:0 13px;font-size:20px}
+.mn-cast{grid-template-columns:104px minmax(0,1fr);gap:8px 14px}.mn-me :is(img,canvas){height:102px}.mn-me b{font-size:21px}.mn-me span{display:none}.mn .mn-cells{gap:4px}.mn .mn-cells button{height:44px}.mn .mn-cells :is(img,canvas){height:41px}
+.mn .mn-lines{gap:7px}.mn [data-line]{padding:5px 10px}.mn .mn-cast [data-line]{padding:3px 8px}.mn [data-line] button{min-height:42px;font-size:15px}.mn [data-line]>b,html:not([lang^=zh]) .mn [data-line]>b{font-size:18px}.mn [data-line] small{display:none}.mn[data-device=touch] .mn-cast [data-line]{grid-template-columns:84px minmax(0,1fr)!important}
+.mn .mn-picks{gap:8px}.mn .mn-picks button{padding:6px}.mn .mn-picks b{font-size:19px}.mn .mn-picks small{font-size:12px}.mn .mn-picks.mn-wide{max-width:500px}
+.mn .mn-deck{min-height:50px;padding-top:4px}.mn .mn-deck>.mn-go{min-height:44px;font-size:22px}.mn-sum{font-size:13px}
+.mn .mn-panel:has(.mn-list){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.mn .mn-list{grid-template-columns:1fr 1fr;gap:5px}.mn .mn-list>[data-hint]::before{order:2;margin-left:auto}
+.mn .mn-list>:first-child{grid-column:1/-1}.mn .mn-list>:is(button,a),.mn .mn-list [data-armed]::after{min-height:44px;font-size:20px}.mn-side{font-size:14px;gap:5px}
+.mn .mn-sheet .set-rows{grid-template-columns:minmax(0,1fr);gap:6px}.mn .mn-sheet output{line-height:42px}.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot]){min-height:48px!important;padding-top:4px!important}.mn .mn-told{font-size:16px}
+.mn [data-guide].mn-sheet{row-gap:3px}.mn [data-guide].mn-sheet [data-guide-hint]{display:none}.mn [data-guide].mn-sheet [data-guide-rows]{gap:5px 14px}}
+/* ---- a phone upright ---- */
+/* Many to choose from stand in rows of three where the line is short. */
+@media(max-width:620px),(max-width:760px) and (max-height:500px){.mn [data-line]>div:has(>button:nth-of-type(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px) and (orientation:portrait){
+.mn .mn-panel,.mn .mn-sheet{gap:10px;padding:calc(12px + var(--mn-t)) calc(14px + var(--mn-r)) calc(10px + var(--mn-b)) calc(14px + var(--mn-l))}
+.mn .mn-top{flex-wrap:wrap;min-height:0}.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){width:100%;font-size:42px;white-space:normal}
+.mn-tabs,.mn-tabs nav{width:100%}.mn .mn-tabs nav button,html:not([lang^=zh]) .mn .mn-tabs nav button{flex:1;padding:0 3px;font-size:20px}.mn-tabs [aria-selected=true]::after{left:8px;right:8px}
+.mn .mn-page{align-content:start}
+.mn-cast{grid-template-columns:minmax(0,1fr);gap:9px;margin:0}.mn-me{grid-template-columns:auto 1fr;justify-items:start;gap:0 14px;text-align:left}.mn-me :is(img,canvas){height:60px;grid-row:1/3}.mn-me b{align-self:end;font-size:29px}.mn-me span{align-self:start}
+.mn .mn-cells{grid-template-columns:repeat(6,1fr);gap:6px}.mn .mn-cells button{height:clamp(44px,6.800vh,58px)}.mn .mn-cells :is(img,canvas){height:clamp(41px,6vh,52px)}.mn-cast>.mn-lines{grid-column:1}.mn[data-device] .mn-cast [data-line]{padding:6px 10px;gap:3px}.mn .mn-cast [data-line]>b,html:not([lang^=zh]) .mn .mn-cast [data-line]>b{font-size:18px}:is(html[lang^=zh]) .mn[data-device=touch] .mn-cast [data-line]{grid-template-columns:78px minmax(0,1fr)!important}
+.mn-lines{margin:0}.mn[data-device] [data-line]{grid-template-columns:minmax(0,1fr)!important;gap:6px}.mn [data-line]>b,html:not([lang^=zh]) .mn [data-line]>b{font-size:20px}.mn [data-line] small{grid-column:1}.mn [data-line][data-hint]::before{position:absolute;top:5px;right:10px;height:25px;line-height:24px}.mn [data-line]{position:relative}
+.mn .mn-picks{grid-template-columns:1fr;gap:7px;margin:0}.mn .mn-picks:not(.mn-wide) button{grid-template-columns:110px 1fr;gap:0 14px;padding:6px}.mn .mn-picks:not(.mn-wide) :is(img,canvas){grid-row:1/3}.mn .mn-picks:not(.mn-wide) b{align-self:end}.mn .mn-picks b{font-size:22px}
+.mn .mn-deck,html:not([lang^=zh]) .mn .mn-deck{gap:8px}.mn-sum{display:none}.mn .mn-deck>.mn-go{flex:1;min-width:0;padding:0 10px}
+.mn[data-device]:not([data-device=touch]) .mn-deck{flex-wrap:wrap}
+.mn .mn-panel:has(.mn-list){grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}.mn-side{justify-self:start;align-self:start;margin-top:8px}
+.mn [data-guide].mn-sheet [data-guide-rows]{grid-template-columns:1fr}}
+@media(max-width:620px) and (max-height:620px) and (orientation:portrait){.mn .mn-sheet h2{display:none}.mn .mn-sheet :is(.mn-tabs,nav){width:100%}.mn .mn-panel,.mn .mn-sheet{gap:6px;padding-top:calc(6px + var(--mn-t));padding-bottom:calc(6px + var(--mn-b))}.mn .mn-top{flex-wrap:nowrap}.mn :is(.mn-panel,.mn-sheet) :is(h1,h2){width:auto;font-size:27px}.mn-tabs,.mn-tabs nav{width:auto}.mn .mn-tabs nav button,html:not([lang^=zh]) .mn .mn-tabs nav button{padding:0 7px;font-size:18px}.mn-me{display:none}.mn .mn-cells{gap:4px}.mn .mn-cells button{height:44px}.mn-lines{gap:7px}.mn [data-line]{padding:5px 10px}.mn[data-device] [data-line]{gap:2px}.mn [data-line] button{min-height:42px}.mn [data-line] small{font-size:13px}.mn .mn-deck{min-height:54px;padding-top:4px}.mn .mn-deck>.mn-go{min-height:48px}.mn .mn-list>:is(button,a){min-height:44px;font-size:22px}}
+@media(max-width:640px) and (orientation:landscape){.mn .mn-sheet h2,.mn-me{display:none}.mn .mn-sheet :is(.mn-tabs,nav){width:100%}.mn .mn-sheet .mn-tabs nav button{flex:1}.mn-cast{grid-template-columns:minmax(0,1fr)}.mn-cast>.mn-lines{grid-column:1}}
+@media(max-width:620px) and (max-height:720px) and (orientation:portrait){.mn .mn-cells{gap:4px}.mn .mn-cells button{height:44px}.mn-cast{gap:6px}.mn .mn-panel{gap:6px}.mn .mn-deck{min-height:60px}}
+@media(max-height:330px) and (orientation:landscape){.mn .mn-panel,.mn .mn-sheet{gap:3px;padding-top:calc(3px + var(--mn-t))}.mn .mn-top{min-height:42px}.mn .mn-tabs nav button,html:not([lang^=zh]) .mn .mn-tabs nav button{min-height:42px}.mn .mn-page{padding:3px 6px;margin:0 -6px}.mn-cast{grid-template-columns:84px minmax(0,1fr);gap:4px 10px}.mn-me :is(img,canvas){height:72px}.mn .mn-cells{gap:3px}.mn .mn-cells button{height:42px}.mn .mn-cells :is(img,canvas){height:38px}.mn .mn-cast [data-line]{padding:2px 8px}.mn .mn-deck{min-height:46px;padding-top:2px}.mn .mn-deck>.mn-go{min-height:42px}.mn .mn-sheet .set-rows{gap:3px}.mn .mn-sheet [data-line]{padding:0 10px}.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot]){min-height:44px!important;padding-top:0!important}.mn .mn-sheet :is(.set-row,.mn-foot,[data-guide-foot])>button{min-height:42px}}
+/* Longer words. */
+@media(max-width:620px) and (orientation:portrait){html:not([lang^=zh]) .mn .mn-tabs nav button{flex:1 1 auto;padding:0 2px;font-size:clamp(15px,4.800vw,20px)}html:not([lang^=zh]) .mn .mn-sheet .mn-tabs nav button{font-size:clamp(15px,4.500vw,18px)}}
+@media(max-height:500px) and (orientation:landscape){html:not([lang^=zh]) .mn[data-device=touch] .mn-cast [data-line]{grid-template-columns:118px minmax(0,1fr)!important}}
+@media(max-width:620px) and (orientation:portrait){.mn .mn-tabs nav button{min-width:44px}}
+@media(max-width:620px) and (max-height:620px) and (orientation:portrait){.mn .mn-picks:not(.mn-wide) button{grid-template-columns:86px 1fr;padding:4px}.mn .mn-picks b{font-size:20px}.mn .mn-picks small{font-size:13px;line-height:1.25}.mn .mn-picks.mn-wide{grid-template-columns:1fr 1fr}}

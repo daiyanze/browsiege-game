@@ -1,12 +1,12 @@
 // The page of the shooter: keyboard, mouse, panels, and the clock that drives the rules.
-import { fitted } from '../../../shared/content/fit';
 import { mod } from './mod';
 import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
 import { Choice, Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
-import { guideButtons, hands as inputs } from '../../../shared/content/inputs';
+import { hands as inputs } from '../../../shared/content/inputs';
+import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
 import { lines } from './guide';
 import { CAST } from '../../../shared/content/cast';
@@ -40,17 +40,18 @@ const { hall } = document.documentElement.dataset;
 // ---- what the player chose -----------------------------------------------------------------
 const saved = kept('unpack');
 const chosen = {
-  level: (saved.level ?? 'normal') as Level, side: (saved.side ?? 'raid') as Side, length: (saved.length ?? 'short') as Length,
+  level: (['easy', 'normal', 'hard'].includes(String(saved.level)) ? saved.level : 'normal') as Level, side: (saved.side === 'guard' ? 'guard' : 'raid') as Side, length: (String(saved.length) in LENGTHS ? saved.length : 'short') as Length,
   map: (String(saved.map) in MAPS ? saved.map : 'beach') as MapId,
   size: SIZES.includes(Number(saved.size)) ? Number(saved.size) : 5, hero: Number(saved.hero ?? 0) % CAST.length || 0, sens: Number(saved.sens ?? 5) || 5,
   /** With two thumbs, whether it shoots by itself at whoever the cross is on. */
   auto: saved.auto !== false,
+  look: (saved.look === 'above' ? 'above' : 'eyes') as Look,
 };
 const save = (): void => keep('unpack', chosen);
 
 const sound = new Sound();
 const music = newMusic(sound);
-let view: View;
+let view: View, menu: GameMenu | undefined;
 let sim: Sim, bots: Bots;
 let yaw = 0, pitch = 0, watched = ME;
 let mouse = { x: 0, y: 0, down: false, right: false, inside: false };
@@ -110,15 +111,15 @@ const io = inputs({
   },
   settings: tuned, party,
   around: {
-    screens: { title: $('start'), paused: $('paused'), done: $('done') },
+    screens: { title: $('title'), paused: $('paused'), done: $('done') },
     alone: () => !live || party!.alone,
     change(now, was) {
       if (now !== 'play') { letGo(); document.exitPointerLock?.(); }
       if (now === 'title' && was !== 'title') { away(); ME = 0; names.clear(); body.classList.remove('on', 'playing'); }
-      if (now === 'paused') { showRates(); $('sens').textContent = String(chosen.sens); switches(); board(); }
+      if (now === 'paused') { showRates(); board(); }
       if (now === 'play' && was === 'paused' && view.look === 'eyes') lock();
     },
-    begin: () => { if (view) begin(view.look); },
+    begin: () => { if (view) begin(chosen.look); },
   },
 });
 const { controls, keys, pad, guide, shell } = io;
@@ -885,14 +886,7 @@ const loop = new Loop(frame, HZ, 0.3);
 function hints(): void {
   body.classList.toggle('gamepad', pad.active);
   body.classList.toggle('touch', touch);
-  const list = touch ? S.thumbs : pad.active ? S.pad.map(([b, does]) => [io.named(b), does]) : S.keys.map(([k, does]) => [k.startsWith('WASD') ? controls.cap('move', 'keys').replace(/ /g, '') : io.key(k), does]);
-  $('keys').replaceChildren(...list.map(([key, does]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = key; li.append(b, does); return li; }));
-  // With a mod it says what the mod is.
-  const intro = document.querySelector('#start [data-t=intro]');
-  if (intro) intro.textContent = held(S.intro);
-}
-function switches(): void {
-  $('auto').textContent = chosen.auto ? S.on : S.off;
+  menu?.show();
 }
 /** Puts the words of this language into the page. */
 function speak(): void {
@@ -903,18 +897,19 @@ function speak(): void {
   hints();
   for (const a of document.querySelectorAll<HTMLAnchorElement>('a.hall')) { a.hidden = !hall; if (hall) a.href = hall; }
   $('fps').hidden = !!hall;
-  switches();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-l]')) el.setAttribute('aria-label', S[el.dataset.l as 'title']);
 }
 
 // ---- the first panel ------------------------------------------------------------------------------
 function choices(): void {
-  const pick = <K extends 'level' | 'side' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); } }); };
+  const pick = <K extends 'level' | 'side' | 'length' | 'size'>(key: K, of: readonly (typeof chosen)[K][]): void => { new Choice<(typeof chosen)[K]>($(`set-${key}`), { of, was: chosen[key], change(v) { chosen[key] = v; save(); menu?.show(); } }); };
   pick('level', ['easy', 'normal', 'hard']);
   pick('side', ['raid', 'guard']);
   pick('length', ['short', 'long']);
   pick('size', SIZES);
+  new Choice<Look>($('set-view'), { of: ['eyes', 'above'], was: chosen.look, change(v) { chosen.look = v; save(); } });
+  new Choice<boolean>($('auto'), { of: [true, false], was: chosen.auto, change(v) { chosen.auto = v; save(); } });
   const maps = $('maps');
-  const showMap = (): void => { maps.dataset.now = S.maps[chosen.map][0]; };
   const plan = (id: MapId): HTMLElement[] => {
     loadMap(id);
     const name = document.createElement('b'), about = document.createElement('small'), { theme } = MAPS[id];
@@ -938,34 +933,39 @@ function choices(): void {
       g.fillText(S.guardShort, (HOME.guard.x + HOME.guard.w / 2) * k, (HOME.guard.z + HOME.guard.d / 2) * k + 5);
     }), name, about];
   };
-  new Choice<MapId>(maps, { of: Object.keys(MAPS) as MapId[], was: chosen.map, draw: plan, change(id) { chosen.map = id; save(); showMap(); } });
-  showMap();
-  const who = (): void => { $('who').textContent = S.hero(heroName(CAST[chosen.hero])); };
+  new Choice<MapId>(maps, { of: Object.keys(MAPS) as MapId[], was: chosen.map, draw: plan, change(id) { chosen.map = id; save(); } });
+  const animal = (i: number): HTMLCanvasElement => canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58));
+  const who = (): void => { $('who').querySelector('canvas')!.replaceWith(animal(chosen.hero)); $('who').querySelector('b')!.textContent = heroName(CAST[chosen.hero]); };
   new Choice<number>($('cast'), {
     of: [...CAST.keys()], was: chosen.hero, name: (i) => heroName(CAST[i]), change(i) { chosen.hero = i; save(); who(); },
-    draw: (i) => canvas(FRAME.w, 58, (g) => g.drawImage(sheet, 0, i * FRAME.h + 10, FRAME.w, 58, 0, 0, FRAME.w, 58)),
+    draw: animal,
   });
   who();
-  for (const b of $('looks').querySelectorAll('button')) b.addEventListener('click', () => begin(b.dataset.look as Look));
+  for (const id of ['start', 'anew', 'again']) $(id).addEventListener('click', () => begin(id === 'start' ? chosen.look : view.look));
   $('resume').addEventListener('click', () => shell.resume());
   $('flip').addEventListener('click', () => { setLook(view.look === 'eyes' ? 'above' : 'eyes'); shell.resume(); });
-  $('auto').addEventListener('click', () => { chosen.auto = !chosen.auto; save(); switches(); });
   // For the app around the game, whose back button stops it.
   $('pause').addEventListener('click', () => shell.pause());
   $('shut').addEventListener('click', () => { shopOpen = false; shelf = null; });
-  $('quit').addEventListener('click', restart);
-  $('again').addEventListener('click', () => begin(view.look));
-  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => { chosen.sens = Math.max(1, Math.min(15, chosen.sens + Number(b.dataset.sens))); save(); $('sens').textContent = String(chosen.sens); });
+  for (const id of ['quit', 'other']) $(id).addEventListener('click', restart);
+  const turns = $('sens').querySelector('input')!, turn = (n: number): void => { chosen.sens = Math.max(1, Math.min(15, n)); save(); turns.value = String(chosen.sens); };
+  turn(chosen.sens);
+  turns.addEventListener('input', () => turn(+turns.value));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-sens]')) b.addEventListener('click', () => turn(chosen.sens + Number(b.dataset.sens)));
 }
 
 sheet = new Image();
 sheet.onload = () => {
-  try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('start').hidden = true; $('broken').hidden = false; return; }
+  try { view = new View(stage); if (touch) view.stage.sharp = 0.8; } catch (e) { console.error(e); $('title').hidden = true; $('broken').hidden = false; return; }
   view.dress(sheet);
   choices();
-  mods({ id: 'unpack', samples, mod, party, loop, sound: tuned, keys: ['unpack', 'unpack-keys', 'unpack-settings'], set: () => ({ unpack: chosen }), title: '#start', put: (b) => { b.style.cssText = 'background:#2b3760;color:#fff;font-weight:700;padding:8px 12px;min-height:44px;font-size:16px'; $('looks').append(b); } });
-  guideButtons(io, '#resume', '#start');
-  fitted('start', { maps: 'map', rules: 'match', animal: 'hero', keys: 'keys' });
+  mods({ id: 'unpack', samples, mod, party, loop, sound: tuned, keys: ['unpack', 'unpack-keys', 'unpack-settings'], set: () => ({ unpack: chosen }) });
+  menu = gameMenu({
+    io, paused: '#paused', done: '#done',
+    pages: { hero: ['角色', 'Character', 'Personnage', 'Figur', 'Personagem'], map: ['地图', 'Map', 'Carte', 'Karte', 'Mapa'], match: ['对局', 'Match', 'Partie', 'Partie', 'Partida'], view: ['视角', 'View', 'Vue', 'Ansicht', 'Visão'] },
+    sum: () => [S.maps[chosen.map][0], S.versus(chosen.size), S[chosen.side], S.rounds(LENGTHS[chosen.length].win)],
+    rules: () => [held(S.intro), `${S.mates} · ${S.foes}`, held(S.raidCarry), held(S.raidEscort), held(S.guardJob)],
+  });
   resize();
   addEventListener('resize', resize);
   ruled(mod, Sim, ON);

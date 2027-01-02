@@ -35,7 +35,9 @@ for (const id of ids) {
     // By its keys, as somebody without a mouse does. A group may be folded away, which is a matter of test/fit.mjs.
     const got = await page.evaluate((g) => {
       const b = [...document.querySelectorAll(`#${g.id} [data-value]:not(:disabled)`)].find((e) => e.dataset.value !== g.on[0]);
-      b.focus(); const seen = document.activeElement === b; b.click();
+      b.focus(); const seen = document.activeElement === b;
+      // In a grid of the shared menus (shared/content/menu.ts) going there is choosing, and a press leads on.
+      if (!b.closest('[data-follow]')) b.click();
       return { value: b.dataset.value, on: Array.from(document.querySelectorAll(`#${g.id} [aria-pressed=true]`), (e) => e.dataset.value).join(), focus: !seen || document.activeElement === b };
     }, g);
     check(`${id}: ${g.id} takes another one, and the focus stays`, got.on === got.value && got.focus, JSON.stringify(got));

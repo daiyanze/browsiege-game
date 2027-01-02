@@ -21,8 +21,11 @@ const fakePad = () => {
 };
 
 async function game(id) {
+  /** The games with the shared menus (shared/content/menu.ts): their buttons are in the bar below, on a phone behind the three dots. test/menus.mjs measures them. */
+  const mn = readFileSync(`games/${id}/page.html`, 'utf8').includes('<body class="mn"'), OPENS = mn ? '[data-opens=guide],.mn-more' : '[data-guide-open]';
   const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${id}: ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
   const html = readFileSync(`dist/${id}/index.html`, 'utf8');
+  const ready = (page) => page.waitForFunction((s) => document.querySelector('[data-guide]') && [...document.querySelectorAll(s)].some((b) => b.offsetParent), OPENS, { timeout: 40000 });
   const open = async (lang, w, h, touch) => {
     const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce', deviceScaleFactor: 1, locale: LOCALES[lang] });
     const page = await context.newPage(), errors = [];
@@ -30,7 +33,7 @@ async function game(id) {
     await page.addInitScript(fakePad);
     await page.route('**/index.html', (r) => r.fulfill({ contentType: 'text/html', body: html.replace(/<html[^>]*>/, (t) => t.replace(/ lang="[^"]*"/, '').replace('<html', `<html lang="${lang}"`)) }));
     await page.goto(`file://${process.cwd()}/dist/${id}/index.html`);
-    await page.waitForFunction(() => document.querySelector('[data-guide]') && [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent), null, { timeout: 40000 });
+    await ready(page);
     return { page, errors, context };
   };
   const seen = (page) => page.evaluate(() => { const g = document.querySelector('[data-guide]'); return { open: !g.hidden, title: g.querySelector('h2').textContent, text: g.innerText.replace(/\s+/g, ' '), rows: g.querySelectorAll('[data-guide-row]').length, asks: [...g.querySelectorAll('[data-ask]')].map((b) => [b.dataset.ask, b.textContent]), wide: g.scrollWidth > g.clientWidth + 1 }; });
@@ -40,7 +43,7 @@ async function game(id) {
 
   { // The keyboard, and the gamepad after it.
     const { page, errors, context } = await open('zh', 1280, 720, false);
-    const label = await page.evaluate(() => [...document.querySelectorAll('[data-guide-open]')].map((b) => b.textContent));
+    const label = await page.evaluate((mn) => [...document.querySelectorAll(mn ? '[data-opens=guide]' : '[data-guide-open]')].map((b) => mn ? `${b.textContent} (${b.dataset.hint})` : b.textContent), mn);
     check('a button on the title and one on the pause page, with the key', label.length >= 2 && label.every((s) => s === '操作 (O)'), JSON.stringify(label));
     await shot(page, 'title');
     await page.keyboard.press('KeyO');
@@ -51,7 +54,7 @@ async function game(id) {
     const [first, was] = s.asks[0];
     await page.click(`[data-ask="${first}"]`); await page.keyboard.press('F9'); s = await seen(page);
     check('another key is chosen', s.asks.find(([a]) => a === first)[1] === 'F9', JSON.stringify(s.asks));
-    await page.reload(); await page.waitForFunction(() => [...document.querySelectorAll('[data-guide-open]')].some((b) => b.offsetParent)); await page.keyboard.press('KeyO');
+    await page.reload(); await ready(page); await page.keyboard.press('KeyO');
     check('and it stays', (await seen(page)).asks.find(([a]) => a === first)?.[1] === 'F9');
     await page.click('[data-guide-foot] button:first-child');
     check('one button brings the old one back', (await seen(page)).asks.find(([a]) => a === first)[1] === was);
@@ -69,8 +72,9 @@ async function game(id) {
     const { page, context } = await open('zh', w, h, true);
     await shot(page, `title-${name}`);
     // Some ask to turn the phone first.
-    if (await page.evaluate(() => { const r = [...document.querySelectorAll('[data-guide-open]')].find((b) => b.offsetParent).getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#turn'); })) { await context.close(); continue; }
-    const button = page.locator('[data-guide-open]').filter({ visible: true }).first();
+    if (await page.evaluate((s) => { const r = [...document.querySelectorAll(s)].find((b) => b.offsetParent).getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#turn'); }, OPENS)) { await context.close(); continue; }
+    if (mn) await page.locator('.mn-more').tap();
+    const button = page.locator(mn ? '#settings [data-tab=guide]' : '[data-guide-open]').filter({ visible: true }).first();
     check(`${name}: the button has no key in its name`, await button.textContent() === '操作', await button.textContent());
     await button.tap(); const s = await seen(page);
     check(`${name}: a finger opens it, and it fits in width`, s.open && s.rows >= 2 && !s.asks.length && !s.wide, JSON.stringify(s));
@@ -79,7 +83,7 @@ async function game(id) {
     check(`${name}: and closes it`, !(await seen(page)).open);
     await context.close();
   }
-  for (const lang of ['zh', 'de', 'fr']) for (const [w, h, touch] of [[390, 844, true], [360, 640, true], [667, 325, true], [1024, 600, false]]) {
+  if (!mn) for (const lang of ['zh', 'de', 'fr']) for (const [w, h, touch] of [[390, 844, true], [360, 640, true], [667, 325, true], [1024, 600, false]]) {
     const { page, context } = await open(lang, w, h, touch);
     await page.waitForTimeout(120);
     const on = await page.evaluate(() => {
