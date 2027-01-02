@@ -553,7 +553,7 @@ try {
     await page.click('#ready'); for (let i = 0; i < 30 && (await kept()) !== 157; i++) await sleep(100);
     check('then it does, and coins from elsewhere stay', (await kept()) === 157, await kept());
     await page.evaluate(() => { const { s } = window.__escape.sim, p = s.people[0]; s.bytes.push({ id: 9999, x: p.x, y: p.y, ox: p.x, oy: p.y, n: 25, t: 9 }); });
-    await sleep(150);
+    for (let i = 0; i < 30 && (await kept()) !== 182; i++) await sleep(100);
     check('what is picked up is kept at once', (await kept()) === 182, await kept());
     await context.close();
   }
@@ -575,14 +575,12 @@ try {
     check('the shop is open, with something to spend', t.open && t.bytes === 30 && t.prep > 18);
     await page.keyboard.press('d');
     await page.keyboard.press('e');
-    await sleep(80);
-    t = await till();
+    for (let i = 0; i < 30 && (t = await till()).gun !== 'copyPaste'; i++) await sleep(100);
     check('keys choose and buy', t.gun === 'copyPaste' && t.bytes === 5, `${t.gun} ${t.bytes}`);
     await page.screenshot({ path: 'dist/out/89-escape-shop.png' });
     await game.click('#shelves button:nth-child(3)');
     await game.click('#buy');
-    await sleep(80);
-    t = await till();
+    for (let i = 0; i < 30 && (t = await till()).gun !== 'shotgun'; i++) await sleep(100);
     check('so do clicks, with the first gun going back', t.gun === 'shotgun' && t.bytes === 10 && t.saved === 30, `${t.gun} ${t.bytes}`);
     await page.keyboard.press('b');
     await sleep(60);
@@ -672,6 +670,8 @@ try {
     await tap('#buy');
     await page.screenshot({ path: `dist/out/94-escape-shop${turn ? '-wide' : ''}.png` });
     check(`${name}: taps buy`, await game.evaluate(() => window.__escape.sim.s.people[0].gun === 'shotgun'));
+    // Whatever is said from here on, as the next hold may begin at any time and say something else.
+    await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
     await tap('#ready');
     await game.evaluate(() => { const p = window.__escape.sim.s.people[0]; p.gun = 'rifle'; p.ammo = 30; });
     await touch('touchStart', [[120, 280, 1]]);
@@ -697,8 +697,6 @@ try {
     await touch('touchEnd', []);
     // Thumbs have no key to jump: walking on does it.
     const jumped = (x, y) => game.evaluate(([x, y]) => { const { sim } = window.__escape; const p = sim.s.people[0]; sim.s.popups = []; Object.assign(p, { x, y, ox: x, oy: y, up: 0, vup: 0, off: false, pit: 0, human: true, turn: 0 }); }, [x, y]);
-    // Whatever was said since, as the next hold may begin at any time and say something else.
-    await game.evaluate(() => { const q = document.getElementById('big'); window.said = []; new MutationObserver(() => window.said.push(q.textContent)).observe(q, { childList: true, characterData: true, subtree: true }); });
     // Under way already when put before it: where a picture takes long, the hole is behind before the next look ahead.
     await touch('touchStart', [[150, 300, 3]]);
     await touch('touchMove', [[150, 240, 3]]);
@@ -707,7 +705,9 @@ try {
     await sleep(1100);
     b = await me();
     check(`${name}: walking on jumps over a hole`, b.y < 148 * 40, b.y.toFixed(0));
-    await game.waitForFunction(() => window.said.join().includes('掉进缺口'), null, { timeout: 3000 }).catch(() => {});
+    // It is said in a picture in which the hole is just ahead: with few pictures a walker can be past it between two of them.
+    const told = () => game.waitForFunction(() => window.said.join().includes('掉进缺口'), null, { timeout: 1500 }).then(() => true, () => false);
+    for (let i = 0; i < 5 && !(await told()); i++) await jumped(600, 149 * 40 + 30);
     const said = await game.evaluate(() => window.said);
     check(`${name}: and says what falling in does`, said.includes('掉进缺口会直接变成丧尸'), said.join(' '));
     await jumped(440, 126 * 40 + 24);
