@@ -1,5 +1,6 @@
 // Gomoku: the rules and the computer on their own, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
-// Needs `bun build.mjs --gomoku` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `sizes` runs one part, and they can run at the same time.
+// Needs `bun build.mjs --gomoku` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `sizes` runs one part, and they can run at the same time.
+import { spawnSync } from 'node:child_process';
 import { pick, rules, settings, shut } from '../../test/menu-way.mjs';
 import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { build } from 'esbuild';
@@ -11,8 +12,8 @@ mkdirSync('dist/out', { recursive: true });
 let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
-const bundle = await build({ stdin: { contents: "export * from './games/gomoku/src/game'; export * from './games/gomoku/src/rules'; export * from './games/gomoku/src/lines'; export {Match, replay} from './shared/board/game'; export {Rng} from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { game, Rows, Lines, FIVE, LONG, OPEN_FOUR, Match, Rng } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './games/gomoku/src/game'; export * from './games/gomoku/src/rules'; export { decide, mind, set } from './games/gomoku/src/bots'; export { tune } from './games/gomoku/src/data'; export {Match, replay} from './shared/board/game'; export {Rng} from './shared/engine';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { game, Rows, Match, Rng, decide, mind, set, tune } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 /** A piece of a board from its upper left corner on: x is Black, o is White, any capital letter is an empty place to ask about. */
 function lay(rule, text, turn = 0) {
@@ -61,6 +62,18 @@ if (part('rules')) {
   check('a full board is a draw', full.end?.winner === -1 && full.end.why === 'full');
 }
 
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/gomoku/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/gomoku/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  for (const [name, rule, size, need] of [['any row of five', 'free', 15, 5], ['the strict rules', 'renju', 15, 5], ['four on a small board', 'free', 9, 4], ['six on a large one, strict', 'renju', 19, 6]]) {
+    tune({ size, need });
+    let same = 0, n = 0;
+    for (let i = 0; i < 3; i++) { const p = new Rows(rule); for (let k = 0; k < 24 && !p.end; k++) { const [a, b] = [true, false].map((plainly) => { mind.plainly = plainly; return decide(p, i, i * 100 + k, i === 2 ? 0.1 : 1); }); n++; if (a === b) same++; p.play(b); } }
+    tune({ size: 15, need: 5 });
+    check(`without WebAssembly the same moves: ${name}`, n > 20 && same === n, `${same} of ${n}`);
+  }
+}
+
 if (part('bots')) {
   // The computer's tables against the rules, on boards where anything stands anywhere, and after going on and back.
   let wrong = '', fouls = 0;
@@ -68,13 +81,13 @@ if (part('bots')) {
     const rng = new Rng(n + 1), p = new Rows(rule), few = 20 + rng.int(90);
     // In a corner now and then, where the edges are.
     for (let i = 0; i < few; i++) p.board[rng.int(15) * 15 + rng.int(n % 2 ? 15 : 8)] = rng.int(2);
-    const l = new Lines(p), done = [];
-    for (let i = 0; i < 12; i++) { const c = rng.int(225); if (l.board[c] === -1) { l.put(c); done.push(c); } }
-    while (done.length) l.back(done.pop());
+    const f = set(p), done = [];
+    for (let i = 0; i < 12; i++) { const c = rng.int(225); if (p.board[c] === -1 && !done.includes(c)) { f.put(c); done.push(c); } }
+    while (done.length) f.back(done.pop());
     for (let c = 0; c < 225; c++) {
       if (p.board[c] !== -1) continue;
-      for (const who of [0, 1]) if ((l.best(who, c) === FIVE) !== !!p.fills(c, who)) wrong = `${rule} ${n} at ${c} for ${who}`;
-      if (rule === 'renju' && p.foul(c)) { fouls++; if (!l.risky(c)) wrong = `misses a foul at ${c} on ${n}`; }
+      for (const who of [0, 1]) if ((f.best(who, c) === 7) !== !!p.fills(c, who)) wrong = `${rule} ${n} at ${c} for ${who}`;
+      if (rule === 'renju') { const foul = !!p.foul(c); if (foul) fouls++; if (!f.may(0, c) !== foul) wrong = `sees no foul, or one that is none, at ${c} on ${n}`; }
     }
   }
   check('its tables agree with the rules', !wrong && fouls > 50, wrong || `${fouls} fouls`);

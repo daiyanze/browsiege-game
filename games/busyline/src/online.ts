@@ -1,5 +1,5 @@
-// Busy Line with friends: up to eight, on one side or on both. The computer has everybody else.
-import { both, sit, type LiveGame } from '../../../shared/online';
+// Busy Line with friends: as many as there are places on both sides, which takes a server; without one the room holds eight. The computer has everybody else.
+import { both, room, sit, type LiveGame } from '../../../shared/online';
 import { num, one, whole } from '../../../shared/online/check';
 import { CAST } from '../../../shared/content/cast';
 import { Bots } from './bots';
@@ -11,6 +11,9 @@ export interface Opts { level: Level; length: Length; size: number; vehicles: bo
 /** `above`: this one looks from above, and has only so much on screen. `quit`: goes down, to come back elsewhere. */
 export type Does = Input & { above?: boolean; quit?: boolean };
 
+/** As big a team as was picked, or the next one with a place for `each`. */
+export const bigger = (size: number, each: number): number => SIZES.find((s) => s >= Math.max(size, each)) ?? SIZES[SIZES.length - 1];
+
 /** A battle with those who play it: the rules know nothing of who is a person. */
 export class Round {
   sim: Sim;
@@ -18,7 +21,8 @@ export class Round {
   people: number[];
   /** Another device has led so far, so the computer's players have to look around first. */
   private new = false;
-  constructor(seed: number, picks: number[], { level, length, size, vehicles, versus }: Opts, teams?: number[]) {
+  constructor(seed: number, picks: number[], { level, length, size: wanted, vehicles, versus }: Opts, teams?: number[]) {
+    const size = bigger(wanted, room(picks.length, versus, teams));
     this.people = sit(picks.length, size, versus, teams);
     // With people on both sides neither has the better computer.
     const even = both(this.people, size), sim = (this.sim = new Sim(seed, size, length, picks[0], CAST.length, vehicles));
@@ -48,7 +52,7 @@ const kit = (r: any): Kit | null => {
   return job && main && pistol && toss && gear ? { job, main, pistol, toss, gear } : null;
 };
 export const online: LiveGame<Round, Does, number, Opts> = {
-  seats: [1, 8],
+  seats: [1, SIZES[SIZES.length - 1] * 2],
   pick: (raw) => whole(raw, 0, CAST.length - 1) ?? 0,
   opts: (raw) => ({ level: one(raw?.level, Object.keys(SKILLS) as Level[]) ?? 'normal', length: one(raw?.length, Object.keys(TRAFFIC) as Length[]) ?? 'short', size: one(raw?.size, SIZES) ?? 16, vehicles: raw?.vehicles !== false, versus: raw?.versus === true }),
   start(seed, picks, opts, teams) { const round = new Round(seed, picks, opts, teams); return { sim: round, seats: [...round.people] }; },
@@ -69,6 +73,7 @@ export const online: LiveGame<Round, Does, number, Opts> = {
   },
   hold: ({ slot, jump, pick, enter, quit, back, ...i }) => i,
   every: HZ / 20,
+  grain: { x: 0.01, y: 0.01, z: 0.01, vx: 0.05, vy: 0.05, vz: 0.05, yaw: 0.01, pitch: 0.01, roll: 0.01, heat: 0.01, kick: 0.01 },
   glide: ['x', 'y', 'z', 'pitch', 'roll', 'kick'],
   turn: ['yaw'],
   leap: 3,

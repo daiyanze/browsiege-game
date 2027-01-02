@@ -18,8 +18,8 @@ export interface Line {
   readonly served?: boolean;
   /** Everybody who has this game open, oneself too. */
   people(): readonly Person[];
-  /** To everybody at the table, or to one. `fast` may get lost and never waits. At most 60 KB. */
-  say(data: unknown, to?: number, fast?: boolean): void;
+  /** To everybody at the table, or to one, or from a server to several. `fast` may get lost and never waits. At most 60 KB. */
+  say(data: unknown, to?: number | readonly number[], fast?: boolean): void;
   listen(ear: Ear | null): void;
   /** Who hears each other's voices from now on: those who say the same here, or with '' everybody in the room. */
   hush?(team: string): void;
@@ -45,6 +45,8 @@ export class Table {
   private early: [Part, number, any][] = [];
   private changes = new Set<() => void>();
   over = false;
+  private from: readonly Person[] | null = null;
+  private sorted: readonly Person[] = [];
   constructor(private line: Line) {
     line.listen({
       heard: (from, m) => {
@@ -62,7 +64,11 @@ export class Table {
   /** A server gives out the rounds and leads them. */
   get served(): boolean { return this.line.served === true; }
   /** In the order in which they sat down. */
-  get people(): Person[] { return [...this.line.people()].sort((a, b) => a.sat - b.sat || a.id - b.id); }
+  get people(): readonly Person[] {
+    const now = this.line.people();
+    if (now !== this.from) { this.from = now; this.sorted = [...now].sort((a, b) => a.sat - b.sat || a.id - b.id); }
+    return this.sorted;
+  }
   /** Who decides: whoever has been here longest. Everybody works it out from the same list, so nobody has to be asked. */
   get lead(): number { return this.people[0]?.id ?? this.me; }
   get leads(): boolean { return this.lead === this.me; }
@@ -71,7 +77,7 @@ export class Table {
   out = new Set<number>();
   plays(id: number): boolean { return this.has(id) && !this.out.has(id); }
 
-  say(part: Part, d: unknown, to?: number, fast = false): void { if (!this.over) this.line.say({ p: part, d }, to, fast); }
+  say(part: Part, d: unknown, to?: number | readonly number[], fast = false): void { if (!this.over) this.line.say({ p: part, d }, to, fast); }
   /** Voices only within this team, or with '' in the whole room again. */
   hush(team: string): void { this.line.hush?.(team); }
   /** Only one listens to each part. Null stops it. */

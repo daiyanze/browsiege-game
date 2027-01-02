@@ -3,7 +3,7 @@
 按斗地主的规则：叫分最高的人当“管理员”，拿走三张底牌，一个人对两个“访客”，哪边先有人出完哪边赢。你对两个电脑，三档难度，五种语言。只记分，不下注，没有金币。游戏里不写“斗地主”“地主”“农民”。官网用 `<html data-hall>` 写“返回列表”去的地址。
 
 - `bun build.mjs --admin` 只生成 `dist/admin/`（`index.html` 和 `admin.js`），直接打开就能玩。
-- `src/rules.ts` 是规则，`bots.ts` 是电脑，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
+- `src/rules.ts` 是规则，`bots.ts` 是电脑，`mind.ts` 是电脑怎么看一手牌、怎么在心里把一局打到底，编译成 WebAssembly（`mind.wasm.ts`），改完要重新编译，见根目录 README“电脑的重活用 WebAssembly”，`words.ts` 是五种语言的文字和规则页，`main.ts` 是牌桌、操作和节奏，`sound.ts` 是声音。
 - 牌桌、座位、手牌操作和页面样式都是共用的（`shared/content/` 的 `table.ts`、`hands.ts`、`seats.ts`、`hand.ts`、`cards.css`），改它们“红十”“大老二”也会变，三款的测试都要跑。大小王是 `cards.ts` 的 `jokerFace`。这一款自己的样式在 `page.html` 的第二个 `<style>`：三人桌没有对面，那里放底牌，`#s2` 坐左边。
 
 ## 规则
@@ -17,7 +17,7 @@
 ## 电脑
 
 - 电脑只拿 `view()` 给的内容，看不到别人的牌。以后联机也只发这个，不能把整个状态 `s` 发给别人。
-- 三档在 `SKILLS`：轻松看不准，也不管队友；普通算剩下的牌还要几轮，会让队友；难的按看到的牌猜几种发法，把每种打到底再选。
+- 三档在 `SKILLS`：轻松看不准，也不管队友；普通算剩下的牌还要几轮，会让队友；难的按看到的牌猜 70 种发法，把每种打到底再选（换成 WebAssembly 前是 14 种，现在每局平均多赢约 0.8 分，想得还更快）。
 - 叫几分看 `chance()` 估的胜率，系数 `FIT` 由 `bun games/admin/tools/fit.mjs` 从电脑互打算出，改了电脑的打法要重算。`BIDS` 是叫 1、2、3 分要的胜率。
 - 调平衡：`bun games/admin/tools/balance.mjs [局数] [一个座位的水平] [另外两个的水平]`；`bun run auto admin` 一起跑完并给结论。
 - 管理员赢的比例：普通电脑互打约 55%，困难约 60%。
@@ -34,7 +34,7 @@
 
 ## 测试
 
-`bun games/admin/test.mjs`，加 `rules`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
+`bun games/admin/test.mjs`，加 `rules`、`wasm`、`page`、`keys`、`pad`、`touch` 或 `words` 只跑一部分，要先构建。手机是模拟的，真手机和真手柄没试过，译文没请母语者看过。
 
 ## Mod
 

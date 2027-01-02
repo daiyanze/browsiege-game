@@ -1,5 +1,6 @@
 // The card game where the two is highest: the rules and the computer players on their own, then the page with a mouse, keys, a gamepad and fingers.
-// Needs `bun build.mjs --maximize` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part, `words fr` one language.
+// Needs `bun build.mjs --maximize` first. `rules`, `wasm`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part, `words fr` one language.
+import { spawnSync } from 'node:child_process';
 import { pick, rules, shut } from '../../test/menu-way.mjs';
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ let failures = 0;
 const only = process.argv[2], part = (name) => !only || only === name;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra === '' ? '' : `  ${extra}`}`); };
 const bundle = await build({ stdin: { contents: "export * from './games/maximize/src/rules'; export * from './games/maximize/src/bots';", resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-const { Game, read, beats, view, decide, SKILLS, RANKS, SUITS, combos, fits, moves, hints, cost, winners, HOUSE } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const { Game, read, beats, view, decide, SKILLS, RANKS, SUITS, combos, fits, moves, hints, cost, winners, HOUSE, mind } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 /** "10h 9s": diamonds, clubs, hearts, spades. */
 const cards = (t) => (t ? t.split(' ').map((x) => RANKS.indexOf(x.slice(0, -1)) * 4 + SUITS.indexOf(x.slice(-1))) : []);
 const over = (a, b) => beats(read(cards(a)), read(cards(b))), kind = (t) => read(cards(t))?.kind ?? null;
@@ -58,6 +59,16 @@ if (part('rules')) {
   }
   check('nothing that can be laid is left out of the hints', !missed, `${missed}`);
 }
+if (part('wasm')) {
+  check('mind.wasm.ts is made from mind.ts as it is now (else: bunx syndroo wasm games/maximize/src/mind.ts)', spawnSync('bunx', ['syndroo', 'wasm', 'games/maximize/src/mind.ts', '--check'], { stdio: 'inherit' }).status === 0);
+  check('the computer thinks in WebAssembly', mind.fast);
+  let same = 0, all = 0;
+  for (let i = 0; i < 3; i++) {
+    const g = Game.deal(i + 1); for (let n = 0; !g.s.end; n++) { const p = g.s.ask, v = view(g, p), [x, y] = [true, false].map((plainly) => { mind.plainly = plainly; return decide(v, SKILLS[2], i * 100 + n); }); all++; if (JSON.stringify(x) === JSON.stringify(y)) same++; g.act(p, y); }
+  }
+  check('without WebAssembly it does the same', all > 60 && same === all, `${same} of ${all}`);
+}
+
 if (part('bots')) {
   let ends = true, same = true, blind = true;
   for (let i = 0; i < 300; i++) {
