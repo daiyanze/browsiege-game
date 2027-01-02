@@ -1,8 +1,9 @@
 // bun lobby/test.mjs, after `bun build.mjs --lobby`: the lobby by touch, keyboard and gamepad, and every game from it and
-// back. `look`, `steady`, `title`, `power`, `walk`, `hands`, `together`, `den`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
+// back. `look`, `steady`, `title`, `power`, `walk`, `hands`, `together`, `den`, `near`, `server`, `talk` or `games` runs one part, `look 0 2` and `games 0 5` only some of the sizes or games, and `together tabs` or `together wires` one way, so
 // that several can run side by side. `together` goes through the lines of the program for the computer too. `together app` is
 // somebody at a computer and somebody with the phone app; it needs `bun build.mjs --app` and runs only when asked for.
 import { addresses, makeWires } from '../desktop/wires.js';
+import { makeNear } from '../desktop/near.js';
 import { openHouse } from '../shared/online/house.ts';
 import { chromium, devices } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { createServer } from 'node:http';
@@ -828,6 +829,74 @@ if (part('den')) {
   await ready(a); check('keys: a second one leaves it', await shows(a, '#title') && await focus(a) === 'together', await focus(a));
   check('the others have another who leads, and the code is told', await people(b, 2) && await people(c, 2) && ((await says(b, '^开始')) || (await says(c, '^Play$'))) && await soon(c, (is) => document.getElementById('denCode').textContent === is, await text(b, '#denCode')), `${code}: ${await text(b, '#denGo')} ${await text(b, '#denCode')}, ${await text(c, '#denGo')} ${await text(c, '#denCode')}`);
   await Promise.all([a, b, c].map((p) => p.context().close()));
+}
+
+// The rooms in the same network, seen without a code: by keys, by touch and with a gamepad, over the real way of the
+// program for the computer. test/near.mjs has that way by itself.
+if (part('near')) {
+  const PORT = 47800 + Math.floor(Math.random() * 400), here = addresses()[0] ?? '127.0.0.1', nears = new Map();
+  /** As preload.cjs and Near.java give it to the page. */
+  const sees = async (page) => {
+    await wired(page);
+    const near = makeNear((e) => page.evaluate((x) => { for (const f of window.airEars ?? []) f(x); }, e).catch(() => {}), () => [here], PORT);
+    nears.set(page, near);
+    await page.exposeFunction('airDo', (what, ...given) => (what === 'show' ? near.show('page', ...given) : near.look(...given)));
+    await page.addInitScript(() => { if (window.top !== window) return; const ears = window.airEars = new Set(); window.lobbyNear = { show: (n, p) => void window.airDo('show', n, p), look: (on) => void window.airDo('look', on), on(f) { ears.add(f); return () => ears.delete(f); } }; });
+  };
+  const come = (device, name, tint, { locale = 'en-US', more = async () => {} } = {}) => open(device, locale, async (p) => { await sees(p); return more(p); }, { to: 'title', together: false, kept: { hero: 'fox', name, tint, shadows: false, look: 'low' } });
+  const soon = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 9000 }).then(() => true, () => false), text = (page, id) => page.locator(id).innerText();
+  const rooms = (p, n) => soon(p, (k) => document.querySelectorAll('#nearList button').length === k, n), says = (p, re) => soon(p, (r) => new RegExp(r).test(document.getElementById('nearList').textContent), re);
+  const to = async (p) => { await p.evaluate(() => document.getElementById('together').focus()); };
+  const [{ page: a }, { page: b }, { page: c, more: pad }] = await Promise.all([come(DESK, 'Ann', 1), come(PHONE, 'Bea', 2, { locale: 'zh-CN' }), come(DESK, 'Cleo', 3, { more: (p) => plug(p, 'xbox') })]);
+  await Promise.all([a, b, c].map(ready));
+  await b.tap('#together');
+  check('phone: the list is there first, and says that there is nobody once it has looked', await shows(b, '#near') && await b.locator('#typing').isHidden() && /正在找/.test(await text(b, '#nearLine')) && await soon(b, () => /还没有房间/.test(document.getElementById('nearLine').textContent)), await text(b, '#party'));
+  await b.tap('#byCode'); check('phone: the code is one press away', await shows(b, '#pads') && await b.locator('#near').isHidden()); await b.tap('#byList');
+  await to(a); await a.keyboard.press('Enter'); await shows(a, '#party'); await a.keyboard.press('Enter'); await shows(a, '#den');
+  const code = await text(a, '#denCode');
+  check('a room that somebody opens comes by itself', await rooms(b, 1) && await b.evaluate((k) => { const e = document.querySelector('#nearList button'); return e.children[0].textContent === 'Ann' && e.children[1].textContent === '1/8' && e.children[2].textContent === `等人一起玩 · ${k}`; }, code), await text(b, '#nearList'));
+  await b.tap('#nearList button');
+  check('phone: one press and one is in it', await shows(b, '#den') && await text(b, '#denCode') === code && await soon(a, () => document.querySelectorAll('#denList > :not(.free)').length === 2));
+  // With a gamepad, while the one who leads is in a game.
+  await to(c); await pad.press('south'); await shows(c, '#party'); check('the list says how many are in it', await rooms(c, 1) && await says(c, '2/8'), await text(c, '#nearList'));
+  await pad.press('r1'); check('gamepad: the shoulders change to the code', await shows(c, '#pads') && await c.locator('#near').isHidden()); await pad.press('l1'); check('gamepad: and back', await shows(c, '#near'));
+  await a.evaluate(() => { location.hash = 'slide'; }); check('and what they play', await says(c, 'playing '), await text(c, '#nearList')); await a.evaluate(() => document.getElementById('out').click());
+  await says(c, 'waiting'); await c.evaluate(() => document.getElementById('host').focus());
+  for (let i = 0; i < 3 && !await c.evaluate(() => !!document.activeElement.closest('#nearList')); i++) await pad.press(i ? 'down' : 'right');
+  check('gamepad: the stick gets to the room', await c.evaluate(() => !!document.activeElement.closest('#nearList')), await focus(c));
+  if (process.env.SHOT) await c.screenshot({ path: `${process.env.SHOT}/near-c.png` });
+  await pad.press('south'); check('gamepad: and a press leads into it', await shows(c, '#den') && await text(c, '#denCode') === code);
+  // The one who leads goes. For somebody who looks it stays the same room.
+  const { page: d } = await come(DESK, 'Dora', 4); await ready(d); await to(d); await d.keyboard.press('Enter'); await rooms(d, 1);
+  await d.evaluate(() => { window.most = 0; const list = document.getElementById('nearList'); window.same = list.firstChild; new MutationObserver(() => { window.most = Math.max(window.most, list.children.length); }).observe(list, { childList: true }); });
+  await a.bringToFront(); await a.keyboard.press('Escape'); await a.keyboard.press('Escape'); await shows(a, '#title');
+  check('when somebody else leads, the room is there once, by the new name', await says(d, 'Bea|Cleo') && await rooms(d, 1) && await d.evaluate(() => window.most) <= 1, `${await text(d, '#nearList')} ${await d.evaluate(() => window.most)}`);
+  await d.bringToFront(); await d.evaluate(() => document.getElementById('host').focus());
+  for (let i = 0; i < 3 && !await d.evaluate(() => !!document.activeElement.closest('#nearList')); i++) await d.keyboard.press(i ? 'ArrowDown' : 'ArrowRight');
+  await d.keyboard.press('Enter'); check('keys: the arrows and Enter lead into it', await shows(d, '#den') && await soon(c, () => document.querySelectorAll('#denList > :not(.free)').length === 3), await text(d, '#partySay'));
+  for (const p of [b, c, d]) await p.evaluate(() => { for (let i = 0; i < 2; i++) document.querySelector('#den .back').click(); });
+  await to(a); await a.bringToFront(); await a.keyboard.press('Enter'); await shows(a, '#party'); check('a room that nobody is in is gone', await rooms(a, 0), await text(a, '#nearList'));
+  await a.keyboard.press('b'); check('keys: a letter leads to the code', await shows(a, '#code') && /^B/.test((await text(a, '#code')).trim())); await a.keyboard.press('Backspace'); await a.click('#byList');
+  // What others show, good and bad, on every screen and in every language.
+  const odd = makeNear(() => {}, () => [here], PORT), put = (i, more) => odd.show(`r${i}`, `odd-${i}-1`, [JSON.stringify({ g: 'browsiege', v: 8, i: `r${i}`, t: 1, s: 1, c: `BCD${'FGHJKMN'[i]}`, n: `Room ${i}`, p: 2, m: 8, d: {}, ...more })]);
+  put(0, { p: 8 }); put(1, { l: 1 }); put(2, { v: 7 }); put(3, { n: '<b id=evil>x</b>WWWWWWW', b: 1, d: { in: '<i>' } }); put(4, { d: { in: 'pool' } }); put(5, { d: 7 });
+  check('rooms one cannot go into are there too, with the reason', await rooms(a, 6) && await says(a, 'full · .*closed · .*other version · .*server · ') && await a.locator('#evil').count() === 0, await text(a, '#nearList'));
+  for (const [n, want] of [[0, /8/], [1, /nobody in/], [2, /version/i]]) { await a.locator('#nearList button').nth(n).click(); check(`and a press says so: ${want}`, want.test(await text(a, '#partySay')) && await a.locator('#party').isVisible(), await text(a, '#partySay')); }
+  await a.evaluate(() => document.querySelector('#nearList button').focus()); for (let i = 0; i < 5; i++) await a.keyboard.press('ArrowDown');
+  check('keys: one gets to the last of many, and sees it', await a.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), l = document.getElementById('near').getBoundingClientRect(); return e === document.querySelector('#nearList').lastChild && r.top >= l.top - 4 && r.bottom <= l.bottom + 4; }), await focus(a));
+  for (const p of [b, c, d]) await p.context().close();
+  const tell = (p, e) => p.evaluate((x) => { for (const f of window.airEars) f(x); }, e);
+  await tell(a, { no: 'blocked' }); check('without leave it says what to do', /settings/.test(await text(a, '#nearLine')), await text(a, '#nearLine')); await tell(a, { no: 'offline' }); check('and without a network too', /local network/.test(await text(a, '#nearLine'))); await tell(a, { no: '' });
+  await a.keyboard.press('Escape'); check('who goes on looks no longer', await soon(a, () => window.airEars.size === 0)); await a.context().close();
+  await Promise.all([[PHONE, 'zh-CN'], ['iPhone SE', 'de-DE'], [WIDE, 'fr-FR'], [WIDE, 'pt-BR'], [DESK, 'en-US'], [{ viewport: { width: 480, height: 480 } }, 'de-DE'], [{ viewport: { width: 800, height: 500 } }, 'fr-FR']].map(async ([device, locale]) => {
+    const name = `${device.viewport ? Object.values(device.viewport).join('x') : device} ${locale}`, { page } = await come(device, 'Eve', 5, { locale });
+    await press(page, '#together'); await rooms(page, 6);
+    const cut = () => page.evaluate(() => [...document.querySelectorAll('#party :is(button,h2,p)')].filter((e) => e.getClientRects().length && !e.closest('#nearList')).filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || (e.matches('button') && r.height < 43); }).map((e) => `${e.id || e.textContent} ${JSON.stringify(e.getBoundingClientRect())}`).concat((() => { const l = document.getElementById('near').getBoundingClientRect(), d = document.querySelector('#party .deck').getBoundingClientRect(), s = document.getElementById('partySay').getBoundingClientRect(); return l.height && (l.bottom > s.top + 1 || s.bottom > d.top + 1) ? [`over each other ${l.bottom} ${s.top} ${s.bottom} ${d.top}`] : []; })()).join());
+    const first = await cut(); if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/near-${name.replace(/ /g, '-')}.png` });
+    await tell(page, { no: 'blocked' }); const no = await cut(); await tell(page, { no: '' }); await press(page, '#byCode'); const then = await cut();
+    check(`${name}: nothing is cut off, in the list and with the code`, !first && !no && !then, [first, no, then].join(' | '));
+    await page.context().close();
+  }));
 }
 
 if (part('together') && from === 'app') {

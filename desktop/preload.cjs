@@ -8,6 +8,12 @@ if (location.href.startsWith('browsiege://games/')) contextBridge.exposeInMainWo
   close: (id) => { void ipcRenderer.invoke('wires', 'close', id); },
   on(fn) { const f = (_, e) => fn(e); ipcRenderer.on('wire', f); return () => { ipcRenderer.off('wire', f); }; },
 });
+// The rooms that others in the network show, see near.js.
+if (location.href.startsWith('browsiege://games/')) contextBridge.exposeInMainWorld('lobbyNear', {
+  show: (name, parts) => { void ipcRenderer.invoke('near', 'show', name, parts); },
+  look: (on) => { void ipcRenderer.invoke('near', 'look', on); },
+  on(fn) { const f = (_, e) => fn(e); ipcRenderer.on('air', f); return () => { ipcRenderer.off('air', f); }; },
+});
 // A room on this computer that needs nobody to play in it, see house.js.
 if (location.href.startsWith('browsiege://games/')) contextBridge.exposeInMainWorld('lobbyServer', {
   now: () => ipcRenderer.invoke('server', 'now'),

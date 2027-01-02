@@ -1,7 +1,8 @@
 // Everybody who walks through the same hall. One opens a room and has its code, the others type it. Everyone says who
 // they are and where they walk; nobody decides anything for others, so there are no rules to keep in step here.
 import { CAST, GAMES } from 'virtual:cast';
-import { Chat, LanError, Room, Voice, meetTabs, type Meet, type Why } from 'syndroo/lan';
+import { Beacon, Chat, LanError, Nearby, Room, Voice, aroundTabs, meetTabs, type Around, type Meet, type Why } from 'syndroo/lan';
+import { around, type Air } from '../../shared/online/near';
 import { ROOM } from '../../shared/online/room';
 import { SERVER } from '../../shared/online/table';
 import { meetWires, sayAddress, type Wires } from '../../shared/online/wires';
@@ -10,13 +11,16 @@ import { TINTS } from './hall/hall';
 import { CHAIRS, chairAt, here, there } from './hall/plan';
 import type { Outfit } from './wear/dress';
 
-declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs'; /** Only from the program for the computer: a room here that needs nobody in it, see desktop/house.js. */ lobbyServer?: Server } }
+declare global { interface Window { /** From the program for the computer and from the phone app. */ lobbyWires?: Wires; /** From those too, but not from older ones: how the rooms of others are seen without a code. */ lobbyNear?: Air | 'tabs'; /** Rooms between the tabs of one browser, for tests. */ lobbyMeet?: 'tabs'; /** Only from the program for the computer: a room here that needs nobody in it, see desktop/house.js. */ lobbyServer?: Server } }
 export interface House { code: string; people: number }
-export interface Server { now(): Promise<House | null>; start(words: { room: string; open: string; stop: string; quit: string }): Promise<House | { no: string }>; stop(): Promise<void>; on(fn: (now: House | null) => void): () => void }
+export interface Server { now(): Promise<House | null>; start(words: { /** Who starts it, for the list of the others. */ name: string; room: string; open: string; stop: string; quit: string }): Promise<House | { no: string }>; stop(): Promise<void>; on(fn: (now: House | null) => void): () => void }
 /** How the devices find each other. A page in a browser has no way to do that by itself, so there one plays alone. */
 const way: Meet | null = window.lobbyWires ? meetWires(window.lobbyWires) : window.lobbyMeet === 'tabs' ? meetTabs('browsiege') : null;
 if (window.lobbyWires) sayAddress(window.lobbyWires);
 export const canMeet = !!way;
+const air: Around | null = !way || !window.lobbyNear ? null : window.lobbyNear === 'tabs' ? aroundTabs('browsiege') : around(window.lobbyNear);
+/** The rooms in the same network, until it is closed. Null where only the code leads into one. */
+export const nearby = (): Nearby | null => air && new Nearby(air, ROOM);
 
 /** How one looks to the others. `in` is the game one is playing. */
 export interface Self { name: string; hero: string; tint: number; in: string; /** When one sat down at that game: later than everybody who was there. */ sat: number; /** The drink in one's hand, 0 for none. */ cup: number; on: Outfit; /** What they have out of the bag. */ has: Tool[]; /** In the room without the hall, see den.ts, or in a game that began there. */ den: boolean; /** The game one would like to play there, or ''. */ wish: string }
@@ -31,7 +35,10 @@ export class Company {
   private known = new Map<number, Self>();
   private sent = 0;
   private last = '';
+  /** What others in the network see of this room, while one leads it. */
+  private sign: Beacon | null;
   private constructor(private line: Room, private self: Self, private told: Told) {
+    this.sign = air && new Beacon(line, air, { name: self.name, data: { in: self.in } });
     line.on('seats', () => {
       for (const id of this.known.keys()) if (!line.seats.some((s) => s.id === id)) this.known.delete(id);
       // Whoever has just come knows nobody yet.
@@ -71,6 +78,8 @@ export class Company {
   /** One looks different now, or has gone into a game. */
   be(self: Self): void {
     self.sat = !self.in ? 0 : self.in === this.self.in ? this.self.sat : 1 + Math.max(0, ...[...this.known.values()].map((m) => m.sat));
+    if (this.sign && self.in !== this.self.in) this.sign.data = { in: self.in };
+    if (this.sign && self.name !== this.self.name) this.sign.name = self.name;
     this.self = self; this.tell(); this.told.mates(); }
   private tell(): void { this.line.say({ t: 'me', ...this.self }); }
   /** To those at the table with this game on it, or to one of them. */

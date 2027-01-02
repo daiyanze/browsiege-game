@@ -4,6 +4,7 @@ import { BrowserWindow, Menu, app, ipcMain, net, protocol, session, shell, syste
 import { join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { makeHouse } from './house.js';
+import { makeNear } from './near.js';
 import { makeWires } from './wires.js';
 
 const SITE = fileURLToPath(new URL('site', import.meta.url));
@@ -20,6 +21,14 @@ ipcMain.handle('wires', (e, what, ...given) => {
   if (!WIRES.has(what) || !own(e)) throw new Error('not for this page');
   return wires[what](...given);
 });
+/** What others in the network show of their rooms, and what this computer shows of its own. */
+const near = makeNear((e) => { if (window && !window.webContents.isDestroyed()) window.webContents.send('air', e); });
+ipcMain.handle('near', (e, what, ...given) => {
+  if (!own(e)) throw new Error('not for this page');
+  if (what === 'show') near.show('page', ...given); else if (what === 'look') near.look(given[0]);
+});
+/** What belongs to a page goes with it. */
+const drop = () => { wires?.drop(); near.show('page', '', null); near.look(false); };
 /** A room that stays when the window is closed. */
 const house = makeHouse({
   tell(now) {
@@ -27,6 +36,7 @@ const house = makeHouse({
     // Without a window it was all that was left.
     if (!now && !window && process.platform !== 'darwin') app.quit();
   },
+  near: (name, parts) => near.show('server', name, parts),
   open: () => show(), quit: () => app.quit(),
 });
 ipcMain.handle('server', (e, what, words) => {
@@ -37,12 +47,12 @@ function show() { if (!window) return open(); if (window.isMinimized()) window.r
 function open() {
   window = new BrowserWindow({ width: 1360, height: 860, minWidth: 480, minHeight: 480, show: false, backgroundColor: '#1d1a24', title: 'Browsiege', autoHideMenuBar: true, webPreferences: { spellcheck: false, preload: fileURLToPath(new URL('preload.cjs', import.meta.url)) } });
   window.once('ready-to-show', () => window.show());
-  window.on('closed', () => { window = null; wires?.drop(); });
+  window.on('closed', () => { window = null; drop(); });
   const page = window.webContents;
   // A page that is left takes its room with it.
-  wires?.drop();
+  drop();
   wires = makeWires((e) => { if (!page.isDestroyed()) page.send('wire', e); });
-  page.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) wires.drop(); });
+  page.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) drop(); });
   // Links to the outside belong in the browser.
   const ours = (url) => url.startsWith('browsiege://games/');
   const outside = (url) => { if (/^https:/.test(url)) void shell.openExternal(url); };

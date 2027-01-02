@@ -4,7 +4,10 @@ import { _electron } from '/opt/node22/lib/node_modules/playwright/index.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Nearby } from 'syndroo/lan';
+import { makeNear } from '../desktop/near.js';
 import { makeWires } from '../desktop/wires.js';
+import { around } from '../shared/online/near.ts';
 import { ROOM } from '../shared/online/room.ts';
 import { meetWires } from '../shared/online/wires.ts';
 
@@ -49,10 +52,18 @@ check('saves are there after the next start', (await page.evaluate(() => localSt
 await page.evaluate(() => location.assign('lobby/index.html'));
 await page.waitForFunction(() => !!window.lobbyServer && !!document.querySelector('#serve'));
 check('a server is only for our own pages', await page.evaluate(() => { const f = document.createElement('iframe'); f.src = 'about:blank'; document.body.append(f); const none = !f.contentWindow.lobbyServer; f.remove(); return none; }));
-const room = await page.evaluate(() => window.lobbyServer.start({ room: '{code} {n}', open: 'Open', stop: 'Stop', quit: 'Quit' }));
+const room = await page.evaluate(() => window.lobbyServer.start({ name: 'Ann', room: '{code} {n}', open: 'Open', stop: 'Stop', quit: 'Quit' }));
 if (room.no) console.log(`SKIP  this computer is in no local network: ${room.no}`);
 else {
   check('a server starts and has a code', /^[A-Z0-9]{4}$/.test(room.code) && room.people === 0, JSON.stringify(room));
+  // Others see it in their list, and this program sees theirs.
+  const airs = new Set(), near = makeNear((e) => { for (const f of [...airs]) f(e); }), list = new Nearby(around({ show: (n, p) => near.show('page', n, p), look: near.look, on(f) { airs.add(f); return () => airs.delete(f); } }), ROOM);
+  const listed = async (n) => { for (let i = 0; i < 100 && list.rooms.length !== n; i++) await new Promise((f) => setTimeout(f, 50)); return list.rooms.length === n; };
+  check('others see it without the code', await listed(1) && list.rooms[0].code === room.code && list.rooms[0].name === 'Ann' && list.rooms[0].served, JSON.stringify(list.rooms));
+  await page.evaluate(() => { window.heard = []; window.lobbyNear.on((e) => window.heard.push(e)); window.lobbyNear.look(true); });
+  near.show('page', 'other-1', ['hello']);
+  check('the page sees what others show, but not what is its own', await page.waitForFunction(() => window.heard.some((e) => e.from === 'other-1' && e.parts.join() === 'hello') && window.heard.length === 1, null, { timeout: 5000 }).then(() => true, () => false), await page.evaluate(() => JSON.stringify(window.heard)));
+  near.show('page', '', null);
   /** Goes to the door and says who it is. `said` is what came back. */
   const guest = async () => {
     const said = [], ears = new Set(), wires = makeWires((e) => { for (const f of [...ears]) f(e); }), on = { heard: (d) => said.push(d), lost: () => said.push('lost') };
@@ -77,6 +88,7 @@ else {
   await page.evaluate(() => window.lobbyServer.stop());
   for (let i = 0; i < 50 && !one.said.includes('lost'); i++) await new Promise((r) => setTimeout(r, 30));
   check('when it is stopped, everybody hears of it', one.said.some((m) => m.n?.k === 'bye') && one.said.includes('lost') && await page.evaluate(() => window.lobbyServer.now()) === null);
+  check('and it is in no list any more', await listed(0), JSON.stringify(list.rooms)); list.close();
   await page.evaluate(() => window.lobbyServer.start({}));
   const last = await guest(), gone = app.waitForEvent('close').then(() => true);
   await app.evaluate(({ app: a }) => { setTimeout(() => a.quit(), 50); });

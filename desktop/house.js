@@ -7,8 +7,8 @@ const at = (file) => fileURLToPath(new URL(file, import.meta.url));
 /** What the picture says, in the language of whoever started it. */
 const WORDS = { room: 'Browsiege {code}', open: 'Open', stop: 'Stop the server', quit: 'Quit' };
 
-/** `tell` hears of every change: `{ code, people }`, or null when there is no server. */
-export function makeHouse({ tell, open, quit }) {
+/** `tell` hears of every change: `{ code, people }`, or null when there is no server. `near` gets what others in the network are to see of it. */
+export function makeHouse({ tell, near, open, quit }) {
   let child = null, now = null, tray = null, awake = 0, words = WORDS, starting = null;
   function draw() {
     if (!now) { tray?.destroy(); tray = null; return; }
@@ -28,10 +28,10 @@ export function makeHouse({ tell, open, quit }) {
       if (said && typeof said === 'object') words = Object.fromEntries(Object.entries(WORDS).map(([k, w]) => [k, typeof said[k] === 'string' ? said[k].slice(0, 80) : w]));
       if (now) { draw(); return now; }
       return (starting ??= new Promise((yes) => {
-        const c = child = utilityProcess.fork(at('server.js'), [], { serviceName: 'Browsiege server' });
+        const c = child = utilityProcess.fork(at('server.js'), [typeof said?.name === 'string' ? said.name.slice(0, 40) : ''], { serviceName: 'Browsiege server' });
         awake = powerSaveBlocker.start('prevent-app-suspension');
-        c.on('message', (m) => { if (m?.no) yes({ no: String(m.no) }); else if (typeof m?.code === 'string') { set({ code: m.code, people: Number(m.people) }); yes(now); } });
-        c.on('exit', () => { child = starting = null; powerSaveBlocker.stop(awake); yes({ no: 'offline' }); if (now) set(null); });
+        c.on('message', (m) => { if (m?.near) near(m.near.name, m.near.parts); else if (m?.no) yes({ no: String(m.no) }); else if (typeof m?.code === 'string') { set({ code: m.code, people: Number(m.people) }); yes(now); } });
+        c.on('exit', () => { child = starting = null; powerSaveBlocker.stop(awake); near('', null); yes({ no: 'offline' }); if (now) set(null); });
       }));
     },
     /** Those who are in it are told. */
