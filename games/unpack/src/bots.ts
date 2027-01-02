@@ -1,25 +1,21 @@
 // The computer's players. They see with eyes that look one way, hear steps and shots, tell their
 // team what they met, and act through the same Input as a person at the keyboard.
-import { Rng } from '../../../shared/engine';
-import { H, HOME, Point, SITES, Site, W, clear, coverAt, inside, map, siteAt, straight, wayTo } from './map';
+import { Rng, angDiff, fade, hear, lookOut, newMind, notice, reacts, remember, steady, stuck, turnTo, type Eyes, type Mind as Known } from '../../../shared/engine';
+import { HOME, Point, SITES, Site, along, clear, coverAt, ground, inside, map, siteAt, straight, wayTo } from './map';
 import type { Post } from './maps';
 import { Buy, DT, FIRST, GUNS, MAINS, PISTOLS, PRICES, QUIET, RULES, SKILLS, Skill, TossId, forSide, isToss } from './data';
 import { Input, Person, Sim, idle, throwAt } from './sim';
 import { hyp } from '../../../shared/content/hyp';
 
-interface Mind {
+/** What the engine keeps of one, whom it sees, what it remembers and how it aims, and what only this game needs. */
+export interface Mind extends Known {
   /** Way that is left, and where it ends. */
   path: Point[]; post: Post | null;
-  /** Whom this one sees, and for how long already. */
-  foe: number; seen: number;
-  /** Where an enemy was last known to be, and how long that is worth something. */
-  hint: Point | null; hintT: number;
-  yaw: number; pitch: number;
-  ex: number; ey: number;
   strafe: number; strafeT: number; burst: number;
   look: number; lookT: number;
-  stuck: number; px: number; pz: number;
-  wait: number; bought: boolean; zoom: boolean;
+  /** Seconds until it goes on. */
+  pause: number;
+  bought: boolean; zoom: boolean;
   /** Something to throw, where to, and how long it may take. */
   toss: { what: TossId; at: Point; t: number } | null;
   /** Seconds until it thinks of throwing again. */
@@ -34,7 +30,6 @@ const READY = { react: 0.85, err: 0.75, come: 1 };
 /** Seconds that the guards wait for each other before they go to a site under attack. */
 const GATHER = 10;
 
-const turn = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const toward = (x: number, z: number, x2: number, z2: number): number => Math.atan2(x2 - x, -(z2 - z));
 
 export class Bots {
@@ -89,8 +84,8 @@ export class Bots {
       const r = SITES[this.site];
       this.minds.set(p.id, {
         path: raid ? [...lane.map(([x, z]): Point => [x + rng.range(-0.6, 0.6), z + rng.range(-0.6, 0.6)]), [r.x + rng.range(0.7, r.w - 0.7), r.z + rng.range(0.7, r.d - 0.7)]] : [post![0]],
-        post, foe: -1, seen: 0, hint: null, hintT: 0, yaw: p.yaw, pitch: 0, ex: 0, ey: 0, strafe: 0, strafeT: 0, burst: 0,
-        look: 0, lookT: 0, stuck: 0, px: p.x, pz: p.z, wait: raid ? rng.range(1, 2.5) + (rng.next() < 0.3 ? 6 : 0) : rng.range(0, 0.4), bought: false, zoom: false, toss: null, calm: rng.range(2, 7), away: false,
+        ...newMind(p.yaw), px: p.x, py: p.z, post, strafe: 0, strafeT: 0, burst: 0,
+        look: 0, lookT: 0, pause: raid ? rng.range(1, 2.5) + (rng.next() < 0.3 ? 6 : 0) : rng.range(0, 0.4), bought: false, zoom: false, toss: null, calm: rng.range(2, 7), away: false,
       });
     }
   }
@@ -104,54 +99,48 @@ export class Bots {
           const m = this.minds.get(p.id);
           if (!m || p.team === from.team || p.hp <= 0 || hyp(p.x - from.x, p.z - from.z) > far) continue;
           // Through walls the direction is only roughly right.
-          const blur = clear(p.x, 1, p.z, from.x, 1, from.z) ? 0.4 : 1.6;
-          this.tell(m, from.x + this.rng.range(-blur, blur), from.z + this.rng.range(-blur, blur), 2.5);
+          hear(m, this.rng, from.x, from.z, clear(p.x, 1, p.z, from.x, 1, from.z) ? 0.4 : 1.6, 2.5);
         }
       } else if (e.t === 'hit' && e.by >= 0) {
         const m = this.minds.get(e.id), by = s.people[e.by];
-        if (m) this.tell(m, by.x, by.z, 3);
+        if (m) remember(m, by.x, by.z, 3);
       } else if (e.t === 'set') { this.alarm = e.site; this.gather = Math.max(this.gather, GATHER * 0.6); }
     }
   }
-  private tell(m: Mind, x: number, z: number, t: number): void { m.hint = [x, z]; m.hintT = Math.max(m.hintT, t); }
 
-  private sees(p: Person, o: Person, view: number): boolean {
-    const d = hyp(o.x - p.x, o.z - p.z);
-    if (d > (this.low.has(o.id) ? 13 : this.sight) || p.white > 0.5 || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
-    if (d > 1.6 && Math.abs(turn(toward(p.x, p.z, o.x, o.z) - p.yaw)) > view) return false;
-    const y = this.sim.eye(p);
-    return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
-  }
+  /** How they see each other: not through smoke, and the head or the legs are enough. */
+  private eyes: Eyes<Person> = {
+    feel: 1.6,
+    far: (p, o) => hyp(o.x - p.x, o.z - p.z),
+    toward: (p, o) => toward(p.x, p.z, o.x, o.z),
+    clear: (p, o) => {
+      if ((this.low.has(o.id) && hyp(o.x - p.x, o.z - p.z) > 13) || this.sim.smoked(p.x, p.z, o.x, o.z)) return false;
+      const y = this.sim.eye(p);
+      return clear(p.x, y, p.z, o.x, o.y + (o.duck ? 0.75 : 1.1), o.z) || clear(p.x, y, p.z, o.x, o.y + 0.5, o.z);
+    },
+  };
+  /** What one of them has in mind, for the picture of it. */
+  mind(id: number): Mind | undefined { return this.minds.get(id); }
 
   private one(p: Person): Input {
     const { sim, rng } = this, s = sim.s, m = this.minds.get(p.id)!, k = this.skill(p), i = idle(m.yaw);
     if (s.phase === 'buy') { i.buy = this.shop(p, m); return i; }
     const raid = sim.side(p) === 'raid', b = s.bomb;
-    m.hintT -= DT;
+    fade(m, DT);
 
     // Whom it sees. Looking around is spread over the ticks, because it costs most.
     if ((sim.tick + p.id) % 6 === 0) {
-      let best = -1, near = Infinity;
-      for (const o of s.people) {
-        if (o.hp <= 0 || o.team === p.team || !this.sees(p, o, k.view)) continue;
-        const d = hyp(o.x - p.x, o.z - p.z) * (o.id === m.foe ? 0.7 : 1);
-        if (d < near) { near = d; best = o.id; }
-      }
-      if (best !== m.foe) {
-        m.foe = best;
-        // It takes less time to react to somebody who was expected there.
-        // And whoever stands at a post has the sights on the way in already.
-        const ready = (!m.path.length && !!m.post) || this.waits(p, m, raid);
-        m.seen = best < 0 ? 0 : ready ? k.react * (raid ? READY.react : 1 - (1 - READY.react) * map.calm) : m.hintT > 0 || (!raid && this.alarm) ? k.react * 0.35 : 0;
-        const wild = k.err * (ready ? READY.err * (raid ? 1 : map.calm) : !raid && this.alarm ? READY.come : 2.2);
-        m.ex = rng.range(-wild, wild);
-        m.ey = rng.range(-wild, wild) * 0.6;
-      }
-      if (best >= 0) {
-        const o = s.people[best];
-        this.tell(m, o.x, o.z, 3);
+      const o = p.white > 0.5 ? null : lookOut(m, { view: k.view, far: this.sight }, p, s.people.filter((q) => q.hp > 0 && q.team !== p.team), this.eyes);
+      // It takes less time to react to somebody who was expected there.
+      // And whoever stands at a post has the sights on the way in already.
+      const ready = (!m.path.length && !!m.post) || this.waits(p, m, raid);
+      notice(m, k, rng, o ? o.id : -1,
+        ready ? (raid ? READY.react : 1 - (1 - READY.react) * map.calm) : m.hintT > 0 || (!raid && this.alarm) ? 0.35 : 0,
+        ready ? READY.err * (raid ? 1 : map.calm) : !raid && this.alarm ? READY.come : 2.2);
+      if (o) {
+        remember(m, o.x, o.z, 3);
         // One call tells the team.
-        for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && hyp(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) this.tell(n, o.x, o.z, 1.5); }
+        for (const q of s.people) if (q.team === p.team && q.id !== p.id && q.hp > 0 && hyp(q.x - o.x, q.z - o.z) < 14) { const n = this.minds.get(q.id); if (n && n.hintT <= 0) remember(n, o.x, o.z, 1.5); }
         if (!raid && !this.alarm && b.state !== 'set') { const at = this.near(o.x, o.z); if (at && s.people.filter((q) => q.hp > 0 && q.team !== p.team && this.near(q.x, q.z) === at).length > 1) { this.alarm = at; this.gather = GATHER; } }
       }
     }
@@ -162,27 +151,24 @@ export class Bots {
     const throwing = this.throws(p, m, i, raid, !!foe, work);
     const goal = m.path[0];
     let ahead: Point | null = null;
-    if (goal && m.wait <= 0 && !this.waits(p, m, raid)) ahead = this.steer(p, m, goal);
-    m.wait -= DT;
+    if (goal && m.pause <= 0 && !this.waits(p, m, raid)) ahead = this.steer(p, m, goal);
+    m.pause -= DT;
 
     let want = m.yaw, tilt = 0;
     const g = GUNS[p.hand], ammo = p.ammo[p.hand];
     if (foe) {
-      m.seen += DT;
       const dx = foe.x - p.x, dz = foe.z - p.z, d = hyp(dx, dz);
       // The error shrinks while it keeps the enemy in view, and comes back when that one moves.
-      const calm = 1 - DT * 2.6;
-      m.ex = m.ex * calm + rng.range(-1, 1) * k.err * (0.12 + 0.05 * hyp(foe.vx, foe.vz));
-      m.ey = m.ey * calm + rng.range(-1, 1) * k.err * 0.09;
+      steady(m, k, rng, DT, hyp(foe.vx, foe.vz));
       const chest = p.hand === 'loadBeam' || g.pellets ? 0.52 : 0.55;
       const hy = clear(p.x, sim.eye(p), p.z, foe.x, foe.y + 0.55, foe.z) ? chest : 1.05;
       want = toward(p.x, p.z, foe.x, foe.z) + m.ex;
       tilt = Math.atan2(foe.y + hy * (foe.duck ? 0.7 : 1) - sim.eye(p), d) + m.ey - p.kick * 0.75;
-      const off = Math.abs(turn(want - m.yaw));
+      const off = Math.abs(angDiff(want, m.yaw));
       if (((p.hand === 'hammer' && d > 2) || isToss(p.hand)) && !throwing) i.slot = p.main ? 1 : 2;
       m.burst -= DT;
       if (m.burst < -0.35 - d * 0.012) m.burst = d < 6 ? 1.2 : d < 13 ? 0.45 : 0.24;
-      if (m.seen > k.react && !isToss(p.hand) && off < 0.05 + 0.35 / Math.max(1, d) && !work) {
+      if (reacts(m, k) && !isToss(p.hand) && off < 0.05 + 0.35 / Math.max(1, d) && !work) {
         // Guns that are not automatic need the button let go in between.
         i.fire = g.auto ? m.burst > 0 : sim.tick % (d > 12 ? 20 : 13) < 3;
         if (g.charge || g.alt === 'burst') i.fire = sim.tick % 4 === 0;
@@ -222,12 +208,11 @@ export class Bots {
       tilt = throwAt(d, true, sim.eye(p));
       i.mx = i.mz = 0;
       i.hold = q.what;
-      i.fire = p.hand === q.what && p.cd <= 0 && !p.held && Math.abs(turn(want - m.yaw)) < 0.05 && Math.abs(m.pitch - tilt) < 0.06;
+      i.fire = p.hand === q.what && p.cd <= 0 && !p.held && Math.abs(angDiff(want, m.yaw)) < 0.05 && Math.abs(m.pitch - tilt) < 0.06;
       if (i.fire) { m.toss = null; m.calm = rng.range(4, 9); }
     }
 
-    const step = k.turn * DT, diff = turn(want - m.yaw);
-    m.yaw = turn(m.yaw + Math.max(-step, Math.min(step, diff * (foe ? 0.22 : 0.12))));
+    m.yaw = turnTo(m.yaw, want, k.turn * DT, foe ? 0.22 : 0.12);
     m.pitch += (tilt - m.pitch) * 0.2;
     i.yaw = m.yaw;
     i.pitch = m.pitch;
@@ -238,7 +223,7 @@ export class Bots {
   private waits(p: Person, m: Mind, raid: boolean): boolean {
     if (raid || !this.alarm || this.gather <= 0 || !m.path.length || this.near(p.x, p.z) === this.alarm) return false;
     const r = SITES[this.alarm];
-    return wayTo(r.x + r.w / 2, r.z + r.d / 2)[cell(p)] < 20;
+    return along(wayTo(r.x + r.w / 2, r.z + r.d / 2), p.x, p.z) < 20;
   }
   private glance(m: Mind, wide: number): number {
     m.lookT -= DT;
@@ -259,7 +244,7 @@ export class Bots {
   private errand(p: Person, m: Mind, i: Input, raid: boolean, foe: boolean): boolean {
     const { sim, rng } = this, s = sim.s, b = s.bomb;
     if (s.phase !== 'live') return false;
-    const to = (x: number, z: number): void => { m.path = [[x, z]]; m.wait = 0; };
+    const to = (x: number, z: number): void => { m.path = [[x, z]]; m.pause = 0; };
     const goal = m.path.at(-1);
     if (raid) {
       if (b.state === 'held' && b.by === p.id) {
@@ -268,9 +253,9 @@ export class Bots {
           if (coverAt(Math.floor(p.x), Math.floor(p.z)) === 0) { i.use = true; return true; }
         }
         // Late in the round there is no more waiting.
-        if (s.t < 30) m.wait = 0;
+        if (s.t < 30) m.pause = 0;
       } else if (b.state === 'down') {
-        const first = sim.alive('raid').sort((x, y) => wayTo(b.x, b.z)[cell(x)] - wayTo(b.x, b.z)[cell(y)])[0];
+        const way = wayTo(b.x, b.z), first = sim.alive('raid').sort((x, y) => along(way, x.x, x.z) - along(way, y.x, y.z))[0];
         if (first === p && (!goal || goal[0] !== b.x)) to(b.x, b.z);
       } else if (b.state === 'held' && !m.path.length && !siteAt(s.people[b.by].x, s.people[b.by].z) && (this.sim.tick + p.id * 7) % 240 === 0) {
         // The new carrier needs a way, the others look around.
@@ -305,7 +290,7 @@ export class Bots {
       const [spot, look] = rng.pick(map.hold[this.alarm]);
       m.post = [s.people.length > 10 ? this.beside(spot) : spot, look];
       to(m.post[0][0], m.post[0][1]);
-      m.wait = rng.range(0.4, 1.4);
+      m.pause = rng.range(0.4, 1.4);
     }
     // A pin on the way in, once it stands at its post.
     if (!m.path.length && p.bag.pinMine > 0 && !foe && p.hand !== 'pinMine' && !m.toss) i.hold = 'pinMine';
@@ -352,30 +337,11 @@ export class Bots {
     }
     // Standing in front of something: a step aside.
     if ((this.sim.tick + p.id) % 30 === 0) {
-      m.stuck = hyp(p.x - m.px, p.z - m.pz) < 0.25 ? m.stuck + 1 : 0;
-      m.px = p.x;
-      m.pz = p.z;
-      if (m.stuck > 6 && m.path.length === 1 && this.sim.s.bomb.state !== 'set') { m.path = []; m.stuck = 0; return null; }
+      if (stuck(m, p.x, p.z, 0.25) > 6 && m.path.length === 1 && this.sim.s.bomb.state !== 'set') { m.path = []; m.stuck = 0; return null; }
     }
     if (m.stuck > 1) return [p.x + Math.cos(p.id + m.stuck * 2.4) * 2, p.z + Math.sin(p.id + m.stuck * 2.4) * 2];
     if (straight(p.x, p.z, goal[0], goal[1])) return goal;
-    const f = wayTo(goal[0], goal[1]);
-    let x = Math.floor(p.x), z = Math.floor(p.z), best: Point | null = null;
-    // Follows the field for some cells and heads for the last one in a straight line from here.
-    for (let n = 0; n < 9; n++) {
-      let low = f[z * W + x], nx = x, nz = z;
-      if (!isFinite(low)) low = 1e9;
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const cx = x + a, cz = z + b;
-        if (cx < 0 || cz < 0 || cx >= W || cz >= H || f[cz * W + cx] >= low || (a && b && (coverAt(x, cz) > 0 || coverAt(cx, z) > 0))) continue;
-        low = f[cz * W + cx]; nx = cx; nz = cz;
-      }
-      if (nx === x && nz === z) break;
-      x = nx; z = nz;
-      if (best && !straight(p.x, p.z, x + 0.5, z + 0.5)) break;
-      best = [x + 0.5, z + 0.5];
-    }
-    return best;
+    return ground.next(wayTo(goal[0], goal[1]), p.x, p.z);
   }
 
   /** One thing at a time, some ticks apart. Saves when the money is short. */
@@ -404,4 +370,3 @@ export class Bots {
     return undefined;
   }
 }
-const cell = (p: Person): number => Math.floor(p.z) * W + Math.floor(p.x);

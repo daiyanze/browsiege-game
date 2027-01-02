@@ -4,7 +4,7 @@ import { mods, ruled } from '../../../shared/mods';
 import samples from 'mods:unpack';
 import '../../../shared/content/saving';
 import sheetUrl from 'virtual:team';
-import { Choice, Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power } from '../../../shared/engine';
+import { Choice, Loop, Menu, Notice, Thumbs, keep, kept, onPress, picture as power, showMind } from '../../../shared/engine';
 import { hands as inputs } from '../../../shared/content/inputs';
 import { gameMenu, type GameMenu } from '../../../shared/content/menu';
 import { gameSettings } from '../../../shared/content/settings';
@@ -14,7 +14,7 @@ import { Drops, Pay } from '../../../shared/content/pay';
 import { S, SHELF, T, forPad, forTouch, heroName } from './words';
 import { Bots } from './bots';
 import { BODY, Buy, GUNS, GunId, HZ, LENGTHS, Length, Level, RULES, SHELVES, SIZES, SKILLS, TOSSES, forSide, isToss } from './data';
-import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, isWall, loadMap, siteAt } from './map';
+import { COVER, H, HOME, MAPS, MapId, SITES, W, cast, clear, ground, isWall, loadMap, siteAt } from './map';
 import { Event, Input, Person, Side, Sim, idle, throwAt } from './sim';
 import { FRAME, TEAM_COLOR, canvas, picture } from './paint';
 import { Look, View } from './view';
@@ -784,6 +784,8 @@ function stock(own: Person): void {
 }
 const text2 = (id: string, v: string): void => { $(id).textContent = v; };
 
+/** With `?minds` behind the address the small map shows what the computer's players see, where they go and where they believe somebody to be. For us, and only alone. */
+const MINDS = new URLSearchParams(location.search).has('minds');
 /** The map without anybody on it, drawn once. */
 let plan: HTMLCanvasElement | null = null;
 const spotted = new Map<number, number>();
@@ -817,6 +819,14 @@ function radar(p: Person): void {
   for (const q of s.people) if (q.team === us() && q.hp > 0 && q !== p) dot(q.x, q.z, '#6fb4ff');
   const b = s.bomb, knows = sim.side(me()) === 'raid' || b.state === 'set';
   if (knows && (b.state === 'down' || b.state === 'set' || b.state === 'held')) { c.fillStyle = '#ffcf4d'; c.fillRect(b.x * k - (b.state === 'held' ? 4 : 8), y0 + b.z * k - (b.state === 'held' ? 14 : 6), b.state === 'held' ? 8 : 16, b.state === 'held' ? 6 : 12); }
+  if (MINDS && !live) {
+    c.save(); c.translate(0, y0); c.scale(k, k);
+    for (const q of s.people) {
+      const m = q.hp > 0 && (q.id !== ME || auto) ? bots.mind(q.id) : undefined;
+      if (m) showMind(c, m, { x: q.x, y: q.z }, { w: { ...SKILLS[q.team === 0 ? 'normal' : chosen.level], far: bots.sight }, walls: ground, under: 1, path: m.path, turn: -Math.PI / 2, color: TEAM_COLOR[q.team === us() ? 0 : 1] });
+    }
+    c.restore();
+  }
   const a = watched === ME ? yaw : p.yaw;
   c.save();
   c.translate(p.x * k, y0 + p.z * k);

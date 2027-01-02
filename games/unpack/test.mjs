@@ -12,13 +12,13 @@ const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok
 
 if (!only || only === 'rules') {
   const res = await build({ stdin: { contents: ['sim', 'bots', 'data', 'map'].map((f) => `export * from './games/unpack/src/${f}';`).join(''), resolveDir: '.', loader: 'ts' }, bundle: true, format: 'esm', write: false });
-  const { Sim, Bots, idle, HZ, wayTo, coverAt, clear, RULES, PRICES, GUNS, MAINS, PISTOLS, SHELVES, forSide, throwAt, MAPS, loadMap, inside } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
+  const { Sim, Bots, idle, HZ, wayTo, along, coverAt, clear, RULES, PRICES, GUNS, MAINS, PISTOLS, SHELVES, forSide, throwAt, MAPS, loadMap, inside } = await import('data:text/javascript;base64,' + Buffer.from(res.outputFiles[0].contents).toString('base64'));
   // Each map: everything can be reached, the computer's players know real places, and it can be played.
   for (const id of Object.keys(MAPS)) {
     const m = MAPS[id], sim = new Sim(5, 'short', 'raid', {}, 36, 16, id), all = sim.s.people, wrong = [];
     const mid = (r) => [r.x + r.w / 2, r.z + r.d / 2], open = ([x, z]) => coverAt(Math.floor(x), Math.floor(z)) === 0;
-    const f = wayTo(all[0].x, all[0].z), far = ([x, z]) => f[Math.floor(z) * m.w + Math.floor(x)];
-    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (coverAt(x, z) === 0 && !isFinite(f[z * m.w + x])) wrong.push(`cell ${x},${z} cut off`);
+    const f = wayTo(all[0].x, all[0].z), far = ([x, z]) => along(f, x, z);
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) if (coverAt(x, z) === 0 && !isFinite(along(f, x, z))) wrong.push(`cell ${x},${z} cut off`);
     for (const p of all) if (!isFinite(far([p.x, p.z])) || !sim.shop(p)) wrong.push(`start ${p.x},${p.z}`);
     for (const a of all) for (const b of all) if (a.team < b.team && clear(a.x, 1.2, a.z, b.x, 1.2, b.z)) wrong.push(`start ${a.x},${a.z} sees ${b.x},${b.z}`);
     for (const s of ['A', 'B']) {
@@ -56,11 +56,11 @@ if (!only || only === 'rules') {
   const at = (a, b, h, more = {}) => ({ ...idle(Math.atan2(b.x - a.x, -(b.z - a.z))), pitch: Math.atan2(h - 1.05, Math.hypot(b.x - a.x, b.z - a.z)), ...more });
 
   {
-    const reach = (from, to) => isFinite(wayTo(to.x + to.w / 2, to.z + to.d / 2)[Math.floor(from.z + from.d / 2) * W + Math.floor(from.x + from.w / 2)]);
+    const reach = (from, to) => isFinite(along(wayTo(to.x + to.w / 2, to.z + to.d / 2), from.x + from.w / 2, from.z + from.d / 2));
     check('both sides can walk to both sites', Object.values(MAPS.shop.home).every((h) => Object.values(MAPS.shop.sites).every((s) => reach(h, s))));
     let open = 0, closed = 0;
     const f = wayTo(22, 28);
-    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (coverAt(x, z) === 0) { open++; if (!isFinite(f[z * W + x])) closed++; }
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (coverAt(x, z) === 0) { open++; if (!isFinite(along(f, x, z))) closed++; }
     check('no open cell is cut off', open > 300 && closed === 0, `${open} cells`);
     check('walls stop the view, the middle does not', !clear(22, 1, 3, 38, 1, 20) && clear(19.5, 1.05, 25, 19.5, 1.05, 14));
     const { people } = new Sim(1, 'short', 'raid', {}, 36, 16).s;
@@ -296,6 +296,24 @@ for (const look of ['eyes', 'above']) {
   check(`${look}: no errors`, !errors.length, errors.join(' | '));
   await browser.close();
 }
+if (!only || only === 'minds') {
+  // What the computer's players see is on the small map, but only for whoever asks.
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }), red = {};
+  for (const ask of ['', '?minds']) {
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    await page.goto('file://' + resolve('dist/unpack/index.html') + ask);
+    red[ask] = await page.evaluate(() => {
+      unpack.begin(); unpack.film(60 * 21); for (let i = 0; i < 4; i++) unpack.tick(0.05);
+      const d = document.querySelector('#radar').getContext('2d').getImageData(0, 0, 400, 296).data; let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 10 && d[i + 1] < 110) n++;
+      return n;
+    });
+    await page.close();
+  }
+  check('the small map shows what the computers see, with ?minds only', red['?minds'] > 1500 && red[''] < 1000, JSON.stringify(red));
+  await browser.close();
+}
+
 if (!only || only === 'touch') {
   // With two thumbs, on a phone lying on its side and then upright.
   const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
