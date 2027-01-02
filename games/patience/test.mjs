@@ -371,6 +371,9 @@ if (part('keys')) {
 
 if (part('pad')) {
   const { page, now, set, extra: pad, shot, done } = await open({ viewport: { width: 1280, height: 800 } }, (p) => plug(p, 'xbox'));
+  // In a game that has nothing to send home by itself that line is left out of the settings. It once hung the page.
+  const odd = []; for (let i = 0; i < GAMES.length; i++) { await page.evaluate((i) => document.querySelectorAll('#games button')[i].click(), i); await pad.press('view'); if (await page.isHidden('#settings') || await page.isVisible('#m-auto') !== !!GAMES[i].safe) odd.push(GAMES[i].id); await pad.press('view'); }
+  check('pad: the settings open in every game', !odd.length && await page.isHidden('#settings'), odd.join()); await page.evaluate(() => localStorage.clear()); await page.evaluate(() => document.querySelector('#games button').click()); await page.reload(); await page.waitForTimeout(300);
   await pad.press('down'); check('pad: the words name its buttons', /^[XY]$/.test(await page.getAttribute('#title [data-opens=guide]', 'data-mn-hint')));
   await pad.press('south'); check('pad: goes on to the match', await page.isVisible('#levels')); await page.evaluate(() => document.querySelector('#start').focus()); await pad.press('south'); check('pad: begins', (await now()).page === 'game');
   await set('freecell', small); await pad.press('south'); check('pad: sends a card', (await now()).s.p[1].length === 2);
