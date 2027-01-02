@@ -1,7 +1,9 @@
 // The computer that plays chess. It counts positions, never seconds: the same position, skill and seed give the same move on every
 // device, which playing together and `bun run auto` need.
-import { Mind, PRICE } from './mind';
-import { Board, Game, HILL, HOUSE, PLAIN, bare, type Move, type Side } from './rules';
+import * as plain from './mind';
+import { WASM } from './mind.wasm';
+import { Board, Game, HOUSE, PLAIN, type Move } from './rules';
+import { PLACES, W } from './weights';
 
 export interface Skill {
   /** How many moves it looks ahead at most, and how many positions it looks at. */
@@ -17,191 +19,78 @@ export const SKILLS: readonly Skill[] = [
   { deep: 1, nodes: 3000, blur: 130, slip: 0.25, book: false },
   { deep: 5, nodes: 40000, blur: 10, slip: 0, book: true },
   { deep: 40, nodes: 250000, blur: 0, slip: 0, book: true },
-  { deep: 40, nodes: 1000000, blur: 0, slip: 0, book: true },
+  { deep: 40, nodes: 1800000, blur: 0, slip: 0, book: true },
 ];
 
 // ---- looking ahead --------------------------------------------------------------------------------------
-const MATE = 30000, FAR = 64, BITS = 19, WIDE = 256;
-/** What has been found out about positions: which move was best, and how good it was at least, at most or exactly. */
-const table = { low: new Int32Array(1 << BITS), high: new Int32Array(1 << BITS), move: new Int32Array(1 << BITS), score: new Int16Array(1 << BITS), kind: new Int8Array(1 << BITS), deep: new Int8Array(1 << BITS) };
-/** How much less far one looks at a move the later it stands in the list. */
-const LESS = new Uint8Array(64 * 64);
-for (let d = 1; d < 64; d++) for (let n = 1; n < 64; n++) LESS[d * 64 + n] = Math.max(0, Math.floor(0.6 + (Math.log(d) * Math.log(n)) / 2.1));
-const lists = Array.from({ length: FAR + 40 }, () => new Int32Array(WIDE)), ranks = Array.from({ length: FAR + 40 }, () => new Int32Array(WIDE));
+const MATE = 30000;
+/** What mind.ts can do, as WebAssembly or as it stands. There a yes is 1. */
+type Ahead = { [K in keyof typeof plain]: (...n: number[]) => number };
+function ready(f: Ahead): Ahead {
+  PLACES.forEach((v, i) => f.places(i, v)); W.forEach((v, i) => f.weigh(i, v));
+  // How much less far one looks at a move the later it stands in the list.
+  for (let d = 1; d < 64; d++) for (let n = 1; n < 64; n++) f.less(d * 64 + n, Math.max(0, Math.floor(0.6 + (Math.log(d) * Math.log(n)) / 2.1)));
+  f.init();
+  return f;
+}
+const made: { wasm?: Ahead | null; plain?: Ahead } = {};
+/** Nearly every browser takes the quick one. Very old ones, iPhones in lockdown mode and pages with strict rules do not, and get the other. */
+function quick(): Ahead | null {
+  if (made.wasm === undefined) try { made.wasm = ready(new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.from(atob(WASM), (c) => c.charCodeAt(0)))).exports as Ahead); } catch { made.wasm = null; }
+  return made.wasm;
+}
+/** Which of the two is used, for the tests: `no` turns WebAssembly off. */
+export const mind = { no: false, get wasm() { return !this.no && !!quick(); } };
+/** The one in use, with the rules as they are now. */
+export function ahead(): Ahead {
+  const f = (!mind.no && quick()) || (made.plain ??= ready(plain as unknown as Ahead));
+  f.house(HOUSE.fifty, +HOUSE.double, +HOUSE.hill, HOUSE.checks);
+  for (const p of HOUSE.promote) f.promotes(p);
+  return f;
+}
+/** Puts a position on its board. */
+export function put(f: Ahead, b: Board): void {
+  f.clear();
+  for (let s = 0; s < 64; s++) if (b.at[s]) f.put(s, b.at[s]);
+  f.gave(b.checks[0], b.checks[1]);
+  f.state(b.turn, b.rights, b.over, b.quiet);
+}
 
 export class Search {
-  nodes = 0;
-  private b = new Mind();
-  /** Sums of the positions before this one. */
-  private way = new Int32Array(1 << 12);
-  private gone = 0;
-  private good = new Int32Array(2 * (FAR + 40));
-  /** What was good after a move: by the piece that moved and where it went. */
-  private reply = new Int32Array(13 * 64);
-  private moved = new Int32Array(FAR + 41);
-  private stands = new Int32Array(FAR + 41);
-  private past = new Int32Array(13 * 64);
-  constructor(private most: number, before: readonly string[]) {
-    for (const f of before.slice(-200)) this.way[this.gone++] = this.b.take(Board.read(f)).low32;
-    table.kind.fill(0);
-  }
-  /** Puts the best of the rest next. */
-  private next(list: Int32Array, rank: Int32Array, i: number, n: number): number {
-    let j = i;
-    for (let k = i + 1; k < n; k++) if (rank[k] > rank[j]) j = k;
-    const m = list[j], r = rank[j];
-    list[j] = list[i]; rank[j] = rank[i]; list[i] = m; rank[i] = r;
-    return m;
-  }
-  private won(): boolean { const { b } = this, w = b.turn ^ 1; return (HOUSE.hill && HILL.includes(b.kings[w])) || (HOUSE.checks > 0 && b.checks[w] >= HOUSE.checks); }
-  /** Only what takes, until it is quiet. Out of a check everything. */
-  private calm(low: number, high: number, ply: number, check: boolean): number {
-    this.nodes++;
-    const { b } = this;
-    if ((HOUSE.hill || HOUSE.checks) && this.won()) return ply - MATE;
-    if (ply >= FAR + 30) return b.value();
-    let top = ply - MATE, now = 0;
-    if (!check) { top = now = b.value(); if (now >= high) return now; if (now > low) low = now; }
-    const list = lists[ply], rank = ranks[ply], n = b.list(list, !check), { at } = b;
-    for (let i = 0; i < n; i++) { const m = list[i], t = Math.abs(at[(m >> 6) & 63]), p = at[m & 63]; rank[i] = t || m >> 12 ? (1 << 20) + PRICE[t] * 8 + (m >> 12) * 800 - Math.abs(p) : this.past[(p + 6) * 64 + ((m >> 6) & 63)] >> 4; }
-    for (let i = 0; i < n; i++) {
-      const m = this.next(list, rank, i, n), t = Math.abs(at[(m >> 6) & 63]);
-      if (!check) { if (now + PRICE[t] + (m >> 12 ? 900 : 0) + 180 < low && b.phase > 4) continue; if (t < Math.abs(at[m & 63]) && b.trade(m) < 0) continue; }
-      if (!b.make(m, check)) continue;
-      const c = b.hit(b.kings[b.turn], (b.turn ^ 1) as Side);
-      if (c && HOUSE.checks) b.checks[b.turn ^ 1]++;
-      const v = -this.calm(-high, -low, ply + 1, c);
-      b.undo(m);
-      if (v > top) { top = v; if (v > low) { low = v; if (v >= high) return v; } }
-    }
-    return top;
-  }
-  private look(deep: number, low: number, high: number, ply: number, check: boolean, still = true): number {
-    if (this.nodes > this.most) return 0;
-    const { b, way } = this;
-    if ((HOUSE.hill || HOUSE.checks) && this.won()) return ply - MATE;
-    const key = b.low32;
-    if (b.quiet >= HOUSE.fifty * 2 || (!HOUSE.hill && !HOUSE.checks && b.phase < 3 && bare(b))) return 0;
-    // Once before is enough: who can repeat it once can do it again.
-    for (let i = this.gone - 2, n = b.quiet; i >= 0 && n > 0; i -= 2, n -= 2) if (way[i] === key) return 0;
-    // Nobody wins faster than right now.
-    if (low < ply - MATE) low = ply - MATE;
-    if (high > MATE - ply - 1) high = MATE - ply - 1;
-    if (low >= high) return low;
-    if (check) deep++;
-    if (deep <= 0 || ply >= FAR) return this.calm(low, high, ply, check);
-    this.nodes++;
-    const i = key & ((1 << BITS) - 1), high2 = b.high32, met = table.kind[i] && table.low[i] === key && table.high[i] === high2, narrow = high - low === 1;
-    let best = 0, top = -MATE * 2;
-    if (met) {
-      best = table.move[i];
-      let v = table.score[i];
-      if (v > MATE - 500) v -= ply; else if (v < 500 - MATE) v += ply;
-      if (narrow && table.deep[i] >= deep && (table.kind[i] === 3 || (table.kind[i] === 1 ? v >= high : v <= low))) return v;
-    }
-    const now = check ? -MATE : b.value(), plain = Math.abs(high) < MATE - 500, better = !check && ply > 1 && now > this.stands[ply - 2];
-    this.stands[ply] = now;
-    if (narrow && !check && plain && !HOUSE.hill) {
-      // So far ahead that a few quiet moves will not change it.
-      if (deep < 7 && now - (better ? 65 : 85) * deep >= high) return now;
-      // So far behind that only taking something could help.
-      if (deep < 3 && now + 220 * deep < low) { const v = this.calm(low, high, ply, false); if (v <= low) return v; }
-      // To let the other side move twice and still be better means that this is good enough. Not where only pawns are left.
-      if (still && deep > 2 && b.phase > 2 && now >= high) {
-        b.pass(); way[this.gone++] = key; this.moved[ply] = 0;
-        const v = -this.look(deep - 3 - (deep >> 2) - Math.min(2, Math.floor((now - high) / 200)), -high, 1 - high, ply + 1, false, false);
-        this.gone--; b.unpass();
-        if (this.nodes > this.most) return 0;
-        if (v >= high) return v > MATE - 500 ? high : v;
-      }
-    }
-    if (!best && deep > 3) deep--;
-    const list = lists[ply], rank = ranks[ply], n = b.list(list, false), start = low, { at } = b, last = ply ? this.moved[ply - 1] : 0, answer = this.reply[last], g0 = this.good[ply * 2], g1 = this.good[ply * 2 + 1];
-    for (let j = 0; j < n; j++) {
-      const m = list[j], t = Math.abs(at[(m >> 6) & 63]), p = at[m & 63];
-      rank[j] = m === best ? 1 << 30 : t || m >> 12 ? (t >= Math.abs(p) || b.trade(m) >= 0 ? 1 << 28 : -(1 << 28)) + PRICE[t] * 8 + (m >> 12) * 800 - Math.abs(p) : m === g0 ? (1 << 27) + 2 : m === g1 ? (1 << 27) + 1 : m === answer ? 1 << 27 : this.past[(p + 6) * 64 + ((m >> 6) & 63)];
-    }
-    way[this.gone++] = key;
-    let seen = 0, done = 0;
-    for (let j = 0; j < n; j++) {
-      const m = this.next(list, rank, j, n), quiet = !at[(m >> 6) & 63] && !(m >> 12), r = rank[j], who = (at[m & 63] + 6) * 64 + ((m >> 6) & 63);
-      // Late and quiet with little left to look: hardly ever the best.
-      if (narrow && !check && plain && seen && top > 500 - MATE) {
-        if (quiet && r < 1 << 26 && deep < 8) { if (seen > (better ? 4 : 2) + deep * deep || (deep < 6 && now + 90 + 90 * deep < low)) continue; if (deep < 4 && b.trade(m) < -40 * deep) continue; } else if (!quiet && r < 0 && deep < 5 && b.trade(m) < -100 * deep) continue;
-      }
-      if (!b.make(m, check)) continue;
-      seen++;
-      const c = b.hit(b.kings[b.turn], (b.turn ^ 1) as Side);
-      if (c && HOUSE.checks) b.checks[b.turn ^ 1]++;
-      this.moved[ply] = who;
-      let v: number;
-      if (seen === 1) v = -this.look(deep - 1, -high, -low, ply + 1, c);
-      else {
-        let less = 0;
-        if (deep > 2 && seen > 2 && !check && (quiet || r < 0)) { less = LESS[Math.min(63, deep) * 64 + Math.min(63, seen)] + +narrow - +better - +c; if (r >= 1 << 26) less--; else if (quiet) less -= Math.max(-2, Math.min(2, Math.trunc(r / 6000))); less = Math.max(0, Math.min(deep - 2, less)); }
-        v = -this.look(deep - 1 - less, -low - 1, -low, ply + 1, c);
-        if (less && v > low) v = -this.look(deep - 1, -low - 1, -low, ply + 1, c);
-        if (v > low && v < high) v = -this.look(deep - 1, -high, -low, ply + 1, c);
-      }
-      b.undo(m);
-      if (this.nodes > this.most) { this.gone--; return 0; }
-      if (v > top) { top = v; if (v > low || !best) best = m; }
-      if (v > low) low = v;
-      if (low >= high) {
-        if (quiet) {
-          if (g0 !== m) { this.good[ply * 2 + 1] = g0; this.good[ply * 2] = m; }
-          this.reply[last] = m;
-          const gain = Math.min(1600, deep * deep * 16), { past } = this;
-          past[who] += gain - Math.trunc((past[who] * gain) / 16384);
-          // And what was tried before it was not good.
-          for (let q = 0; q < done; q++) { const o = this.tried[ply * 64 + q]; past[o] -= gain + Math.trunc((past[o] * gain) / 16384); }
-        }
-        break;
-      }
-      if (quiet && done < 64) this.tried[ply * 64 + done++] = who;
-    }
-    this.gone--;
-    if (!seen) return check ? ply - MATE : 0;
-    if (!met || table.deep[i] <= deep + 3 || top > start) {
-      table.low[i] = key; table.high[i] = high2; table.move[i] = best; table.deep[i] = deep;
-      table.score[i] = top > MATE - 500 ? top + ply : top < 500 - MATE ? top - ply : top;
-      table.kind[i] = top >= high ? 1 : top <= start ? 2 : 3;
-    }
-    return top;
-  }
-  private tried = new Int32Array((FAR + 41) * 64);
+  readonly f = ahead();
+  /** How many moves ahead it has seen everything. */
+  depth = 0;
+  constructor(private most: number, before: readonly string[]) { this.f.fresh(most); for (const t of before.slice(-200)) { put(this.f, Board.read(t)); this.f.push(); } }
+  get nodes(): number { return this.f.seen(); }
   /** Every move with what it is worth, the best first. Looks one move further each time until it has seen enough. */
   root(g: Game, deep: number, wide: number): { m: Move; v: number }[] {
-    const b = this.b.take(g.board), check = b.check();
+    const { f, most } = this;
+    put(f, g.board);
     let list = g.moves().map((m) => ({ m, v: 0 }));
-    this.stands[0] = check ? -MATE : b.value();
+    f.begin(f.check() ? -MATE : f.value());
     for (let d = 1; d <= deep; d++) {
       const next: { m: Move; v: number }[] = [];
       let top = -MATE * 2;
-      this.way[this.gone++] = b.low32;
+      f.push();
       for (const { m } of list) {
-        this.moved[0] = (b.at[m & 63] + 6) * 64 + ((m >> 6) & 63);
-        b.make(m, true);
-        const c = b.check(), floor = Math.max(-MATE * 2, top - wide);
-        if (c && HOUSE.checks) b.checks[b.turn ^ 1]++;
+        const c = f.go(m), floor = Math.max(-MATE * 2, top - wide);
         // Worse than the best by more than `wide` is all one needs to know of most of them.
-        let v = next.length ? -this.look(d - 1, -floor - 1, -floor, 1, c) : -this.look(d - 1, -MATE * 2, MATE * 2, 1, c);
-        if (next.length && v > floor) v = -this.look(d - 1, -MATE * 2, -floor, 1, c);
-        b.undo(m);
-        if (this.nodes > this.most) break;
+        let v = next.length ? -f.look(d - 1, -floor - 1, -floor, 1, c, 1) : -f.look(d - 1, -MATE * 2, MATE * 2, 1, c, 1);
+        if (next.length && v > floor) v = -f.look(d - 1, -MATE * 2, -floor, 1, c, 1);
+        f.undo(m);
+        if (this.nodes > most) break;
         next.push({ m, v });
         if (v > top) top = v;
       }
-      this.gone--;
+      f.pop();
       // What was not finished counts only if it found something better than the best of before, which was looked at first.
-      if (this.nodes > this.most) { if (next.length) { const done = new Map(next.map((x) => [x.m, x])), first = next.reduce((a, x) => (x.v > a.v ? x : a)); list = [first, ...list.filter((x) => x.m !== first.m).map((x) => done.get(x.m) ?? { m: x.m, v: Math.min(x.v, first.v - wide - 1) })]; } break; }
+      if (this.nodes > most) { if (next.length) { const done = new Map(next.map((x) => [x.m, x])), first = next.reduce((a, x) => (x.v > a.v ? x : a)); list = [first, ...list.filter((x) => x.m !== first.m).map((x) => done.get(x.m) ?? { m: x.m, v: Math.min(x.v, first.v - wide - 1) })]; } break; }
       this.depth = d;
       list = next.sort((x, y) => y.v - x.v);
       if (Math.abs(top) > MATE - 500 && d > MATE - Math.abs(top)) break;
     }
     return list;
   }
-  depth = 0;
 }
 
 // ---- openings -------------------------------------------------------------------------------------------
@@ -250,4 +139,4 @@ export function decide(g: Game, skill: Skill, seed: number): Move {
   return pick;
 }
 /** How far ahead white is by what the pieces are worth and how they stand, in pawns. */
-export function lead(g: Game): number { const m = new Mind().take(g.board), v = m.value() / 100; return g.turn ? -v : v; }
+export function lead(g: Game): number { const f = ahead(); put(f, g.board); const v = f.value() / 100; return g.turn ? -v : v; }
