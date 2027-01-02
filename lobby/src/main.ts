@@ -12,9 +12,13 @@ import { Company, canMeet, type House, type Self } from './company';
 import { Seated } from './tables';
 import { Talk, idlePads, within } from './talk';
 import { Hall, TINTS, type Tune, type Words as Said } from './hall/hall';
-import { D, W, arrange, placeOf, push, type Chair, type Layout, type Place } from './hall/plan';
+import { D, PLACES, W, arrange, placeOf, push, type Chair, type Layout, type Place, type Zone } from './hall/plan';
 import { seedOf } from './hall/seed';
 import { Keeps, USUAL } from './keeps';
+import { Own } from './own/own';
+import { Books, fine, time as clockOf } from './own/page';
+import { DAY, ZONES, taken } from './own/sim';
+import { own as tells } from './own/words';
 import { HallMap } from './map';
 import { Den, choice } from './den';
 import { Near } from './near';
@@ -72,7 +76,7 @@ function toast(text: string): void { $('toast').textContent = text; $('toast').h
 // ---- where one is ---------------------------------------------------------------------------------
 type Screen = 'title' | 'modes' | 'party' | 'den' | 'hallway' | 'make' | 'shelf' | 'bye';
 let now: Screen = 'title';
-const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts', 'keeps'] as const;
+const OVERS = ['set', 'cast', 'bank', 'drinks', 'board', 'plan', 'luck', 'shop', 'pack', 'help', 'ask', 'talk', 'facts', 'keeps', 'books'] as const;
 type Over = (typeof OVERS)[number];
 /** What lies on top of it, the last one highest. */
 let over: Over[] = [];
@@ -107,6 +111,7 @@ function layers(): void {
 function go(to: Screen): void {
   // Whoever goes elsewhere leaves off arranging, but for a walk through what they have arranged.
   if (studio.active && to !== 'make' && !(to === 'hallway' && trying)) endMake();
+  if (shopIn && (company || (to !== 'hallway' && to !== 'make'))) leaveShop();
   now = to; over = []; before.length = 0;
   if (to !== 'shelf') picking = false;
   if (to !== 'party') near.look(false);
@@ -174,7 +179,7 @@ function deed(is: (d: (typeof DEEDS)[string]) => boolean): boolean {
 /** Another category, where there are any. */
 function turnTab(by: number): boolean {
   const on = top().id;
-  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'keeps') keeps.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
+  if (on === 'shelf') { if (shelf === 'mods') return false; byKind(by); } else if (on === 'set') set.turn(by); else if (on === 'cast' || on === 'modes') closet.by(by); else if (on === 'shop') shop.by(by); else if (on === 'board') { sing('move'); board.by(); } else if (on === 'talk') talk.by(by); else if (on === 'keeps') keeps.by(by); else if (on === 'books') books.by(by); else if (on === 'party' && !$('wayTabs').hidden) { sing('move'); byNear(by < 0); if (!top().contains(document.activeElement) || !document.activeElement!.getClientRects().length) $(by < 0 ? 'byList' : 'byCode').focus({ preventScroll: true }); } else return false;
   return true;
 }
 for (const b of all$('.turns')) b.onclick = () => turnTab(Number(b.dataset.by));
@@ -185,6 +190,7 @@ $('together').hidden = !canMeet;
 // ---- the title ------------------------------------------------------------------------------------
 const items = all$('#menu button');
 $('arrange').onclick = () => toMake();
+$('ownShop').onclick = () => toShop();
 /** The animal stands on what is chosen. */
 function stand(b: HTMLElement): void { for (const i of items) i.classList.toggle('under', i === b); $('stood').style.translate = `0 ${b.offsetTop + b.offsetHeight - 66}px`; }
 for (const b of items) { b.onfocus = () => stand(b); b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && now === 'title' && document.activeElement !== b) b.focus({ preventScroll: true }); }; }
@@ -772,7 +778,7 @@ function open(g: Game): void {
   wait.style.background = g.paint; wait.style.color = g.ink;
   wait.querySelector('b')!.textContent = g.name;
   // For the way back, where there is no time to fetch it.
-  $('veil').querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
+  $('veil').querySelector('img')!.src = behind();
   $('news').textContent = `${t().loading}…`;
   $('again').hidden = true;
   $('load').hidden = $('slow').hidden = false;
@@ -851,7 +857,7 @@ function close(): void {
   outer?.game('');
   company?.be(self());
   bank.show(); scored();
-  if (now === 'hallway' && was) { if (trying) { go('hallway'); return; } due(); if (kept) kept.at = was.id; else hall?.stand(was.id); go('hallway'); return; }
+  if (now === 'hallway' && was) { if (trying) { go('hallway'); return; } due(); const at = shopIn ? lastAt : was.id; if (kept) kept.at = at; else hall?.stand(at); go('hallway'); return; }
   if (now === 'den') return go(company ? 'den' : 'title');
   // Whoever came by an address with a game in it sees the others next.
   if (now !== 'shelf') return list(was!.id.startsWith('mod-') ? 'mods' : 'games', was!.id);
@@ -860,13 +866,15 @@ function close(): void {
 }
 /** Counts how often one came back, as another game may have been opened meanwhile. */
 let veiled = 0;
-/** Back from a game: the same bar, until the hall is there again and has been drawn, as its first picture takes long too. */
-function unveil(): void {
+/** The picture of where one is going: the hall, or one's own shop. */
+const behind = (): string => (shopIn ? 'art/own.webp' : `art/hall-${prefs.lang}.webp`);
+/** Back from a game, or over to one's own shop: the same bar, until the hall is there again and has been drawn, as its first picture takes long too. */
+function unveil(text = t().returning): void {
   const v = $('veil'), id = ++veiled, start = performance.now();
   for (const a of v.getAnimations()) a.cancel();
   mine($('homing').querySelector('.who')!);
-  v.querySelector('img')!.src = `art/hall-${prefs.lang}.webp`;
-  v.querySelector('p')!.textContent = `${t().returning}…`;
+  v.querySelector('img')!.src = behind();
+  v.querySelector('p')!.textContent = `${text}…`;
   v.hidden = false;
   home.begin(0.94);
   let seen = 0;
@@ -886,7 +894,7 @@ function unveil(): void {
     });
   };
   // Where it goes is known only now.
-  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : t().title; });
+  queueMicrotask(() => { v.querySelector('b')!.textContent = now === 'shelf' ? t().list : shopIn ? tells(arcade.stage ? 'front' : 'nook') : t().title; });
   requestAnimationFrame(see);
 }
 $('again').onclick = () => game && open(game);
@@ -917,6 +925,7 @@ function show(): void {
   housed(); looks(); bank.show(); talk.show(); if (over.includes('ask')) ask.show();
   for (const e of all$('[data-m]')) { const text = maker(e.dataset.m as 'title'); if (e.matches('button:not(:has(span))') || !e.matches('button')) e.textContent = text; }
   for (const e of all$('[data-mlabel]')) e.setAttribute('aria-label', maker(e.dataset.mlabel as 'title'));
+  $('ownShop').textContent = tells('title'); if (over.includes('books')) books.show(); hud();
   studio.show(); if (over.includes('keeps')) keeps.show(); if (keeps.editing >= 0) naming();
   $('helpName').textContent = COIN_WORDS[prefs.lang].desk; drinks.show(); board.show(); closet.show(); shop.show(); pack.show(); $('eats').lastElementChild!.textContent = words('eats'); luck.show(); glass();
   hint();
@@ -932,7 +941,7 @@ function keyed(e: HTMLElement, text: string, caps: Record<string, string | strin
 function hint(): void {
   const by = pad.active, k = prefs.keys, walk = [k.up, k.left, k.down, k.right].map(capOf);
   const caps = Object.fromEntries((Object.keys(PADS) as PadDoes[]).map((d) => [d, pad.cap(padFor(d))]));
-  if (!hall && !broken) $('tip').textContent = `${t().loading}…`; else if (by) keyed($('tip'), t().walkPad, caps); else if (touch.matches) $('tip').textContent = t().walkTouch; else keyed($('tip'), t().walk, { walk, who: capOf(k.who), list: capOf(k.list), jump: capOf(k.jump) });
+  if (!hall && !broken) $('tip').textContent = `${t().loading}…`; else if (shopIn && (by || !touch.matches)) keyed($('tip'), tells('walk'), by ? { ...caps, walk: pad.cap('lstick'), doors: caps.chat, desk: caps.list, make: caps.mic } : { walk, doors: capOf(k.chat), desk: capOf(k.list), make: capOf(k.mic) }); else if (by) keyed($('tip'), t().walkPad, caps); else if (touch.matches) $('tip').textContent = t().walkTouch; else keyed($('tip'), t().walk, { walk, who: capOf(k.who), list: capOf(k.list), jump: capOf(k.jump) });
   $('mini').hidden = !prefs.map || !hall;
   if (!$('mini').hidden) small();
   for (const e of all$('[data-key]')) { const d = e.dataset.key as PadDoes; e.textContent = by ? caps[d] : touch.matches ? '' : capOf(k[d]); }
@@ -995,7 +1004,7 @@ addEventListener('keydown', (e) => {
 });
 function byKind(by: number): void { sing('move'); sort(KINDS[(KINDS.indexOf(kind) + by + KINDS.length) % KINDS.length], null, by); under.e.focus({ preventScroll: true }); }
 // The buttons all make the same sound. The tiles and the keys have their own.
-document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#phrases, #talkTabs, #askRows, #askGames, #mateList, #games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .no, .leaf, #facts .does, #shelf .does') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo', 'askMore', 'send', 'talkOld', 'talkNew', 'askShut', 'helpShut', 'talkShut', 'micBtn', 'talkMic', 'denMic'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b && !b.closest('#books .sorts, #bookBody, #phrases, #talkTabs, #askRows, #askGames, #mateList, #games, #list, #slots, #shopList, #aisles, #pads, #code, .name, .tints, #kinds, .turns, .no, .leaf, #facts .does, #shelf .does') && !['shut', 'boardShut', 'done', 'play', 'bankShut', 'trade', 'drinksShut', 'gulp', 'mini', 'self', 'planShut', 'planGo', 'spin', 'luckShut', 'wearIt', 'shopShut', 'shopBuy', 'shopTake', 'gadget', 'fitDo', 'askMore', 'send', 'talkOld', 'talkNew', 'askShut', 'helpShut', 'talkShut', 'micBtn', 'talkMic', 'denMic', 'bookShut', 'bookAct', 'bookMore', 'bookLess', 'bookNext'].includes(b.id) && !b.classList.contains('back')) sing('pick'); }, true);
 
 // Whoever presses here is here, wherever the focus went.
 addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); }, { capture: true, passive: true });
@@ -1039,6 +1048,7 @@ const step = (time: number): void => {
   if (trying && strolls() && pad.pressed(pad.no)) return arranging();
   if (strolls()) return stroll(dt);
   if (over[over.length - 1] === 'plan' && !game) mapped(dt);
+  if (over[over.length - 1] === 'books' && !game && (looked += dt) > 1) { looked = 0; if (arcade.founded) { arcade.real(); if (arcade.news) ends(); else books.tick(); } }
   if (hall && !game && (over.length ? now !== 'shelf' && over.every((o) => THIN.includes(o)) : ['title', 'party'].includes(now))) backdrop(dt);
   if (!pad.active) return;
   if (pad.pressed(pad.no)) return back();
@@ -1105,7 +1115,7 @@ async function said(): Promise<Said> {
   const picture = async (id: string): Promise<HTMLImageElement | null> => { const i = new Image(); i.src = `art/${id}-${now}.webp`; try { await i.decode(); return i; } catch { return null; } };
   await Promise.all(GAMES.map(async (g) => { out[g.id] = { name: g.name[now], paint: g.paint, ink: g.ink, cover: await picture(g.id) }; }));
   const list = Object.fromEntries(GAMES.map((g) => [g.id, out[g.id]]));
-  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
+  return { board: boardPicture(), zones: w, signs: { ...list, gifts: { name: w.gifts, paint: '#c2406f', ink: '#fff6e2', cover: null }, scores: { name: w.scores, paint: '#6b3f8f', ink: '#ffe9c7', cover: null }, wheel: { name: w.wheel, paint: '#93424a', ink: '#ffe9c7', cover: null }, mirror: { name: w.mirror, paint: '#5b7f8a', ink: '#ffffff', cover: null }, bank: { name: COIN_WORDS[now].desk, paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, bar: { name: w.bar, paint: '#93424a', ink: '#ffe9c7', cover: null }, ...(shopIn ? { till: { name: tells('till'), paint: '#1f7a5a', ink: '#ffe9c7', cover: null }, snack: { name: tells('snack'), paint: '#c2406f', ink: '#fff6e2', cover: null } } : {}), sofa: { name: w.sofa, paint: '#225a66', ink: '#fff', cover: null }, sofa2: { name: w.sofa, paint: '#5c3473', ink: '#fff', cover: null } } };
 }
 /** Makes the hall, or makes it `anew`. Without WebGL there is only the list. */
 async function build(anew = false): Promise<void> {
@@ -1132,6 +1142,7 @@ async function build(anew = false): Promise<void> {
     document.body.classList.add('made');
     (window as unknown as { __hall: Hall; __maker: Maker }).__hall = hall;
     (window as unknown as { __maker: Maker }).__maker = studio;
+    (window as unknown as { __arcade: Own }).__arcade = arcade;
   } catch (e) { console.warn('The hall cannot be shown, so there is only the list.', e); hall = null; broken = true; if (now === 'hallway') nowhere(); }
   making = false;
   looks(); hint();
@@ -1139,7 +1150,87 @@ async function build(anew = false): Promise<void> {
   if (hall && stands !== standing()) void build(true);
   for (const [id, p] of spots) hall?.place(id, p.x, p.z, p.way, p.moves, p.y);
   if (now === 'hallway' && hall) { drawn = 0; sign(true); }
+  if (shopIn && hall && !making) opens(true);
 }
+// ---- an arcade of one's own ---------------------------------------------------------------------------
+/** What there is to buy, those of a kind beside each other. */
+const shopGames = [...GAMES].sort((a, b) => ZONES.indexOf(a.kind as Zone) - ZONES.indexOf(b.kind as Zone));
+const arcade = new Own(Object.fromEntries(GAMES.map((g) => [g.id, g.kind as Zone])));
+/** Whether one is in it, or arranges it. `pace` is how fast a fast day goes, 0 for not at all. */
+let shopIn = false, pace1 = 1, looked = 0, downs = '', lastAt = '', stored = 0;
+const books: Books = new Books(arcade, {
+  say: toast, sing,
+  founded() { over = []; before.length = 0; toShop(); toast(tells('founded')); },
+  hall() { over = []; before.length = 0; layers(); enter(); },
+  open() { lift(); paces(); }, arrange() { lift(); toShopMake(); },
+  grown() { lift(); enters = true; unveil(t().loading); refit(); toast(tells('grown', { name: tells(arcade.stage ? 'front' : 'nook') })); hud(); },
+  changed() { looked = 9; hud(); },
+});
+function ledger(tab?: 'today' | 'bills' | 'shop' | 'money'): void { arcade.save(); lay('books'); books.open(tab); }
+/** Goes to one's own shop, or to what it takes to have one. */
+function toShop(): void {
+  if (company) return toast(tells('alone'));
+  if (!arcade.founded) { sing('pick'); return ledger(); }
+  if (broken) return toast(t().noHall);
+  shopIn = true; document.body.classList.add('shopkeeps'); enters = true; unveil(t().loading); go('hallway'); hud();
+  if (hall && !making) refit(); else void build();
+}
+function leaveShop(): void { arcade.save(); shopIn = false; document.body.classList.remove('shopkeeps'); $('shopHud').hidden = $('shopDo').hidden = true; veiled++; $('veil').hidden = true; hall?.visit(null); enters = true; if (studio.active) endMake(); else refit(); }
+/** The shop stands. What has happened while one was away is told once. */
+function opens(atOnce = false): void {
+  if (!hall || studio.active) return;
+  const t = arcade.today, [n, m] = t ? [t.bill.guests, taken(t.bill)] : [0, 0];
+  arcade.real(); const b = arcade.news ?? arcade.today?.bill;
+  if (t && b && b.guests > n + 2) toast(tells('away', { n: b.guests - n, m: fine(taken(b) - m) }));
+  seen(atOnce); hud(); if (arcade.news && strolls()) ends();
+}
+function seen(atOnce = false): void {
+  const d = arcade.today, down = d ? Object.keys(d.down) : [];
+  hall?.visit(d?.guests ?? [], arcade.clerk, down, arcade.how === 'real' ? 0.9 : Math.max(1, pace1) * 2, atOnce);
+  if (down.join() !== downs) { downs = down.join(); sign(true); }
+}
+/** A day is over: here is its bill. */
+function ends(): void { arcade.news = null; seen(); hud(); sing('win'); toast(tells('closedNow')); if (!over.includes('books')) lay('books'); books.open('bills'); }
+/** The time in the shop goes on, while one walks about in it. */
+function keepShop(dt: number): void {
+  if (making || studio.active || stands !== standing()) return;
+  const got = arcade.go(dt, pace1); looked += dt; stored += dt;
+  if (arcade.how === 'real' && looked > 0.25) got.push(...arcade.real());
+  if (got.length && got.length < 5) for (const [id, n] of got) plus(id, n);
+  if (looked > 0.25) { looked = 0; seen(); hud(); }
+  if (stored > 5) { stored = 0; arcade.save(); }
+  if (arcade.news) ends();
+}
+/** Opens the doors, and then says how fast the day goes. */
+function paces(): void {
+  if (!arcade.today) { if (!arcade.start()) { sing('back'); toast(tells('noGame')); return; } pace1 = 1; sing('win'); toast(tells('opened')); }
+  else if (arcade.how === 'fast') { pace1 = pace1 === 1 ? 2 : pace1 === 2 ? 4 : pace1 ? 0 : 1; sing('tick'); }
+  looked = 9; hud();
+}
+function hud(): void {
+  const on = shopIn && now === 'hallway' && arcade.founded; $('shopHud').hidden = $('shopDo').hidden = !on; if (!on) return;
+  const d = arcade.today, put = (id: string, name: string, value: string): void => { const e = $(id); e.firstElementChild!.textContent = name; e.lastElementChild!.textContent = value; };
+  put('shopDay', tells('day', { n: arcade.day }), d ? clockOf(arcade.hour) : tells('shut')); put('shopFund', tells('fund'), fine(arcade.fund)); put('shopFame', tells('fame'), String(Math.round(arcade.fame))); put('shopIn', tells('inside'), String(d?.guests.length ?? 0));
+  ($('shopBar').firstElementChild as HTMLElement).style.width = `${((d?.t ?? 0) / DAY) * 100}%`;
+  const b = $<HTMLButtonElement>('shopPace'); b.classList.toggle('calls', !d); b.lastElementChild!.textContent = !d ? tells('doors') : arcade.how === 'real' ? tells('live') : pace1 ? `${pace1}×` : tells('pause');
+  $('shopDesk').lastElementChild!.textContent = tells('desk'); $('shopMake').lastElementChild!.textContent = tells('arrange');
+}
+/** What has just come in, over where it did. */
+const pluses = Array.from({ length: 8 }, () => { const e = document.createElement('i'); e.className = 'bk-plus'; e.hidden = true; $('heads').after(e); return e; });
+let plused = 0;
+function plus(id: string, n: number): void {
+  const p = PLACES.find((o) => o.id === id), at = p && !still() && hall?.spot(p.x, p.z, 2.4); if (!at) return;
+  const e = pluses[plused++ % pluses.length]; e.textContent = `${n > 0 ? '+' : ''}${Math.round(n)}`; e.classList.toggle('less', n < 0); e.hidden = false;
+  e.animate({ transform: [`translate(${at[0]}px,${at[1]}px) translate(-50%,0)`, `translate(${at[0]}px,${at[1] - 46}px) translate(-50%,0)`], opacity: [1, 1, 0] }, { duration: 1000, easing: 'ease-out' }).finished.then(() => { e.hidden = true; }, () => {});
+}
+/** Arranges the shop. Meanwhile its time stands still. */
+function toShopMake(): void {
+  if (studio.active || !shopIn || making) return;
+  arcade.save(); madeFrom = 'hallway'; trying = false; studio.begin(arcade.layout, null, arcade); stands = ''; go('make');
+  const from = ++began; void (async () => { while (making) await new Promise((r) => setTimeout(r, 40)); if (from === began && studio.active) await build(true); })();
+}
+$('shopPace').onclick = () => { paces(); $('shopPace').blur(); }; $('shopDesk').onclick = () => ledger(); $('shopMake').onclick = () => toShopMake(); $('bookShut').onclick = () => back();
+addEventListener('pagehide', () => arcade.save());
 // ---- a hall of one's own ---------------------------------------------------------------------------
 /** What the hall is built from now, and whether one walks through what one is arranging. */
 let stands = '', trying = false;
@@ -1154,15 +1245,16 @@ const keeps: Keeps = new Keeps({
 const studio: Maker = new Maker({
   pad, nudges, say: toast, sing, named: (id) => GAMES.find((g) => g.id === id)?.name[prefs.lang] ?? told(id)[0],
   front: () => now === 'make' && !over.length && !game,
+  games: shopGames.map((g) => g.id), cover: art,
   rebuild: () => void build(true), changed(seed) { keeps.changed(seed); naming(); },
   walk() { trying = true; enters = false; hall?.arrive(); if (hall) hall.free = null; go('hallway'); void said().then(marked); },
   seeds() { lay('keeps'); keeps.open('keeps'); },
-  open: () => doors(),
+  open: () => (studio.shop ? go('hallway') : doors()),
   leave() { go(madeFrom); },
 });
 /** What is to stand there: in a room with others the hall for all, as not everybody has the same. */
-const layoutNow = (): Layout => (studio.active ? studio.layout : company ? USUAL : keeps.layout(keeps.mine));
-const standing = (): string => (studio.active ? 'make' : company ? '' : keeps.mine);
+const layoutNow = (): Layout => (studio.active ? studio.layout : shopIn ? arcade.layout : company ? USUAL : keeps.layout(keeps.mine));
+const standing = (): string => (studio.active ? 'make' : shopIn ? `shop ${arcade.stage}` : company ? '' : keeps.mine);
 /** Builds the hall again if another one is wanted. */
 function refit(): void { if (hall && !making && stands !== standing()) void build(true); }
 let madeFrom: 'title' | 'hallway' = 'title';
@@ -1182,6 +1274,7 @@ function naming(): void { $('makeSlot').querySelector('span')!.textContent = kee
 /** From now on this is the hall. */
 function doors(): void { keeps.changed((arrange(studio.layout), seedOf())); keeps.wear(keeps.editing); naming(); sing('win'); toast(maker('opened')); }
 function endMake(): void {
+  if (studio.shop) { studio.end(); trying = false; began++; if (hall) hall.free = null; enters = true; refit(); return; }
   const slot = keeps.editing, good = studio.good; studio.end(); trying = false; keeps.editing = -1; began++;
   // What came from here and is in order goes on being the hall. Otherwise one hears that it is only kept.
   if (keeps.came(slot) && good) keeps.wear(slot); else if (!keeps.isOpen(slot) && keeps.has(slot)) toast(maker('kept', { name: keeps.name(slot) }));
@@ -1219,11 +1312,12 @@ function sign(anew = false): void {
   $('tip').hidden = !!p;
   if (!p) return;
   const w = t(), g = GAMES.find((o) => o.id === p.of);
-  const [name, line, act] = g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
+  const broke = shopIn && arcade.today?.down[p.id];
+  const [name, line, act] = broke ? [g!.name[prefs.lang], tells('broken'), tells('fix')] : p.of === 'till' ? [...told(p.of), tells('tillAct')] : p.of === 'snack' ? [...told(p.of), tells('snackAct')] : g ? [g.name[prefs.lang], g.line[prefs.lang], w.play] : [...told(p.of), p.of === 'wheel' ? w.spin : p.of === 'mirror' ? w.dress : p.of === 'bank' ? w.helpAct : p.of === 'scores' ? w.look_at : p.of === 'exit' ? w.toMenu : p.of === 'bar' ? w.order : p.of === 'gifts' ? w.browse : hall!.seat ? w.rise : w.sit];
   signs.querySelector('b')!.textContent = name;
   signs.querySelector('span')!.textContent = line;
   $('act').textContent = act;
-  const takes = goes(p); $('kit').hidden = !takes;
+  const takes = broke ? null : goes(p); $('kit').hidden = !takes;
   if (takes) { $('kitSay').textContent = words('pack'); along($('kitPics'), takes); }
 }
 /** Does what the card says. `by` is where one has pointed. */
@@ -1231,6 +1325,10 @@ function play(by?: [number, number]): void {
   const p = thing;
   if (!p || !strolls()) return;
   sing('pick');
+  if (p.of === 'till') return ledger('today');
+  if (p.of === 'snack') return toast(tells('yum'));
+  if (shopIn && arcade.fix(p.id)) { sing('land'); toast(tells('fixed')); looked = 9; return sign(true); }
+  lastAt = p.id;
   if (p.of === 'mirror') return dress();
   if (p.of === 'bar') { if (!hall!.seat && !hall!.sit(by)) return toast(t().noSeat); lay('drinks'); return drinks.open(); }
   if (p.of.startsWith('sofa')) { if (hall!.seat) hall!.rise(); else if (!hall!.sit(by)) toast(t().noSeat); return sign(true); }
@@ -1278,7 +1376,7 @@ function chosen(): void {
   $('planName').textContent = name; $('planLine').textContent = line;
   $('planGo').lastElementChild!.textContent = w.goThere; late = 1;
 }
-function told(id: string): [string, string] { const w = t(); return id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
+function told(id: string): [string, string] { const w = t(); return id === 'till' ? [tells('till'), tells('tillLine')] : id === 'snack' ? [tells('snack'), tells('snackLine')] : id === 'exit' && shopIn ? [w.exit, tells('exitLine')] : id === 'wheel' ? [w.wheel, `${words('tickets', { n: stuff().tickets })}. ${w.wheelLine}`] : id === 'mirror' ? [w.mirror, w.mirrorLine] : id === 'bank' ? [COIN_WORDS[prefs.lang].desk, w.helpLine] : id === 'scores' ? [w.scores, w.scoresLine] : id === 'bar' ? [w.bar, w.barLine] : id === 'gifts' ? [w.gifts, w.giftsLine] : id === 'exit' ? [w.exit, w.exitLine] : [w.sofa, w.sofaLine]; }
 function large(): void {
   if (!hall) return;
   sing('pick');
@@ -1312,14 +1410,17 @@ function stroll(dt: number): void {
   if (sip) drink();
   if (uses) gadget();
   for (let left = Math.min(dt, 0.1); left > 0; left -= 0.02) h.walk(Math.min(0.02, left), x, z);
+  if (shopIn) keepShop(dt);
+  if (!strolls()) return;
   sign();
   if (menu) return settings();
-  if (says && canMeet) return company ? chat() : meet('hallway');
+  if (shopIn) { if (says) paces(); if (all) return ledger(); if (mic) return toShopMake(); if (act) return play(); if (who) return dress(); if (plan) return large(); }
+  if (says && canMeet && !shopIn) return company ? chat() : meet('hallway');
   if (mic && company) void talk.mic();
   if (who) return dress();
   if (takes && goes(thing)) return packs();
   if (plan) return large();
-  if (all) { came = 'hallway'; return list('games'); }
+  if (all && !shopIn) { came = 'hallway'; return list('games'); }
   if (act) return play();
   h.draw(drawn++ ? dt : 0.016);
   if (drawn > 20) h.pace(gap);

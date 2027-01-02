@@ -182,6 +182,7 @@ bun games/city/test/i18n.mjs         # 语言：条目比对，五种语言的�
 bun lobby/test.mjs        # 游戏大厅，要先用 --lobby 构建
 bun lobby/seed.test.mjs   # 大厅的种子，不用先构建
 bun lobby/maker.test.mjs  # 自己摆大厅，要先用 --lobby --edit 构建
+bun lobby/own.test.mjs    # 开游戏厅（主线），要先用 --lobby --edit 构建
 bun run auto               # 电脑自动对打，看各款平不平衡，见下面“电脑自动对打”
 bun test/pay.mjs brawl    # 打一局给多少字节币，要先构建那款；不写代号跑全部，先跑 bun build.mjs --all
 bun build.mjs --brawl && bun games/brawl/test.mjs   # 其他每款都这样：先构建，再测试
