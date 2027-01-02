@@ -1,5 +1,5 @@
 // Chess: the rules against known counts, the computer player, then the page with the mouse, keys, a gamepad and fingers, then every language on every screen.
-// Needs `bun build.mjs --chess` first. `rules`, `bots`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
+// Needs `bun build.mjs --chess` first. `rules`, `bots`, `wasm`, `page`, `keys`, `pad`, `touch` or `words` runs one part.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
