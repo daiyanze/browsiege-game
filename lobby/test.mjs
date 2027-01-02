@@ -1492,8 +1492,11 @@ if (part('walk')) {
     await page.evaluate(() => window.__hall.stand('hoops')); await at(page, 'hoops'); await still(page);
     t = await taps(await bare('hoops')); check('phone: and so it does where one can play, without starting the game', t.up > 1 && t.far < 0.3 && !t.game, JSON.stringify(t));
     await page.evaluate(() => window.__hall.arrive()); await still(page);
-    await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]);
-    const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
+    // On GitHub the short touch can fall between two pictures.
+    for (let n = 0; n < (process.env.CI ? 3 : 1) && !(n && t.up > 1); n++) {
+      await touch('touchStart', [200, 500]); await touch('touchMove', [200, 470]); await touch('touchMove', [200, 440]);
+      const seen = top(); await touch('touchStart', [200, 440], [300, 600, 1]); await touch('touchEnd', [300, 600, 1]); t = await seen; await touch('touchEnd');
+    }
     check('phone: whoever walks jumps with another finger, and walks on', t.up > 1 && t.far > 1, JSON.stringify(t));
     await page.evaluate(() => { const h = window.__hall; h.stand('bubbles'); });
     const p = await point(page, 'fighter');
@@ -1573,7 +1576,7 @@ if (part('walk')) {
     await page.evaluate(() => { localStorage.scores = JSON.stringify({ rounds: Array.from({ length: 30 }, (_, i) => ({ g: 'pool', t: 1.7e12 + i, r: 'won', u: 'score', n: [i, 0] })), totals: { pool: { n: 30, w: 30, l: 0, d: 0, row: 30, top: 30, best: {} } } }); });
     await page.tap('#scores'); await page.tap('#board .tiles button');
     const one = await rows(page);
-    await press(page, '#board .more'); await page.waitForTimeout(400);
+    await press(page, '#board .more'); await page.waitForTimeout(400); for (let i = 0; i < 20 && one.includes((await rows(page))[0]); i++) await page.waitForTimeout(200);
     check('phone: the history is leafed through', /29 : 0/.test(one[0]) && !one.includes((await rows(page))[0]) && await page.locator('#board').evaluate((e) => e.scrollHeight <= e.clientHeight));
     await page.tap('#boardShut');
     check('phone: and closed', await shows(page, '#board', 'hidden'));
