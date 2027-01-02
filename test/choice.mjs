@@ -11,8 +11,8 @@ const src = (id) => (existsSync(`games/${id}/src/main.ts`) ? readFileSync(`games
 const BOARD = ['gomoku', 'chess', 'xiangqi'];
 /** These keep what is chosen when a game begins, and not before. */
 const LATER = ['slide', 'cache'];
-/** Two players or practice is asked anew each time. */
-const ANEW = { fighter: ['kinds', 'dummies'] };
+/** Two players or practice is asked anew each time, and each kind of billiards has its own number of frames. */
+const ANEW = { pool: ['race'], fighter: ['kinds', 'dummies'] };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : readdirSync('games').filter((id) => BOARD.includes(id) || /\bChoice\b.*shared\/engine'/.test(src(id)));
 let failures = 0;
 const check = (name, ok, extra = '') => { if (!ok) failures++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || extra === '' ? '' : `  ${extra}`}`); };
