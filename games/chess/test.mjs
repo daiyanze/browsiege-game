@@ -120,7 +120,7 @@ if (pages.length) {
       await page.click('#levels button:nth-child(4)'); await page.reload(); await page.waitForFunction(() => window.chess);
       check('mouse: the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === 'Expert');
       await page.click('#start'); await still(page); await page.evaluate(() => { chess.tap(48, true); chess.tap(40, true); }); await page.waitForFunction(() => chess.match.count === 2, null, { timeout: 30000 });
-      check('mouse: the expert answers, from its worker', await page.evaluate(() => chess.skill === 4 && !chess.thinker.broken)); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForFunction(() => window.chess);
+      check('mouse: the expert answers, from its worker', await page.evaluate(() => chess.skill === 4 && chess.thinker.apart)); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForFunction(() => window.chess);
       /** Every piece as it is drawn now. */
       const drawn = () => page.evaluate(() => [1, 2, 3, 4, 5, 6].flatMap((p) => [p, -p]).map((p) => chess.view.icon(p, 64).toDataURL()));
       const badger = await drawn(); check('all twelve pieces look different', new Set(badger).size === 12);
@@ -135,7 +135,7 @@ if (pages.length) {
       check('mouse: a pawn shows its two squares', await page.evaluate(() => chess.view.marks.may.join()) === '44,36' || await page.evaluate(() => [...chess.view.marks.may].sort().join()) === '36,44');
       await page.mouse.click(...await spot(page, 36)); check('mouse: and goes there', await page.evaluate(() => chess.match.p.at(36)) === 1);
       for (const side of [0, 1]) check(`the hand of side ${side} moves its piece`, await page.waitForFunction((side) => chess.view.grip?.side === side, side, { timeout: 9000 }).then(() => true, () => false));
-      await mine(page); check('mouse: the computer answers, in a worker', await count(page) === 2 && await page.evaluate(() => !chess.thinker.broken));
+      await mine(page); check('mouse: the computer answers, in a worker', await count(page) === 2 && await page.evaluate(() => chess.thinker.apart));
       const [a, b] = [await spot(page, 62), await spot(page, 45)];
       await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 4 }); await page.mouse.move(...b, { steps: 3 }); await page.mouse.up();
       check('mouse: a knight is dragged', await page.evaluate(() => chess.match.p.at(45)) === 2);

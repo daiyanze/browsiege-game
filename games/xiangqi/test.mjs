@@ -125,7 +125,7 @@ if (pages.length) {
       check('the expert is chosen, and again the next time', await page.textContent('#levels [aria-pressed=true]') === '高手');
       await page.click('#start'); await mine(page); await press(1, 9); await press(0, 7); await page.waitForFunction(() => xiangqi.match.count === 2, null, { timeout: 30000 }); await mine(page);
       await press(0, 9); await press(1, 9); await page.waitForFunction(() => xiangqi.match.count === 4, null, { timeout: 30000 });
-      check('the expert answers, from its worker', await page.evaluate(() => xiangqi.skill === 4 && !xiangqi.thinker.broken));
+      check('the expert answers, from its worker', await page.evaluate(() => xiangqi.skill === 4 && xiangqi.thinker.apart));
       await page.reload(); await page.click('#resume'); check('and a match with it goes on', await page.evaluate(() => xiangqi.skill === 4 && xiangqi.match.count === 4));
       await page.evaluate(() => localStorage.setItem('xiangqi', JSON.stringify({ level: 3 }))); await page.reload();
       check('two at one screen are still that after the new level', await page.textContent('#levels [aria-pressed=true]') === '两人同屏');

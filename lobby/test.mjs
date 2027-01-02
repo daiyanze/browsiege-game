@@ -340,7 +340,7 @@ if (part('title')) {
     await page.evaluate(() => { window.seen = []; new MutationObserver(() => window.seen.push(Number(document.getElementById('load').getAttribute('aria-valuenow')))).observe(document.getElementById('load'), { attributeFilter: ['aria-valuenow'] }); });
     await page.locator('#go-escape').click(); await inGame(page, 'escape');
     const seen = await page.evaluate(() => window.seen); check('a bar shows how a game loads, and never goes back', seen.length > 2 && seen.at(-1) === 100 && seen.every((n, i) => !i || n >= seen[i - 1]), seen.join());
-    await page.evaluate(() => history.back()); await inList(page); await page.waitForTimeout(700); check('its colour is gone after it', await page.locator('#veil').isHidden());
+    await page.evaluate(() => history.back()); await inList(page); check('the bar on the way back is gone soon', await page.waitForFunction(() => document.getElementById('veil').hidden, null, { timeout: 3000 }).then(() => true, () => false));
     await page.locator('#go-escape').click(); await page.waitForTimeout(120); await page.keyboard.press('Escape'); await page.waitForTimeout(700); check('one can turn back on the way into a game', await page.locator('iframe').count() === 0 && await page.locator('#shelf').isVisible() && await page.evaluate(() => !document.body.classList.contains('opening')));
     await page.context().close();
   });
@@ -524,6 +524,25 @@ if (part('power')) {
     await page.evaluate(() => { window.__hall.me.x = 0; }); await page.keyboard.down('a'); await page.waitForTimeout(2600);
     const walks = await page.evaluate(() => [window.__hall.me.moves, window.__pace.dozing].join()), walking = await rate(); await page.keyboard.up('a');
     check('power: whoever walks is not slowed down', walks === 'true,true' && walking > 11, `${walks} ${front} then ${walking}`);
+    await page.context().close();
+  });
+  for (const where of ['hall', 'list']) jobs.push(async () => { // The bar on the way in and out goes on while the page is busy, which only pictures of the screen can tell.
+    const { page } = await open(WIDE, 'zh-CN', undefined, { to: where }), cdp = await page.context().newCDPSession(page), at = [];
+    if (where === 'list') await ready(page);
+    cdp.on('Page.screencastFrame', (f) => { at.push(f.metadata.timestamp * 1000); cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}); });
+    await page.evaluate(() => { window.busy = []; new PerformanceObserver((l) => window.busy.push(...l.getEntries().map((e) => [performance.timeOrigin + e.startTime, e.duration]))).observe({ entryTypes: ['longtask'] }); });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 }); await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 10 });
+    for (const way of ['in', 'out']) {
+      await page.evaluate(() => { window.busy.length = 0; }); at.length = 0;
+      await page.evaluate((h) => { location.hash = h; }, way === 'in' ? 'patch' : '');
+      const id = way === 'in' ? 'wait' : 'veil'; await page.waitForSelector(`#${id}:not([hidden])`);
+      const bar = await page.evaluate((i) => { const e = document.getElementById(i); return [!!e.querySelector('[role=progressbar]').offsetWidth, e.querySelector('b').textContent, e.querySelector('p').textContent].join(); }, id);
+      check(`${where}: a bar on the way ${way}`, bar === (way === 'in' ? 'true,加载更多,正在打开…' : `true,${where === 'hall' ? '游戏大厅' : '所有游戏'},正在返回…`), bar);
+      await page.waitForFunction((i) => document.getElementById(i).hidden, id, { timeout: 40000 });
+      const [start, busy] = (await page.evaluate(() => window.busy)).sort((a, b) => b[1] - a[1])[0] ?? [0, 0], seen = at.filter((t) => t > start && t < start + busy).length;
+      if (where === 'hall' || way === 'in') check(`${where}: and it goes on while the page is busy on the way ${way}`, busy < 200 || seen > busy / 100, `${seen} pictures in ${Math.round(busy)} ms`);
+      await page.waitForTimeout(300);
+    }
     await page.context().close();
   });
   jobs.push(async () => { // Back from a game the hall is in front, although the frame that had the focus is gone.
@@ -1099,7 +1118,7 @@ if (part('walk')) {
     await page.keyboard.press('e');
     await inGame(page, 'hoops');
     await page.frameLocator('iframe').locator('a.hall:visible').first().click();
-    await page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('hallway').inert);
+    await page.waitForFunction(() => !document.querySelector('iframe') && !document.getElementById('hallway').inert && !!window.__hall);
     check('back from the game, one stands where one played', (await me(page)).here === 'hoops' && page.url() === URL);
     await page.keyboard.press('c');
     check('keyboard: C changes the animal', await shows(page, '#cast'));
