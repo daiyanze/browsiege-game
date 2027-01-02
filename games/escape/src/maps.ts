@@ -1,5 +1,6 @@
 // The other maps of the escape. Each is a pile of sections, from the foot of the page to its top, and every section meets the
 // next one in the six columns in the middle. Rows inside a section count from its own top. Whatever two maps share is here once.
+import { desk, rack, shelf } from './arenas';
 import { CELL, GameMap, PAGE, at, prop, type MapId, type Plan, type Prop, type Rect, type Ring, type Say, type Stage, type Tram } from './map';
 
 type Pickup = Plan['pickups'][number];
@@ -301,8 +302,8 @@ const made = new Map<string, GameMap>();
 export function mapOf(id: MapId, way = 0): GameMap {
   const key = id === 'jump' ? `${id}${way}` : id;
   let m = made.get(key);
-  if (!m) made.set(key, (m = new GameMap(id === 'page' ? PAGE : id === 'jump' ? jump(way) : { tabs, power, lift, offline, metro, cloud }[id]())));
+  if (!m) made.set(key, (m = new GameMap(id === 'page' ? PAGE : id === 'jump' ? jump(way) : { tabs, power, lift, offline, metro, cloud, desk, rack, shelf }[id]())));
   return m;
 }
 /** Those that take a good deal longer, and about how many minutes each takes. */
-export const LENGTH: Record<MapId, { long: boolean; mins: number }> = { page: { long: false, mins: 3 }, tabs: { long: false, mins: 2 }, power: { long: false, mins: 3 }, lift: { long: true, mins: 6 }, jump: { long: true, mins: 5 }, offline: { long: true, mins: 7 }, metro: { long: true, mins: 15 }, cloud: { long: true, mins: 20 } };
+export const LENGTH: Record<MapId, { long: boolean; mins: number }> = { page: { long: false, mins: 3 }, tabs: { long: false, mins: 2 }, power: { long: false, mins: 3 }, desk: { long: false, mins: 4 }, rack: { long: false, mins: 4 }, shelf: { long: false, mins: 4 }, lift: { long: true, mins: 6 }, jump: { long: true, mins: 5 }, offline: { long: true, mins: 7 }, metro: { long: true, mins: 15 }, cloud: { long: true, mins: 20 } };

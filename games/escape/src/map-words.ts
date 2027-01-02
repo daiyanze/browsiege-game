@@ -17,6 +17,11 @@ export interface MapWords {
   level: string; levels: [string, string, string];
   /** On maps in chapters: which one begins, what that means, and how it goes on once nobody is left. */
   chapter(n: number, of: number): string; rested: string; again: string; tries(n: number): string;
+  /** On maps to hold out in: how long, the button and the hints for barring a door, what changes, and how it ends. */
+  stand: {
+    far(m: string): string; bar: string; barTip: string; barPad: string; barSub: string; more: string; late: string; go: string;
+    won: string; left: string; lost: string; wonStory(n: number): string; leftStory(n: number): string; lostStory(time: string): string; bitten(time: string, pit: boolean, bites: number): string; out(kills: number): string;
+  };
   firsts(n: number): string; fuses(n: number, s: number): string; goSubs(n: number, s: number): string;
 }
 
@@ -31,6 +36,9 @@ const zh: MapWords = {
     offline: ['断网街区', '躲开来往的电车，分头去踩开关，坐电车过河，最后在楼顶等直升机。分 2 章'],
     metro: ['地铁线路图', '三趟地铁分成 3 章，路上有踏脚石、箱子堆和要分头踩的开关'],
     cloud: ['登上云端', '最长的一张，4 章：坐电车、下地铁、乘电梯，再翻过楼顶上直升机'],
+    desk: ['桌面', '露天的大场子，四个角各有一个好地方：单门小屋、三层高的箱子、缺口后面的空地'],
+    rack: ['机房', '两条走廊连着一排房间，十二扇门都能架路障，也都会被拆掉'],
+    shelf: ['货架', '没有门，全靠跳。最高的地方要连跳三下，丧尸也会跟着跳上来'],
   },
   say: {
     download: ['往上跑，去下载门', '守住下载门', '下载完门才会开', '门开了，快走', '正在下载 出口.zip'],
@@ -62,11 +70,15 @@ const zh: MapWords = {
     tram: ['上电车，等人齐', '守住电车', '丧尸会从旁边的车上跳过来', '到站了，快下车', '车门'],
     metro: ['上地铁，等人齐', '守住车厢', '丧尸会从旁边的列车跳过来', '到站了，快下车', '车门'],
     heli: ['最后一段，冲上停机坪', '守住停机坪，直升机正在赶来', '可以站到箱子上守', '', ''],
+    desk: ['找个好守的地方', '守到时间结束', '', '', ''],
+    rack: ['找个好守的地方', '守到时间结束', '', '', ''],
+    shelf: ['找个好守的地方', '守到时间结束', '', '', ''],
   },
   exits: { tab: '新标签页', zip: '打开', bin: '还原', train: '', full: '', heli: '直升机' },
-  floor: ['页脚', '下载', '评论区', '图片', '首页', '标签页', '电梯', '跳转', '电量', '充电', '站台', '解压', '回收站', '信号', '开关', '停机坪', '电车'],
+  floor: ['页脚', '下载', '评论区', '图片', '首页', '标签页', '电梯', '跳转', '电量', '充电', '站台', '解压', '回收站', '信号', '开关', '停机坪', '电车', '桌面', '机房', '货架'],
   level: '难度', levels: ['轻松', '普通', '噩梦'],
   chapter: (n, of) => `第 ${n} 章，共 ${of} 章`, rested: '变异的人都恢复了，准备好再出发', again: '全员感染，这一章重来', tries: (n) => (n ? `这一章还能再重来 ${n} 次` : '这是最后一次机会'),
+  stand: { far: (m) => `纯防守，${m} 分钟`, bar: '架路障', barTip: '按住 [E] 架路障', barPad: '按住 {east} 架路障', barSub: '丧尸要先拆掉它，你可以直接跳过去', more: '丧尸变多了', late: '最后一分钟，屋里也会钻出丧尸', go: '找个好守的地方，守 4 分钟', won: '守住了', left: '你没守住', lost: '全员感染', wonStory: (n) => `12 个人里有 ${n} 个撑到了最后，你是其中之一。`, leftStory: (n) => `${n} 个队友撑到了最后。`, lostStory: (t) => `没有人撑到最后，一共守了 ${t}。`, bitten: (t, pit, n) => `你在 ${t}时${pit ? '掉进缺口变成丧尸' : '被感染'}，之后又感染了 ${n} 个人。`, out: (k) => `撑到最后，打倒 ${k} 只` },
   firsts: (n) => `${n} 个人变异了`, fuses: (n, s) => `${s} 秒后有 ${n} 个人变异，守好位置`, goSubs: (n, s) => `${s} 秒后，队伍里会有 ${n} 个人变成丧尸`,
 };
 const en: MapWords = {
@@ -80,6 +92,9 @@ const en: MapWords = {
     offline: ['Offline District', 'Dodge the trams, split up for the switches, ride across the river and wait for the helicopter on the roof. 2 chapters'],
     metro: ['Metro Map', 'Three trains, 3 chapters, with stepping stones, crate piles and switches to split up for'],
     cloud: ['Up to the Cloud', 'The longest one, 4 chapters: by tram, by metro, up in lifts, and over the roofs to a helicopter'],
+    desk: ['Desktop', 'Out in the open: rooms with one door, crates three high, ground behind a gap'],
+    rack: ['Server Room', 'Rooms along two aisles. Twelve doors to bar, and all can be clawed down'],
+    shelf: ['Shelves', 'No doors, only jumps. Zombies jump after you'],
   },
   say: {
     download: ['Run up to the download gate', 'Hold the download gate', 'It opens when the download is done', 'Gate open, go', 'Downloading exit.zip'],
@@ -111,11 +126,15 @@ const en: MapWords = {
     tram: ['Onto the tram, wait for everyone', 'Hold the tram', 'Zombies jump over from the cars beside you', 'This is your stop, get out', 'Tram door'],
     metro: ['Onto the train, wait for everyone', 'Hold the carriage', 'Zombies jump over from the train beside you', 'This is your stop, get out', 'Train door'],
     heli: ['Last stretch, up to the helipad', 'Hold the helipad, the helicopter is coming', 'You can hold from up on the crates', '', ''],
+    desk: ['Find a good place to hold', 'Hold until time is up', '', '', ''],
+    rack: ['Find a good place to hold', 'Hold until time is up', '', '', ''],
+    shelf: ['Find a good place to hold', 'Hold until time is up', '', '', ''],
   },
   exits: { tab: 'New tab', zip: 'Open', bin: 'Restore', train: '', full: '', heli: 'Helicopter' },
-  floor: ['FOOTER', 'DOWNLOAD', 'COMMENTS', 'IMAGE', 'HOME', 'TABS', 'LIFT', 'REDIRECT', 'BATTERY', 'CHARGER', 'PLATFORM', 'UNZIP', 'TRASH', 'SIGNAL', 'SWITCH', 'HELIPAD', 'TRAM'],
+  floor: ['FOOTER', 'DOWNLOAD', 'COMMENTS', 'IMAGE', 'HOME', 'TABS', 'LIFT', 'REDIRECT', 'BATTERY', 'CHARGER', 'PLATFORM', 'UNZIP', 'TRASH', 'SIGNAL', 'SWITCH', 'HELIPAD', 'TRAM', 'DESKTOP', 'SERVERS', 'SHELVES'],
   level: 'Difficulty', levels: ['Easy', 'Normal', 'Nightmare'],
   chapter: (n, of) => `Chapter ${n} of ${of}`, rested: 'Everyone who turned is human again. Get ready', again: 'All infected, this chapter starts over', tries: (n) => (n ? `Retries left for this chapter: ${n}` : 'This is the last try'),
+  stand: { far: (m) => `Hold out, ${m} min`, bar: 'Bar door', barTip: 'Hold [E] to bar the door', barPad: 'Hold {east} to bar the door', barSub: 'Zombies have to claw it down. You can jump over', more: 'More zombies are coming', late: 'Last minute. They come up inside the rooms too', go: 'Find a good place and hold it for 4 minutes', won: 'You held out', left: 'You did not make it', lost: 'All infected', wonStory: (n) => `${n} of 12 were still human at the end, and you are one of them.`, leftStory: (n) => `${n} of your team were still human at the end.`, lostStory: (t) => `Nobody made it to the end. You held out for ${t}.`, bitten: (t, pit, n) => `You ${pit ? 'fell into a gap' : 'were infected'} after ${t} and infected ${n} more.`, out: (k) => `Held out, ${k} down` },
   firsts: (n) => `${n} of you have turned`, fuses: (n, s) => `${n} of you turn in ${s} s, get in position`, goSubs: (n, s) => `In ${s} seconds ${n} of you turn into zombies`,
 };
 const fr: MapWords = {
@@ -129,6 +148,9 @@ const fr: MapWords = {
     offline: ['Quartier hors ligne', 'Évitez les trams, séparez-vous pour les interrupteurs, traversez en tram et attendez l’hélicoptère sur le toit. 2 chapitres'],
     metro: ['Plan du métro', 'Trois trains, 3 chapitres, avec des dalles, des piles de caisses et des interrupteurs à se partager'],
     cloud: ['Jusqu’au cloud', 'La plus longue, 4 chapitres\u00a0: en tram, en métro, en ascenseur, puis par les toits jusqu’à l’hélicoptère'],
+    desk: ['Bureau', 'À ciel ouvert\u00a0: pièces à une porte, caisses empilées, terrain derrière un trou'],
+    rack: ['Salle serveurs', 'Deux allées, douze portes à barrer, et toutes peuvent céder'],
+    shelf: ['Étagères', 'Aucune porte, que des sauts. Les zombies suivent'],
   },
   say: {
     download: ['Montez jusqu’à la porte', 'Tenez la porte', 'Elle s’ouvre à la fin du téléchargement', 'Porte ouverte, filez', 'Téléchargement de sortie.zip'],
@@ -160,11 +182,15 @@ const fr: MapWords = {
     tram: ['Dans le tram, attendez tout le monde', 'Tenez le tram', 'Les zombies sautent depuis les rames voisines', 'Vous y êtes, descendez', 'Porte'],
     metro: ['Dans le métro, attendez tout le monde', 'Tenez la voiture', 'Les zombies sautent depuis la rame voisine', 'Vous y êtes, descendez', 'Porte'],
     heli: ['Dernière ligne droite, vers l’héliport', 'Tenez l’héliport, l’hélicoptère arrive', 'Vous pouvez tenir depuis les caisses', '', ''],
+    desk: ['Trouvez un bon endroit', 'Tenez jusqu’à la fin', '', '', ''],
+    rack: ['Trouvez un bon endroit', 'Tenez jusqu’à la fin', '', '', ''],
+    shelf: ['Trouvez un bon endroit', 'Tenez jusqu’à la fin', '', '', ''],
   },
   exits: { tab: 'Nouvel onglet', zip: 'Ouvrir', bin: 'Restaurer', train: '', full: '', heli: 'Hélicoptère' },
-  floor: ['PIED', 'FICHIER', 'AVIS', 'IMAGE', 'ACCUEIL', 'ONGLETS', 'ASCENSEUR', 'LIEN', 'BATTERIE', 'CHARGEUR', 'QUAI', 'ARCHIVE', 'CORBEILLE', 'RÉSEAU', 'BOUTON', 'HÉLIPORT', 'TRAM'],
+  floor: ['PIED', 'FICHIER', 'AVIS', 'IMAGE', 'ACCUEIL', 'ONGLETS', 'ASCENSEUR', 'LIEN', 'BATTERIE', 'CHARGEUR', 'QUAI', 'ARCHIVE', 'CORBEILLE', 'RÉSEAU', 'BOUTON', 'HÉLIPORT', 'TRAM', 'BUREAU', 'SERVEURS', 'RAYONS'],
   level: 'Difficulté', levels: ['Facile', 'Normal', 'Cauchemar'],
   chapter: (n, of) => `Chapitre ${n} sur ${of}`, rested: 'Tous les infectés sont guéris. Préparez-vous', again: 'Tous infectés, le chapitre recommence', tries: (n) => (n ? `Essais restants pour ce chapitre\u00a0: ${n}` : 'C’est le dernier essai'),
+  stand: { far: (m) => `Défense, ${m} min`, bar: 'Barrer', barTip: 'Maintenez [E] pour barrer la porte', barPad: 'Maintenez {east} pour barrer la porte', barSub: 'Les zombies doivent la détruire. Vous pouvez sauter par-dessus', more: 'Les zombies sont plus nombreux', late: 'Dernière minute. Ils sortent aussi dans les pièces', go: 'Trouvez un bon endroit et tenez 4 minutes', won: 'Vous avez tenu', left: 'Vous n’avez pas tenu', lost: 'Tous infectés', wonStory: (n) => `Encore humains à la fin\u00a0: ${n} sur 12, dont vous.`, leftStory: (n) => `Coéquipiers encore humains à la fin\u00a0: ${n}.`, lostStory: (t) => `Personne n’a tenu jusqu’au bout. Durée\u00a0: ${t}.`, bitten: (t, pit, n) => `${pit ? 'Vous êtes tombé dans un trou' : 'Vous avez été infecté'} après ${t}. Vos victimes ensuite\u00a0: ${n}.`, out: (k) => `A tenu, ${k} à terre` },
   firsts: (n) => `Mutations\u00a0: ${n}`, fuses: (n, s) => `${n} mutations dans ${s} s, en position`, goSubs: (n, s) => `Dans ${s} secondes, ${n} d’entre vous deviennent zombies`,
 };
 const de: MapWords = {
@@ -178,6 +204,9 @@ const de: MapWords = {
     offline: ['Offline-Viertel', 'Weicht den Straßenbahnen aus, teilt euch für die Schalter auf, fahrt über den Fluss und wartet auf dem Dach auf den Hubschrauber. 2 Kapitel'],
     metro: ['U-Bahn-Plan', 'Drei Züge, 3 Kapitel, mit Trittsteinen, Kistenstapeln und Schaltern, für die ihr euch aufteilt'],
     cloud: ['Hinauf zur Cloud', 'Die längste, 4 Kapitel: mit Straßenbahn, U-Bahn und Aufzug, dann über die Dächer zum Hubschrauber'],
+    desk: ['Desktop', 'Unter freiem Himmel: Räume mit einer Tür, hohe Kisten, Boden hinter einer Lücke'],
+    rack: ['Serverraum', 'Zwei Gänge, zwölf Türen zum Sperren, und alle können fallen'],
+    shelf: ['Regale', 'Keine Türen, nur Sprünge. Zombies springen mit'],
   },
   say: {
     download: ['Hoch zum Download-Tor', 'Haltet das Download-Tor', 'Es öffnet, wenn der Download fertig ist', 'Tor offen, los', 'Download: ausgang.zip'],
@@ -209,11 +238,15 @@ const de: MapWords = {
     tram: ['In die Bahn, wartet auf alle', 'Haltet die Bahn', 'Zombies springen von den Wagen neben euch herüber', 'Eure Haltestelle, raus', 'Bahntür'],
     metro: ['In die U-Bahn, wartet auf alle', 'Haltet den Wagen', 'Zombies springen vom Zug neben euch herüber', 'Eure Haltestelle, raus', 'Zugtür'],
     heli: ['Endspurt zum Landeplatz', 'Haltet den Platz, der Hubschrauber kommt', 'Ihr könnt auch von den Kisten aus halten', '', ''],
+    desk: ['Such dir einen guten Platz', 'Halte durch, bis die Zeit um ist', '', '', ''],
+    rack: ['Such dir einen guten Platz', 'Halte durch, bis die Zeit um ist', '', '', ''],
+    shelf: ['Such dir einen guten Platz', 'Halte durch, bis die Zeit um ist', '', '', ''],
   },
   exits: { tab: 'Neuer Tab', zip: 'Öffnen', bin: 'Wiederherstellen', train: '', full: '', heli: 'Hubschrauber' },
-  floor: ['FUSS', 'DOWNLOAD', 'FORUM', 'BILD', 'START', 'TABS', 'AUFZUG', 'LINK', 'AKKU', 'LADEN', 'BAHNSTEIG', 'ARCHIV', 'PAPIERKORB', 'EMPFANG', 'SCHALTER', 'LANDEPLATZ', 'TRAM'],
+  floor: ['FUSS', 'DOWNLOAD', 'FORUM', 'BILD', 'START', 'TABS', 'AUFZUG', 'LINK', 'AKKU', 'LADEN', 'BAHNSTEIG', 'ARCHIV', 'PAPIERKORB', 'EMPFANG', 'SCHALTER', 'LANDEPLATZ', 'TRAM', 'DESKTOP', 'SERVER', 'REGALE'],
   level: 'Schwierigkeit', levels: ['Leicht', 'Normal', 'Albtraum'],
   chapter: (n, of) => `Kapitel ${n} von ${of}`, rested: 'Alle Infizierten sind wieder Menschen. Macht euch bereit', again: 'Alle infiziert, das Kapitel beginnt neu', tries: (n) => (n ? `Versuche übrig für dieses Kapitel: ${n}` : 'Das ist der letzte Versuch'),
+  stand: { far: (m) => `Abwehr, ${m} min`, bar: 'Sperren', barTip: '[E] halten, um die Tür zu sperren', barPad: '{east} halten, um die Tür zu sperren', barSub: 'Zombies müssen sie zerlegen. Du kannst drüberspringen', more: 'Es kommen mehr Zombies', late: 'Letzte Minute. Sie kommen auch in den Räumen hoch', go: 'Such dir einen guten Platz und halte 4 Minuten durch', won: 'Durchgehalten', left: 'Nicht durchgehalten', lost: 'Alle infiziert', wonStory: (n) => `${n} von 12 waren am Ende noch Menschen, du auch.`, leftStory: (n) => `Am Ende noch Menschen aus deinem Team: ${n}.`, lostStory: (t) => `Niemand hat bis zum Ende durchgehalten. Dauer: ${t}.`, bitten: (t, pit, n) => `Nach ${t} ${pit ? 'bist du in eine Lücke gefallen' : 'hat dich ein Zombie infiziert'}. Danach von dir infiziert: ${n}.`, out: (k) => `Durchgehalten, ${k} erledigt` },
   firsts: (n) => `${n} von euch sind mutiert`, fuses: (n, s) => `${n} Mutationen in ${s} s, in Stellung`, goSubs: (n, s) => `In ${s} Sekunden werden ${n} von euch zu Zombies`,
 };
 const pt: MapWords = {
@@ -227,6 +260,9 @@ const pt: MapWords = {
     offline: ['Bairro offline', 'Desviem dos bondes, dividam-se pelos interruptores, atravessem de bonde e esperem o helicóptero no terraço. 2 capítulos'],
     metro: ['Mapa do metrô', 'Três trens, 3 capítulos, com pedras, pilhas de caixas e interruptores para dividir o grupo'],
     cloud: ['Rumo à nuvem', 'O mais longo, 4 capítulos: de bonde, de metrô, de elevador e pelos telhados até o helicóptero'],
+    desk: ['Área de trabalho', 'A céu aberto: salas de uma porta, caixas empilhadas, chão atrás de um buraco'],
+    rack: ['Sala de servidores', 'Dois corredores, doze portas para barrar, e todas podem cair'],
+    shelf: ['Prateleiras', 'Sem portas, só pulos. Os zumbis pulam atrás'],
   },
   say: {
     download: ['Subam até o portão', 'Segurem o portão', 'Ele abre quando o download terminar', 'Portão aberto, vão', 'Baixando saida.zip'],
@@ -258,11 +294,15 @@ const pt: MapWords = {
     tram: ['Entrem no bonde e esperem todos', 'Defendam o bonde', 'Os zumbis pulam dos bondes ao lado', 'Chegaram, saiam', 'Porta'],
     metro: ['Entrem no metrô e esperem todos', 'Defendam o vagão', 'Os zumbis pulam do trem ao lado', 'Chegaram, saiam', 'Porta'],
     heli: ['Reta final até o heliponto', 'Defendam o heliponto, o helicóptero está vindo', 'Dá para defender de cima das caixas', '', ''],
+    desk: ['Ache um bom lugar', 'Aguente até o tempo acabar', '', '', ''],
+    rack: ['Ache um bom lugar', 'Aguente até o tempo acabar', '', '', ''],
+    shelf: ['Ache um bom lugar', 'Aguente até o tempo acabar', '', '', ''],
   },
   exits: { tab: 'Nova guia', zip: 'Abrir', bin: 'Restaurar', train: '', full: '', heli: 'Helicóptero' },
-  floor: ['RODAPÉ', 'BAIXAR', 'FÓRUM', 'IMAGEM', 'INÍCIO', 'GUIAS', 'ELEVADOR', 'LINK', 'BATERIA', 'CARGA', 'ESTAÇÃO', 'ARQUIVO', 'LIXEIRA', 'SINAL', 'BOTÃO', 'HELIPONTO', 'BONDE'],
+  floor: ['RODAPÉ', 'BAIXAR', 'FÓRUM', 'IMAGEM', 'INÍCIO', 'GUIAS', 'ELEVADOR', 'LINK', 'BATERIA', 'CARGA', 'ESTAÇÃO', 'ARQUIVO', 'LIXEIRA', 'SINAL', 'BOTÃO', 'HELIPONTO', 'BONDE', 'MESA', 'SERVIDOR', 'ESTANTE'],
   level: 'Dificuldade', levels: ['Fácil', 'Normal', 'Pesadelo'],
   chapter: (n, of) => `Capítulo ${n} de ${of}`, rested: 'Todos os infectados voltaram a ser humanos. Preparem-se', again: 'Todos infectados, o capítulo recomeça', tries: (n) => (n ? `Tentativas restantes neste capítulo: ${n}` : 'Esta é a última tentativa'),
+  stand: { far: (m) => `Defesa, ${m} min`, bar: 'Barrar', barTip: 'Segure [E] para barrar a porta', barPad: 'Segure {east} para barrar a porta', barSub: 'Os zumbis precisam derrubá-la. Você pode pular por cima', more: 'Estão vindo mais zumbis', late: 'Último minuto. Eles saem dentro das salas também', go: 'Ache um bom lugar e aguente 4 minutos', won: 'Você aguentou', left: 'Você não aguentou', lost: 'Todos infectados', wonStory: (n) => `${n} de 12 ainda eram humanos no fim, e você é um deles.`, leftStory: (n) => `Colegas ainda humanos no fim: ${n}.`, lostStory: (t) => `Ninguém aguentou até o fim. Duração: ${t}.`, bitten: (t, pit, n) => `${pit ? 'Você caiu num buraco' : 'Você foi infectado'} depois de ${t}. Infectados por você depois: ${n}.`, out: (k) => `Aguentou, ${k} abatidos` },
   firsts: (n) => `${n} de vocês viraram zumbis`, fuses: (n, s) => `${n} mutações em ${s} s, em posição`, goSubs: (n, s) => `Em ${s} segundos, ${n} de vocês viram zumbis`,
 };
 export const MAP_WORDS = { zh, en, fr, de, pt };

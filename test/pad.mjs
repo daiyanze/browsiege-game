@@ -118,6 +118,13 @@ await game('escape', 'playstation', async (page, pad, { check, shot, hidden }) =
   await pad.unplug(); check('unplugging pauses', (await now()).mode === 'paused');
   await page.reload(); await page.waitForFunction(() => window.__escape); await pad.press('up');
   await play('behind');
+  // A door to bar, on a map to hold out in.
+  await page.evaluate(() => { const e = __escape; e.go('rack', 'above'); document.querySelector('#ready').click(); const s = e.sim; for (let i = 0; i < 5; i++) s.step({ 0: { mx: 0, my: 0, aim: 0, ready: true } }); s.turn = () => {}; const q = s.stage.bars[0], p = s.s.people[0]; for (const o of s.s.people) if (o !== p) o.live = true; Object.assign(p, { x: (q.c + 1.5) * 40, y: q.r * 40 - 30 }); p.ox = p.x; p.oy = p.y; });
+  await pad.frames(6); await shot('door');
+  const how = await page.evaluate(() => document.getElementById('big').textContent);
+  check('next to a door it says which button bars it', /按住.*架路障/.test(how) && !/[{}\[]/.test(how), how);
+  await pad.hold('east', true, 110); await pad.hold('east', false);
+  check('and held down it does', await page.evaluate(() => __escape.sim.s.bars[0] > 0));
 });
 // The city and the popup tide, on a page of somebody else.
 if (!only || only === 'city') {

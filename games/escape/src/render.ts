@@ -7,7 +7,7 @@ import { fromShooter, shooterPic } from '../../../shared/content/shooter-arms';
 import { FLASH, aura, dam, flash, mail, missile, puddle, signs } from './gift-art';
 import { KINDS, NADE, ORBIT, orbit, type Bolt, type GunKind } from './guns';
 import { CAST, HEROES, RAM, WINGS, type HeroId } from './heroes';
-import { BARRED, CELL, COLS, GATE, STEP, TRAM, WALL, type GameMap, type Rect, type Ring, type Tram } from './map';
+import { BARRED, CELL, COLS, GATE, STAND, STEP, TRAM, WALL, type GameMap, type Rect, type Ring, type Tram } from './map';
 import { GUNS, POPUPS, REST, SHOCK, has, type Body, type GameEvent, type Pal, type Person, type Popup, type Sim, type State } from './sim';
 import { PREP, isItem } from './shop';
 import { T } from './words';
@@ -15,6 +15,8 @@ import { hyp } from '../../../shared/content/hyp';
 
 const TAU = Math.PI * 2;
 /** How far a gate is from opening. The one at the start waits for the clock. */
+/** How much is left of a bar, from 0 to 1. */
+export const barLeft = (sim: Sim, n: number): number => sim.s.bars[n] / (sim.map.stand ? STAND.hp : BARRED.hp);
 export const gateDone = (sim: Sim, n: number, s = sim.s): number => (n > sim.map.last ? 1 - s.prep / PREP : s.prep && n === s.stage - 1 ? 1 - s.prep / REST : s.stage === n && s.phase === 'hold' ? s.done : s.stage > n ? 1 : 0);
 /** How high a grenade is with this much of its time left. */
 export const toss = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t / NADE.fuse))) * 46;
@@ -239,7 +241,7 @@ export class Renderer {
       const base = (p.r + p.h) * CELL;
       if (base < y0 || top > y1) return;
       // Not to lose the player behind something high.
-      const behind = !focus && me.y < p.r * CELL && me.y > top - 6 && me.x > p.c * CELL - 8 && me.x < (p.c + p.w) * CELL + 8;
+      const behind = !focus && me.up < p.up * STEP + (p.up ? 0 : 1) && me.y < p.r * CELL && me.y > top - 6 && me.x > p.c * CELL - 8 && me.x < (p.c + p.w) * CELL + 8;
       list.push([base, () => {
         if (behind) g.globalAlpha = 0.6;
         g.drawImage(this.blocks[n].img, p.c * CELL, top, p.w * CELL, p.h * CELL + this.blocks[n].h);
@@ -322,7 +324,18 @@ export class Renderer {
     }
     const { pad } = sim.plan;
     if (pad && pad.y > y0 - 200 && pad.y < y1 + 200) this.exit(sim, pad);
+    if (sim.map.stand) s.bars.forEach((_, n) => this.sill(sim, n));
     for (const [c, r, from] of sim.stage.vents) {
+      if (sim.map.stand && (s.phase === 'run' || s.done < from)) {
+        // Still shut, so that everybody can see where they will come from.
+        const [x, y] = [c * CELL + 20, r * CELL + 20];
+        if (y < y0 - 60 || y > y1 + 60) continue;
+        g.fillStyle = '#1a0b2499'; g.beginPath(); g.ellipse(x, y, 30, 20, 0, 0, TAU); g.fill();
+        // Soon it is not shut any more.
+        g.strokeStyle = s.done > from - 0.06 && from && Math.floor(this.t * 5) % 2 ? '#ff5a3c' : '#a58aa6'; g.lineWidth = 4;
+        g.beginPath(); g.ellipse(x, y, 30, 20, 0, 0, TAU); for (const i of [-15, 0, 15]) { g.moveTo(x + i, y - 15); g.lineTo(x + i, y + 15); } g.stroke();
+        continue;
+      }
       if (s.phase === 'run' || (s.phase === 'hold' && s.done < from)) continue;
       const x = c * CELL + 20;
       const y = r * CELL + 20;
@@ -428,13 +441,14 @@ export class Renderer {
     return gate ? (gate.r + gate.h) * CELL : Infinity;
   }
   private bars(sim: Sim, each: (q: Rect, hp: number) => void): void {
-    sim.s.bars.forEach((hp, n) => { if (hp > 0) each(sim.stage.bars![n], hp / BARRED.hp); });
+    sim.s.bars.forEach((hp, n) => { if (hp > 0) each(sim.stage.bars![n], barLeft(sim, n)); });
   }
   /** Two planks across a door. The more they are clawed at, the more they hang down. */
   private bar(q: Rect, hp: number): void {
     const { g } = this;
     const [x, y, w] = [q.c * CELL, (q.r + q.h) * CELL - 6, q.w * CELL];
     const lean = (1 - hp) * 0.09;
+    if (q.h > q.w) { this.barAlong(q, hp); return; }
     g.fillStyle = '#0003'; g.fillRect(x, y - 3, w, 8);
     for (const e of [x, x + w - 9]) { g.fillStyle = '#6b3d22'; g.fillRect(e, y - 44, 9, 46); g.fillStyle = '#8d5630'; g.fillRect(e, y - 44, 4, 46); }
     for (const [up, tip] of [[31, lean], [14, -lean]]) {
@@ -447,6 +461,34 @@ export class Renderer {
     }
     g.fillStyle = '#1a0b2499'; g.fillRect(x + w / 2 - 25, y - 56, 50, 7);
     g.fillStyle = hp > 0.4 ? '#ffd447' : '#ff5a3c'; g.fillRect(x + w / 2 - 24, y - 55, 48 * hp, 5);
+  }
+
+  /** The same across a door in a wall to the side, seen from above. */
+  private barAlong(q: Rect, hp: number): void {
+    const { g } = this, x = (q.c + q.w / 2) * CELL, y = q.r * CELL - 30, h = q.h * CELL;
+    g.fillStyle = '#0003'; g.fillRect(x - 8, y + 34, 24, h - 6);
+    for (const [side, tip] of [[-8, 1], [5, -1]]) {
+      g.save(); g.translate(x + side, y + h / 2); g.rotate(tip * (1 - hp) * 0.07);
+      g.fillStyle = '#94582f'; g.fillRect(-5, -h / 2, 11, h + 12); g.fillStyle = '#e6b06f'; g.fillRect(-5, -h / 2, 7, h + 12);
+      g.strokeStyle = '#5a3018'; g.lineWidth = 2;
+      for (let i = 0; i < (1 - hp) * 9; i++) { const c = (chance(i, side + 20) - 0.5) * (h - 12); g.beginPath(); g.moveTo(-5, c + 3); g.lineTo(6, c - 3); g.stroke(); }
+      g.restore();
+    }
+    for (const e of [y, y + h - 9]) { g.fillStyle = '#6b3d22'; g.fillRect(x - 13, e + 14, 26, 18); g.fillStyle = '#8d5630'; g.fillRect(x - 13, e, 26, 15); }
+    g.fillStyle = '#1a0b2499'; g.fillRect(x - 25, y - 12, 50, 7);
+    g.fillStyle = hp > 0.4 ? '#ffd447' : '#ff5a3c'; g.fillRect(x - 24, y - 11, 48 * hp, 5);
+  }
+  /** Where a door can be barred: a dashed strip on the floor, which fills up while somebody is at it and is grey as long as it cannot be done again. */
+  private sill(sim: Sim, n: number): void {
+    const { g } = this, { s } = sim, q = sim.stage.bars![n];
+    if (s.bars[n] > 0) return;
+    const wait = s.rest[n] / STAND.rest, flat = q.w > q.h;
+    const [x, y, w, h] = flat ? [q.c * CELL + 4, (q.r + q.h / 2) * CELL - 9, q.w * CELL - 8, 18] : [(q.c + q.w / 2) * CELL - 9, q.r * CELL + 4, 18, q.h * CELL - 8];
+    g.fillStyle = wait > 0 ? '#1a0b2466' : '#58b7ff44'; g.fillRect(x, y, w, h);
+    const full = wait > 0 ? 1 - wait : s.built[n] / STAND.build;
+    g.fillStyle = wait > 0 ? '#9b8297' : '#ffd447';
+    if (flat) g.fillRect(x, y, w * full, h); else g.fillRect(x, y + h * (1 - full), w, h * full);
+    g.strokeStyle = wait > 0 ? '#9b8297' : '#8fd6ff'; g.lineWidth = 3; g.setLineDash([10, 7]); g.strokeRect(x, y, w, h); g.setLineDash([]);
   }
 
   private wallRow(sim: Sim, r: number): void {
@@ -869,6 +911,7 @@ export class Renderer {
     const s = sim.s;
     let v: [number, number, unknown?];
     if (!me.human) v = sim.along(sim.scents, me.x, me.y);
+    else if (sim.map.stand) return;
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else { const to = this.spotToBe(sim, me); if (!to) return; v = to; }
     const { g } = this;
@@ -917,6 +960,15 @@ export class Renderer {
       g.beginPath(); g.roundRect(x + 4, 3, 32, 32, 6); g.fill();
       this.face(g, p.hero, x + 3, 4, 34, 32, !p.human);
     });
+    if (sim.map.stand) {
+      // Nobody gets anywhere here, so it is the time that goes by, minute after minute.
+      const all = sim.stage.time / 60;
+      g.fillStyle = '#1a0b24aa'; g.beginPath(); g.roundRect(6, 46, W - 12, 12, 6); g.fill();
+      if (s.done) { g.fillStyle = s.done >= 1 - 1 / all ? '#ff5a3c' : '#ffd447'; g.beginPath(); g.roundRect(6, 46, Math.max(12, (W - 12) * s.done), 12, 6); g.fill(); }
+      g.fillStyle = '#fff6e2';
+      for (let n = 1; n < all; n++) g.fillRect(6 + ((W - 12) * n) / all - 1.5, 44, 3, 16);
+      return;
+    }
     // On a map in chapters the strip only shows this one.
     const { last } = sim.map, from = sim.chapters[sim.chapter], to = (sim.chapters[sim.chapter + 1] ?? last + 1) - 1, { stages } = sim.plan;
     const top = to === last ? sim.map.top : stages[to].post.r * CELL, foot = from ? (stages[from - 1].zone.r + 3) * CELL : sim.map.foot;

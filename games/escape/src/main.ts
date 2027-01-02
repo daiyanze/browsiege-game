@@ -16,7 +16,7 @@ import { Deep } from './deep';
 import { CAST, HEROES, type HeroId } from './heroes';
 import { Renderer, byteIcon, itemIcon } from './render';
 import { PRICES, SHELVES, change, isItem, owns, type Goods } from './shop';
-import { BOARDING, FUSE, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
+import { BOARDING, GUNS, HZ, Sim, idle, type GameEvent, type Input, type Level } from './sim';
 import { music } from './music';
 import { sound } from './sound';
 import { T } from './words';
@@ -50,7 +50,10 @@ const still = () => shell.now === 'paused' && !(live && !party!.alone);
 let pulse = 0;
 let endIn = 0;
 /** Where the player turned, and whether the crash did it. */
-let turnedAt: [number, 'crash' | 'pit' | ''] | null = null;
+/** Where somebody turned, how, and how many seconds into the round. */
+let turnedAt: [number, 'crash' | 'pit' | '', number] | null = null;
+/** Whether it has been said how to bar a door. */
+let barred = false;
 /** Whom the player has chosen, also the next time. */
 let hero: HeroId = 'badger';
 { const h = keptText('exit404-hero') as HeroId; if (CAST.includes(h)) hero = h; }
@@ -331,7 +334,8 @@ function hear(events: GameEvent[]): void {
       done = false;
       letGo();
     }
-    else if (e.t === 'go') { save(); shop(false); sound.play('open'); const n = sim.firsts; banner('', n > 1 ? T.maps.goSubs(n, FUSE) : T.goSub(FUSE), '', 4); }
+    else if (e.t === 'go') { save(); shop(false); sound.play('open'); const n = sim.firsts; banner('', n > 1 ? T.maps.goSubs(n, sim.fuse) : T.goSub(sim.fuse), '', 4); if (sim.map.stand) banner(T.maps.stand.go, T.maps.goSubs(n, sim.fuse), '', 5); }
+    else if (e.t === 'minute') { sound.play(e.last ? 'lose' : 'bar'); banner(e.last ? T.maps.stand.late : T.maps.stand.more, '', 'bad', 3); }
     else if (e.t === 'turned') {
       const p = s.people[e.id];
       sound.play('turned', Math.max(0.35, near(p.x, p.y)));
@@ -340,7 +344,7 @@ function hear(events: GameEvent[]): void {
       else if (e.how === 'crash' || e.how === 'pit') feed(T.fed[e.how], [name, 'z']);
       else feed(T.fed.bite, [e.by < 0 ? T.popup : art.called(e.by), 'z'], [name, 'h']);
       if (p.id === who) {
-        turnedAt = [s.stage + 1, e.how === 'crash' || e.how === 'pit' ? e.how : ''];
+        turnedAt = [s.stage + 1, e.how === 'crash' || e.how === 'pit' ? e.how : '', (s.tick - s.began) / HZ];
         banner(T.youTurned, touch && !pad.active ? T.youTurnedTouch : io.named(pad.active ? T.padTurned : T.youTurnedKeys), 'bad', 4);
         navigator.vibrate?.(200);
       }
@@ -377,7 +381,9 @@ function hud(): void {
   else if (holding) goal = lines(s.stage)[1];
   else if (s.phase === 'board') goal = T.boardLeft(Math.max(0, Math.ceil(s.board)));
   else goal = lines(s.stage)[0];
-  if (holding) share = s.done;
+  // Where it is all about the time, that is what the strip on top fills up with, and no second bar stands in the way.
+  if (holding && sim.map.stand) { const rest = Math.ceil((1 - s.done) * sim.stage.time); goal += `  ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`; }
+  else if (holding) share = s.done;
   if (s.phase === 'board') share = Math.max(0, s.board / BOARDING);
   text('goal', goal);
   $('bar').hidden = share < 0;
@@ -389,7 +395,9 @@ function hud(): void {
   if (leg === 'gap' && !warned) { warned = jumps = true; if (touch && !pad.active) banner(T.gapSub, '', 'bad', 3); else banner(press, T.gapSub, 'bad', 3); }
   else if (leg === 'up' && !jumps && !touch) { jumps = true; banner(press, T.jumpSub, 'good', 3); }
   if (me.human) text('gun', me.reload ? `${T.guns[me.gun]} ${T.reloading}` : GUNS[me.gun].mag ? `${T.guns[me.gun]} ${me.ammo} / ${GUNS[me.gun].mag}` : T.guns[me.gun]);
-  const item = me.human ? me.item || '' : 'leap';
+  const door = me.human ? sim.door(me) : -1;
+  if (door >= 0 && !barred) { barred = true; banner(touch && !pad.active ? T.maps.stand.bar : io.named(pad.active ? T.maps.stand.barPad : T.maps.stand.barTip), T.maps.stand.barSub, 'good', 4); }
+  const item = me.human ? (door >= 0 ? 'door' : me.item || '') : 'leap';
   if (item !== drawnItem) {
     drawnItem = item;
     const c = $<HTMLCanvasElement>('icon');
@@ -400,9 +408,14 @@ function hud(): void {
       g.strokeStyle = '#26380f'; g.lineWidth = 11; g.lineCap = 'round';
       for (const x of [26, 48, 70]) { g.beginPath(); g.moveTo(x + 9, 20); g.quadraticCurveTo(x + 5, 52, x - 9, 76); g.stroke(); }
     }
+    else if (item === 'door') {
+      // Two planks across two posts.
+      for (const x of [14, 70]) { g.fillStyle = '#6b3d22'; g.fillRect(x, 12, 12, 72); }
+      for (const y of [26, 54]) { g.fillStyle = '#94582f'; g.fillRect(6, y, 84, 16); g.fillStyle = '#e6b06f'; g.fillRect(6, y, 84, 11); }
+    }
     else if (item) itemIcon(g, item, 48, 48, 84);
     $('use').className = item ? (item === 'leap' ? 'leap' : 'full') : '';
-    text('what', item === 'leap' ? T.leap : item ? T.items[item as 'wall'] : T.noItem);
+    text('what', item === 'leap' ? T.leap : item === 'door' ? T.maps.stand.bar : item ? T.items[item as 'wall'] : T.noItem);
   }
   $('use').style.setProperty('--wait', me.human ? '0' : String(Math.min(1, me.leapCd / sim.hard.leap)));
 }
@@ -509,7 +522,7 @@ function choices(): void {
     const b = document.createElement('button');
     b.append(drawMap(mapOf(id), id === 'jump'));
     for (const [tag, s] of [['b', T.maps.maps[id][0]], ['i', far(id)], ['span', T.maps.maps[id][1]]]) { const el = document.createElement(tag); el.textContent = s; b.append(el); }
-    b.className = LENGTH[id].long ? 'long' : '';
+    b.className = mapOf(id).stand ? 'stand' : LENGTH[id].long ? 'long' : '';
     b.addEventListener('click', () => chart(id));
     $('plans').append(b);
   }
@@ -524,7 +537,7 @@ function choices(): void {
   chart(map);
   grade(level);
 }
-const far = (id: MapId) => T.maps[LENGTH[id].long ? 'long' : 'short'](String(LENGTH[id].mins));
+const far = (id: MapId) => mapOf(id).stand ? T.maps.stand.far(String(LENGTH[id].mins)) : T.maps[LENGTH[id].long ? 'long' : 'short'](String(LENGTH[id].mins));
 function grade(l: Level): void {
   level = l;
   Array.from($('levels').children).forEach((b, n) => b.setAttribute('aria-pressed', String(n === l)));
@@ -611,17 +624,19 @@ function finish(): void {
   guide.close();
   live = null;
   party?.done();
-  scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero, ...(along.any ? { k: true as const } : {}) });
+  scored({ g: 'escape', r: sim.s.people[who].escaped ? 'won' : 'lost', ...(sim.s.people[who].escaped ? {} : sim.map.stand ? {} : { u: 'level' as const, n: [sim.s.stage + 1] }), s: (sim.s.tick - sim.s.began) / HZ, h: hero, ...(along.any ? { k: true as const } : {}) });
   const s = sim.s;
   const me = s.people[who];
   const won = me.escaped;
   sound.play(won ? 'win' : 'lose');
   $('done').className = `panel ${won ? 'won' : s.escaped ? 'some' : 'lost'}`;
-  text('verdict', won ? T.won : s.escaped ? T.left : T.lost);
+  const long = (n: number) => T.time(Math.floor(n / 60), Math.floor(n) % 60), stand = sim.map.stand ? T.maps.stand : null;
+  { const q = stand ?? T; text('verdict', won ? q.won : s.escaped ? q.left : q.lost); }
   const sec = Math.floor((s.tick - s.began) / HZ);
-  const mine = turnedAt ? T.bitten(turnedAt[0], turnedAt[1], me.bites) : '';
+  const mine = turnedAt ? stand ? stand.bitten(long(turnedAt[2]), turnedAt[1] === 'pit', me.bites) : T.bitten(turnedAt[0], turnedAt[1], me.bites) : '';
   const gap = T.title === 'Exit 404' ? ' ' : '';
-  text('story', won ? T.wonStory(s.escaped, T.time(Math.floor(sec / 60), sec % 60))
+  if (stand) text('story', won ? stand.wonStory(s.escaped) : (s.escaped ? stand.leftStory(s.escaped) : stand.lostStory(long(sec))) + gap + mine);
+  else text('story', won ? T.wonStory(s.escaped, T.time(Math.floor(sec / 60), sec % 60))
     : s.escaped ? T.leftStory(s.escaped) + gap + (mine || T.late)
       : T.lostStory(s.stage + 1, sim.map.last + 1) + gap + mine);
   const row = $('faces');
@@ -632,7 +647,7 @@ function finish(): void {
     const name = document.createElement('b');
     name.textContent = art.called(p.id);
     const what = document.createElement('span');
-    what.textContent = p.escaped ? T.out(p.kills) : p.human ? T.missed : T.zombie(p.bites);
+    what.textContent = p.escaped ? (stand ?? T).out(p.kills) : p.human ? T.missed : T.zombie(p.bites);
     li.append(name, what);
     row.append(li);
   }

@@ -8,8 +8,8 @@ import { LOOKS, SHEET, canvas, chance, groundArt, propArt, sameAs, variant, CHUN
 import { aura, flash, mail, missile, signs } from './gift-art';
 import { ORBIT, orbit, type GunKind } from './guns';
 import { CAST, HEROES } from './heroes';
-import { BAR, BARRED, CELL, COLS, GATE, LOW, OPEN, STEP, TRAM, VOID, WALL, type GameMap } from './map';
-import { itemIcon, type Renderer, byteIcon, gateDone, toss, traceColor } from './render';
+import { BAR, CELL, COLS, GATE, LOW, OPEN, STEP, TRAM, VOID, WALL, type GameMap } from './map';
+import { itemIcon, type Renderer, byteIcon, barLeft, gateDone, toss, traceColor } from './render';
 import { isItem } from './shop';
 import { GUNS, POPUPS, type Body, type Person, type Sim } from './sim';
 import { T } from './words';
@@ -230,6 +230,7 @@ export class Deep {
       const [w, d] = [p.w * CELL, p.h * CELL];
       const high = p.up ? p.up * STEP : TALL_UP;
       const take = (...a: Parameters<typeof part>) => pics.push(part(...a)) - 1;
+      if (p.kind === 'slit') return { p, high, side: -1 };
       const keep = <Q extends { side: number }>(q: Q) => { seen.set(sameAs(p, i), q); return { p, high, ...q }; };
       if (!p.up) return keep({ side: take(propArt({ ...p, h: 2 }, n, 2).img, 2, 2, w * 2 - 4, 2 * CELL * 2 - 6), plain: p.kind === 'video' ? '#1d1722' : p.kind === 'ad' ? '#c9542a' : '#d8c8b0' });
       const { img, h } = propArt(p, n, 2);
@@ -251,6 +252,13 @@ export class Deep {
     const [all, spots] = pack(1);
     const blocks = new Shapes(this.stage, all, false);
     for (const { p, high, side, lid, end, plain } of boxes as { p: (typeof PROPS)[0]; high: number; side: number; lid?: number; end?: number; plain?: string }[]) {
+      if (side < 0) {
+        // Steel below and above, and at the height of the eyes nothing but a post between two cells.
+        const [a, b] = ['#8c98ba', '#5f6b8c'], put = (c: number, r: number, w: number, d: number, from: number, to: number) => blocks.box(c, from * U, r, w, (to - from) * U, d, a, b, a, b, '#dfe6f5');
+        put(p.c, p.r, p.w, p.h, 0, 34); put(p.c, p.r, p.w, p.h, 66, WALL_UP);
+        for (let n = 0; n <= Math.max(p.w, p.h); n++) if (p.w >= p.h) put(p.c + Math.max(0, n - 0.1), p.r + 0.3, n % p.w ? 0.2 : 0.1, 0.4, 34, 66); else put(p.c + 0.3, p.r + Math.max(0, n - 0.1), 0.4, n % p.h ? 0.2 : 0.1, 34, 66);
+        continue;
+      }
       const [s, e, t] = [spots[side], plain ?? spots[end!], plain ?? spots[lid!]];
       blocks.box(p.c + 0.02, 0, p.r + 0.02, p.w - 0.04, high * U, p.h - 0.04, s, e, s, e, t);
     }
@@ -457,11 +465,11 @@ export class Deep {
     if (fallen) for (let c = 0; c < COLS * 2; c++) if (chance(c, Math.floor(t * 10), 1) < 0.5) this.cube(chance(c, Math.floor(t * 10), 2) < 0.5 ? '#fff' : '#7fc4ff', c * 20 + 10, s.crash - 6, chance(c, Math.floor(t * 10), 3) * 170, 18, 8, 8);
     s.bars.forEach((hp, n) => {
       if (hp <= 0) return;
-      const q = sim.stage.bars![n], [w, x, y] = [q.w * CELL, (q.c + q.w / 2) * CELL, (q.r + q.h / 2) * CELL];
-      const share = hp / BARRED.hp;
-      for (const e of [-1, 1]) this.cube('#6b3d22', x + e * (w / 2 - 5), y, 24, 10, 48, 10);
-      this.cube('#d8995e', x, y, 12 - (1 - share) * 3, w, 10, 7, (1 - share) * 0.12);
-      this.cube(share > 0.4 ? '#e6b06f' : '#e8703a', x, y, 32 - (1 - share) * 6, w, 10, 7, (share - 1) * 0.12);
+      const q = sim.stage.bars![n], side = q.h > q.w, [w, x, y] = [(side ? q.h : q.w) * CELL, (q.c + q.w / 2) * CELL, (q.r + q.h / 2) * CELL], turn = side ? Math.PI / 2 : 0;
+      const share = barLeft(sim, n);
+      for (const e of [-1, 1]) this.cube('#6b3d22', x + (side ? 0 : e * (w / 2 - 5)), y + (side ? e * (w / 2 - 5) : 0), 24, 10, 48, 10);
+      this.cube('#d8995e', x, y, 12 - (1 - share) * 3, w, 10, 7, turn + (1 - share) * 0.12);
+      this.cube(share > 0.4 ? '#e6b06f' : '#e8703a', x, y, 32 - (1 - share) * 6, w, 10, 7, turn + (share - 1) * 0.12);
     });
     art.shafts(sim, (x, y, a) => { for (let r = 1; r < sim.stage.zone.h; r += sim.stage.look ? 5 : 4) this.cube('#ffd447', x, y + r * CELL, WALL_UP - a * (WALL_UP + DEPTH), 26, 7, 60); });
     for (const q of sim.plan.trams ?? []) {
@@ -712,6 +720,7 @@ export class Deep {
     let v: [number, number, unknown?] | null = null;
     if (me.escaped || me.turn || me.down || me.pit) v = null;
     else if (!me.human) v = sim.along(sim.scents, me.x, me.y);
+    else if (sim.map.stand) v = null;
     else if (s.phase === 'run') v = sim.along(sim.goal, me.x, me.y);
     else v = this.art.spotToBe(sim, me);
     if (!v || !hyp(v[0], v[1])) return;

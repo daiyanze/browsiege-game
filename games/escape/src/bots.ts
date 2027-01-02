@@ -1,6 +1,6 @@
 // The minds of teammates and of those of them who have turned. They get what a player gets, the
 // state of the round, and give back what a player gives, an Input.
-import { CELL, STEP } from './map';
+import { CELL, STAND, STEP, type Rect } from './map';
 import { PRICES, SHELVES, isItem, type Goods } from './shop';
 import { CLIMB_TURNED, GUNS, HZ, has, idle, type Body, type Field, type Input, type Person, type Sim } from './sim';
 import { hyp } from '../../../shared/content/hyp';
@@ -52,10 +52,45 @@ export function think(sim: Sim, p: Person): Input {
   return { ...idle(), mx: dx, my: dy, aim: Math.atan2(dy, dx), use: m.use, jump: sim.toClimb(p, dx, dy, CLIMB_TURNED) };
 }
 
+/** On a map to hold out in everybody looks for a place, and sooner for one with few others in it. Some go where a player is. */
+function place(sim: Sim, p: Person): Field {
+  const { rooms } = sim, m = p.mind, at = sim.stage.rooms!;
+  if (p.id % 2 && !m.joined && sim.s.fuse < STAND.fuse - 9) {
+    // Once, when players have had time to find one.
+    m.joined = true;
+    const players = sim.s.people.filter((q) => q.live && q.human).map((q) => rooms.findIndex((f) => f.at(q.x, q.y) < 50)).filter((n) => n >= 0);
+    if (players.length) { m.room = sim.rng.pick(players); m.post = -1; }
+  }
+  if (m.room < 0 || m.room >= at.length) {
+    let least = Infinity;
+    for (let n = 0; n < at.length; n++) {
+      const v = sim.s.people.filter((q) => q.human && q.mind.room === n).length + rooms[n].at(p.x, p.y) / 260 + sim.rng.next() * 2.2;
+      if (v < least) { least = v; m.room = n; }
+    }
+  }
+  return rooms[m.room];
+}
+/** A door of this place that stands open and can be barred, for whoever of the people there is nearest to it. */
+function openDoor(sim: Sim, p: Person, q: Rect): [number, number] | null {
+  const bars = sim.stage.bars!, { s } = sim;
+  for (let n = 0; n < bars.length; n++) {
+    if (s.bars[n] > 0 || s.rest[n] > 0) continue;
+    const b = bars[n];
+    if (b.c > q.c + q.w + 1 || b.c + b.w < q.c - 1 || b.r > q.r + q.h + 1 || b.r + b.h < q.r - 1) continue;
+    const x = (b.c + b.w / 2) * CELL, y = (b.r + b.h / 2) * CELL, d = hyp(x - p.x, y - p.y);
+    if (d > 420 || s.people.some((o) => o !== p && o.human && !o.live && o.mind.room === p.mind.room && hyp(x - o.x, y - o.y) < d)) continue;
+    // From the inside.
+    const [ix, iy] = b.w > b.h ? [x, y + (y < (q.r + q.h / 2) * CELL ? 38 : -38)] : [x + (x < (q.c + q.w / 2) * CELL ? 38 : -38), y];
+    return [ix, iy];
+  }
+  return null;
+}
+
 /** The way to where this one wants to be. With several rooms everybody picks one, and half of them follow a player who is in one. */
 function room(sim: Sim, p: Person): Field {
   const { rooms } = sim, m = p.mind;
   if (!rooms.length) { m.room = -1; return sim.goal; }
+  if (sim.map.stand) return place(sim, p);
   if (sim.stage.kind === 'plates') {
     // Every plate gets its share of the team; once one is full they help with the others.
     const { plates } = sim.s, full = (n: number) => plates[n] >= 1;
@@ -97,7 +132,10 @@ function decide(sim: Sim, p: Person): void {
 
   // Where to be. On the run that is wherever the way leads, in a hold a spot of one's own.
   const goal = room(sim, p);
-  const holding = (s.phase !== 'run' ? goal.at(p.x, p.y) < (st.kind === 'plates' ? 45 : 260) : st.kind === 'ride' && has(st.zone, p.x, p.y));
+  const stand = sim.map.stand, mine = stand ? st.rooms![m.room] : null;
+  // Places up on something one has to get up to first.
+  const top = mine ? sim.level((mine.c + (mine.w >> 1)) * CELL + 20, (mine.r + (mine.h >> 1)) * CELL + 20) : 0;
+  const holding = mine ? goal.at(p.x, p.y) < (top ? 25 : 90) && Math.abs(p.up - top) < 8 : (s.phase !== 'run' ? goal.at(p.x, p.y) < (st.kind === 'plates' ? 45 : 260) : st.kind === 'ride' && has(st.zone, p.x, p.y));
   const stay = holding || s.phase === 'board';
   const key = s.stage * 2 + (s.phase === 'board' ? 1 : 0);
   if (stay && m.post !== key) {
@@ -114,11 +152,11 @@ function decide(sim: Sim, p: Person): void {
         m.sx = (post.c + sim.rng.next() * post.w) * CELL;
         m.sy = (post.r + sim.rng.next() * post.h) * CELL;
       }
-      if (sim.free(m.sx, m.sy, 14)) break;
+      if (top ? sim.level(m.sx, m.sy) === top : sim.free(m.sx, m.sy, 14)) break;
     }
     // Some would rather stand on something.
     const spots = sim.plan.props.filter((q) => q.up === 1 && q.c >= post.c - 2 && q.c + q.w <= post.c + post.w + 2 && q.r >= post.r - 1 && q.r < post.r + post.h + 3);
-    m.perch = s.phase === 'hold' && !!spots.length && (st.kind === 'perch' || (st.kind !== 'plates' && sim.rng.next() < 0.2));
+    m.perch = !stand && s.phase === 'hold' && !!spots.length && (st.kind === 'perch' || (st.kind !== 'plates' && sim.rng.next() < 0.2));
     if (m.perch) {
       const q = sim.rng.pick(spots);
       m.sx = (q.c + 0.5 + sim.rng.next() * (q.w - 1)) * CELL;
@@ -126,8 +164,14 @@ function decide(sim: Sim, p: Person): void {
     }
   }
   if (!stay) m.perch = false;
-  const away = hyp(m.sx - p.x, m.sy - p.y);
   const danger = near.some((n) => n.d < n.fear);
+  let [wx, wy] = [m.sx, m.sy];
+  const door = stand && stay && !danger ? openDoor(sim, p, mine!) : null;
+  if (door) {
+    [wx, wy] = door;
+    if (sim.door(p) >= 0 && hyp(wx - p.x, wy - p.y) < 40) { m.use = true; m.dx = m.dy = 0; return; }
+  }
+  const away = hyp(wx - p.x, wy - p.y);
   if (stay && away < 24 && !danger) {
     m.dx = m.dy = 0;
     return;
@@ -145,13 +189,13 @@ function decide(sim: Sim, p: Person): void {
   m.hop = up > p.up;
   let best = -Infinity;
   const now = goal.at(p.x, p.y);
-  const line = stay && sim.sees(p, { x: m.sx, y: m.sy });
+  const line = stay && sim.sees(p, { x: wx, y: wy });
   for (let n = -1; n < 16; n++) {
     const dx = n < 0 ? 0 : Math.cos((n / 16) * TAU);
     const dy = n < 0 ? 0 : Math.sin((n / 16) * TAU);
     if (n >= 0 && (!free(p.x + dx * 16, p.y + dy * 16) || !free(p.x + dx * 34, p.y + dy * 34))) continue;
     let v = 0;
-    if (line) v = (away - hyp(m.sx - p.x - dx * 40, m.sy - p.y - dy * 40)) / 40;
+    if (line) v = (away - hyp(wx - p.x - dx * 40, wy - p.y - dy * 40)) / 40;
     else {
       const [gx, gy] = sim.along(goal, p.x, p.y);
       v = dx * gx + dy * gy + Math.max(-1, Math.min(1, (now - goal.at(p.x + dx * 44, p.y + dy * 44)) / 14)) * 0.3;

@@ -15,11 +15,13 @@ export const GATE = 3;
 export const LOW = 4;
 /** Put up across a door while a room is held. People get over it as over a LOW thing, zombies have to claw it down. */
 export const BAR = 5;
+/** A wall with a slit in it: nobody gets through, shots and looks do. */
+export const SLIT = 6;
 /** One step up, in the same measure as the map. A jump gets over one of them, never over two. */
 export const STEP = 26;
 
 export interface Rect { c: number; r: number; w: number; h: number }
-export type PropKind = 'image' | 'video' | 'button' | 'search' | 'comment' | 'ad' | 'chart' | 'cart' | 'text' | 'cookie' | 'box' | 'stair' | 'seat';
+export type PropKind = 'image' | 'video' | 'button' | 'search' | 'comment' | 'ad' | 'chart' | 'cart' | 'text' | 'cookie' | 'box' | 'stair' | 'seat' | 'slit';
 export interface Prop extends Rect { kind: PropKind; label: string; up: number }
 
 export const at = (c: number, r: number, w: number, h: number): Rect => ({ c, r, w, h });
@@ -30,10 +32,10 @@ export const prop = (kind: PropKind, c: number, r: number, w: number, h: number,
 
 /** `ride` is a cabin that goes up once everybody is in it, `rooms` are several places of which one is held.
  * `plates` are switches apart from each other, all of which have to be stood on until they are full, and `perch` only counts whoever is
- * up on something. */
-export type StageKind = 'download' | 'captcha' | 'bridge' | 'lift' | 'ride' | 'rooms' | 'plates' | 'perch';
+ * up on something. `stand` is a whole map of its own: one place for everybody, and whoever is still human when the time is up has won. */
+export type StageKind = 'download' | 'captcha' | 'bridge' | 'lift' | 'ride' | 'rooms' | 'plates' | 'perch' | 'stand';
 /** What the words for a stage go by, in map-words.ts. */
-export type Say = 'download' | 'captcha' | 'bridge' | 'lift' | 'call' | 'ride' | 'hall' | 'shaft' | 'redirect' | 'platform' | 'train' | 'filea' | 'fileb' | 'pipes' | 'rooms' | 'stairs' | 'roof' | 'lamp' | 'charge' | 'zip' | 'bin' | 'switches' | 'fuses' | 'perch' | 'stop' | 'tram' | 'metro' | 'signal' | 'heli';
+export type Say = 'download' | 'captcha' | 'bridge' | 'lift' | 'call' | 'ride' | 'hall' | 'shaft' | 'redirect' | 'platform' | 'train' | 'filea' | 'fileb' | 'pipes' | 'rooms' | 'stairs' | 'roof' | 'lamp' | 'charge' | 'zip' | 'bin' | 'switches' | 'fuses' | 'perch' | 'stop' | 'tram' | 'metro' | 'signal' | 'heli' | 'desk' | 'rack' | 'shelf';
 export interface Ring { x: number; y: number; r: number }
 export interface Stage {
   kind: StageKind;
@@ -60,20 +62,25 @@ export interface Stage {
   rest?: boolean;
   /** What the cabin of a ride is. Without it, a lift. */
   look?: 'metro' | 'tram';
-  /** The rooms to choose from or the plates to stand on, each with a place to stand in, and the doors that get barred. */
+  /** The rooms to choose from or the plates to stand on, each with a place to stand in, and the doors that get barred. In a `stand` the
+   * rooms are places that teammates know to be good, and the doors are barred by people, with the key for using things. */
   rooms?: Rect[];
   bars?: Rect[];
 }
 /** Seconds after the first one is in a room until the doors get barred, and how much clawing a bar takes. */
 export const BARRED = { after: 7, hp: 40 };
+/** In a `stand`: seconds to put up a bar, how much clawing it takes, seconds until it can be put up again once it is down, how near one has
+ * to be; seconds until the first ones turn; and how many come in the first minute and how many more in every minute after, as shares of the usual;
+ * how much those who have turned take, by level, and how long teammates among them stay down at least. */
+export const STAND = { build: 1.5, hp: 50, rest: 15, near: 66, fuse: 20, tide: 0.28, rise: 0.17, tough: [0.35, 0.5, 0.42], down: 18 };
 
 /** A tram or a train that keeps coming across the whole width of the map, on rows of its own: every so many seconds, one way or the other. */
 export interface Tram { r: number; h: number; every: number; at: number; dir: 1 | -1; look: 'metro' | 'tram' }
 /** How fast it goes, how long it is, and how many seconds before it comes the lights go on. */
 export const TRAM = { speed: 640, long: 460, warn: 1.3 };
 
-export type MapId = 'page' | 'tabs' | 'power' | 'lift' | 'jump' | 'offline' | 'metro' | 'cloud';
-export const MAP_IDS: MapId[] = ['page', 'tabs', 'power', 'lift', 'jump', 'offline', 'metro', 'cloud'];
+export type MapId = 'page' | 'tabs' | 'power' | 'lift' | 'jump' | 'offline' | 'metro' | 'cloud' | 'desk' | 'rack' | 'shelf';
+export const MAP_IDS: MapId[] = ['page', 'tabs', 'power', 'lift', 'jump', 'offline', 'metro', 'cloud', 'desk', 'rack', 'shelf'];
 /** How a map is written down. */
 export interface Plan {
   id: MapId;
@@ -81,8 +88,10 @@ export interface Plan {
   way?: number;
   /** A multiple of twelve. */
   rows: number;
-  start: Rect; startGate: Rect;
+  start: Rect; startGate: Rect | null;
   rooms: Rect[];
+  /** Solid again within the rooms. */
+  walls?: Rect[];
   /** Wide gaps, which nobody gets over, and holes, which take a jump. */
   gaps: Rect[]; holes: Rect[];
   /** Firm ground in the middle of a gap. */
@@ -210,16 +219,19 @@ export class GameMap {
     this.inner = new Uint8Array(n);
     const g = (this.base = new Uint8Array(n).fill(WALL));
     for (const q of plan.rooms) fill(g, q, OPEN);
+    for (const q of plan.walls ?? []) fill(g, q, WALL);
     for (const q of plan.gaps) fill(g, q, VOID);
     for (const q of plan.isles ?? []) fill(g, q, OPEN);
     for (const q of plan.holes) fill(g, q, VOID);
     for (const q of this.gates) if (q) { fill(g, q, GATE); fill(this.inner, q, 1); }
-    for (const p of plan.props) { fill(g, p, p.up ? LOW : WALL); fill(this.tops, p, p.up * STEP); fill(this.blocks, p, 1); fill(this.inner, p, 1); }
+    for (const p of plan.props) { fill(g, p, p.up ? LOW : p.kind === 'slit' ? SLIT : WALL); fill(this.tops, p, p.up * STEP); fill(this.blocks, p, 1); fill(this.inner, p, 1); }
   }
   /** Which of the four looks a row has. */
   look(r: number): number { const [a, b, c] = this.plan.looks; return r >= c ? 0 : r >= b ? 1 : r >= a ? 2 : 3; }
   /** As it is before anybody has opened anything. */
   grid(): Uint8Array { return this.base.slice(); }
+  /** Whether it is one place to hold out in, without a way to go. */
+  get stand(): boolean { return this.plan.stages[0].kind === 'stand'; }
   get last(): number { return this.plan.stages.length - 1; }
   /** Where the way begins and ends, from top to bottom, to say how far somebody is. */
   get top(): number { const { pad, stages } = this.plan; return pad ? pad.y : (stages[this.last].post.r + 2) * CELL; }
